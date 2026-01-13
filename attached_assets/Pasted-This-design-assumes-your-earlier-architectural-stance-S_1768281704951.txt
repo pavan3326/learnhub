@@ -1,0 +1,861 @@
+This design assumes your earlier architectural stance:
+
+Strapi is the content authoring source (Units/Modules/Lessons/Blocks/Assets).
+
+The LMS owns identity, roles, enrollments, entitlements, progress, reporting, notifications, governance.
+
+The LMS UI consumes LMS APIs (which may proxy Strapi for content).
+
+1) Global Information Architecture
+Primary Apps (top-level)
+
+Learner Portal
+
+Instructor Console
+
+Admin Console
+
+Author Console (Optional in LMS)
+Note: authors create in Strapi; LMS “author console” is typically a content sync/visibility console, not editing.
+
+Global Navigation Patterns
+
+Left sidebar (role-based)
+
+Top bar: org switch (if needed), search, notifications, profile menu
+
+Breadcrumbs on content screens (Unit → Module → Lesson)
+
+System-wide UX Standards
+
+Persistent progress indicators (completion %, status chips)
+
+Always show: last accessed, estimated duration, due date (if applicable)
+
+Strong empty states (no assigned courses, no learners, no reports)
+
+Robust error handling (Strapi unreachable, permission denied, etc.)
+
+2) Role-Based Menu Map
+Learner
+
+Dashboard
+
+My Learning
+
+Catalog (optional; depends on self-enroll policy)
+
+Learning History
+
+Certificates (optional)
+
+Profile & Settings
+
+Help / Support
+
+Instructor
+
+Dashboard
+
+My Cohorts / Groups
+
+Learner Progress
+
+Course Insights
+
+Announcements
+
+Reports (limited)
+
+Profile & Settings
+
+Admin
+
+Dashboard
+
+Users
+
+Roles & Permissions
+
+Cohorts / Groups
+
+Courses (Visibility & Governance)
+
+Enrollments
+
+Reports & Analytics
+
+Notifications
+
+Integrations (Strapi + Email + SSO)
+
+System Settings
+
+Audit Logs
+
+3) Screen Specifications
+
+Each screen definition includes: purpose, users, key UI components, actions, states, and API needs.
+
+3.1 Authentication & Access
+Screen A1: Sign In
+
+Users: All
+Purpose: Authenticate users into LMS.
+
+UI Components
+
+Email/username + password
+
+SSO buttons (if enabled)
+
+“Forgot password”
+
+Environment banner (Dev/UAT/Prod)
+
+Actions
+
+Sign in
+
+Redirect based on role to correct console
+
+States
+
+Invalid credentials
+
+Locked account
+
+MFA required (future)
+
+Maintenance mode
+
+API
+
+POST /auth/login
+
+GET /auth/me (post-login bootstrap)
+
+Screen A2: Forgot Password / Reset
+
+Users: All
+Purpose: Password reset flow (if LMS manages auth).
+
+API
+
+POST /auth/forgot-password
+
+POST /auth/reset-password
+
+3.2 Learner Portal
+Screen L1: Learner Dashboard
+
+Users: Learner
+Purpose: “Where do I continue?” and “what’s due?”
+
+UI Components
+
+Continue Learning card (last lesson)
+
+Assigned Courses summary (in progress / due / completed)
+
+Progress overview (small charts or KPI tiles)
+
+Notifications preview
+
+Primary Actions
+
+Resume last lesson
+
+Open assigned course
+
+View full My Learning list
+
+States
+
+No assignments (show Catalog/Request access)
+
+Overdue courses
+
+API
+
+GET /me/assignments?summary=true
+
+GET /me/progress/last-accessed
+
+GET /me/notifications?limit=5
+
+Screen L2: My Learning (Assigned Courses)
+
+Users: Learner
+Purpose: Full list of assigned courses/units.
+
+UI Components
+
+Table/grid: Course title, status, completion %, due date, last accessed
+
+Filters: status, due date, category, search
+
+Sorting: due date, progress, recently accessed
+
+Actions
+
+Open course overview
+
+Continue learning
+
+(Optional) download certificate if completed
+
+API
+
+GET /me/assignments
+
+GET /me/progress?unitId=... (or included in assignment response)
+
+Screen L3: Catalog (Optional)
+
+Users: Learner
+Purpose: Browse discoverable courses (for self-enroll model).
+
+UI Components
+
+Search + filters (tags, category, level, duration)
+
+Course cards
+
+“Enroll” CTA (if allowed) or “Request access”
+
+API
+
+GET /catalog
+
+POST /enrollments/request (optional)
+
+POST /enrollments/self-enroll (optional)
+
+Screen L4: Course Overview (Unit Page)
+
+Users: Learner
+Purpose: Unit landing page with structure and progress.
+
+UI Components
+
+Unit header: title, description, duration, prerequisites, due date
+
+Progress ring + status chip
+
+Module accordion:
+
+module title, module % complete
+
+lesson list: status, duration, last accessed
+
+CTA: “Continue” / “Start” / “Restart” (based on state)
+
+Actions
+
+Start/Continue unit
+
+Open lesson
+
+Mark module complete (only if rule allows)
+
+States
+
+Locked due to prerequisites not met
+
+Locked due to schedule window
+
+API
+
+GET /units/:unitId (LMS returns unit structure; LMS may fetch from Strapi)
+
+GET /me/progress?unitId=:unitId
+
+Screen L5: Lesson Viewer (Core Delivery Screen)
+
+Users: Learner
+Purpose: Render lesson content blocks with controlled navigation.
+
+Layout (Recommended)
+
+Left: Lesson navigation (module/lesson tree)
+
+Center: Content renderer
+
+Right: Progress/notes/resources (optional)
+
+Content Blocks Supported
+
+Rich text
+
+Image
+
+Video (embedded player)
+
+Document viewer (PDF)
+
+Downloadable files
+
+External link / embed
+
+“Callout” blocks (tips/warnings)
+
+Primary Controls
+
+Previous / Next lesson
+
+Mark complete
+
+Resume position (video/doc)
+
+Bookmark
+
+Completion Modes (configurable per course)
+
+Manual “Mark complete”
+
+Auto-complete on scroll end
+
+Time watched threshold (video)
+
+Telemetry (must)
+
+Lesson opened
+
+Time spent
+
+Completion event
+
+Drop-off (optional)
+
+API
+
+GET /lessons/:lessonId (content; LMS may proxy Strapi)
+
+POST /me/progress/lesson (update status, time spent, position)
+
+POST /me/bookmarks (optional)
+
+Screen L6: Learning History
+
+Users: Learner
+Purpose: Completed or started courses + timeline.
+
+UI Components
+
+History table
+
+Filters by timeframe/status
+
+Export own history (optional)
+
+API
+
+GET /me/history
+
+Screen L7: Certificates (Optional)
+
+Users: Learner
+Purpose: View and download certificates.
+
+API
+
+GET /me/certificates
+
+GET /certificates/:id/download
+
+Screen L8: Learner Profile & Settings
+
+Users: Learner
+Purpose: Profile updates, preferences.
+
+Components
+
+Personal details
+
+Notification preferences
+
+Password change (if applicable)
+
+API
+
+GET/PUT /me
+
+PUT /me/preferences
+
+3.3 Instructor Console
+Screen I1: Instructor Dashboard
+
+Users: Instructor
+Purpose: Cohort health at a glance.
+
+UI Components
+
+KPI tiles: active learners, completion rate, overdue count
+
+Cohort list quick links
+
+Recent learner activity feed
+
+API
+
+GET /instructor/summary
+
+GET /instructor/cohorts
+
+Screen I2: Cohorts / Groups
+
+Users: Instructor
+Purpose: View cohorts assigned to instructor.
+
+UI Components
+
+Cohort list (name, learners count, courses assigned, completion rate)
+
+Cohort detail opens screen I3
+
+API
+
+GET /instructor/cohorts
+
+Screen I3: Cohort Detail
+
+Users: Instructor
+Purpose: Learner roster + course status.
+
+UI Components
+
+Learner table: name, assigned courses, progress, last activity, overdue
+
+Filters: course, progress threshold, last active
+
+Actions
+
+View learner detail
+
+Send reminder (if enabled)
+
+Export cohort report
+
+API
+
+GET /instructor/cohorts/:cohortId
+
+GET /instructor/cohorts/:cohortId/learners
+
+Screen I4: Learner Detail (Instructor View)
+
+Users: Instructor
+Purpose: Deep dive into one learner.
+
+UI Components
+
+Assigned courses + progress per course
+
+Activity timeline (lesson opens/completions)
+
+Notes (optional)
+
+API
+
+GET /instructor/learners/:learnerId
+
+GET /instructor/learners/:learnerId/activity
+
+Screen I5: Course Insights (Instructor View)
+
+Users: Instructor
+Purpose: Course-level engagement and drop-off.
+
+UI Components
+
+Completion funnel (unit → modules → lessons)
+
+Top drop-off lessons
+
+Time spent distribution
+
+Cohort comparisons (optional)
+
+API
+
+GET /instructor/courses/:unitId/insights
+
+Screen I6: Announcements
+
+Users: Instructor (and Admin)
+Purpose: Broadcast messages to cohorts/courses.
+
+UI Components
+
+Compose announcement
+
+Target selection: cohort(s), course(s)
+
+Schedule now/later (optional)
+
+API
+
+POST /announcements
+
+GET /announcements?scope=instructor
+
+3.4 Admin Console
+Screen AD1: Admin Dashboard
+
+Users: Admin
+Purpose: Platform health + adoption + compliance posture.
+
+UI Components
+
+KPI tiles: active users, enrollments, completion rate, overdue, content sync status
+
+Alerts: Strapi connectivity, failed sync, email failures
+
+Quick actions: create cohort, enroll users, enable course
+
+API
+
+GET /admin/summary
+
+GET /admin/health
+
+Screen AD2: User Management
+
+Users: Admin
+Purpose: Manage all users.
+
+UI Components
+
+Users table: name, email, role, status, last login
+
+Bulk upload (CSV)
+
+Invite user
+
+Reset password / deactivate
+
+API
+
+GET /admin/users
+
+POST /admin/users
+
+POST /admin/users/import
+
+PUT /admin/users/:id
+
+Screen AD3: Roles & Permissions
+
+Users: Admin
+Purpose: Define roles and platform permissions.
+
+UI Components
+
+Role list
+
+Permission matrix by module/screen/action
+
+Audit: who changed what, when
+
+API
+
+GET /admin/roles
+
+PUT /admin/roles/:id
+
+Screen AD4: Cohorts / Groups Management
+
+Users: Admin
+Purpose: Create and manage cohorts for assignments and reporting.
+
+UI Components
+
+Cohort list
+
+Create cohort (name, description)
+
+Add learners (search + bulk import)
+
+Assign instructors to cohorts
+
+API
+
+GET/POST /admin/cohorts
+
+PUT /admin/cohorts/:id
+
+POST /admin/cohorts/:id/members
+
+Screen AD5: Courses (Governance & Visibility)
+
+Users: Admin
+Purpose: Control what Strapi content is available in LMS and how it is configured.
+
+Core Concept
+
+LMS maintains a Course Registry that references Strapi Unit IDs and adds LMS governance metadata.
+
+UI Components
+
+Course list (pulled from Strapi + LMS registry flags)
+
+Course status: Enabled/Disabled
+
+Enrollment mode: Mandatory / Self-enroll / Request approval
+
+Completion rules configuration
+
+Prerequisites configuration
+
+Due date policy (per cohort or per enrollment)
+
+API
+
+GET /admin/courses (LMS merges Strapi + LMS registry)
+
+PUT /admin/courses/:unitId/settings
+
+Screen AD6: Enrollment Management
+
+Users: Admin
+Purpose: Assign courses to users/cohorts.
+
+UI Components
+
+Assign course wizard:
+
+Select course(s)
+
+Select target (users / cohort)
+
+Set due dates and rules
+
+Confirm + notify
+
+View enrollments table with filters
+
+Bulk operations (extend due date, revoke)
+
+API
+
+POST /admin/enrollments/assign
+
+GET /admin/enrollments
+
+PUT /admin/enrollments/:id
+
+Screen AD7: Reports & Analytics
+
+Users: Admin, Viewer
+Purpose: Operational and compliance reporting.
+
+Report Modules
+
+User progress report
+
+Course completion report
+
+Cohort completion report
+
+Overdue report
+
+Time-spent report
+
+Adoption trend (active learners over time)
+
+Features
+
+Filters (date range, cohort, course)
+
+Export CSV/PDF
+
+Schedule report (optional)
+
+API
+
+GET /admin/reports/...
+
+POST /admin/reports/schedule
+
+Screen AD8: Notifications Center
+
+Users: Admin
+Purpose: Manage templates and delivery policies.
+
+UI Components
+
+Notification templates (enrollment, due reminder, completion)
+
+Channels: email/in-app
+
+Delivery logs
+
+API
+
+GET/PUT /admin/notifications/templates
+
+GET /admin/notifications/logs
+
+Screen AD9: Integrations
+
+Users: Admin
+Purpose: Configure Strapi connectivity and other integrations.
+
+Integration Tiles
+
+Strapi: base URL, token, health check
+
+Email: SMTP/provider
+
+SSO: config (future)
+
+Webhooks (optional): content published notifications
+
+API
+
+GET/PUT /admin/integrations/strapi
+
+POST /admin/integrations/strapi/test
+
+Screen AD10: System Settings
+
+Users: Admin
+Purpose: System-wide policies.
+
+Settings
+
+Default completion logic
+
+Default due date policy
+
+Session timeout
+
+Password policy
+
+Data retention policy
+
+Access logs retention
+
+Screen AD11: Audit Logs
+
+Users: Admin, Compliance Viewer
+Purpose: Immutable audit trail.
+
+Logged events
+
+role changes
+
+enrollments created/modified
+
+course settings changes
+
+manual completion overrides
+
+integration changes
+
+API
+
+GET /admin/audit-logs
+
+4) Cross-Cutting UI Components (Reusable)
+
+These should be built as shared components in Replit for speed and consistency:
+
+AppShell (Sidebar + Topbar + Role-based menus)
+
+DataTable (server-side pagination, filter, sort)
+
+StatusChip (Not started / In progress / Completed / Overdue)
+
+ProgressRing / ProgressBar
+
+CourseCard
+
+CourseOutlineAccordion (modules + lessons)
+
+LessonRenderer (block-based renderer)
+
+Breadcrumbs
+
+EmptyState templates (No data / No access / Error)
+
+Toast/Notification system
+
+ConfirmDialog (bulk actions)
+
+5) API Contract Strategy (Critical for Replit Build)
+
+To keep the UI clean, standardize a DTO format (even if Strapi returns nested data/attributes):
+
+Recommended LMS DTOs
+
+UnitDTO: { id, title, description, modules[], totalLessons, duration, tags, status }
+
+ModuleDTO: { id, title, sequence, lessons[] }
+
+LessonDTO: { id, title, sequence, blocks[], assets[], duration }
+
+ProgressDTO: { lessonId, status, percent, lastPosition, updatedAt }
+
+Rule: UI should never see Strapi-native nesting; normalize in LMS backend.
+
+6) Replit Build Blueprint (What to Build First)
+
+To build efficiently, implement in this order:
+
+Phase 1: App Foundation
+
+AppShell + routing + role-based nav
+
+Auth screens + session bootstrap
+
+API client wrapper (handles auth + errors)
+
+Phase 2: Learner Vertical Slice
+
+Learner Dashboard
+
+My Learning
+
+Course Overview
+
+Lesson Viewer + progress update
+
+Phase 3: Admin Core
+
+User Management
+
+Cohorts
+
+Enrollment Wizard
+
+Course Governance (enable/disable + completion rules)
+
+Phase 4: Instructor Core
+
+Cohort detail + learner progress
+
+Course insights (basic)
+
+Phase 5: Reporting & System
+
+Reports
+
+Integrations
+
+Audit logs
+
+7) Key Design Decisions to Lock (No Questions—Defaulting to Enterprise Best Practice)
+
+To avoid delays, the design assumes:
+
+Learners primarily see Assigned courses (Catalog exists but is optional)
+
+Completion tracked at lesson-level, rolled up
+
+Admin can enforce prerequisites and sequential learning
+
+Strapi content is consumed as published-only (draft never visible)
+
+The LMS stores progress and entitlements regardless of where content lives
