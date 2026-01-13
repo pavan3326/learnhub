@@ -130,7 +130,7 @@ export default function Reports() {
       <TopBar title="Reports" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {isLoading ? (
             Array.from({ length: 4 }).map((_, i) => (
               <Skeleton key={i} className="h-24" />
