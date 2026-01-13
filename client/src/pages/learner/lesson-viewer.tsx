@@ -37,6 +37,7 @@ interface LessonData extends Lesson {
   prevLessonId?: string;
   nextLessonId?: string;
   status?: "not_started" | "in_progress" | "completed";
+  content?: string;
 }
 
 export default function LessonViewer() {
@@ -99,7 +100,7 @@ export default function LessonViewer() {
     );
   }
 
-  const Icon = contentTypeIcons[lesson.contentType] || FileText;
+  const Icon = contentTypeIcons[lesson.contentType || "text"] || FileText;
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">
@@ -149,7 +150,7 @@ export default function LessonViewer() {
                   </h3>
                   <div className="space-y-1">
                     {module.lessons?.map((lessonItem) => {
-                      const LessonIcon = contentTypeIcons[lessonItem.contentType] || FileText;
+                      const LessonIcon = contentTypeIcons[lessonItem.contentType || "text"] || FileText;
                       const isActive = lessonItem.id === id;
                       const isCompleted = lessonItem.status === "completed";
 
