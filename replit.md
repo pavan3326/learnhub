@@ -69,10 +69,26 @@ shared/           # Shared code between client/server
 
 Role switching is available via the user menu dropdown in the sidebar footer.
 
-## MVP Limitations
-- Uses in-memory storage (data resets on restart)
+## Database Storage
+- **Storage**: PostgreSQL database via Drizzle ORM (replaced in-memory storage)
+- **Connection**: Uses `DATABASE_URL` environment variable (Replit's built-in PostgreSQL)
+- **Schema**: All tables defined in `shared/schema.ts` using Drizzle's `pgTable` function
+- **Migrations**: Use `npm run db:push` to sync schema changes to the database
+- **Field Naming**: Database uses snake_case (e.g., `password_hash`, `last_login_at`), Drizzle maps to camelCase in TypeScript
+
+## Recent Changes (January 2026)
+- Migrated from in-memory storage (MemStorage) to PostgreSQL database (DatabaseStorage)
+- Created `server/db.ts` for database connection management
+- Updated `server/storage.ts` with DatabaseStorage class using Drizzle ORM queries
+- Updated `shared/schema.ts` to use `pgTable` for public schema (not custom schema)
+- Fixed field naming: `password` → `passwordHash`, `lastLogin` → `lastLoginAt`, `isEnabled` → `isPublished`
+- Seeded database with demo users, courses, modules, lessons, enrollments, and cohorts
+
+## MVP Notes
 - Backend has demo fallbacks for unauthenticated requests (allows easy testing)
-- For production: routes should require authentication headers and use database persistence
+- For production: routes should require authentication headers
+- Data persists across restarts (stored in PostgreSQL)
+- **Security Note**: Passwords are stored as plaintext for demo purposes. Production deployment MUST implement bcrypt/argon2 password hashing
 
 ## External Dependencies
 

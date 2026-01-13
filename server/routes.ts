@@ -18,13 +18,13 @@ export async function registerRoutes(
 
       const user = await storage.getUserByUsername(username);
       
-      if (!user || user.password !== password) {
+      if (!user || user.passwordHash !== password) {
         return res.status(401).json({ error: "Invalid credentials" });
       }
 
-      await storage.updateUser(user.id, { lastLogin: new Date() });
+      await storage.updateUser(user.id, { lastLoginAt: new Date() });
 
-      const { password: _, ...userWithoutPassword } = user;
+      const { passwordHash: _, ...userWithoutPassword } = user;
       res.json(userWithoutPassword);
     } catch (error) {
       console.error("Login error:", error);
@@ -160,8 +160,8 @@ export async function registerRoutes(
 
   app.get("/api/catalog", async (req, res) => {
     try {
-      const courses = await storage.getCourses();
-      res.json(courses.filter(c => c.isEnabled));
+      const courses = await storage.getPublishedCourses();
+      res.json(courses);
     } catch (error) {
       console.error("Catalog error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -192,11 +192,12 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Already enrolled in this course" });
       }
 
+      const dueDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
       const enrollment = await storage.createEnrollment({
         userId,
         courseId,
         enrolledAt: new Date(),
-        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        dueDate: dueDate.toISOString().split('T')[0],
       });
 
       res.status(201).json(enrollment);
@@ -465,7 +466,7 @@ export async function registerRoutes(
   app.get("/api/admin/users", async (req, res) => {
     try {
       const users = await storage.getUsers();
-      res.json(users.map(({ password, ...u }) => u));
+      res.json(users.map(({ passwordHash, ...u }) => u));
     } catch (error) {
       console.error("Users error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -489,11 +490,11 @@ export async function registerRoutes(
         name,
         email,
         username,
-        password,
+        passwordHash: password,
         role: role || "learner",
       });
 
-      const { password: _, ...userWithoutPassword } = user;
+      const { passwordHash: _, ...userWithoutPassword } = user;
       res.status(201).json(userWithoutPassword);
     } catch (error) {
       console.error("Create user error:", error);
@@ -511,7 +512,7 @@ export async function registerRoutes(
         return res.status(404).json({ error: "User not found" });
       }
 
-      const { password: _, ...userWithoutPassword } = user;
+      const { passwordHash: _, ...userWithoutPassword } = user;
       res.json(userWithoutPassword);
     } catch (error) {
       console.error("Update user error:", error);
@@ -528,7 +529,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Password must be at least 6 characters" });
       }
 
-      const user = await storage.updateUser(id, { password: newPassword });
+      const user = await storage.updateUser(id, { passwordHash: newPassword });
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
@@ -549,7 +550,7 @@ export async function registerRoutes(
         return res.status(404).json({ error: "User not found" });
       }
 
-      const { password: _, ...userWithoutPassword } = user;
+      const { passwordHash: _, ...userWithoutPassword } = user;
       res.json(userWithoutPassword);
     } catch (error) {
       console.error("Deactivate user error:", error);
@@ -567,7 +568,7 @@ export async function registerRoutes(
         return res.status(404).json({ error: "User not found" });
       }
 
-      const { password: _, ...userWithoutPassword } = user;
+      const { passwordHash: _, ...userWithoutPassword } = user;
       res.json(userWithoutPassword);
     } catch (error) {
       console.error("Update profile error:", error);
@@ -585,11 +586,11 @@ export async function registerRoutes(
         return res.status(404).json({ error: "User not found" });
       }
 
-      if (user.password !== currentPassword) {
+      if (user.passwordHash !== currentPassword) {
         return res.status(400).json({ error: "Current password is incorrect" });
       }
 
-      await storage.updateUser(id, { password: newPassword });
+      await storage.updateUser(id, { passwordHash: newPassword });
       res.json({ message: "Password changed successfully" });
     } catch (error) {
       console.error("Change password error:", error);
@@ -727,11 +728,12 @@ export async function registerRoutes(
         return res.status(400).json({ error: "User is already enrolled in this course" });
       }
 
+      const dueDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
       const enrollment = await storage.createEnrollment({
         userId,
         courseId,
         enrolledAt: new Date(),
-        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        dueDate: dueDate.toISOString().split('T')[0],
       });
 
       res.status(201).json(enrollment);
