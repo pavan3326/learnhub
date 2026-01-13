@@ -62,6 +62,7 @@ export interface IStorage {
   addCohortMember(member: InsertCohortMember): Promise<CohortMember>;
 
   // Enrollments
+  getEnrollments(): Promise<Enrollment[]>;
   getEnrollmentsByUser(userId: string): Promise<Enrollment[]>;
   getEnrollmentsByCourse(courseId: string): Promise<Enrollment[]>;
   createEnrollment(enrollment: InsertEnrollment): Promise<Enrollment>;
@@ -480,6 +481,10 @@ export class MemStorage implements IStorage {
   }
 
   // Enrollments
+  async getEnrollments(): Promise<Enrollment[]> {
+    return Array.from(this.enrollments.values());
+  }
+
   async getEnrollmentsByUser(userId: string): Promise<Enrollment[]> {
     return Array.from(this.enrollments.values()).filter((e) => e.userId === userId);
   }
