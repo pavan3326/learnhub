@@ -50,6 +50,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const updatedUser = { ...user, role };
       setUser(updatedUser);
       localStorage.setItem("lms_user", JSON.stringify(updatedUser));
+      
+      // Navigate to the respective dashboard
+      const dashboardPaths: Record<UserRole, string> = {
+        admin: "/admin",
+        instructor: "/instructor",
+        learner: "/",
+      };
+      window.location.href = dashboardPaths[role];
     }
   }, [user]);
 
