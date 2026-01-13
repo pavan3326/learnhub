@@ -37,3 +37,13 @@ author = "agent"
 task = "shell.exec"
 args = "npm run dev"
 waitForPort = 5000
+
+[userenv]
+
+[userenv.shared]
+DATABASE_CLIENT = "postgres"
+DATABASE_HOST = "34.46.225.176"
+DATABASE_PORT = "5432"
+DATABASE_NAME = "click_analytics"
+DATABASE_USERNAME = "postgres"
+DATABASE_SCHEMA = "strapi"
