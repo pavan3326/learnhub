@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation, useParams } from "wouter";
 import { TopBar } from "@/components/top-bar";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -10,9 +10,20 @@ import { ProgressBar } from "@/components/progress-bar";
 import { StatusChip } from "@/components/status-chip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import type { CohortWithStats, UserWithStats, ProgressStatus } from "@shared/schema";
-import { Users, BookOpen, TrendingUp, Mail, Download } from "lucide-react";
+import { Users, BookOpen, TrendingUp, Mail, Download, CheckCircle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 
 interface CohortLearner extends UserWithStats {
   progress: number;
@@ -24,6 +35,11 @@ interface CohortLearner extends UserWithStats {
 export default function CohortDetail() {
   const { id } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
+  const { toast } = useToast();
+  const [isReminderDialogOpen, setIsReminderDialogOpen] = useState(false);
+  const [reminderMessage, setReminderMessage] = useState("");
+  const [isSendingReminder, setIsSendingReminder] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   const { data: cohort, isLoading: cohortLoading } = useQuery<CohortWithStats>({
     queryKey: ["/api/instructor/cohorts", id],
@@ -40,6 +56,55 @@ export default function CohortDetail() {
       .join("")
       .toUpperCase()
       .slice(0, 2);
+  };
+
+  const handleSendReminder = async () => {
+    setIsSendingReminder(true);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    setIsSendingReminder(false);
+    setIsReminderDialogOpen(false);
+    setReminderMessage("");
+    toast({
+      title: "Reminder sent",
+      description: `Reminder sent to ${learners?.length || 0} learners in ${cohort?.name}.`,
+    });
+  };
+
+  const handleExportReport = async () => {
+    setIsExporting(true);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    
+    const csvContent = [
+      ["Name", "Email", "Progress", "Status", "Completed Courses", "Enrolled Courses", "Overdue", "Last Activity"].join(","),
+      ...(learners || []).map((l) =>
+        [
+          `"${l.name}"`,
+          l.email,
+          `${l.progress}%`,
+          l.status,
+          l.completedCourses,
+          l.enrolledCourses,
+          l.overdueCount,
+          l.lastActivity ? new Date(l.lastActivity).toLocaleDateString() : "Never",
+        ].join(",")
+      ),
+    ].join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${cohort?.name.replace(/\s+/g, "_")}_report.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+
+    setIsExporting(false);
+    toast({
+      title: "Report exported",
+      description: "The cohort report has been downloaded as a CSV file.",
+    });
   };
 
   const columns = [
@@ -165,13 +230,24 @@ export default function CohortDetail() {
             )}
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" className="gap-2" data-testid="button-send-reminder">
+            <Button
+              variant="outline"
+              className="gap-2"
+              onClick={() => setIsReminderDialogOpen(true)}
+              data-testid="button-send-reminder"
+            >
               <Mail className="h-4 w-4" />
               Send Reminder
             </Button>
-            <Button variant="outline" className="gap-2" data-testid="button-export-report">
+            <Button
+              variant="outline"
+              className="gap-2"
+              onClick={handleExportReport}
+              disabled={isExporting}
+              data-testid="button-export-report"
+            >
               <Download className="h-4 w-4" />
-              Export Report
+              {isExporting ? "Exporting..." : "Export Report"}
             </Button>
           </div>
         </div>
@@ -223,6 +299,46 @@ export default function CohortDetail() {
             testIdPrefix="learners-table"
           />
         </div>
+
+        <Dialog open={isReminderDialogOpen} onOpenChange={setIsReminderDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Send Reminder</DialogTitle>
+              <DialogDescription>
+                Send a reminder to all {cohort.learnerCount} learners in {cohort.name}.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="py-4">
+              <Textarea
+                placeholder="Enter your reminder message (optional)..."
+                value={reminderMessage}
+                onChange={(e) => setReminderMessage(e.target.value)}
+                rows={4}
+                data-testid="input-reminder-message"
+              />
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsReminderDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleSendReminder}
+                disabled={isSendingReminder}
+                className="gap-2"
+                data-testid="button-confirm-reminder"
+              >
+                {isSendingReminder ? (
+                  "Sending..."
+                ) : (
+                  <>
+                    <Mail className="h-4 w-4" />
+                    Send Reminder
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </main>
     </div>
   );

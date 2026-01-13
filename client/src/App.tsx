@@ -25,7 +25,9 @@ import CohortDetail from "@/pages/instructor/cohort-detail";
 import AdminDashboard from "@/pages/admin/dashboard";
 import UserManagement from "@/pages/admin/users";
 import AdminCohorts from "@/pages/admin/cohorts";
+import AdminCohortDetail from "@/pages/admin/cohort-detail";
 import AdminCourses from "@/pages/admin/courses";
+import AdminCourseDetail from "@/pages/admin/course-detail";
 
 function AuthenticatedRouter() {
   const { user } = useAuth();
@@ -77,9 +79,9 @@ function AuthenticatedRouter() {
             <Route path="/admin/users" component={UserManagement} />
             <Route path="/admin/roles" component={UserManagement} />
             <Route path="/admin/cohorts" component={AdminCohorts} />
-            <Route path="/admin/cohorts/:id" component={AdminCohorts} />
+            <Route path="/admin/cohorts/:id" component={AdminCohortDetail} />
             <Route path="/admin/courses" component={AdminCourses} />
-            <Route path="/admin/courses/:id" component={AdminCourses} />
+            <Route path="/admin/courses/:id" component={AdminCourseDetail} />
             <Route path="/admin/enrollments" component={AdminDashboard} />
             <Route path="/admin/reports" component={AdminDashboard} />
             <Route path="/admin/notifications" component={AdminDashboard} />

@@ -168,6 +168,68 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/enrollments", async (req, res) => {
+    try {
+      const { courseId } = req.body;
+      let userId = req.headers["x-user-id"] as string;
+      
+      if (!userId) {
+        const users = await storage.getUsers();
+        const learner = users.find(u => u.role === "learner");
+        if (learner) userId = learner.id;
+      }
+      
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      if (!courseId) {
+        return res.status(400).json({ error: "Course ID is required" });
+      }
+
+      const existingEnrollments = await storage.getEnrollmentsByUser(userId);
+      if (existingEnrollments.some(e => e.courseId === courseId)) {
+        return res.status(400).json({ error: "Already enrolled in this course" });
+      }
+
+      const enrollment = await storage.createEnrollment({
+        userId,
+        courseId,
+        enrolledAt: new Date(),
+        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      });
+
+      res.status(201).json(enrollment);
+    } catch (error) {
+      console.error("Enrollment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/enrollments/check/:courseId", async (req, res) => {
+    try {
+      const { courseId } = req.params;
+      let userId = req.headers["x-user-id"] as string;
+      
+      if (!userId) {
+        const users = await storage.getUsers();
+        const learner = users.find(u => u.role === "learner");
+        if (learner) userId = learner.id;
+      }
+      
+      if (!userId) {
+        return res.json({ enrolled: false });
+      }
+
+      const enrollments = await storage.getEnrollmentsByUser(userId);
+      const isEnrolled = enrollments.some(e => e.courseId === courseId);
+      res.json({ enrolled: isEnrolled });
+    } catch (error) {
+      console.error("Check enrollment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Lesson routes
   app.get("/api/lessons/:id", async (req, res) => {
     try {
@@ -317,7 +379,7 @@ export async function registerRoutes(
         const user = await storage.getUser(member.userId);
         if (user) {
           const enrollments = await storage.getEnrollmentsByUser(user.id);
-          const totalProgress = enrollments.reduce((sum, e) => sum + e.progress, 0);
+          const totalProgress = enrollments.reduce((sum, e) => sum + (e.progress ?? 0), 0);
           const avgProgress = enrollments.length > 0 ? Math.round(totalProgress / enrollments.length) : 0;
           
           learners.push({
@@ -439,6 +501,62 @@ export async function registerRoutes(
     }
   });
 
+  app.put("/api/admin/users/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { name, email, role, isActive } = req.body;
+      
+      const user = await storage.updateUser(id, { name, email, role, isActive });
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Update user error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/users/:id/reset-password", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { newPassword } = req.body;
+      
+      if (!newPassword || newPassword.length < 6) {
+        return res.status(400).json({ error: "Password must be at least 6 characters" });
+      }
+
+      const user = await storage.updateUser(id, { password: newPassword });
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      res.json({ message: "Password reset successfully" });
+    } catch (error) {
+      console.error("Reset password error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/users/:id/deactivate", async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const user = await storage.updateUser(id, { isActive: false });
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Deactivate user error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   app.get("/api/admin/cohorts", async (req, res) => {
     try {
       const cohorts = await storage.getCohortsWithStats();
@@ -461,6 +579,56 @@ export async function registerRoutes(
       res.status(201).json(cohort);
     } catch (error) {
       console.error("Create cohort error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/admin/cohorts/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const cohort = await storage.getCohortWithStats(id);
+      if (!cohort) {
+        return res.status(404).json({ error: "Cohort not found" });
+      }
+      res.json(cohort);
+    } catch (error) {
+      console.error("Cohort detail error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/admin/cohorts/:id/members", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { userId } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ error: "User ID is required" });
+      }
+
+      const existingMembers = await storage.getCohortMembers(id);
+      if (existingMembers.some(m => m.userId === userId)) {
+        return res.status(400).json({ error: "User is already a member of this cohort" });
+      }
+
+      const member = await storage.addCohortMember({ cohortId: id, userId });
+      res.status(201).json(member);
+    } catch (error) {
+      console.error("Add cohort member error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/admin/courses/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const course = await storage.getCourse(id);
+      if (!course) {
+        return res.status(404).json({ error: "Course not found" });
+      }
+      res.json(course);
+    } catch (error) {
+      console.error("Admin course detail error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

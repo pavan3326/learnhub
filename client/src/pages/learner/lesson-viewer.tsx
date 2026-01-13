@@ -36,6 +36,7 @@ interface LessonData extends Lesson {
   moduleTitle: string;
   prevLessonId?: string;
   nextLessonId?: string;
+  status?: "not_started" | "in_progress" | "completed";
 }
 
 export default function LessonViewer() {

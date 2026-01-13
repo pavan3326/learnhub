@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { TopBar } from "@/components/top-bar";
 import { Card } from "@/components/ui/card";
@@ -14,17 +14,48 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Course } from "@shared/schema";
-import { Search, Clock, BookOpen, GraduationCap, Filter } from "lucide-react";
+import { Search, Clock, BookOpen, GraduationCap, Filter, Check } from "lucide-react";
 import { useState, useMemo } from "react";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Catalog() {
   const [, navigate] = useLocation();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string>("all");
   const [level, setLevel] = useState<string>("all");
+  const { toast } = useToast();
 
   const { data: courses, isLoading } = useQuery<Course[]>({
     queryKey: ["/api/catalog"],
+  });
+
+  const { data: enrolledCourses } = useQuery<{ id: string }[]>({
+    queryKey: ["/api/learner/courses"],
+    select: (data: any[]) => data.map((c) => ({ id: c.id })),
+  });
+
+  const enrollMutation = useMutation({
+    mutationFn: async (courseId: string) => {
+      return apiRequest("POST", "/api/enrollments", { courseId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/courses"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/stats"] });
+      toast({
+        title: "Enrolled successfully",
+        description: "You have been enrolled in the course.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Enrollment failed",
+        description: error.message.includes("Already enrolled") 
+          ? "You are already enrolled in this course." 
+          : "Failed to enroll. Please try again.",
+        variant: "destructive",
+      });
+    },
   });
 
   const categories = useMemo(() => {
@@ -46,12 +77,21 @@ export default function Catalog() {
     });
   }, [courses, search, category, level]);
 
+  const isEnrolled = (courseId: string) => {
+    return enrolledCourses?.some((c) => c.id === courseId) ?? false;
+  };
+
   const formatDuration = (minutes?: number | null) => {
     if (!minutes) return null;
     if (minutes < 60) return `${minutes}m`;
     const hours = Math.floor(minutes / 60);
     const mins = minutes % 60;
     return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  };
+
+  const handleEnroll = (e: React.MouseEvent, courseId: string) => {
+    e.stopPropagation();
+    enrollMutation.mutate(courseId);
   };
 
   return (
@@ -116,63 +156,86 @@ export default function Catalog() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredCourses.map((course) => (
-              <Card
-                key={course.id}
-                className="overflow-hidden hover-elevate cursor-pointer group"
-                onClick={() => navigate(`/course/${course.id}`)}
-                data-testid={`catalog-course-${course.id}`}
-              >
-                <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
-                  {course.thumbnailUrl ? (
-                    <img
-                      src={course.thumbnailUrl}
-                      alt={course.title}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <BookOpen className="h-12 w-12 text-primary/40" />
-                    </div>
-                  )}
-                  {course.level && (
-                    <Badge className="absolute top-3 left-3 capitalize">
-                      {course.level}
-                    </Badge>
-                  )}
-                </div>
+            {filteredCourses.map((course) => {
+              const enrolled = isEnrolled(course.id);
+              return (
+                <Card
+                  key={course.id}
+                  className="overflow-hidden hover-elevate cursor-pointer group"
+                  onClick={() => navigate(enrolled ? `/course/${course.id}` : "#")}
+                  data-testid={`catalog-course-${course.id}`}
+                >
+                  <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
+                    {course.thumbnailUrl ? (
+                      <img
+                        src={course.thumbnailUrl}
+                        alt={course.title}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <BookOpen className="h-12 w-12 text-primary/40" />
+                      </div>
+                    )}
+                    {course.level && (
+                      <Badge className="absolute top-3 left-3 capitalize">
+                        {course.level}
+                      </Badge>
+                    )}
+                  </div>
 
-                <div className="p-4 space-y-3">
-                  <div>
-                    {course.category && (
-                      <p className="text-xs font-medium text-primary uppercase tracking-wide mb-1">
-                        {course.category}
+                  <div className="p-4 space-y-3">
+                    <div>
+                      {course.category && (
+                        <p className="text-xs font-medium text-primary uppercase tracking-wide mb-1">
+                          {course.category}
+                        </p>
+                      )}
+                      <h3 className="font-semibold text-foreground line-clamp-2 group-hover:text-primary transition-colors">
+                        {course.title}
+                      </h3>
+                    </div>
+
+                    {course.description && (
+                      <p className="text-sm text-muted-foreground line-clamp-2">
+                        {course.description}
                       </p>
                     )}
-                    <h3 className="font-semibold text-foreground line-clamp-2 group-hover:text-primary transition-colors">
-                      {course.title}
-                    </h3>
-                  </div>
 
-                  {course.description && (
-                    <p className="text-sm text-muted-foreground line-clamp-2">
-                      {course.description}
-                    </p>
-                  )}
-
-                  <div className="flex items-center justify-between pt-2">
-                    <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                      <Clock className="h-4 w-4" />
-                      <span>{formatDuration(course.duration) || "—"}</span>
+                    <div className="flex items-center justify-between pt-2">
+                      <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                        <Clock className="h-4 w-4" />
+                        <span>{formatDuration(course.duration) || "—"}</span>
+                      </div>
+                      {enrolled ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/course/${course.id}`);
+                          }}
+                          data-testid={`button-view-${course.id}`}
+                        >
+                          <Check className="h-4 w-4 mr-1" />
+                          Enrolled
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          onClick={(e) => handleEnroll(e, course.id)}
+                          disabled={enrollMutation.isPending}
+                          data-testid={`button-enroll-${course.id}`}
+                        >
+                          <GraduationCap className="h-4 w-4 mr-1" />
+                          Enroll
+                        </Button>
+                      )}
                     </div>
-                    <Button size="sm" data-testid={`button-enroll-${course.id}`}>
-                      <GraduationCap className="h-4 w-4 mr-1" />
-                      Enroll
-                    </Button>
                   </div>
-                </div>
-              </Card>
-            ))}
+                </Card>
+              );
+            })}
           </div>
         )}
       </main>
