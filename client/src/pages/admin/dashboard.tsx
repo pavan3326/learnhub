@@ -1,0 +1,215 @@
+import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import { TopBar } from "@/components/top-bar";
+import { KPICard } from "@/components/kpi-card";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { AdminStats } from "@shared/schema";
+import {
+  Users,
+  TrendingUp,
+  AlertTriangle,
+  BookOpen,
+  GraduationCap,
+  Plus,
+  CheckCircle2,
+  XCircle,
+  ArrowRight,
+} from "lucide-react";
+
+interface SystemHealth {
+  strapi: "healthy" | "degraded" | "down";
+  email: "healthy" | "degraded" | "down";
+  database: "healthy" | "degraded" | "down";
+}
+
+export default function AdminDashboard() {
+  const [, navigate] = useLocation();
+
+  const { data: stats, isLoading: statsLoading } = useQuery<AdminStats>({
+    queryKey: ["/api/admin/stats"],
+  });
+
+  const { data: health } = useQuery<SystemHealth>({
+    queryKey: ["/api/admin/health"],
+  });
+
+  const healthColors = {
+    healthy: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300",
+    degraded: "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300",
+    down: "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300",
+  };
+
+  const healthIcons = {
+    healthy: CheckCircle2,
+    degraded: AlertTriangle,
+    down: XCircle,
+  };
+
+  return (
+    <div className="flex flex-col h-full">
+      <TopBar title="Admin Dashboard" />
+
+      <main className="flex-1 overflow-auto p-6 space-y-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+          {statsLoading ? (
+            Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-32" />
+            ))
+          ) : (
+            <>
+              <KPICard
+                title="Total Users"
+                value={stats?.totalUsers ?? 0}
+                icon={Users}
+                trend={{ value: 12, isPositive: true }}
+              />
+              <KPICard
+                title="Active Users"
+                value={stats?.activeUsers ?? 0}
+                icon={Users}
+                subtitle="Last 30 days"
+              />
+              <KPICard
+                title="Enrollments"
+                value={stats?.totalEnrollments ?? 0}
+                icon={GraduationCap}
+                trend={{ value: 8, isPositive: true }}
+              />
+              <KPICard
+                title="Completion Rate"
+                value={`${stats?.completionRate ?? 0}%`}
+                icon={TrendingUp}
+                trend={{ value: 3, isPositive: true }}
+              />
+              <KPICard
+                title="Overdue"
+                value={stats?.overdueCount ?? 0}
+                icon={AlertTriangle}
+                subtitle={stats?.overdueCount ? "Needs attention" : "All on track"}
+              />
+            </>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card className="p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-lg font-semibold">Quick Actions</h2>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <Button
+                variant="outline"
+                className="h-auto py-4 flex flex-col items-center gap-2"
+                onClick={() => navigate("/admin/users?action=create")}
+                data-testid="button-create-user"
+              >
+                <Plus className="h-5 w-5 text-primary" />
+                <span>Add User</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-auto py-4 flex flex-col items-center gap-2"
+                onClick={() => navigate("/admin/cohorts?action=create")}
+                data-testid="button-create-cohort"
+              >
+                <Users className="h-5 w-5 text-primary" />
+                <span>Create Cohort</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-auto py-4 flex flex-col items-center gap-2"
+                onClick={() => navigate("/admin/enrollments?action=assign")}
+                data-testid="button-assign-course"
+              >
+                <GraduationCap className="h-5 w-5 text-primary" />
+                <span>Assign Course</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-auto py-4 flex flex-col items-center gap-2"
+                onClick={() => navigate("/admin/reports")}
+                data-testid="button-view-reports"
+              >
+                <BookOpen className="h-5 w-5 text-primary" />
+                <span>View Reports</span>
+              </Button>
+            </div>
+          </Card>
+
+          <Card className="p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-lg font-semibold">System Health</h2>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="gap-1"
+                onClick={() => navigate("/admin/integrations")}
+              >
+                View Details
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="space-y-4">
+              {[
+                { name: "Content Service (Strapi)", key: "strapi" as const },
+                { name: "Email Service", key: "email" as const },
+                { name: "Database", key: "database" as const },
+              ].map((service) => {
+                const status = health?.[service.key] || "healthy";
+                const Icon = healthIcons[status];
+                return (
+                  <div
+                    key={service.key}
+                    className="flex items-center justify-between p-3 rounded-lg bg-muted/50"
+                    data-testid={`health-${service.key}`}
+                  >
+                    <span className="font-medium">{service.name}</span>
+                    <Badge className={healthColors[status]}>
+                      <Icon className="h-3.5 w-3.5 mr-1" />
+                      {status.charAt(0).toUpperCase() + status.slice(1)}
+                    </Badge>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        </div>
+
+        <Card className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-lg font-semibold">Recent Alerts</h2>
+            <Button variant="ghost" size="sm" className="gap-1">
+              View All
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
+          <div className="space-y-3">
+            <div className="flex items-start gap-4 p-4 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+              <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-medium text-amber-800 dark:text-amber-200">
+                  High overdue rate detected
+                </p>
+                <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+                  15 learners have overdue assignments in "Sales Training Q1". Consider sending reminders.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-4 p-4 rounded-lg bg-muted/50">
+              <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-medium">Content sync completed</p>
+                <p className="text-sm text-muted-foreground mt-1">
+                  12 new courses imported from Strapi. Review and enable them in the Courses section.
+                </p>
+              </div>
+            </div>
+          </div>
+        </Card>
+      </main>
+    </div>
+  );
+}

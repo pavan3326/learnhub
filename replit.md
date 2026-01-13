@@ -1,0 +1,99 @@
+# LearnHub LMS
+
+## Overview
+
+LearnHub is an enterprise Learning Management System (LMS) built with a React frontend and Express backend. The application supports three user roles (learner, instructor, admin) with role-based dashboards and navigation. It manages courses, modules, lessons, cohorts, enrollments, and learning progress tracking.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Routing**: Wouter (lightweight React router)
+- **State Management**: TanStack React Query for server state
+- **UI Components**: shadcn/ui component library built on Radix UI primitives
+- **Styling**: Tailwind CSS with CSS variables for theming (light/dark mode support)
+- **Forms**: React Hook Form with Zod validation
+- **Design System**: Material Design 3 adapted for enterprise learning with Inter font family
+
+### Backend Architecture
+- **Runtime**: Node.js with Express
+- **Language**: TypeScript (ESM modules)
+- **API Pattern**: REST API with `/api` prefix
+- **Authentication**: Simple session-based auth with localStorage persistence on client
+- **Build**: esbuild for server bundling, Vite for client bundling
+
+### Data Layer
+- **ORM**: Drizzle ORM
+- **Database**: PostgreSQL (configured via DATABASE_URL environment variable)
+- **Schema Location**: `shared/schema.ts` - contains all table definitions and Zod validation schemas
+- **Migrations**: Drizzle Kit with `db:push` command
+
+### Key Data Models
+- **Users**: Roles include learner, instructor, admin
+- **Courses**: Units containing modules and lessons with enrollment modes
+- **Modules/Lessons**: Hierarchical content structure
+- **Cohorts**: Groups of learners with assigned instructors
+- **Enrollments**: Tracks user course assignments and progress
+- **Progress**: Lesson-level completion tracking with status states
+
+### Project Structure
+```
+client/           # React frontend application
+  src/
+    components/   # Reusable UI components
+    components/ui # shadcn/ui primitives
+    pages/        # Route pages organized by role (learner/, instructor/, admin/)
+    lib/          # Utilities, auth context, query client
+    hooks/        # Custom React hooks
+server/           # Express backend
+  routes.ts       # API endpoint definitions
+  storage.ts      # Data access layer interface
+  vite.ts         # Vite dev server integration
+shared/           # Shared code between client/server
+  schema.ts       # Drizzle schema and TypeScript types
+```
+
+### Role-Based UI
+- **Learner Portal**: Dashboard, My Learning, Catalog, Course viewer, Learning history
+- **Instructor Console**: Dashboard, Cohort management, Learner progress tracking
+- **Admin Console**: Dashboard, User management, Cohort administration, Course management
+
+## Demo Credentials
+- **Learner**: demo_learner / demo123
+- **Instructor**: demo_instructor / demo123  
+- **Admin**: demo_admin / demo123
+
+Role switching is available via the user menu dropdown in the sidebar footer.
+
+## MVP Limitations
+- Uses in-memory storage (data resets on restart)
+- Backend has demo fallbacks for unauthenticated requests (allows easy testing)
+- For production: routes should require authentication headers and use database persistence
+
+## External Dependencies
+
+### Database
+- PostgreSQL database (connection via `DATABASE_URL` environment variable)
+- Drizzle ORM for database operations
+- connect-pg-simple for session storage
+
+### UI/Component Libraries
+- Radix UI primitives (dialog, dropdown, tabs, etc.)
+- Embla Carousel for carousels
+- Recharts for data visualization
+- Lucide React for icons
+
+### Form & Validation
+- React Hook Form for form state
+- Zod for schema validation
+- drizzle-zod for generating Zod schemas from Drizzle tables
+
+### Development Tools
+- Vite for frontend development and bundling
+- esbuild for server bundling
+- TypeScript for type safety
+- Tailwind CSS with PostCSS/Autoprefixer

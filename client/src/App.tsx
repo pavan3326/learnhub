@@ -1,17 +1,119 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { AuthProvider, useAuth } from "@/lib/auth-context";
+import { AppSidebar } from "@/components/app-sidebar";
+
+import LoginPage from "@/pages/login";
 import NotFound from "@/pages/not-found";
+import Settings from "@/pages/settings";
+
+import LearnerDashboard from "@/pages/learner/dashboard";
+import MyLearning from "@/pages/learner/my-learning";
+import CourseOverview from "@/pages/learner/course-overview";
+import LessonViewer from "@/pages/learner/lesson-viewer";
+import Catalog from "@/pages/learner/catalog";
+import LearningHistory from "@/pages/learner/history";
+
+import InstructorDashboard from "@/pages/instructor/dashboard";
+import InstructorCohorts from "@/pages/instructor/cohorts";
+import CohortDetail from "@/pages/instructor/cohort-detail";
+
+import AdminDashboard from "@/pages/admin/dashboard";
+import UserManagement from "@/pages/admin/users";
+import AdminCohorts from "@/pages/admin/cohorts";
+import AdminCourses from "@/pages/admin/courses";
+
+function AuthenticatedRouter() {
+  const { user } = useAuth();
+
+  if (!user) {
+    return <Redirect to="/login" />;
+  }
+
+  const getDefaultRoute = () => {
+    switch (user.role) {
+      case "instructor":
+        return "/instructor";
+      case "admin":
+        return "/admin";
+      default:
+        return "/";
+    }
+  };
+
+  return (
+    <SidebarProvider>
+      <div className="flex h-screen w-full">
+        <AppSidebar />
+        <div className="flex-1 flex flex-col overflow-hidden">
+          <Switch>
+            {/* Learner Routes */}
+            <Route path="/" component={LearnerDashboard} />
+            <Route path="/my-learning" component={MyLearning} />
+            <Route path="/catalog" component={Catalog} />
+            <Route path="/history" component={LearningHistory} />
+            <Route path="/certificates" component={LearnerDashboard} />
+            <Route path="/settings" component={Settings} />
+            <Route path="/course/:id" component={CourseOverview} />
+            <Route path="/course/:id/learn" component={LessonViewer} />
+            <Route path="/lesson/:id" component={LessonViewer} />
+
+            {/* Instructor Routes */}
+            <Route path="/instructor" component={InstructorDashboard} />
+            <Route path="/instructor/cohorts" component={InstructorCohorts} />
+            <Route path="/instructor/cohorts/:id" component={CohortDetail} />
+            <Route path="/instructor/progress" component={InstructorCohorts} />
+            <Route path="/instructor/insights" component={InstructorDashboard} />
+            <Route path="/instructor/announcements" component={InstructorDashboard} />
+            <Route path="/instructor/settings" component={Settings} />
+            <Route path="/instructor/learners/:id" component={CohortDetail} />
+
+            {/* Admin Routes */}
+            <Route path="/admin" component={AdminDashboard} />
+            <Route path="/admin/users" component={UserManagement} />
+            <Route path="/admin/roles" component={UserManagement} />
+            <Route path="/admin/cohorts" component={AdminCohorts} />
+            <Route path="/admin/cohorts/:id" component={AdminCohorts} />
+            <Route path="/admin/courses" component={AdminCourses} />
+            <Route path="/admin/courses/:id" component={AdminCourses} />
+            <Route path="/admin/enrollments" component={AdminDashboard} />
+            <Route path="/admin/reports" component={AdminDashboard} />
+            <Route path="/admin/notifications" component={AdminDashboard} />
+            <Route path="/admin/integrations" component={AdminDashboard} />
+            <Route path="/admin/audit" component={AdminDashboard} />
+            <Route path="/admin/settings" component={Settings} />
+
+            <Route component={NotFound} />
+          </Switch>
+        </div>
+      </div>
+    </SidebarProvider>
+  );
+}
 
 function Router() {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
   return (
     <Switch>
-      {/* Add pages below */}
-      {/* <Route path="/" component={Home}/> */}
-      {/* Fallback to 404 */}
-      <Route component={NotFound} />
+      <Route path="/login">
+        {user ? <Redirect to="/" /> : <LoginPage />}
+      </Route>
+      <Route>
+        <AuthenticatedRouter />
+      </Route>
     </Switch>
   );
 }
@@ -20,8 +122,10 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Toaster />
-        <Router />
+        <AuthProvider>
+          <Router />
+          <Toaster />
+        </AuthProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );
