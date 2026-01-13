@@ -101,16 +101,16 @@ export default function AdminEnrollments() {
       header: "Learner",
       sortable: true,
       render: (enrollment: EnrollmentWithDetails) => (
-        <div className="flex items-center gap-3">
-          <Avatar className="h-8 w-8">
+        <div className="flex items-center gap-3 min-w-0">
+          <Avatar className="h-8 w-8 flex-shrink-0">
             <AvatarImage src={enrollment.userAvatarUrl || undefined} />
             <AvatarFallback className="text-xs">
               {getInitials(enrollment.userName)}
             </AvatarFallback>
           </Avatar>
-          <div>
-            <p className="font-medium text-foreground">{enrollment.userName || "Unknown"}</p>
-            <p className="text-sm text-muted-foreground">{enrollment.userEmail || ""}</p>
+          <div className="min-w-0">
+            <p className="font-medium text-foreground truncate">{enrollment.userName || "Unknown"}</p>
+            <p className="text-sm text-muted-foreground truncate">{enrollment.userEmail || ""}</p>
           </div>
         </div>
       ),
@@ -120,10 +120,10 @@ export default function AdminEnrollments() {
       header: "Course",
       sortable: true,
       render: (enrollment: EnrollmentWithDetails) => (
-        <div>
-          <p className="font-medium">{enrollment.courseTitle || "Unknown"}</p>
+        <div className="min-w-0 max-w-[200px]">
+          <p className="font-medium truncate">{enrollment.courseTitle || "Unknown"}</p>
           {enrollment.courseCategory && (
-            <p className="text-sm text-muted-foreground">{enrollment.courseCategory}</p>
+            <p className="text-sm text-muted-foreground truncate">{enrollment.courseCategory}</p>
           )}
         </div>
       ),
@@ -140,9 +140,9 @@ export default function AdminEnrollments() {
       header: "Progress",
       sortable: true,
       render: (enrollment: EnrollmentWithDetails) => (
-        <div className="flex items-center gap-3">
-          <ProgressBar value={enrollment.progress || 0} size="sm" className="w-20" />
-          <span className="text-sm font-medium">{enrollment.progress || 0}%</span>
+        <div className="flex items-center gap-2">
+          <ProgressBar value={enrollment.progress || 0} size="sm" className="w-16 sm:w-20" />
+          <span className="text-sm font-medium whitespace-nowrap">{enrollment.progress || 0}%</span>
         </div>
       ),
     },
@@ -152,7 +152,7 @@ export default function AdminEnrollments() {
       sortable: true,
       render: (enrollment: EnrollmentWithDetails) =>
         enrollment.enrolledAt ? (
-          <span className="text-sm text-muted-foreground">
+          <span className="text-sm text-muted-foreground whitespace-nowrap">
             {format(new Date(enrollment.enrolledAt), "MMM d, yyyy")}
           </span>
         ) : (
@@ -165,7 +165,7 @@ export default function AdminEnrollments() {
       sortable: true,
       render: (enrollment: EnrollmentWithDetails) =>
         enrollment.dueDate ? (
-          <span className="text-sm text-muted-foreground">
+          <span className="text-sm text-muted-foreground whitespace-nowrap">
             {format(new Date(enrollment.dueDate), "MMM d, yyyy")}
           </span>
         ) : (
@@ -181,7 +181,7 @@ export default function AdminEnrollments() {
       <TopBar title="Enrollment Management" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           <Card className="p-6">
             <div className="flex items-center gap-4">
               <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
@@ -228,7 +228,7 @@ export default function AdminEnrollments() {
           </Card>
         </div>
 
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <p className="text-muted-foreground">Manage course enrollments for all users</p>
           <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
             <DialogTrigger asChild>

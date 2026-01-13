@@ -32,10 +32,10 @@ export default function MyLearning() {
       header: "Course",
       sortable: true,
       render: (course: CourseWithProgress) => (
-        <div className="flex flex-col gap-1">
-          <span className="font-medium text-foreground">{course.title}</span>
+        <div className="flex flex-col gap-1 min-w-0 max-w-[200px]">
+          <span className="font-medium text-foreground truncate">{course.title}</span>
           {course.category && (
-            <span className="text-xs text-muted-foreground">{course.category}</span>
+            <span className="text-xs text-muted-foreground truncate">{course.category}</span>
           )}
         </div>
       ),
@@ -50,7 +50,7 @@ export default function MyLearning() {
       header: "Progress",
       sortable: true,
       render: (course: CourseWithProgress) => (
-        <div className="w-32">
+        <div className="w-24 sm:w-32">
           <ProgressBar value={course.progress} showLabel size="sm" />
         </div>
       ),
@@ -61,11 +61,11 @@ export default function MyLearning() {
       sortable: true,
       render: (course: CourseWithProgress) =>
         course.dueDate ? (
-          <span className="text-sm text-muted-foreground">
+          <span className="text-sm text-muted-foreground whitespace-nowrap">
             {formatDistanceToNow(new Date(course.dueDate), { addSuffix: true })}
           </span>
         ) : (
-          <span className="text-sm text-muted-foreground">No due date</span>
+          <span className="text-sm text-muted-foreground whitespace-nowrap">No due date</span>
         ),
     },
     {
@@ -74,11 +74,11 @@ export default function MyLearning() {
       sortable: true,
       render: (course: CourseWithProgress) =>
         course.lastAccessedAt ? (
-          <span className="text-sm text-muted-foreground">
+          <span className="text-sm text-muted-foreground whitespace-nowrap">
             {formatDistanceToNow(new Date(course.lastAccessedAt), { addSuffix: true })}
           </span>
         ) : (
-          <span className="text-sm text-muted-foreground">Never</span>
+          <span className="text-sm text-muted-foreground whitespace-nowrap">Never</span>
         ),
     },
     {

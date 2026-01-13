@@ -70,12 +70,12 @@ export default function AdminCohorts() {
       header: "Cohort",
       sortable: true,
       render: (cohort: CohortWithStats) => (
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
             <Users className="h-5 w-5 text-primary" />
           </div>
-          <div>
-            <p className="font-medium text-foreground">{cohort.name}</p>
+          <div className="min-w-0">
+            <p className="font-medium text-foreground truncate">{cohort.name}</p>
             {cohort.description && (
               <p className="text-sm text-muted-foreground line-clamp-1">
                 {cohort.description}
@@ -106,9 +106,9 @@ export default function AdminCohorts() {
       header: "Completion",
       sortable: true,
       render: (cohort: CohortWithStats) => (
-        <div className="flex items-center gap-3">
-          <ProgressBar value={cohort.completionRate} size="sm" className="w-24" />
-          <span className="text-sm font-medium">{cohort.completionRate}%</span>
+        <div className="flex items-center gap-2">
+          <ProgressBar value={cohort.completionRate} size="sm" className="w-16 sm:w-24" />
+          <span className="text-sm font-medium whitespace-nowrap">{cohort.completionRate}%</span>
         </div>
       ),
     },

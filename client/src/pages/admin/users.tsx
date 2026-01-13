@@ -201,14 +201,14 @@ export default function UserManagement() {
       header: "User",
       sortable: true,
       render: (user: User) => (
-        <div className="flex items-center gap-3">
-          <Avatar className="h-8 w-8">
+        <div className="flex items-center gap-3 min-w-0">
+          <Avatar className="h-8 w-8 flex-shrink-0">
             <AvatarImage src={user.avatarUrl || undefined} />
             <AvatarFallback className="text-xs">{getInitials(user.name)}</AvatarFallback>
           </Avatar>
-          <div>
-            <p className="font-medium text-foreground">{user.name}</p>
-            <p className="text-sm text-muted-foreground">{user.email}</p>
+          <div className="min-w-0">
+            <p className="font-medium text-foreground truncate">{user.name}</p>
+            <p className="text-sm text-muted-foreground truncate">{user.email}</p>
           </div>
         </div>
       ),
@@ -282,7 +282,7 @@ export default function UserManagement() {
       <TopBar title="User Management" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <p className="text-muted-foreground">Manage users, roles, and permissions</p>
           <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
             <DialogTrigger asChild>

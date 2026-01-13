@@ -127,7 +127,7 @@ export function DataTable<T extends { id: string }>({
   return (
     <div className="space-y-4" data-testid={testIdPrefix}>
       {searchable && (
-        <div className="relative max-w-sm">
+        <div className="relative w-full sm:max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder={searchPlaceholder}
@@ -136,7 +136,7 @@ export function DataTable<T extends { id: string }>({
               setSearch(e.target.value);
               setCurrentPage(1);
             }}
-            className="pl-9"
+            className="pl-9 w-full"
             data-testid={`${testIdPrefix}-search`}
           />
         </div>
