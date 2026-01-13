@@ -22,6 +22,8 @@ import InstructorDashboard from "@/pages/instructor/dashboard";
 import InstructorCohorts from "@/pages/instructor/cohorts";
 import CohortDetail from "@/pages/instructor/cohort-detail";
 import InstructorInsights from "@/pages/instructor/insights";
+import LearnerProgressPage from "@/pages/instructor/progress";
+import InstructorAnnouncements from "@/pages/instructor/announcements";
 
 import AdminDashboard from "@/pages/admin/dashboard";
 import UserManagement from "@/pages/admin/users";
@@ -75,9 +77,9 @@ function AuthenticatedRouter() {
             <Route path="/instructor" component={InstructorDashboard} />
             <Route path="/instructor/cohorts" component={InstructorCohorts} />
             <Route path="/instructor/cohorts/:id" component={CohortDetail} />
-            <Route path="/instructor/progress" component={InstructorCohorts} />
+            <Route path="/instructor/progress" component={LearnerProgressPage} />
             <Route path="/instructor/insights" component={InstructorInsights} />
-            <Route path="/instructor/announcements" component={InstructorDashboard} />
+            <Route path="/instructor/announcements" component={InstructorAnnouncements} />
             <Route path="/instructor/settings" component={Settings} />
             <Route path="/instructor/learners/:id" component={CohortDetail} />
 
