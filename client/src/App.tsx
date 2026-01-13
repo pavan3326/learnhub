@@ -30,6 +30,11 @@ import AdminCohortDetail from "@/pages/admin/cohort-detail";
 import AdminCourses from "@/pages/admin/courses";
 import AdminCourseDetail from "@/pages/admin/course-detail";
 import AdminEnrollments from "@/pages/admin/enrollments";
+import RolesPermissions from "@/pages/admin/roles";
+import AdminReports from "@/pages/admin/reports";
+import AdminNotifications from "@/pages/admin/notifications";
+import AdminIntegrations from "@/pages/admin/integrations";
+import AuditLog from "@/pages/admin/audit";
 
 function AuthenticatedRouter() {
   const { user } = useAuth();
@@ -79,16 +84,16 @@ function AuthenticatedRouter() {
             {/* Admin Routes */}
             <Route path="/admin" component={AdminDashboard} />
             <Route path="/admin/users" component={UserManagement} />
-            <Route path="/admin/roles" component={UserManagement} />
+            <Route path="/admin/roles" component={RolesPermissions} />
             <Route path="/admin/cohorts" component={AdminCohorts} />
             <Route path="/admin/cohorts/:id" component={AdminCohortDetail} />
             <Route path="/admin/courses" component={AdminCourses} />
             <Route path="/admin/courses/:id" component={AdminCourseDetail} />
             <Route path="/admin/enrollments" component={AdminEnrollments} />
-            <Route path="/admin/reports" component={AdminDashboard} />
-            <Route path="/admin/notifications" component={AdminDashboard} />
-            <Route path="/admin/integrations" component={AdminDashboard} />
-            <Route path="/admin/audit" component={AdminDashboard} />
+            <Route path="/admin/reports" component={AdminReports} />
+            <Route path="/admin/notifications" component={AdminNotifications} />
+            <Route path="/admin/integrations" component={AdminIntegrations} />
+            <Route path="/admin/audit" component={AuditLog} />
             <Route path="/admin/settings" component={Settings} />
 
             <Route component={NotFound} />
