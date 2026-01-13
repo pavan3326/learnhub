@@ -15,6 +15,7 @@ import LearnerDashboard from "@/pages/learner/dashboard";
 import MyLearning from "@/pages/learner/my-learning";
 import CourseOverview from "@/pages/learner/course-overview";
 import LessonViewer from "@/pages/learner/lesson-viewer";
+import CourseLearnRedirect from "@/pages/learner/course-learn-redirect";
 import Catalog from "@/pages/learner/catalog";
 import LearningHistory from "@/pages/learner/history";
 import Certificates from "@/pages/learner/certificates";
@@ -71,7 +72,7 @@ function AuthenticatedRouter() {
             <Route path="/certificates" component={Certificates} />
             <Route path="/settings" component={Settings} />
             <Route path="/course/:id" component={CourseOverview} />
-            <Route path="/course/:id/learn" component={LessonViewer} />
+            <Route path="/course/:id/learn" component={CourseLearnRedirect} />
             <Route path="/lesson/:id" component={LessonViewer} />
 
             {/* Instructor Routes */}

@@ -239,9 +239,46 @@ export class DatabaseStorage implements IStorage {
       return result[0];
     }
 
+    // Get the lesson to find its module
+    const lesson = await this.getLesson(lessonId);
+    if (!lesson) {
+      throw new Error("Lesson not found");
+    }
+
+    // Get or create module progress
+    let modProgress = await db
+      .select()
+      .from(moduleProgress)
+      .where(and(eq(moduleProgress.userId, userId), eq(moduleProgress.moduleId, lesson.moduleId)))
+      .limit(1);
+
+    let moduleProgressId: string;
+    if (modProgress.length === 0) {
+      // Get enrollment for this course
+      const mod = await db.select().from(modules).where(eq(modules.id, lesson.moduleId)).limit(1);
+      if (mod.length === 0) throw new Error("Module not found");
+      
+      const userEnrollments = await this.getEnrollmentsByUser(userId);
+      const enrollment = userEnrollments.find(e => e.courseId === mod[0].courseId);
+      if (!enrollment) throw new Error("User not enrolled in this course");
+
+      const newModProgress = await db.insert(moduleProgress).values({
+        userId,
+        moduleId: lesson.moduleId,
+        enrollmentId: enrollment.id,
+        status: "in_progress",
+        progress: 0,
+        startedAt: new Date(),
+      }).returning();
+      moduleProgressId = newModProgress[0].id;
+    } else {
+      moduleProgressId = modProgress[0].id;
+    }
+
     const newProgress: Partial<LessonProgress> = {
       userId,
       lessonId,
+      moduleProgressId,
       status: data.status || "not_started",
       progress: data.progress || 0,
       timeSpentSeconds: data.timeSpentSeconds || 0,
