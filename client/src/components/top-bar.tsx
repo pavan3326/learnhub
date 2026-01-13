@@ -19,16 +19,16 @@ interface TopBarProps {
 export function TopBar({ title, showSearch = true }: TopBarProps) {
   return (
     <header className="flex items-center justify-between gap-4 p-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-40">
-      <div className="flex items-center gap-4">
-        <SidebarTrigger data-testid="button-sidebar-toggle" />
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+        <SidebarTrigger data-testid="button-sidebar-toggle" className="flex-shrink-0" />
         {title && (
-          <h1 className="text-xl font-semibold text-foreground" data-testid="page-title">
+          <h1 className="text-lg sm:text-xl font-semibold text-foreground truncate" data-testid="page-title">
             {title}
           </h1>
         )}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 flex-shrink-0">
         {showSearch && (
           <div className="relative hidden md:block">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

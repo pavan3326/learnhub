@@ -25,14 +25,14 @@ export function KPICard({ title, value, icon: Icon, trend, subtitle, className =
             {value}
           </p>
           {trend && (
-            <div className={`flex items-center gap-1 mt-2 text-sm ${trend.isPositive ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+            <div className={`flex flex-wrap items-center gap-1 mt-2 text-sm ${trend.isPositive ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
               {trend.isPositive ? (
-                <TrendingUp className="h-4 w-4" />
+                <TrendingUp className="h-4 w-4 flex-shrink-0" />
               ) : (
-                <TrendingDown className="h-4 w-4" />
+                <TrendingDown className="h-4 w-4 flex-shrink-0" />
               )}
               <span className="font-medium">{trend.value}%</span>
-              <span className="text-muted-foreground">vs last month</span>
+              <span className="text-muted-foreground whitespace-nowrap">vs last month</span>
             </div>
           )}
           {subtitle && (
