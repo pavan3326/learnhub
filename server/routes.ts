@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import bcrypt from "bcrypt";
 import { storage } from "./storage";
 
 export async function registerRoutes(
@@ -18,7 +19,12 @@ export async function registerRoutes(
 
       const user = await storage.getUserByUsername(username);
       
-      if (!user || user.passwordHash !== password) {
+      if (!user) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      const isValidPassword = await bcrypt.compare(password, user.passwordHash);
+      if (!isValidPassword) {
         return res.status(401).json({ error: "Invalid credentials" });
       }
 
@@ -486,11 +492,12 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Username already exists" });
       }
 
+      const hashedPassword = await bcrypt.hash(password, 10);
       const user = await storage.createUser({
         name,
         email,
         username,
-        passwordHash: password,
+        passwordHash: hashedPassword,
         role: role || "learner",
       });
 
@@ -529,7 +536,8 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Password must be at least 6 characters" });
       }
 
-      const user = await storage.updateUser(id, { passwordHash: newPassword });
+      const hashedPassword = await bcrypt.hash(newPassword, 10);
+      const user = await storage.updateUser(id, { passwordHash: hashedPassword });
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
@@ -586,11 +594,13 @@ export async function registerRoutes(
         return res.status(404).json({ error: "User not found" });
       }
 
-      if (user.passwordHash !== currentPassword) {
+      const isValidPassword = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!isValidPassword) {
         return res.status(400).json({ error: "Current password is incorrect" });
       }
 
-      await storage.updateUser(id, { passwordHash: newPassword });
+      const hashedPassword = await bcrypt.hash(newPassword, 10);
+      await storage.updateUser(id, { passwordHash: hashedPassword });
       res.json({ message: "Password changed successfully" });
     } catch (error) {
       console.error("Change password error:", error);
