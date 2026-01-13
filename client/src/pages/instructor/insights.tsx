@@ -81,7 +81,7 @@ export default function InstructorInsights() {
       <TopBar title="Insights & Analytics" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <p className="text-muted-foreground">
             Track learner performance and course analytics
           </p>
@@ -240,19 +240,19 @@ export default function InstructorInsights() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {cohorts?.slice(0, 4).map((cohort) => (
             <Card key={cohort.id} className="p-6">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center justify-between gap-4 mb-4">
                 <h3 className="font-semibold">{cohort.name}</h3>
                 <span className="text-sm text-muted-foreground">
                   {cohort.learnerCount} learners
                 </span>
               </div>
               <div className="space-y-3">
-                <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center justify-between gap-4 text-sm">
                   <span className="text-muted-foreground">Completion Rate</span>
                   <span className="font-medium">{cohort.completionRate}%</span>
                 </div>
                 <ProgressBar value={cohort.completionRate} />
-                <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center justify-between gap-4 text-sm">
                   <span className="text-muted-foreground">Courses Assigned</span>
                   <span>{cohort.courseCount}</span>
                 </div>

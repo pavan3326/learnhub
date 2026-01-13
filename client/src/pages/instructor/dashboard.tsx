@@ -86,7 +86,7 @@ export default function InstructorDashboard() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <section>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between gap-4 mb-4">
               <h2 className="text-xl font-semibold text-foreground">My Cohorts</h2>
               <Button
                 variant="ghost"
@@ -147,7 +147,7 @@ export default function InstructorDashboard() {
           </section>
 
           <section>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between gap-4 mb-4">
               <h2 className="text-xl font-semibold text-foreground">Recent Activity</h2>
               <Button variant="ghost" className="gap-1" data-testid="button-view-all-activity">
                 View All

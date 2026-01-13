@@ -95,7 +95,7 @@ export default function LearnerDashboard() {
         </div>
 
         <section>
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between gap-4 mb-4">
             <h2 className="text-xl font-semibold text-foreground">In Progress</h2>
             <Button 
               variant="ghost" 

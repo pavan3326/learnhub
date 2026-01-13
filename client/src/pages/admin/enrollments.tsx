@@ -228,7 +228,7 @@ export default function AdminEnrollments() {
           </Card>
         </div>
 
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <p className="text-muted-foreground">Manage course enrollments for all users</p>
           <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
             <DialogTrigger asChild>

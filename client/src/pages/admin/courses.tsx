@@ -139,7 +139,7 @@ export default function AdminCourses() {
       <TopBar title="Course Management" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <p className="text-muted-foreground">
             Configure course visibility, enrollment modes, and completion rules
           </p>

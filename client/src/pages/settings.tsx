@@ -216,7 +216,7 @@ export default function Settings() {
             </div>
 
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="font-medium">Email Notifications</p>
                   <p className="text-sm text-muted-foreground">
@@ -230,7 +230,7 @@ export default function Settings() {
                 />
               </div>
               <Separator />
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="font-medium">Course Reminders</p>
                   <p className="text-sm text-muted-foreground">
@@ -244,7 +244,7 @@ export default function Settings() {
                 />
               </div>
               <Separator />
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="font-medium">Achievement Notifications</p>
                   <p className="text-sm text-muted-foreground">
@@ -329,7 +329,7 @@ export default function Settings() {
               <h2 className="text-lg font-semibold">Appearance</h2>
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="font-medium">Dark Mode</p>
                 <p className="text-sm text-muted-foreground">

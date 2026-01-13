@@ -202,7 +202,7 @@ export default function Catalog() {
                       </p>
                     )}
 
-                    <div className="flex items-center justify-between pt-2">
+                    <div className="flex items-center justify-between gap-4 pt-2">
                       <div className="flex items-center gap-1 text-sm text-muted-foreground">
                         <Clock className="h-4 w-4" />
                         <span>{formatDuration(course.duration) || "—"}</span>

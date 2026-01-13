@@ -148,7 +148,7 @@ export default function RolesPermissions() {
       <TopBar title="Roles & Permissions" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <p className="text-muted-foreground">
             Manage user roles and their associated permissions
           </p>
@@ -200,7 +200,7 @@ export default function RolesPermissions() {
 
           <div className="lg:col-span-2">
             <Card className="p-6">
-              <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center justify-between gap-4 mb-6">
                 <div>
                   <h3 className="text-lg font-semibold">{selectedRole.name} Permissions</h3>
                   <p className="text-sm text-muted-foreground mt-1">

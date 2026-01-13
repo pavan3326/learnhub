@@ -282,7 +282,7 @@ export default function UserManagement() {
       <TopBar title="User Management" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <p className="text-muted-foreground">Manage users, roles, and permissions</p>
           <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
             <DialogTrigger asChild>
