@@ -1,7 +1,10 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp, uuid, date, jsonb, bigint, serial } from "drizzle-orm/pg-core";
+import { pgTable, pgSchema, text, varchar, integer, boolean, timestamp, uuid, date, jsonb, bigint, serial } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+
+// Use learnhub schema to match the external database
+export const learnhubSchema = pgSchema("learnhub");
 
 export type UserRole = "learner" | "instructor" | "admin";
 export type ProgressStatus = "not_started" | "in_progress" | "completed" | "overdue";
@@ -10,7 +13,7 @@ export type NotificationType = "enrollment" | "deadline" | "completion" | "annou
 export type CertificateStatus = "pending" | "issued" | "revoked";
 export type EnrollmentMode = "self_paced" | "instructor_led" | "cohort_based";
 
-export const users = pgTable("users", {
+export const users = learnhubSchema.table("users", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   username: varchar("username", { length: 100 }).notNull().unique(),
   email: varchar("email", { length: 255 }).notNull().unique(),
@@ -41,7 +44,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
-export const userSessions = pgTable("user_sessions", {
+export const userSessions = learnhubSchema.table("user_sessions", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid("user_id").notNull().references(() => users.id),
   sessionToken: varchar("session_token", { length: 255 }).notNull().unique(),
@@ -51,7 +54,7 @@ export const userSessions = pgTable("user_sessions", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 
-export const courses = pgTable("courses", {
+export const courses = learnhubSchema.table("courses", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   strapiId: bigint("strapi_id", { mode: "number" }).notNull().unique(),
   title: varchar("title", { length: 500 }).notNull(),
@@ -76,7 +79,7 @@ export const insertCourseSchema = createInsertSchema(courses).omit({ id: true })
 export type InsertCourse = z.infer<typeof insertCourseSchema>;
 export type Course = typeof courses.$inferSelect;
 
-export const modules = pgTable("modules", {
+export const modules = learnhubSchema.table("modules", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   strapiId: bigint("strapi_id", { mode: "number" }).notNull().unique(),
   courseId: uuid("course_id").notNull().references(() => courses.id),
@@ -92,7 +95,7 @@ export const insertModuleSchema = createInsertSchema(modules).omit({ id: true })
 export type InsertModule = z.infer<typeof insertModuleSchema>;
 export type Module = typeof modules.$inferSelect;
 
-export const lessons = pgTable("lessons", {
+export const lessons = learnhubSchema.table("lessons", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   strapiId: bigint("strapi_id", { mode: "number" }).notNull().unique(),
   moduleId: uuid("module_id").notNull().references(() => modules.id),
@@ -114,7 +117,7 @@ export const insertLessonSchema = createInsertSchema(lessons).omit({ id: true })
 export type InsertLesson = z.infer<typeof insertLessonSchema>;
 export type Lesson = typeof lessons.$inferSelect;
 
-export const coursePrerequisites = pgTable("course_prerequisites", {
+export const coursePrerequisites = learnhubSchema.table("course_prerequisites", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   courseId: uuid("course_id").notNull().references(() => courses.id),
   prerequisiteCourseId: uuid("prerequisite_course_id").notNull().references(() => courses.id),
@@ -122,7 +125,7 @@ export const coursePrerequisites = pgTable("course_prerequisites", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 
-export const cohorts = pgTable("cohorts", {
+export const cohorts = learnhubSchema.table("cohorts", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
@@ -142,7 +145,7 @@ export const insertCohortSchema = createInsertSchema(cohorts).omit({ id: true })
 export type InsertCohort = z.infer<typeof insertCohortSchema>;
 export type Cohort = typeof cohorts.$inferSelect;
 
-export const cohortMembers = pgTable("cohort_members", {
+export const cohortMembers = learnhubSchema.table("cohort_members", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   cohortId: uuid("cohort_id").notNull().references(() => cohorts.id),
   userId: uuid("user_id").notNull().references(() => users.id),
@@ -153,7 +156,7 @@ export const insertCohortMemberSchema = createInsertSchema(cohortMembers).omit({
 export type InsertCohortMember = z.infer<typeof insertCohortMemberSchema>;
 export type CohortMember = typeof cohortMembers.$inferSelect;
 
-export const cohortInstructors = pgTable("cohort_instructors", {
+export const cohortInstructors = learnhubSchema.table("cohort_instructors", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   cohortId: uuid("cohort_id").notNull().references(() => cohorts.id),
   instructorId: uuid("instructor_id").notNull().references(() => users.id),
@@ -161,7 +164,7 @@ export const cohortInstructors = pgTable("cohort_instructors", {
   assignedAt: timestamp("assigned_at", { withTimezone: true }).defaultNow(),
 });
 
-export const cohortCourses = pgTable("cohort_courses", {
+export const cohortCourses = learnhubSchema.table("cohort_courses", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   cohortId: uuid("cohort_id").notNull().references(() => cohorts.id),
   courseId: uuid("course_id").notNull().references(() => courses.id),
@@ -170,7 +173,7 @@ export const cohortCourses = pgTable("cohort_courses", {
   assignedAt: timestamp("assigned_at", { withTimezone: true }).defaultNow(),
 });
 
-export const enrollments = pgTable("enrollments", {
+export const enrollments = learnhubSchema.table("enrollments", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid("user_id").notNull().references(() => users.id),
   courseId: uuid("course_id").notNull().references(() => courses.id),
@@ -194,7 +197,7 @@ export const insertEnrollmentSchema = createInsertSchema(enrollments).omit({ id:
 export type InsertEnrollment = z.infer<typeof insertEnrollmentSchema>;
 export type Enrollment = typeof enrollments.$inferSelect;
 
-export const moduleProgress = pgTable("module_progress", {
+export const moduleProgress = learnhubSchema.table("module_progress", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid("user_id").notNull().references(() => users.id),
   moduleId: uuid("module_id").notNull().references(() => modules.id),
@@ -207,7 +210,7 @@ export const moduleProgress = pgTable("module_progress", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
-export const lessonProgress = pgTable("lesson_progress", {
+export const lessonProgress = learnhubSchema.table("lesson_progress", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid("user_id").notNull().references(() => users.id),
   lessonId: uuid("lesson_id").notNull().references(() => lessons.id),
@@ -226,7 +229,7 @@ export const insertLessonProgressSchema = createInsertSchema(lessonProgress).omi
 export type InsertLessonProgress = z.infer<typeof insertLessonProgressSchema>;
 export type LessonProgress = typeof lessonProgress.$inferSelect;
 
-export const certificates = pgTable("certificates", {
+export const certificates = learnhubSchema.table("certificates", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid("user_id").notNull().references(() => users.id),
   courseId: uuid("course_id").notNull().references(() => courses.id),
@@ -241,7 +244,7 @@ export const certificates = pgTable("certificates", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 
-export const achievements = pgTable("achievements", {
+export const achievements = learnhubSchema.table("achievements", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
@@ -252,7 +255,7 @@ export const achievements = pgTable("achievements", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 
-export const userAchievements = pgTable("user_achievements", {
+export const userAchievements = learnhubSchema.table("user_achievements", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid("user_id").notNull().references(() => users.id),
   achievementId: uuid("achievement_id").notNull().references(() => achievements.id),
@@ -260,7 +263,7 @@ export const userAchievements = pgTable("user_achievements", {
   metadata: jsonb("metadata").default({}),
 });
 
-export const notifications = pgTable("notifications", {
+export const notifications = learnhubSchema.table("notifications", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid("user_id").notNull().references(() => users.id),
   type: text("type").notNull().$type<NotificationType>(),
@@ -277,7 +280,7 @@ export const insertNotificationSchema = createInsertSchema(notifications).omit({
 export type InsertNotification = z.infer<typeof insertNotificationSchema>;
 export type Notification = typeof notifications.$inferSelect;
 
-export const auditLog = pgTable("audit_log", {
+export const auditLog = learnhubSchema.table("audit_log", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid("user_id").references(() => users.id),
   action: varchar("action", { length: 100 }).notNull(),
@@ -290,7 +293,7 @@ export const auditLog = pgTable("audit_log", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 
-export const strapiSyncLog = pgTable("strapi_sync_log", {
+export const strapiSyncLog = learnhubSchema.table("strapi_sync_log", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   entityType: varchar("entity_type", { length: 100 }).notNull(),
   strapiId: bigint("strapi_id", { mode: "number" }).notNull(),

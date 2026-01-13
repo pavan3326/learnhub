@@ -71,9 +71,9 @@ Role switching is available via the user menu dropdown in the sidebar footer.
 
 ## Database Storage
 - **Storage**: PostgreSQL database via Drizzle ORM (replaced in-memory storage)
-- **Connection**: Uses `DATABASE_URL` environment variable (Replit's built-in PostgreSQL)
-- **Schema**: All tables defined in `shared/schema.ts` using Drizzle's `pgTable` function
-- **Migrations**: Use `npm run db:push` to sync schema changes to the database
+- **Connection**: External PostgreSQL at 34.46.225.176:5432, database: click_analytics, schema: learnhub
+- **Environment Variables**: DATABASE_HOST, DATABASE_PORT, DATABASE_NAME, DATABASE_USERNAME, DATABASE_PASSWORD
+- **Schema**: All tables defined in `shared/schema.ts` using Drizzle's `learnhubSchema.table` function
 - **Field Naming**: Database uses snake_case (e.g., `password_hash`, `last_login_at`), Drizzle maps to camelCase in TypeScript
 
 ## Recent Changes (January 2026)
