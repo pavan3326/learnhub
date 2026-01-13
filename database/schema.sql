@@ -5,6 +5,10 @@
 -- Strapi content is referenced via external IDs (strapi_id columns).
 -- ============================================================================
 
+CREATE SCHEMA IF NOT EXISTS learnhub;
+
+SET search_path TO learnhub;
+
 -- Enable required extensions
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -482,14 +486,14 @@ BEGIN
     FROM enrollments e
     JOIN modules m ON m.course_id = e.course_id
     WHERE m.id = NEW.module_id AND e.user_id = NEW.user_id;
-    
+
     IF enrollment_record IS NOT NULL THEN
         -- Calculate total and completed lessons for the course
         SELECT COUNT(*) INTO total_lessons
         FROM lessons l
         JOIN modules m ON l.module_id = m.id
         WHERE m.course_id = enrollment_record.course_id;
-        
+
         SELECT COUNT(*) INTO completed_lessons
         FROM lesson_progress lp
         JOIN lessons l ON lp.lesson_id = l.id
@@ -497,14 +501,14 @@ BEGIN
         WHERE m.course_id = enrollment_record.course_id
           AND lp.user_id = NEW.user_id
           AND lp.status = 'completed';
-        
+
         -- Calculate percentage
         IF total_lessons > 0 THEN
             new_progress := (completed_lessons * 100) / total_lessons;
         ELSE
             new_progress := 0;
         END IF;
-        
+
         -- Update enrollment
         UPDATE enrollments
         SET progress = new_progress,
@@ -516,7 +520,7 @@ BEGIN
             completed_at = CASE WHEN new_progress = 100 THEN NOW() ELSE completed_at END
         WHERE id = enrollment_record.id;
     END IF;
-    
+
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;

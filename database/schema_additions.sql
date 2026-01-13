@@ -3,7 +3,7 @@
 -- ============================================================================
 -- Run this AFTER schema.sql to add missing tables and apply corrections
 -- ============================================================================
-
+SET search_path TO learnhub;
 -- ============================================================================
 -- ADDITIONAL ENUMS
 -- ============================================================================
@@ -102,8 +102,11 @@ CREATE INDEX idx_announcements_cohort ON instructor_announcements(cohort_id);
 CREATE INDEX idx_announcements_course ON instructor_announcements(course_id);
 CREATE INDEX idx_announcements_published ON instructor_announcements(published_at DESC) 
     WHERE is_published = true;
-CREATE INDEX idx_announcements_active ON instructor_announcements(expires_at) 
-    WHERE is_published = true AND (expires_at IS NULL OR expires_at > NOW());
+
+-- NOTE: Removed the problematic index with NOW() in predicate
+-- Instead, we'll create a simpler index and use query conditions
+CREATE INDEX idx_announcements_expires ON instructor_announcements(expires_at) 
+    WHERE is_published = true;
 
 -- Trigger for updated_at
 CREATE TRIGGER update_announcements_updated_at
@@ -196,7 +199,7 @@ CREATE TABLE integration_settings (
 );
 
 CREATE INDEX idx_integration_settings_provider ON integration_settings(provider);
-CREATE INDEX idx_integration_settings_enabled ON integration_settings(is_enabled) WHERE is_enabled = true;
+CREATE INDEX idx_integration_settings_enabled ON integration_settings(is_enabled);
 
 -- Trigger for updated_at
 CREATE TRIGGER update_integration_settings_updated_at
@@ -257,8 +260,9 @@ CREATE INDEX idx_activity_feed_type ON activity_feed(activity_type);
 CREATE INDEX idx_activity_feed_course ON activity_feed(course_id);
 CREATE INDEX idx_activity_feed_cohort ON activity_feed(cohort_id);
 CREATE INDEX idx_activity_feed_created ON activity_feed(created_at DESC);
-CREATE INDEX idx_activity_feed_recent ON activity_feed(created_at DESC) 
-    WHERE created_at > NOW() - INTERVAL '30 days';
+-- NOTE: Removed the problematic index with NOW() in predicate
+-- Instead, create a simpler index on created_at for the past 30 days queries
+-- You'll need to handle the date filtering in your queries
 
 -- ============================================================================
 -- REPORT RUNS
@@ -282,7 +286,7 @@ CREATE TABLE report_definitions (
 );
 
 CREATE INDEX idx_report_definitions_type ON report_definitions(report_type);
-CREATE INDEX idx_report_definitions_scheduled ON report_definitions(is_scheduled) WHERE is_scheduled = true;
+CREATE INDEX idx_report_definitions_active ON report_definitions(is_active);
 
 CREATE TABLE report_runs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -371,29 +375,92 @@ SELECT
 FROM courses;
 
 -- Add missing columns to existing tables if needed
-ALTER TABLE courses 
-    ADD COLUMN IF NOT EXISTS instructor_id UUID REFERENCES users(id) ON DELETE SET NULL,
-    ADD COLUMN IF NOT EXISTS tags TEXT[] DEFAULT '{}',
-    ADD COLUMN IF NOT EXISTS learning_objectives TEXT[] DEFAULT '{}',
-    ADD COLUMN IF NOT EXISTS target_audience TEXT,
-    ADD COLUMN IF NOT EXISTS estimated_completion_hours DECIMAL(5,2);
+DO $$ 
+BEGIN
+    -- Add columns to courses table
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'courses' AND column_name = 'instructor_id') THEN
+        ALTER TABLE courses ADD COLUMN instructor_id UUID REFERENCES users(id) ON DELETE SET NULL;
+    END IF;
 
-ALTER TABLE cohorts 
-    ADD COLUMN IF NOT EXISTS timezone VARCHAR(50) DEFAULT 'UTC',
-    ADD COLUMN IF NOT EXISTS meeting_link TEXT,
-    ADD COLUMN IF NOT EXISTS welcome_message TEXT;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'courses' AND column_name = 'tags') THEN
+        ALTER TABLE courses ADD COLUMN tags TEXT[] DEFAULT '{}';
+    END IF;
 
-ALTER TABLE enrollments 
-    ADD COLUMN IF NOT EXISTS score DECIMAL(5,2),
-    ADD COLUMN IF NOT EXISTS grade VARCHAR(10),
-    ADD COLUMN IF NOT EXISTS feedback TEXT,
-    ADD COLUMN IF NOT EXISTS instructor_notes TEXT;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'courses' AND column_name = 'learning_objectives') THEN
+        ALTER TABLE courses ADD COLUMN learning_objectives TEXT[] DEFAULT '{}';
+    END IF;
 
-ALTER TABLE lessons 
-    ADD COLUMN IF NOT EXISTS video_url TEXT,
-    ADD COLUMN IF NOT EXISTS thumbnail_url TEXT,
-    ADD COLUMN IF NOT EXISTS transcript TEXT,
-    ADD COLUMN IF NOT EXISTS resources JSONB DEFAULT '[]';
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'courses' AND column_name = 'target_audience') THEN
+        ALTER TABLE courses ADD COLUMN target_audience TEXT;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'courses' AND column_name = 'estimated_completion_hours') THEN
+        ALTER TABLE courses ADD COLUMN estimated_completion_hours DECIMAL(5,2);
+    END IF;
+
+    -- Add columns to cohorts table
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'cohorts' AND column_name = 'timezone') THEN
+        ALTER TABLE cohorts ADD COLUMN timezone VARCHAR(50) DEFAULT 'UTC';
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'cohorts' AND column_name = 'meeting_link') THEN
+        ALTER TABLE cohorts ADD COLUMN meeting_link TEXT;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'cohorts' AND column_name = 'welcome_message') THEN
+        ALTER TABLE cohorts ADD COLUMN welcome_message TEXT;
+    END IF;
+
+    -- Add columns to enrollments table
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'enrollments' AND column_name = 'score') THEN
+        ALTER TABLE enrollments ADD COLUMN score DECIMAL(5,2);
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'enrollments' AND column_name = 'grade') THEN
+        ALTER TABLE enrollments ADD COLUMN grade VARCHAR(10);
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'enrollments' AND column_name = 'feedback') THEN
+        ALTER TABLE enrollments ADD COLUMN feedback TEXT;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'enrollments' AND column_name = 'instructor_notes') THEN
+        ALTER TABLE enrollments ADD COLUMN instructor_notes TEXT;
+    END IF;
+
+    -- Add columns to lessons table
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'lessons' AND column_name = 'video_url') THEN
+        ALTER TABLE lessons ADD COLUMN video_url TEXT;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'lessons' AND column_name = 'thumbnail_url') THEN
+        ALTER TABLE lessons ADD COLUMN thumbnail_url TEXT;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'lessons' AND column_name = 'transcript') THEN
+        ALTER TABLE lessons ADD COLUMN transcript TEXT;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'lessons' AND column_name = 'resources') THEN
+        ALTER TABLE lessons ADD COLUMN resources JSONB DEFAULT '[]';
+    END IF;
+END $$;
 
 -- ============================================================================
 -- ADDITIONAL VIEWS FOR REPORTING
@@ -481,7 +548,7 @@ BEGIN
         WHERE l.id = NEW.lesson_id
         LIMIT 1;
     END IF;
-    
+
     -- Log lesson completed
     IF NEW.status = 'completed' AND (OLD.status IS NULL OR OLD.status != 'completed') THEN
         INSERT INTO activity_feed (user_id, activity_type, entity_type, entity_id, entity_name, course_id, cohort_id)
@@ -499,14 +566,25 @@ BEGIN
         WHERE l.id = NEW.lesson_id
         LIMIT 1;
     END IF;
-    
+
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trigger_log_lesson_activity
-    AFTER UPDATE ON lesson_progress
-    FOR EACH ROW EXECUTE FUNCTION log_lesson_activity();
+-- Only create the trigger if the table exists
+DO $$ 
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables 
+               WHERE table_schema = 'learnhub' AND table_name = 'lesson_progress') THEN
+        -- Drop existing trigger if it exists
+        DROP TRIGGER IF EXISTS trigger_log_lesson_activity ON lesson_progress;
+
+        -- Create the trigger
+        CREATE TRIGGER trigger_log_lesson_activity
+            AFTER UPDATE ON lesson_progress
+            FOR EACH ROW EXECUTE FUNCTION log_lesson_activity();
+    END IF;
+END $$;
 
 -- Function to log activity when enrollment status changes
 CREATE OR REPLACE FUNCTION log_enrollment_activity()
@@ -526,14 +604,25 @@ BEGIN
         FROM courses c
         WHERE c.id = NEW.course_id;
     END IF;
-    
+
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trigger_log_enrollment_activity
-    AFTER UPDATE ON enrollments
-    FOR EACH ROW EXECUTE FUNCTION log_enrollment_activity();
+-- Only create the trigger if the table exists
+DO $$ 
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables 
+               WHERE table_schema = 'learnhub' AND table_name = 'enrollments') THEN
+        -- Drop existing trigger if it exists
+        DROP TRIGGER IF EXISTS trigger_log_enrollment_activity ON enrollments;
+
+        -- Create the trigger
+        CREATE TRIGGER trigger_log_enrollment_activity
+            AFTER UPDATE ON enrollments
+            FOR EACH ROW EXECUTE FUNCTION log_enrollment_activity();
+    END IF;
+END $$;
 
 -- ============================================================================
 -- VERIFICATION
@@ -545,7 +634,7 @@ DECLARE
 BEGIN
     SELECT COUNT(*) INTO table_count 
     FROM information_schema.tables 
-    WHERE table_schema = 'public' AND table_type = 'BASE TABLE';
-    
-    RAISE NOTICE 'Schema additions complete. Total tables: %', table_count;
+    WHERE table_schema = 'learnhub' AND table_type = 'BASE TABLE';
+
+    RAISE NOTICE 'Schema additions complete. Total tables in learnhub schema: %', table_count;
 END $$;
