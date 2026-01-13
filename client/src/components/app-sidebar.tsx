@@ -92,9 +92,20 @@ const roleLabels: Record<UserRole, string> = {
   admin: "Admin Console",
 };
 
+const dashboardPaths: Record<UserRole, string> = {
+  admin: "/admin",
+  instructor: "/instructor",
+  learner: "/",
+};
+
 export function AppSidebar() {
   const { user, logout, switchRole } = useAuth();
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
+
+  const handleSwitchRole = (role: UserRole) => {
+    switchRole(role);
+    setLocation(dashboardPaths[role]);
+  };
 
   if (!user) return null;
 
@@ -177,19 +188,19 @@ export function AppSidebar() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuItem
-              onClick={() => switchRole("learner")}
+              onClick={() => handleSwitchRole("learner")}
               data-testid="switch-role-learner"
             >
               Switch to Learner
             </DropdownMenuItem>
             <DropdownMenuItem
-              onClick={() => switchRole("instructor")}
+              onClick={() => handleSwitchRole("instructor")}
               data-testid="switch-role-instructor"
             >
               Switch to Instructor
             </DropdownMenuItem>
             <DropdownMenuItem
-              onClick={() => switchRole("admin")}
+              onClick={() => handleSwitchRole("admin")}
               data-testid="switch-role-admin"
             >
               Switch to Admin
