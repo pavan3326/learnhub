@@ -845,6 +845,38 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
+  async getPathUnits(pathId: string): Promise<any[]> {
+    const links = await db.select().from(cmsLearningPathUnits)
+      .where(eq(cmsLearningPathUnits.pathId, pathId))
+      .orderBy(asc(cmsLearningPathUnits.orderIndex));
+    
+    const result = [];
+    for (const link of links) {
+      const unit = await this.getCMSLearningUnit(link.unitId);
+      if (unit) {
+        result.push({
+          ...unit,
+          linkId: link.id,
+          orderIndex: link.orderIndex,
+          isRequired: link.isRequired,
+        });
+      }
+    }
+    return result;
+  }
+
+  async addUnitToPath(data: { pathId: string; unitId: string; orderIndex: number; isRequired?: boolean }): Promise<any> {
+    const result = await db.insert(cmsLearningPathUnits).values(data as any).returning();
+    return result[0];
+  }
+
+  async removeUnitFromPath(pathId: string, unitId: string): Promise<boolean> {
+    const result = await db.delete(cmsLearningPathUnits).where(
+      and(eq(cmsLearningPathUnits.pathId, pathId), eq(cmsLearningPathUnits.unitId, unitId))
+    ).returning();
+    return result.length > 0;
+  }
+
   async getPublishedCMSPaths(): Promise<CMSLearningPath[]> {
     return await db.select().from(cmsLearningPaths).where(eq(cmsLearningPaths.status, "published")).orderBy(desc(cmsLearningPaths.publishedAt));
   }

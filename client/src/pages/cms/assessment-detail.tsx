@@ -15,9 +15,6 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft,
-  FileCheck,
-  Clock,
-  AlertCircle,
   Plus,
   Trash2,
   GripVertical,
@@ -25,6 +22,7 @@ import {
   CheckCircle,
   X,
 } from "lucide-react";
+import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 
 interface CMSAssessment {
   assessmentId: string;
@@ -59,16 +57,6 @@ interface CMSQuestion {
   orderIndex?: number;
 }
 
-function getStatusBadge(status: string) {
-  switch (status) {
-    case "published":
-      return <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"><FileCheck className="h-3 w-3 mr-1" />Published</Badge>;
-    case "in_review":
-      return <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400"><Clock className="h-3 w-3 mr-1" />In Review</Badge>;
-    default:
-      return <Badge variant="secondary"><AlertCircle className="h-3 w-3 mr-1" />Draft</Badge>;
-  }
-}
 
 function QuestionCard({ 
   question, 
@@ -387,7 +375,12 @@ export default function CMSAssessmentDetail() {
             <HelpCircle className="h-6 w-6" />
             <h1 className="text-2xl font-semibold" data-testid="text-assessment-title">{assessment.title}</h1>
             <Badge variant="outline">{assessment.assessmentType}</Badge>
-            {getStatusBadge(assessment.status)}
+            <StatusWorkflow 
+              entityType="assessments" 
+              entityId={assessmentId!} 
+              currentStatus={assessment.status}
+              queryKey={["/api/cms/assessments", assessmentId]}
+            />
           </div>
           <p className="text-muted-foreground">{assessment.assessmentKey}</p>
         </div>

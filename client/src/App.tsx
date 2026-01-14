@@ -20,6 +20,7 @@ import Catalog from "@/pages/learner/catalog";
 import LearningHistory from "@/pages/learner/history";
 import Certificates from "@/pages/learner/certificates";
 import CMSProductView from "@/pages/learner/cms-product-view";
+import LearnerUnitViewer from "@/pages/learner/unit-viewer";
 
 import InstructorDashboard from "@/pages/instructor/dashboard";
 import InstructorCohorts from "@/pages/instructor/cohorts";
@@ -48,6 +49,8 @@ import CMSUnits from "@/pages/cms/units";
 import CMSPaths from "@/pages/cms/paths";
 import CMSAssessments from "@/pages/cms/assessments";
 import CMSCertifications from "@/pages/cms/certifications";
+import CMSCertificationDetail from "@/pages/cms/certification-detail";
+import CMSBadgeDetail from "@/pages/cms/badge-detail";
 import CMSBadges from "@/pages/cms/badges";
 import CMSTaxonomy from "@/pages/cms/taxonomy";
 import CMSKnowledge from "@/pages/cms/knowledge";
@@ -59,6 +62,7 @@ import CMSModuleDetail from "@/pages/cms/module-detail";
 import CMSUnitDetail from "@/pages/cms/unit-detail";
 import CMSUnitEditor from "@/pages/cms/unit-editor";
 import CMSAssessmentDetail from "@/pages/cms/assessment-detail";
+import CMSPathDetail from "@/pages/cms/path-detail";
 
 function AuthenticatedRouter() {
   const { user } = useAuth();
@@ -89,6 +93,7 @@ function AuthenticatedRouter() {
             <Route path="/my-learning" component={MyLearning} />
             <Route path="/catalog" component={Catalog} />
             <Route path="/cms-product/:id" component={CMSProductView} />
+            <Route path="/learn/units/:id" component={LearnerUnitViewer} />
             <Route path="/history" component={LearningHistory} />
             <Route path="/certificates" component={Certificates} />
             <Route path="/settings" component={Settings} />
@@ -131,10 +136,13 @@ function AuthenticatedRouter() {
             <Route path="/cms/units/:id/edit" component={CMSUnitEditor} />
             <Route path="/cms/units/:id" component={CMSUnitDetail} />
             <Route path="/cms/paths" component={CMSPaths} />
+            <Route path="/cms/paths/:id" component={CMSPathDetail} />
             <Route path="/cms/assessments" component={CMSAssessments} />
             <Route path="/cms/assessments/:id" component={CMSAssessmentDetail} />
             <Route path="/cms/certifications" component={CMSCertifications} />
+            <Route path="/cms/certifications/:id" component={CMSCertificationDetail} />
             <Route path="/cms/badges" component={CMSBadges} />
+            <Route path="/cms/badges/:id" component={CMSBadgeDetail} />
             <Route path="/cms/media" component={CMSMedia} />
             <Route path="/cms/taxonomy" component={CMSTaxonomy} />
             <Route path="/cms/knowledge" component={CMSKnowledge} />

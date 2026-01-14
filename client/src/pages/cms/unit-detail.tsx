@@ -11,9 +11,6 @@ import { useState } from "react";
 import {
   ArrowLeft,
   Edit,
-  FileCheck,
-  Clock,
-  AlertCircle,
   Eye,
   FileText,
   Video,
@@ -24,6 +21,7 @@ import {
   Trash2,
   CheckCircle,
 } from "lucide-react";
+import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 
 interface CMSUnit {
   unitId: string;
@@ -54,16 +52,6 @@ interface LinkedAssessment extends CMSAssessment {
   isRequired: boolean;
 }
 
-function getStatusBadge(status: string) {
-  switch (status) {
-    case "published":
-      return <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"><FileCheck className="h-3 w-3 mr-1" />Published</Badge>;
-    case "in_review":
-      return <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400"><Clock className="h-3 w-3 mr-1" />In Review</Badge>;
-    default:
-      return <Badge variant="secondary"><AlertCircle className="h-3 w-3 mr-1" />Draft</Badge>;
-  }
-}
 
 function getUnitTypeIcon(unitType: string) {
   switch (unitType) {
@@ -176,7 +164,12 @@ export default function CMSUnitDetail() {
             {getUnitTypeIcon(unit.unitType)}
             <h1 className="text-2xl font-semibold" data-testid="text-unit-title">{unit.title}</h1>
             {getUnitTypeBadge(unit.unitType)}
-            {getStatusBadge(unit.status)}
+            <StatusWorkflow 
+              entityType="units" 
+              entityId={unitId!} 
+              currentStatus={unit.status}
+              queryKey={["/api/cms/units", unitId]}
+            />
           </div>
           <p className="text-muted-foreground">{unit.unitKey}</p>
         </div>

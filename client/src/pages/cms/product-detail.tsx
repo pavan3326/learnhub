@@ -29,13 +29,11 @@ import {
   GripVertical,
   Layers,
   Edit,
-  FileCheck,
-  Clock,
-  AlertCircle,
   Eye,
   ChevronUp,
   ChevronDown,
 } from "lucide-react";
+import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 
 interface CMSProduct {
   productId: string;
@@ -64,16 +62,6 @@ interface LinkedModule extends CMSModule {
   isRequired: boolean;
 }
 
-function getStatusBadge(status: string) {
-  switch (status) {
-    case "published":
-      return <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"><FileCheck className="h-3 w-3 mr-1" />Published</Badge>;
-    case "in_review":
-      return <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400"><Clock className="h-3 w-3 mr-1" />In Review</Badge>;
-    default:
-      return <Badge variant="secondary"><AlertCircle className="h-3 w-3 mr-1" />Draft</Badge>;
-  }
-}
 
 export default function CMSProductDetail() {
   const [, params] = useRoute("/cms/products/:id");
@@ -194,7 +182,12 @@ export default function CMSProductDetail() {
         <div className="flex-1">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-semibold" data-testid="text-product-title">{product.title}</h1>
-            {getStatusBadge(product.status)}
+            <StatusWorkflow 
+              entityType="products" 
+              entityId={productId!} 
+              currentStatus={product.status}
+              queryKey={["/api/cms/products", productId]}
+            />
           </div>
           <p className="text-muted-foreground">{product.productKey}</p>
         </div>
@@ -302,7 +295,7 @@ export default function CMSProductDetail() {
                     <div className="font-medium">{module.title}</div>
                     <div className="text-sm text-muted-foreground">{module.moduleKey}</div>
                   </div>
-                  {getStatusBadge(module.status)}
+                  <StatusBadge status={module.status} />
                   {module.isRequired && (
                     <Badge variant="outline">Required</Badge>
                   )}

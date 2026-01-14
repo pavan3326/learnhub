@@ -1,0 +1,320 @@
+import { useQuery } from "@tanstack/react-query";
+import { useRoute, Link } from "wouter";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Progress } from "@/components/ui/progress";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  ArrowLeft,
+  FileText,
+  Video,
+  Image,
+  HelpCircle,
+  Code,
+  Globe,
+  Clock,
+  CheckCircle,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
+
+interface CMSUnitBlock {
+  blockId: string;
+  blockKey: string;
+  blockType: string;
+  contentData: any;
+  orderIndex: number;
+}
+
+interface CMSUnit {
+  unitId: string;
+  unitKey: string;
+  title: string;
+  description: string | null;
+  unitType: string;
+  estimatedDuration: number | null;
+  status: string;
+  blocks: CMSUnitBlock[];
+}
+
+function BlockTypeIcon({ type }: { type: string }) {
+  switch (type) {
+    case "text":
+      return <FileText className="h-5 w-5" />;
+    case "video":
+      return <Video className="h-5 w-5" />;
+    case "image":
+      return <Image className="h-5 w-5" />;
+    case "quiz":
+      return <HelpCircle className="h-5 w-5" />;
+    case "code":
+      return <Code className="h-5 w-5" />;
+    case "embed":
+      return <Globe className="h-5 w-5" />;
+    default:
+      return <FileText className="h-5 w-5" />;
+  }
+}
+
+function TextBlock({ data }: { data: any }) {
+  return (
+    <div className="prose dark:prose-invert max-w-none">
+      <div dangerouslySetInnerHTML={{ __html: data?.content || data?.html || "<p>No content</p>" }} />
+    </div>
+  );
+}
+
+function VideoBlock({ data }: { data: any }) {
+  const videoUrl = data?.url || data?.videoUrl || "";
+  const isYouTube = videoUrl.includes("youtube.com") || videoUrl.includes("youtu.be");
+  const isVimeo = videoUrl.includes("vimeo.com");
+
+  if (isYouTube) {
+    const videoId = videoUrl.includes("youtu.be")
+      ? videoUrl.split("/").pop()
+      : new URLSearchParams(new URL(videoUrl).search).get("v");
+    return (
+      <div className="aspect-video rounded-lg overflow-hidden">
+        <iframe
+          src={`https://www.youtube.com/embed/${videoId}`}
+          className="w-full h-full"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+          title={data?.title || "Video"}
+        />
+      </div>
+    );
+  }
+
+  if (isVimeo) {
+    const videoId = videoUrl.split("/").pop();
+    return (
+      <div className="aspect-video rounded-lg overflow-hidden">
+        <iframe
+          src={`https://player.vimeo.com/video/${videoId}`}
+          className="w-full h-full"
+          allow="autoplay; fullscreen; picture-in-picture"
+          allowFullScreen
+          title={data?.title || "Video"}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="aspect-video rounded-lg overflow-hidden bg-muted flex items-center justify-center">
+      <video controls className="w-full h-full">
+        <source src={videoUrl} />
+        Your browser does not support the video tag.
+      </video>
+    </div>
+  );
+}
+
+function ImageBlock({ data }: { data: any }) {
+  return (
+    <div className="rounded-lg overflow-hidden">
+      <img
+        src={data?.url || data?.imageUrl || "/placeholder.png"}
+        alt={data?.alt || data?.caption || "Image"}
+        className="w-full h-auto object-cover"
+      />
+      {data?.caption && (
+        <p className="text-sm text-muted-foreground text-center mt-2">{data.caption}</p>
+      )}
+    </div>
+  );
+}
+
+function QuizBlock({ data }: { data: any }) {
+  return (
+    <Card className="border-2 border-primary/20">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-lg">
+          <HelpCircle className="h-5 w-5 text-primary" />
+          Knowledge Check
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="font-medium mb-4">{data?.question || "Quiz question"}</p>
+        <div className="space-y-2">
+          {(data?.options || []).map((option: string, idx: number) => (
+            <div
+              key={idx}
+              className="p-3 rounded-lg border cursor-pointer hover-elevate"
+            >
+              <span className="font-medium mr-2">{String.fromCharCode(65 + idx)}.</span>
+              {option}
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function CodeBlock({ data }: { data: any }) {
+  return (
+    <div className="rounded-lg overflow-hidden">
+      <div className="bg-muted px-4 py-2 flex items-center justify-between border-b">
+        <span className="text-sm font-medium">{data?.language || "Code"}</span>
+        <Button variant="ghost" size="sm">Copy</Button>
+      </div>
+      <pre className="p-4 bg-muted/50 overflow-x-auto">
+        <code className="text-sm font-mono">{data?.code || data?.content || "// Code here"}</code>
+      </pre>
+    </div>
+  );
+}
+
+function EmbedBlock({ data }: { data: any }) {
+  return (
+    <div className="rounded-lg overflow-hidden border">
+      <iframe
+        src={data?.url || data?.embedUrl || ""}
+        className="w-full aspect-video"
+        title={data?.title || "Embedded content"}
+      />
+    </div>
+  );
+}
+
+function ContentBlock({ block }: { block: CMSUnitBlock }) {
+  const data = block.contentData;
+
+  switch (block.blockType) {
+    case "text":
+      return <TextBlock data={data} />;
+    case "video":
+      return <VideoBlock data={data} />;
+    case "image":
+      return <ImageBlock data={data} />;
+    case "quiz":
+      return <QuizBlock data={data} />;
+    case "code":
+      return <CodeBlock data={data} />;
+    case "embed":
+      return <EmbedBlock data={data} />;
+    default:
+      return (
+        <div className="p-4 bg-muted rounded-lg">
+          <p className="text-muted-foreground">Unknown block type: {block.blockType}</p>
+        </div>
+      );
+  }
+}
+
+export default function LearnerUnitViewer() {
+  const [, params] = useRoute("/learn/units/:id");
+  const unitId = params?.id;
+
+  const { data: unit, isLoading, error } = useQuery<CMSUnit>({
+    queryKey: ["/api/learner/cms-units", unitId],
+    queryFn: async () => {
+      const res = await fetch(`/api/learner/cms-units/${unitId}`);
+      if (!res.ok) throw new Error("Failed to fetch unit");
+      return res.json();
+    },
+    enabled: !!unitId,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="p-6 space-y-6 max-w-4xl mx-auto">
+        <Skeleton className="h-10 w-3/4" />
+        <Skeleton className="h-6 w-1/2" />
+        <Skeleton className="h-[400px] w-full" />
+      </div>
+    );
+  }
+
+  if (error || !unit) {
+    return (
+      <div className="p-6 text-center">
+        <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+        <h2 className="text-xl font-semibold mb-2">Content Not Available</h2>
+        <p className="text-muted-foreground mb-4">This content is not published or doesn't exist.</p>
+        <Link href="/catalog">
+          <Button>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Catalog
+          </Button>
+        </Link>
+      </div>
+    );
+  }
+
+  const sortedBlocks = [...(unit.blocks || [])].sort((a, b) => a.orderIndex - b.orderIndex);
+
+  return (
+    <div className="min-h-screen bg-background" data-testid="learner-unit-viewer">
+      <div className="sticky top-0 bg-background/95 backdrop-blur border-b z-10">
+        <div className="max-w-4xl mx-auto px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Link href="/catalog">
+                <Button variant="ghost" size="icon" data-testid="button-back">
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+              </Link>
+              <div>
+                <h1 className="text-lg font-semibold" data-testid="text-unit-title">{unit.title}</h1>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Badge variant="outline">{unit.unitType}</Badge>
+                  {unit.estimatedDuration && (
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      {unit.estimatedDuration} min
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+            <Button variant="outline" data-testid="button-mark-complete">
+              <CheckCircle className="h-4 w-4 mr-2" />
+              Mark Complete
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <ScrollArea className="h-[calc(100vh-80px)]">
+        <div className="max-w-4xl mx-auto px-6 py-8 space-y-8">
+          {unit.description && (
+            <div className="bg-muted/50 rounded-lg p-4">
+              <p className="text-muted-foreground">{unit.description}</p>
+            </div>
+          )}
+
+          {sortedBlocks.length === 0 ? (
+            <Card>
+              <CardContent className="py-12 text-center">
+                <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                <p className="text-muted-foreground">No content blocks in this unit yet.</p>
+              </CardContent>
+            </Card>
+          ) : (
+            sortedBlocks.map((block) => (
+              <div key={block.blockId} data-testid={`block-${block.blockId}`}>
+                <ContentBlock block={block} />
+              </div>
+            ))
+          )}
+
+          <div className="flex items-center justify-between pt-8 border-t">
+            <Button variant="outline" disabled>
+              <ChevronLeft className="h-4 w-4 mr-2" />
+              Previous
+            </Button>
+            <Button>
+              Next
+              <ChevronRight className="h-4 w-4 ml-2" />
+            </Button>
+          </div>
+        </div>
+      </ScrollArea>
+    </div>
+  );
+}

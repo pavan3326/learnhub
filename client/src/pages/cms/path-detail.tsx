@@ -1,0 +1,337 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useRoute, Link } from "wouter";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import {
+  ArrowLeft,
+  Plus,
+  Trash2,
+  GripVertical,
+  FileText,
+  Edit,
+  Eye,
+  ChevronUp,
+  ChevronDown,
+  Route,
+  Target,
+} from "lucide-react";
+import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
+
+interface CMSPath {
+  pathId: string;
+  pathKey: string;
+  title: string;
+  description: string | null;
+  objective: string | null;
+  status: string;
+  versionNo: number;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+interface CMSUnit {
+  unitId: string;
+  unitKey: string;
+  title: string;
+  description: string | null;
+  unitType: string;
+  status: string;
+}
+
+interface LinkedUnit extends CMSUnit {
+  linkId: string;
+  orderIndex: number;
+  isRequired: boolean;
+}
+
+function getUnitTypeBadge(unitType: string) {
+  const types: Record<string, { label: string; className: string }> = {
+    lesson: { label: "Lesson", className: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400" },
+    video: { label: "Video", className: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400" },
+    quiz: { label: "Quiz", className: "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400" },
+    assignment: { label: "Assignment", className: "bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-400" },
+    scorm: { label: "SCORM", className: "bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-400" },
+  };
+  const t = types[unitType] || { label: unitType, className: "" };
+  return <Badge className={t.className}>{t.label}</Badge>;
+}
+
+export default function CMSPathDetail() {
+  const [, params] = useRoute("/cms/paths/:id");
+  const pathId = params?.id;
+  const { toast } = useToast();
+  const [showLinkDialog, setShowLinkDialog] = useState(false);
+  const [selectedUnitId, setSelectedUnitId] = useState<string>("");
+
+  const { data: path, isLoading: loadingPath } = useQuery<CMSPath>({
+    queryKey: ["/api/cms/paths", pathId],
+    enabled: !!pathId,
+  });
+
+  const { data: linkedUnits, isLoading: loadingUnits } = useQuery<LinkedUnit[]>({
+    queryKey: ["/api/cms/paths", pathId, "units"],
+    queryFn: async () => {
+      const res = await fetch(`/api/cms/paths/${pathId}/units`);
+      return res.json();
+    },
+    enabled: !!pathId,
+  });
+
+  const { data: allUnits } = useQuery<CMSUnit[]>({
+    queryKey: ["/api/cms/units"],
+  });
+
+  const linkUnitMutation = useMutation({
+    mutationFn: async (unitId: string) => {
+      const orderIndex = (linkedUnits?.length || 0);
+      return apiRequest("POST", `/api/cms/paths/${pathId}/units`, { unitId, orderIndex });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/paths", pathId, "units"] });
+      setShowLinkDialog(false);
+      setSelectedUnitId("");
+      toast({ title: "Unit linked successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to link unit", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const unlinkUnitMutation = useMutation({
+    mutationFn: async (unitId: string) => {
+      return apiRequest("DELETE", `/api/cms/paths/${pathId}/units/${unitId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/paths", pathId, "units"] });
+      toast({ title: "Unit removed from path" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to unlink unit", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const availableUnits = allUnits?.filter(
+    u => !linkedUnits?.some(lu => lu.unitId === u.unitId)
+  );
+
+  if (loadingPath) {
+    return (
+      <div className="p-6 space-y-6">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-32 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  if (!path) {
+    return (
+      <div className="p-6">
+        <p className="text-muted-foreground">Learning Path not found</p>
+        <Link href="/cms/paths">
+          <Button variant="outline" className="mt-4">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Paths
+          </Button>
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-6" data-testid="cms-path-detail">
+      <div className="flex items-center gap-4">
+        <Link href="/cms/paths">
+          <Button variant="ghost" size="icon" data-testid="button-back">
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+        </Link>
+        <div className="flex-1">
+          <div className="flex items-center gap-3">
+            <Route className="h-6 w-6" />
+            <h1 className="text-2xl font-semibold" data-testid="text-path-title">{path.title}</h1>
+            <StatusWorkflow 
+              entityType="paths" 
+              entityId={pathId!} 
+              currentStatus={path.status}
+              queryKey={["/api/cms/paths", pathId]}
+            />
+          </div>
+          <p className="text-muted-foreground">{path.pathKey}</p>
+        </div>
+        <Link href={`/cms/paths/${pathId}/edit`}>
+          <Button variant="outline" data-testid="button-edit">
+            <Edit className="h-4 w-4 mr-2" />
+            Edit Path
+          </Button>
+        </Link>
+        <Button variant="outline" data-testid="button-preview">
+          <Eye className="h-4 w-4 mr-2" />
+          Preview
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Path Details</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {path.description && (
+            <div>
+              <label className="text-sm font-medium">Description</label>
+              <p className="text-muted-foreground">{path.description}</p>
+            </div>
+          )}
+          {path.objective && (
+            <div>
+              <label className="text-sm font-medium flex items-center gap-2">
+                <Target className="h-4 w-4" />
+                Objective
+              </label>
+              <p className="text-muted-foreground">{path.objective}</p>
+            </div>
+          )}
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div>
+              <label className="text-sm font-medium">Version</label>
+              <p className="text-muted-foreground">{path.versionNo || 1}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Created</label>
+              <p className="text-muted-foreground">{new Date(path.createdAt).toLocaleDateString()}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Updated</label>
+              <p className="text-muted-foreground">
+                {path.updatedAt ? new Date(path.updatedAt).toLocaleDateString() : "Never"}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              Linked Units ({linkedUnits?.length || 0})
+            </CardTitle>
+            <CardDescription>
+              Units in this learning path. Order determines progression.
+            </CardDescription>
+          </div>
+          <Button onClick={() => setShowLinkDialog(true)} data-testid="button-link-unit">
+            <Plus className="h-4 w-4 mr-2" />
+            Link Unit
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {loadingUnits ? (
+            <Skeleton className="h-32 w-full" />
+          ) : !linkedUnits || linkedUnits.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No units linked yet</p>
+              <p className="text-sm">Add units to create the learning path</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {linkedUnits.map((unit, index) => (
+                <div
+                  key={unit.unitId}
+                  className="flex items-center gap-3 p-3 rounded-lg border bg-card"
+                  data-testid={`unit-${unit.unitId}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-muted-foreground text-sm font-medium w-6">{index + 1}.</span>
+                  </div>
+                  <GripVertical className="h-4 w-4 text-muted-foreground" />
+                  <div className="flex-1">
+                    <div className="font-medium">{unit.title}</div>
+                    <div className="text-sm text-muted-foreground">{unit.unitKey}</div>
+                  </div>
+                  {getUnitTypeBadge(unit.unitType)}
+                  <StatusBadge status={unit.status} />
+                  {unit.isRequired && (
+                    <Badge variant="outline">Required</Badge>
+                  )}
+                  <Link href={`/cms/units/${unit.unitId}`}>
+                    <Button variant="ghost" size="icon" data-testid={`button-view-${unit.unitId}`}>
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => unlinkUnitMutation.mutate(unit.unitId)}
+                    disabled={unlinkUnitMutation.isPending}
+                    data-testid={`button-unlink-${unit.unitId}`}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={showLinkDialog} onOpenChange={setShowLinkDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Link Unit to Path</DialogTitle>
+            <DialogDescription>
+              Select a unit to add to this learning path.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <Select value={selectedUnitId} onValueChange={setSelectedUnitId}>
+              <SelectTrigger data-testid="select-unit">
+                <SelectValue placeholder="Select a unit..." />
+              </SelectTrigger>
+              <SelectContent>
+                {availableUnits?.map((unit) => (
+                  <SelectItem key={unit.unitId} value={unit.unitId}>
+                    {unit.title} ({unit.unitKey})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setShowLinkDialog(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => linkUnitMutation.mutate(selectedUnitId)}
+              disabled={!selectedUnitId || linkUnitMutation.isPending}
+              data-testid="button-confirm-link"
+            >
+              {linkUnitMutation.isPending ? "Linking..." : "Link Unit"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

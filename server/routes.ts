@@ -1369,6 +1369,43 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/cms/paths/:pathId/units", async (req, res) => {
+    try {
+      const { pathId } = req.params;
+      const linkedUnits = await storage.getPathUnits(pathId);
+      res.json(linkedUnits);
+    } catch (error) {
+      console.error("Get path units error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/paths/:pathId/units", async (req, res) => {
+    try {
+      const { pathId } = req.params;
+      const { unitId, orderIndex, isRequired } = req.body;
+      const link = await storage.addUnitToPath({ pathId, unitId, orderIndex: orderIndex || 0, isRequired: isRequired !== false });
+      res.status(201).json(link);
+    } catch (error) {
+      console.error("Add unit to path error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/paths/:pathId/units/:unitId", async (req, res) => {
+    try {
+      const { pathId, unitId } = req.params;
+      const removed = await storage.removeUnitFromPath(pathId, unitId);
+      if (!removed) {
+        return res.status(404).json({ error: "Link not found" });
+      }
+      res.json({ message: "Unit removed from path" });
+    } catch (error) {
+      console.error("Remove unit from path error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // CMS Assessments
   app.get("/api/cms/assessments", async (req, res) => {
     try {
@@ -1446,6 +1483,22 @@ export async function registerRoutes(
       res.json({ message: "Assessment deleted" });
     } catch (error) {
       console.error("Delete CMS assessment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/assessments/:id/status", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+      const userId = req.headers["x-user-id"] as string;
+      const assessment = await storage.updateCMSAssessment(id, { status, updatedBy: userId });
+      if (!assessment) {
+        return res.status(404).json({ error: "Assessment not found" });
+      }
+      res.json(assessment);
+    } catch (error) {
+      console.error("Update CMS assessment status error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
@@ -1608,6 +1661,34 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/cms/certifications/:id", async (req, res) => {
+    try {
+      const cert = await storage.getCMSCertification(req.params.id);
+      if (!cert) {
+        return res.status(404).json({ error: "Certification not found" });
+      }
+      res.json(cert);
+    } catch (error) {
+      console.error("Get CMS certification error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/certifications/:id/status", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+      const cert = await storage.updateCMSCertification(id, { status });
+      if (!cert) {
+        return res.status(404).json({ error: "Certification not found" });
+      }
+      res.json(cert);
+    } catch (error) {
+      console.error("Update CMS certification status error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // CMS Badges
   app.get("/api/cms/badges", async (req, res) => {
     try {
@@ -1635,6 +1716,34 @@ export async function registerRoutes(
       res.status(201).json(badge);
     } catch (error) {
       console.error("Create CMS badge error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/cms/badges/:id", async (req, res) => {
+    try {
+      const badge = await storage.getCMSBadge(req.params.id);
+      if (!badge) {
+        return res.status(404).json({ error: "Badge not found" });
+      }
+      res.json(badge);
+    } catch (error) {
+      console.error("Get CMS badge error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/badges/:id/status", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+      const badge = await storage.updateCMSBadge(id, { status });
+      if (!badge) {
+        return res.status(404).json({ error: "Badge not found" });
+      }
+      res.json(badge);
+    } catch (error) {
+      console.error("Update CMS badge status error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
@@ -2221,6 +2330,21 @@ export async function registerRoutes(
       res.json(path);
     } catch (error) {
       console.error("Get CMS path error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get unit content for learners (published units only)
+  app.get("/api/learner/cms-units/:id", async (req, res) => {
+    try {
+      const unit = await storage.getCMSLearningUnit(req.params.id);
+      if (!unit || unit.status !== "published") {
+        return res.status(404).json({ error: "Unit not found" });
+      }
+      const blocks = await storage.getCMSUnitBlocks(req.params.id);
+      res.json({ ...unit, blocks });
+    } catch (error) {
+      console.error("Get CMS unit for learner error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

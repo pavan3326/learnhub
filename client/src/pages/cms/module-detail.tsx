@@ -28,14 +28,12 @@ import {
   GripVertical,
   FileText,
   Edit,
-  FileCheck,
-  Clock,
-  AlertCircle,
   Eye,
   ChevronUp,
   ChevronDown,
   BookOpen,
 } from "lucide-react";
+import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 
 interface CMSModule {
   moduleId: string;
@@ -65,16 +63,6 @@ interface LinkedUnit extends CMSUnit {
   completionRule: string;
 }
 
-function getStatusBadge(status: string) {
-  switch (status) {
-    case "published":
-      return <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"><FileCheck className="h-3 w-3 mr-1" />Published</Badge>;
-    case "in_review":
-      return <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400"><Clock className="h-3 w-3 mr-1" />In Review</Badge>;
-    default:
-      return <Badge variant="secondary"><AlertCircle className="h-3 w-3 mr-1" />Draft</Badge>;
-  }
-}
 
 function getUnitTypeBadge(unitType: string) {
   const types: Record<string, { label: string; className: string }> = {
@@ -207,7 +195,12 @@ export default function CMSModuleDetail() {
         <div className="flex-1">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-semibold" data-testid="text-module-title">{module.title}</h1>
-            {getStatusBadge(module.status)}
+            <StatusWorkflow 
+              entityType="modules" 
+              entityId={moduleId!} 
+              currentStatus={module.status}
+              queryKey={["/api/cms/modules", moduleId]}
+            />
           </div>
           <p className="text-muted-foreground">{module.moduleKey}</p>
         </div>
@@ -318,7 +311,7 @@ export default function CMSModuleDetail() {
                     <div className="text-sm text-muted-foreground">{unit.unitKey}</div>
                   </div>
                   {getUnitTypeBadge(unit.unitType)}
-                  {getStatusBadge(unit.status)}
+                  <StatusBadge status={unit.status} />
                   {unit.isRequired && (
                     <Badge variant="outline">Required</Badge>
                   )}
