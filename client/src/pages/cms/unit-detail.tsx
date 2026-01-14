@@ -1,9 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useState } from "react";
 import {
   ArrowLeft,
   Edit,
@@ -16,6 +20,9 @@ import {
   HelpCircle,
   ClipboardList,
   Package,
+  Plus,
+  Trash2,
+  CheckCircle,
 } from "lucide-react";
 
 interface CMSUnit {
@@ -29,6 +36,22 @@ interface CMSUnit {
   version: number;
   createdAt: string;
   updatedAt: string | null;
+}
+
+interface CMSAssessment {
+  assessmentId: string;
+  assessmentKey: string;
+  title: string;
+  assessmentType: string;
+  status: string;
+  passingScore: number | null;
+  timeLimitMinutes: number | null;
+}
+
+interface LinkedAssessment extends CMSAssessment {
+  linkId: string;
+  assessmentPosition: string;
+  isRequired: boolean;
 }
 
 function getStatusBadge(status: string) {
@@ -74,11 +97,47 @@ function getUnitTypeBadge(unitType: string) {
 export default function CMSUnitDetail() {
   const [, params] = useRoute("/cms/units/:id");
   const unitId = params?.id;
+  const [assessmentDialogOpen, setAssessmentDialogOpen] = useState(false);
 
   const { data: unit, isLoading } = useQuery<CMSUnit>({
     queryKey: ["/api/cms/units", unitId],
     enabled: !!unitId,
   });
+
+  const { data: linkedAssessments = [], isLoading: assessmentsLoading } = useQuery<LinkedAssessment[]>({
+    queryKey: ["/api/cms/units", unitId, "assessments"],
+    enabled: !!unitId,
+  });
+
+  const { data: allAssessments = [] } = useQuery<CMSAssessment[]>({
+    queryKey: ["/api/cms/assessments"],
+  });
+
+  const linkAssessmentMutation = useMutation({
+    mutationFn: async (assessmentId: string) => {
+      return apiRequest("POST", `/api/cms/units/${unitId}/assessments`, {
+        assessmentId,
+        assessmentPosition: "end",
+        isRequired: true,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/units", unitId, "assessments"] });
+      setAssessmentDialogOpen(false);
+    },
+  });
+
+  const unlinkAssessmentMutation = useMutation({
+    mutationFn: async (assessmentId: string) => {
+      return apiRequest("DELETE", `/api/cms/units/${unitId}/assessments/${assessmentId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/units", unitId, "assessments"] });
+    },
+  });
+
+  const linkedAssessmentIds = new Set(linkedAssessments.map(l => l.assessmentId));
+  const availableAssessments = allAssessments.filter(a => !linkedAssessmentIds.has(a.assessmentId));
 
   if (isLoading) {
     return (
@@ -180,6 +239,118 @@ export default function CMSUnitDetail() {
             <p>Content blocks editor coming soon</p>
             <p className="text-sm">Use the Edit button to add content blocks to this unit</p>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <div>
+            <CardTitle>Assessments</CardTitle>
+            <CardDescription>
+              Quizzes and exams linked to this unit.
+            </CardDescription>
+          </div>
+          <Dialog open={assessmentDialogOpen} onOpenChange={setAssessmentDialogOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" data-testid="button-link-assessment">
+                <Plus className="h-4 w-4 mr-1" />
+                Link Assessment
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Link Assessment to Unit</DialogTitle>
+              </DialogHeader>
+              <ScrollArea className="max-h-[400px]">
+                {availableAssessments.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-8">
+                    No assessments available to link. Create assessments first.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {availableAssessments.map((assessment) => (
+                      <div
+                        key={assessment.assessmentId}
+                        className="flex items-center justify-between p-3 border rounded-md hover-elevate"
+                        data-testid={`assessment-option-${assessment.assessmentId}`}
+                      >
+                        <div>
+                          <p className="font-medium">{assessment.title}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {assessment.assessmentType} {assessment.passingScore && `• ${assessment.passingScore}% to pass`}
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => linkAssessmentMutation.mutate(assessment.assessmentId)}
+                          disabled={linkAssessmentMutation.isPending}
+                          data-testid={`button-link-${assessment.assessmentId}`}
+                        >
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </ScrollArea>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button variant="outline">Cancel</Button>
+                </DialogClose>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </CardHeader>
+        <CardContent>
+          {assessmentsLoading ? (
+            <Skeleton className="h-20 w-full" />
+          ) : linkedAssessments.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <ClipboardList className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No assessments linked</p>
+              <p className="text-sm">Link assessments to test learner comprehension</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {linkedAssessments.map((assessment) => (
+                <div
+                  key={assessment.assessmentId}
+                  className="flex items-center justify-between p-3 border rounded-md"
+                  data-testid={`linked-assessment-${assessment.assessmentId}`}
+                >
+                  <div className="flex items-center gap-3">
+                    <ClipboardList className="h-5 w-5 text-muted-foreground" />
+                    <div>
+                      <p className="font-medium">{assessment.title}</p>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <span className="capitalize">{assessment.assessmentType}</span>
+                        <span>•</span>
+                        <span>{assessment.assessmentPosition}</span>
+                        {assessment.isRequired && (
+                          <>
+                            <span>•</span>
+                            <Badge variant="secondary" className="text-xs">
+                              <CheckCircle className="h-3 w-3 mr-1" />
+                              Required
+                            </Badge>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => unlinkAssessmentMutation.mutate(assessment.assessmentId)}
+                    disabled={unlinkAssessmentMutation.isPending}
+                    data-testid={`button-unlink-${assessment.assessmentId}`}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
