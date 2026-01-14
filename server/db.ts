@@ -4,9 +4,14 @@ import * as schema from "@shared/schema";
 
 const { Pool } = pg;
 
-// Use DATABASE_URL for consistency with drizzle-kit push
+// Force connection to external database using individual environment variables
+// Ignore Replit's auto-set DATABASE_URL to use user's external database
+const connectionString = `postgresql://${process.env.DATABASE_USERNAME}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`;
+
+console.log(`Connecting to external database: ${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`);
+
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString,
 });
 
 pool.on("error", (err) => {
