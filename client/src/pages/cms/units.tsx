@@ -41,7 +41,7 @@ export default function CMSUnits() {
 
   const createMutation = useMutation({
     mutationFn: async (data: { title: string; contentKey: string; summary?: string; unitType?: string; difficulty?: string }) => {
-      return await apiRequest("/api/cms/units", { method: "POST", body: JSON.stringify(data) });
+      return await apiRequest("POST", "/api/cms/units", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/units"] });
@@ -55,7 +55,7 @@ export default function CMSUnits() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      return await apiRequest(`/api/cms/units/${id}`, { method: "DELETE" });
+      return await apiRequest("DELETE", `/api/cms/units/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/units"] });
@@ -65,7 +65,7 @@ export default function CMSUnits() {
 
   const statusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: CMSStatus }) => {
-      return await apiRequest(`/api/cms/units/${id}/status`, { method: "POST", body: JSON.stringify({ status }) });
+      return await apiRequest("POST", `/api/cms/units/${id}/status`, { status });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/units"] });

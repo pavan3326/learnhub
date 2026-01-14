@@ -2,6 +2,7 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+import { storage } from "./storage";
 
 const app = express();
 const httpServer = createServer(app);
@@ -60,6 +61,14 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Seed default CMS roles if they don't exist
+  try {
+    await storage.seedCMSRoles();
+    console.log("CMS roles initialized");
+  } catch (error) {
+    console.error("Failed to seed CMS roles:", error);
+  }
+
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

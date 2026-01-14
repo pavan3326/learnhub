@@ -1,4 +1,4 @@
-import { eq, and, desc, sql, asc } from "drizzle-orm";
+import { eq, and, desc, sql, asc, inArray } from "drizzle-orm";
 import { db } from "./db";
 import {
   users,
@@ -22,6 +22,7 @@ import {
   cmsModuleUnits,
   cmsUnitBlocks,
   cmsAssets,
+  cmsAssetFolders,
   cmsLearningPaths,
   cmsLearningPathUnits,
   cmsAssessments,
@@ -38,6 +39,11 @@ import {
   cmsGlossaryTerms,
   cmsFeatures,
   cmsWorkflowEvents,
+  cmsRoles,
+  cmsRolePermissions,
+  cmsUserRoles,
+  cmsContentAssignments,
+  cmsReviewComments,
   type User,
   type InsertUser,
   type Course,
@@ -113,6 +119,21 @@ import {
   type CMSModuleWithUnits,
   type CMSDashboardStats,
   type CMSStatus,
+  type CMSRoleRecord,
+  type InsertCMSRole,
+  type CMSRolePermission,
+  type InsertCMSRolePermission,
+  type CMSUserRole,
+  type InsertCMSUserRole,
+  type CMSContentAssignment,
+  type InsertCMSContentAssignment,
+  type CMSReviewComment,
+  type InsertCMSReviewComment,
+  type CMSAssetFolder,
+  type InsertCMSAssetFolder,
+  type CMSPermission,
+  type CMSRoleWithPermissions,
+  type CMSUserWithRoles,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -808,7 +829,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getCMSUnitWithBlocks(unitId: string): Promise<any> {
-    const unit = await this.getCMSUnit(unitId);
+    const unit = await this.getCMSLearningUnit(unitId);
     if (!unit) return undefined;
 
     const blocks = await this.getCMSUnitBlocks(unitId);
@@ -1124,6 +1145,242 @@ export class DatabaseStorage implements IStorage {
       actorUserId: userId,
       notes,
     });
+  }
+
+  // ==================== CMS ROLES & PERMISSIONS ====================
+  
+  async getCMSRoles(): Promise<CMSRoleRecord[]> {
+    return await db.select().from(cmsRoles).orderBy(cmsRoles.displayName);
+  }
+
+  async getCMSRole(roleId: string): Promise<CMSRoleRecord | undefined> {
+    const [role] = await db.select().from(cmsRoles).where(eq(cmsRoles.roleId, roleId));
+    return role;
+  }
+
+  async getCMSRoleByKey(roleKey: string): Promise<CMSRoleRecord | undefined> {
+    const [role] = await db.select().from(cmsRoles).where(eq(cmsRoles.roleKey, roleKey as any));
+    return role;
+  }
+
+  async createCMSRole(role: InsertCMSRole): Promise<CMSRoleRecord> {
+    const [created] = await db.insert(cmsRoles).values(role as any).returning();
+    return created;
+  }
+
+  async getCMSRolePermissions(roleId: string): Promise<CMSPermission[]> {
+    const perms = await db.select().from(cmsRolePermissions).where(eq(cmsRolePermissions.roleId, roleId));
+    return perms.map(p => p.permission as CMSPermission);
+  }
+
+  async setCMSRolePermissions(roleId: string, permissions: CMSPermission[]): Promise<void> {
+    await db.delete(cmsRolePermissions).where(eq(cmsRolePermissions.roleId, roleId));
+    if (permissions.length > 0) {
+      await db.insert(cmsRolePermissions).values(
+        permissions.map(permission => ({ roleId, permission }))
+      );
+    }
+  }
+
+  async getCMSRoleWithPermissions(roleId: string): Promise<CMSRoleWithPermissions | undefined> {
+    const role = await this.getCMSRole(roleId);
+    if (!role) return undefined;
+    const permissions = await this.getCMSRolePermissions(roleId);
+    return { ...role, permissions };
+  }
+
+  async getCMSRolesWithPermissions(): Promise<CMSRoleWithPermissions[]> {
+    const roles = await this.getCMSRoles();
+    const rolesWithPerms: CMSRoleWithPermissions[] = [];
+    for (const role of roles) {
+      const permissions = await this.getCMSRolePermissions(role.roleId);
+      rolesWithPerms.push({ ...role, permissions });
+    }
+    return rolesWithPerms;
+  }
+
+  // CMS User Roles
+  async getCMSUserRoles(userId: string): Promise<CMSRoleRecord[]> {
+    const userRoles = await db.select().from(cmsUserRoles).where(eq(cmsUserRoles.userId, userId));
+    if (userRoles.length === 0) return [];
+    
+    const roleIds = userRoles.map(ur => ur.roleId);
+    return await db.select().from(cmsRoles).where(inArray(cmsRoles.roleId, roleIds));
+  }
+
+  async getUserCMSPermissions(userId: string): Promise<CMSPermission[]> {
+    const roles = await this.getCMSUserRoles(userId);
+    const allPerms = new Set<CMSPermission>();
+    for (const role of roles) {
+      const perms = await this.getCMSRolePermissions(role.roleId);
+      perms.forEach(p => allPerms.add(p));
+    }
+    return Array.from(allPerms);
+  }
+
+  async assignCMSRole(userId: string, roleId: string, assignedBy?: string): Promise<CMSUserRole> {
+    const [assignment] = await db.insert(cmsUserRoles).values({ userId, roleId, assignedBy }).returning();
+    return assignment;
+  }
+
+  async revokeCMSRole(userId: string, roleId: string): Promise<void> {
+    await db.delete(cmsUserRoles).where(
+      and(eq(cmsUserRoles.userId, userId), eq(cmsUserRoles.roleId, roleId))
+    );
+  }
+
+  async getCMSUsersWithRoles(): Promise<CMSUserWithRoles[]> {
+    const allUserRoles = await db.select().from(cmsUserRoles);
+    const userIds = Array.from(new Set(allUserRoles.map(ur => ur.userId)));
+    
+    if (userIds.length === 0) return [];
+    
+    const usersData = await db.select().from(users).where(inArray(users.id, userIds));
+    const result: CMSUserWithRoles[] = [];
+    
+    for (const user of usersData) {
+      const roles = await this.getCMSUserRoles(user.id);
+      const permissions = await this.getUserCMSPermissions(user.id);
+      result.push({
+        userId: user.id,
+        username: user.username,
+        name: user.name,
+        email: user.email,
+        cmsRoles: roles,
+        permissions,
+      });
+    }
+    return result;
+  }
+
+  // CMS Content Assignments
+  async createCMSContentAssignment(assignment: InsertCMSContentAssignment): Promise<CMSContentAssignment> {
+    const [created] = await db.insert(cmsContentAssignments).values(assignment).returning();
+    return created;
+  }
+
+  async getCMSContentAssignments(entityType?: string, entityId?: string): Promise<CMSContentAssignment[]> {
+    let query = db.select().from(cmsContentAssignments);
+    if (entityType && entityId) {
+      return await query.where(
+        and(eq(cmsContentAssignments.entityType, entityType), eq(cmsContentAssignments.entityId, entityId))
+      );
+    }
+    return await query.orderBy(desc(cmsContentAssignments.createdAt));
+  }
+
+  async getMyAssignments(userId: string): Promise<CMSContentAssignment[]> {
+    return await db.select().from(cmsContentAssignments)
+      .where(eq(cmsContentAssignments.assigneeId, userId))
+      .orderBy(desc(cmsContentAssignments.createdAt));
+  }
+
+  async updateCMSContentAssignment(assignmentId: string, data: Partial<CMSContentAssignment>): Promise<CMSContentAssignment | undefined> {
+    const [updated] = await db.update(cmsContentAssignments)
+      .set(data)
+      .where(eq(cmsContentAssignments.assignmentId, assignmentId))
+      .returning();
+    return updated;
+  }
+
+  // CMS Review Comments
+  async createCMSReviewComment(comment: InsertCMSReviewComment): Promise<CMSReviewComment> {
+    const [created] = await db.insert(cmsReviewComments).values(comment).returning();
+    return created;
+  }
+
+  async getCMSReviewComments(entityType: string, entityId: string): Promise<CMSReviewComment[]> {
+    return await db.select().from(cmsReviewComments)
+      .where(and(eq(cmsReviewComments.entityType, entityType), eq(cmsReviewComments.entityId, entityId)))
+      .orderBy(cmsReviewComments.createdAt);
+  }
+
+  async resolveCMSReviewComment(commentId: string, resolvedBy: string): Promise<CMSReviewComment | undefined> {
+    const [updated] = await db.update(cmsReviewComments)
+      .set({ isResolved: true, resolvedBy, resolvedAt: new Date() })
+      .where(eq(cmsReviewComments.commentId, commentId))
+      .returning();
+    return updated;
+  }
+
+  // CMS Assets & Folders
+  async getCMSAssets(category?: string, folderId?: string): Promise<CMSAsset[]> {
+    let query = db.select().from(cmsAssets);
+    const conditions = [];
+    if (category) conditions.push(eq(cmsAssets.category, category as any));
+    if (folderId) conditions.push(eq(cmsAssets.folderId, folderId));
+    
+    if (conditions.length > 0) {
+      return await query.where(and(...conditions)).orderBy(desc(cmsAssets.createdAt));
+    }
+    return await query.orderBy(desc(cmsAssets.createdAt));
+  }
+
+  async getCMSAsset(assetId: string): Promise<CMSAsset | undefined> {
+    const [asset] = await db.select().from(cmsAssets).where(eq(cmsAssets.assetId, assetId));
+    return asset;
+  }
+
+  async createCMSAsset(asset: InsertCMSAsset): Promise<CMSAsset> {
+    const [created] = await db.insert(cmsAssets).values(asset as any).returning();
+    return created;
+  }
+
+  async updateCMSAsset(assetId: string, data: Partial<CMSAsset>): Promise<CMSAsset | undefined> {
+    const [updated] = await db.update(cmsAssets).set({ ...data, updatedAt: new Date() })
+      .where(eq(cmsAssets.assetId, assetId)).returning();
+    return updated;
+  }
+
+  async deleteCMSAsset(assetId: string): Promise<void> {
+    await db.delete(cmsAssets).where(eq(cmsAssets.assetId, assetId));
+  }
+
+  async getCMSAssetFolders(parentFolderId?: string): Promise<CMSAssetFolder[]> {
+    if (parentFolderId) {
+      return await db.select().from(cmsAssetFolders)
+        .where(eq(cmsAssetFolders.parentFolderId, parentFolderId))
+        .orderBy(cmsAssetFolders.name);
+    }
+    return await db.select().from(cmsAssetFolders).orderBy(cmsAssetFolders.name);
+  }
+
+  async createCMSAssetFolder(folder: InsertCMSAssetFolder): Promise<CMSAssetFolder> {
+    const [created] = await db.insert(cmsAssetFolders).values(folder).returning();
+    return created;
+  }
+
+  // Seed default CMS roles
+  async seedCMSRoles(): Promise<void> {
+    const existingRoles = await this.getCMSRoles();
+    if (existingRoles.length > 0) return; // Already seeded
+
+    const defaultRoles = [
+      { roleKey: "cms_author" as const, displayName: "Author", description: "Create and edit content drafts" },
+      { roleKey: "cms_reviewer" as const, displayName: "Reviewer", description: "Review content and add comments" },
+      { roleKey: "cms_editor" as const, displayName: "Editor", description: "Edit any content and resolve comments" },
+      { roleKey: "cms_publisher" as const, displayName: "Publisher", description: "Approve and publish content" },
+      { roleKey: "cms_admin" as const, displayName: "CMS Admin", description: "Full CMS access and user management" },
+    ];
+
+    const permissionMatrix: Record<string, CMSPermission[]> = {
+      cms_author: ["create_content", "edit_own_content", "delete_own_content", "submit_for_review", "manage_assets"],
+      cms_reviewer: ["review_content", "add_review_comments"],
+      cms_editor: ["edit_any_content", "resolve_comments", "manage_assets", "manage_taxonomy"],
+      cms_publisher: ["approve_content", "reject_content", "publish_content", "unpublish_content"],
+      cms_admin: [
+        "create_content", "edit_own_content", "edit_any_content", "delete_own_content", "delete_any_content",
+        "submit_for_review", "review_content", "add_review_comments", "resolve_comments",
+        "approve_content", "reject_content", "publish_content", "unpublish_content",
+        "manage_assets", "manage_taxonomy", "manage_users", "view_analytics"
+      ],
+    };
+
+    for (const roleData of defaultRoles) {
+      const role = await this.createCMSRole(roleData);
+      const perms = permissionMatrix[roleData.roleKey] || [];
+      await this.setCMSRolePermissions(role.roleId, perms);
+    }
   }
 }
 

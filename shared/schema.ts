@@ -401,17 +401,32 @@ export const insertCMSTenantSchema = createInsertSchema(cmsTenants).omit({ tenan
 export type InsertCMSTenant = z.infer<typeof insertCMSTenantSchema>;
 export type CMSTenant = typeof cmsTenants.$inferSelect;
 
-// 8) CMS Assets (needed before products for thumbnail reference)
+// 8) CMS Assets - Media library for uploaded files
+export type AssetCategory = "image" | "video" | "document" | "audio" | "scorm" | "other";
+
 export const cmsAssets = learnhubSchema.table("cms_assets", {
   assetId: uuid("asset_id").primaryKey().default(sql`gen_random_uuid()`),
   tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
   assetKey: varchar("asset_key", { length: 255 }).notNull().unique(),
+  name: varchar("name", { length: 255 }).notNull(),
+  originalFilename: varchar("original_filename", { length: 500 }),
   kind: text("kind").$type<AssetKind>().notNull(),
+  category: text("category").$type<AssetCategory>().default("other"),
   filename: text("filename"),
   mimeType: text("mime_type"),
   sizeBytes: bigint("size_bytes", { mode: "number" }),
   url: text("url").notNull(),
+  objectPath: text("object_path"), // path in object storage
+  altText: text("alt_text"),
+  caption: text("caption"),
+  thumbnailUrl: text("thumbnail_url"),
+  metadata: jsonb("metadata").default({}), // duration, dimensions, etc.
+  uploadedBy: uuid("uploaded_by").references(() => users.id),
+  folderId: uuid("folder_id"), // for organizing assets
+  tags: text("tags").array(),
+  isPublic: boolean("is_public").default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
 export const insertCMSAssetSchema = createInsertSchema(cmsAssets).omit({ assetId: true });
@@ -966,4 +981,130 @@ export interface CMSDashboardStats {
   draftCount: number;
   publishedCount: number;
   inReviewCount: number;
+}
+
+// ==================== CMS ROLES & PERMISSIONS ====================
+
+export type CMSRole = "cms_author" | "cms_reviewer" | "cms_editor" | "cms_publisher" | "cms_admin";
+export type CMSPermission = 
+  | "create_content" | "edit_own_content" | "edit_any_content" 
+  | "delete_own_content" | "delete_any_content"
+  | "submit_for_review" | "review_content" | "add_review_comments" | "resolve_comments"
+  | "approve_content" | "reject_content" | "publish_content" | "unpublish_content"
+  | "manage_assets" | "manage_taxonomy" | "manage_users" | "view_analytics";
+
+// 38) CMS Roles - Define available CMS roles
+export const cmsRoles = learnhubSchema.table("cms_roles", {
+  roleId: uuid("role_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  roleKey: text("role_key").$type<CMSRole>().notNull(),
+  displayName: varchar("display_name", { length: 100 }).notNull(),
+  description: text("description"),
+  isSystemRole: boolean("is_system_role").default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSRoleSchema = createInsertSchema(cmsRoles).omit({ roleId: true });
+export type InsertCMSRole = z.infer<typeof insertCMSRoleSchema>;
+export type CMSRoleRecord = typeof cmsRoles.$inferSelect;
+
+// 39) CMS Role Permissions - Permissions assigned to each role
+export const cmsRolePermissions = learnhubSchema.table("cms_role_permissions", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  roleId: uuid("role_id").notNull().references(() => cmsRoles.roleId),
+  permission: text("permission").$type<CMSPermission>().notNull(),
+});
+
+export const insertCMSRolePermissionSchema = createInsertSchema(cmsRolePermissions).omit({ id: true });
+export type InsertCMSRolePermission = z.infer<typeof insertCMSRolePermissionSchema>;
+export type CMSRolePermission = typeof cmsRolePermissions.$inferSelect;
+
+// 40) CMS User Roles - Assign CMS roles to users
+export const cmsUserRoles = learnhubSchema.table("cms_user_roles", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  roleId: uuid("role_id").notNull().references(() => cmsRoles.roleId),
+  assignedBy: uuid("assigned_by").references(() => users.id),
+  assignedAt: timestamp("assigned_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSUserRoleSchema = createInsertSchema(cmsUserRoles).omit({ id: true, assignedAt: true });
+export type InsertCMSUserRole = z.infer<typeof insertCMSUserRoleSchema>;
+export type CMSUserRole = typeof cmsUserRoles.$inferSelect;
+
+// 41) CMS Content Assignments - Assign content for review/editing
+export const cmsContentAssignments = learnhubSchema.table("cms_content_assignments", {
+  assignmentId: uuid("assignment_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  entityType: text("entity_type").notNull(), // product, module, unit
+  entityId: uuid("entity_id").notNull(),
+  assigneeId: uuid("assignee_id").notNull().references(() => users.id),
+  assignedBy: uuid("assigned_by").references(() => users.id),
+  assignmentType: text("assignment_type").notNull(), // review, edit, approve
+  priority: text("priority").default("normal"), // low, normal, high, urgent
+  dueAt: timestamp("due_at", { withTimezone: true }),
+  status: text("status").default("pending"), // pending, in_progress, completed, cancelled
+  notes: text("notes"),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSContentAssignmentSchema = createInsertSchema(cmsContentAssignments).omit({ assignmentId: true });
+export type InsertCMSContentAssignment = z.infer<typeof insertCMSContentAssignmentSchema>;
+export type CMSContentAssignment = typeof cmsContentAssignments.$inferSelect;
+
+// 42) CMS Review Comments - Comments on content during review
+export const cmsReviewComments = learnhubSchema.table("cms_review_comments", {
+  commentId: uuid("comment_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  entityType: text("entity_type").notNull(), // product, module, unit, block
+  entityId: uuid("entity_id").notNull(),
+  blockId: uuid("block_id"), // optional: specific block within unit
+  authorId: uuid("author_id").notNull().references(() => users.id),
+  parentCommentId: uuid("parent_comment_id"), // for threaded replies
+  body: text("body").notNull(),
+  severity: text("severity").default("info"), // info, suggestion, warning, blocker
+  isResolved: boolean("is_resolved").default(false),
+  resolvedBy: uuid("resolved_by").references(() => users.id),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSReviewCommentSchema = createInsertSchema(cmsReviewComments).omit({ commentId: true });
+export type InsertCMSReviewComment = z.infer<typeof insertCMSReviewCommentSchema>;
+export type CMSReviewComment = typeof cmsReviewComments.$inferSelect;
+
+// 43) CMS Asset Folders - Organize assets into folders
+export const cmsAssetFolders = learnhubSchema.table("cms_asset_folders", {
+  folderId: uuid("folder_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  name: varchar("name", { length: 255 }).notNull(),
+  parentFolderId: uuid("parent_folder_id"),
+  path: text("path").notNull(), // hierarchical path like /images/products/
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSAssetFolderSchema = createInsertSchema(cmsAssetFolders).omit({ folderId: true });
+export type InsertCMSAssetFolder = z.infer<typeof insertCMSAssetFolderSchema>;
+export type CMSAssetFolder = typeof cmsAssetFolders.$inferSelect;
+
+// Extended types for CMS roles
+export interface CMSRoleWithPermissions extends CMSRoleRecord {
+  permissions: CMSPermission[];
+}
+
+export interface CMSUserWithRoles {
+  userId: string;
+  username: string;
+  name: string;
+  email: string;
+  cmsRoles: CMSRoleRecord[];
+  permissions: CMSPermission[];
+}
+
+export interface CMSReviewCommentWithAuthor extends CMSReviewComment {
+  author: { id: string; name: string; avatarUrl?: string | null };
+  replies?: CMSReviewCommentWithAuthor[];
 }

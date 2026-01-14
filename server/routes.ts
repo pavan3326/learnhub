@@ -2,11 +2,15 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import bcrypt from "bcrypt";
 import { storage } from "./storage";
+import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  
+  // Register object storage routes for file uploads
+  registerObjectStorageRoutes(app);
   
   // Auth routes
   app.post("/api/auth/login", async (req, res) => {
@@ -1638,6 +1642,368 @@ export async function registerRoutes(
       res.json(events);
     } catch (error) {
       console.error("CMS workflow events error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ========================================
+  // CMS ROLES & PERMISSIONS
+  // ========================================
+
+  // Get all CMS roles with permissions
+  app.get("/api/cms/roles", async (req, res) => {
+    try {
+      const roles = await storage.getCMSRolesWithPermissions();
+      res.json(roles);
+    } catch (error) {
+      console.error("Get CMS roles error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Seed default CMS roles (admin only)
+  app.post("/api/cms/roles/seed", async (req, res) => {
+    try {
+      await storage.seedCMSRoles();
+      const roles = await storage.getCMSRolesWithPermissions();
+      res.json({ message: "CMS roles seeded successfully", roles });
+    } catch (error) {
+      console.error("Seed CMS roles error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get users with CMS roles
+  app.get("/api/cms/users", async (req, res) => {
+    try {
+      const cmsUsers = await storage.getCMSUsersWithRoles();
+      res.json(cmsUsers);
+    } catch (error) {
+      console.error("Get CMS users error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get CMS roles for a specific user
+  app.get("/api/cms/users/:userId/roles", async (req, res) => {
+    try {
+      const roles = await storage.getCMSUserRoles(req.params.userId);
+      const permissions = await storage.getUserCMSPermissions(req.params.userId);
+      res.json({ roles, permissions });
+    } catch (error) {
+      console.error("Get user CMS roles error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Assign CMS role to user (requires manage_users permission)
+  app.post("/api/cms/users/:userId/roles", async (req, res) => {
+    try {
+      const actorId = req.headers["x-user-id"] as string;
+      if (!actorId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      // Check if actor has manage_users permission
+      const permissions = await storage.getUserCMSPermissions(actorId);
+      if (!permissions.includes("manage_users")) {
+        return res.status(403).json({ error: "Insufficient permissions to manage CMS roles" });
+      }
+      const { roleId } = req.body;
+      if (!roleId || typeof roleId !== "string") {
+        return res.status(400).json({ error: "roleId is required and must be a string" });
+      }
+      const assignment = await storage.assignCMSRole(req.params.userId, roleId, actorId);
+      res.status(201).json(assignment);
+    } catch (error) {
+      console.error("Assign CMS role error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Revoke CMS role from user (requires manage_users permission)
+  app.delete("/api/cms/users/:userId/roles/:roleId", async (req, res) => {
+    try {
+      const actorId = req.headers["x-user-id"] as string;
+      if (!actorId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      // Check if actor has manage_users permission
+      const permissions = await storage.getUserCMSPermissions(actorId);
+      if (!permissions.includes("manage_users")) {
+        return res.status(403).json({ error: "Insufficient permissions to manage CMS roles" });
+      }
+      await storage.revokeCMSRole(req.params.userId, req.params.roleId);
+      res.json({ message: "Role revoked successfully" });
+    } catch (error) {
+      console.error("Revoke CMS role error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get content assignments (for workflow)
+  app.get("/api/cms/assignments", async (req, res) => {
+    try {
+      const { entityType, entityId } = req.query;
+      const assignments = await storage.getCMSContentAssignments(
+        entityType as string | undefined, 
+        entityId as string | undefined
+      );
+      res.json(assignments);
+    } catch (error) {
+      console.error("Get CMS assignments error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get my assignments
+  app.get("/api/cms/my-assignments", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User ID required" });
+      }
+      const assignments = await storage.getMyAssignments(userId);
+      res.json(assignments);
+    } catch (error) {
+      console.error("Get my assignments error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create content assignment (requires authentication)
+  app.post("/api/cms/assignments", async (req, res) => {
+    try {
+      const actorId = req.headers["x-user-id"] as string;
+      if (!actorId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const { entityType, entityId, assigneeId, assignmentType, priority, dueAt, notes } = req.body;
+      if (!entityType || !entityId || !assigneeId || !assignmentType) {
+        return res.status(400).json({ error: "entityType, entityId, assigneeId, and assignmentType are required" });
+      }
+      const assignment = await storage.createCMSContentAssignment({
+        ...req.body,
+        assignedBy: actorId
+      });
+      res.status(201).json(assignment);
+    } catch (error) {
+      console.error("Create assignment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update assignment status (requires authentication)
+  app.patch("/api/cms/assignments/:id", async (req, res) => {
+    try {
+      const actorId = req.headers["x-user-id"] as string;
+      if (!actorId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const { status, notes } = req.body;
+      if (status && !["pending", "in_progress", "completed", "cancelled"].includes(status)) {
+        return res.status(400).json({ error: "Invalid status value" });
+      }
+      const updated = await storage.updateCMSContentAssignment(req.params.id, req.body);
+      if (!updated) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Update assignment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get review comments for entity
+  app.get("/api/cms/comments/:entityType/:entityId", async (req, res) => {
+    try {
+      const comments = await storage.getCMSReviewComments(req.params.entityType, req.params.entityId);
+      res.json(comments);
+    } catch (error) {
+      console.error("Get review comments error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Add review comment (requires add_review_comments permission)
+  app.post("/api/cms/comments", async (req, res) => {
+    try {
+      const actorId = req.headers["x-user-id"] as string;
+      if (!actorId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const permissions = await storage.getUserCMSPermissions(actorId);
+      if (!permissions.includes("add_review_comments")) {
+        return res.status(403).json({ error: "Insufficient permissions to add comments" });
+      }
+      const { entityType, entityId, body } = req.body;
+      if (!entityType || !entityId || !body) {
+        return res.status(400).json({ error: "entityType, entityId, and body are required" });
+      }
+      const comment = await storage.createCMSReviewComment({
+        ...req.body,
+        authorId: actorId
+      });
+      res.status(201).json(comment);
+    } catch (error) {
+      console.error("Create comment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Resolve comment (requires resolve_comments permission)
+  app.post("/api/cms/comments/:commentId/resolve", async (req, res) => {
+    try {
+      const actorId = req.headers["x-user-id"] as string;
+      if (!actorId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const permissions = await storage.getUserCMSPermissions(actorId);
+      if (!permissions.includes("resolve_comments")) {
+        return res.status(403).json({ error: "Insufficient permissions to resolve comments" });
+      }
+      const resolved = await storage.resolveCMSReviewComment(req.params.commentId, actorId);
+      if (!resolved) {
+        return res.status(404).json({ error: "Comment not found" });
+      }
+      res.json(resolved);
+    } catch (error) {
+      console.error("Resolve comment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ========================================
+  // CMS ASSETS (MEDIA LIBRARY)
+  // ========================================
+
+  // Get assets
+  app.get("/api/cms/assets", async (req, res) => {
+    try {
+      const { category, folderId } = req.query;
+      const assets = await storage.getCMSAssets(category as string | undefined, folderId as string | undefined);
+      res.json(assets);
+    } catch (error) {
+      console.error("Get CMS assets error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get single asset
+  app.get("/api/cms/assets/:id", async (req, res) => {
+    try {
+      const asset = await storage.getCMSAsset(req.params.id);
+      if (!asset) {
+        return res.status(404).json({ error: "Asset not found" });
+      }
+      res.json(asset);
+    } catch (error) {
+      console.error("Get CMS asset error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create asset metadata (requires manage_assets permission)
+  app.post("/api/cms/assets", async (req, res) => {
+    try {
+      const actorId = req.headers["x-user-id"] as string;
+      if (!actorId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const permissions = await storage.getUserCMSPermissions(actorId);
+      if (!permissions.includes("manage_assets")) {
+        return res.status(403).json({ error: "Insufficient permissions to manage assets" });
+      }
+      const { url, mimeType, sizeBytes } = req.body;
+      if (!url || !mimeType) {
+        return res.status(400).json({ error: "url and mimeType are required" });
+      }
+      const asset = await storage.createCMSAsset({
+        ...req.body,
+        uploadedBy: actorId
+      });
+      res.status(201).json(asset);
+    } catch (error) {
+      console.error("Create CMS asset error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update asset metadata (requires manage_assets permission)
+  app.patch("/api/cms/assets/:id", async (req, res) => {
+    try {
+      const actorId = req.headers["x-user-id"] as string;
+      if (!actorId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const permissions = await storage.getUserCMSPermissions(actorId);
+      if (!permissions.includes("manage_assets")) {
+        return res.status(403).json({ error: "Insufficient permissions to manage assets" });
+      }
+      const updated = await storage.updateCMSAsset(req.params.id, req.body);
+      if (!updated) {
+        return res.status(404).json({ error: "Asset not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Update CMS asset error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete asset (requires manage_assets permission)
+  app.delete("/api/cms/assets/:id", async (req, res) => {
+    try {
+      const actorId = req.headers["x-user-id"] as string;
+      if (!actorId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const permissions = await storage.getUserCMSPermissions(actorId);
+      if (!permissions.includes("manage_assets")) {
+        return res.status(403).json({ error: "Insufficient permissions to manage assets" });
+      }
+      await storage.deleteCMSAsset(req.params.id);
+      res.json({ message: "Asset deleted successfully" });
+    } catch (error) {
+      console.error("Delete CMS asset error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get asset folders
+  app.get("/api/cms/asset-folders", async (req, res) => {
+    try {
+      const { parentId } = req.query;
+      const folders = await storage.getCMSAssetFolders(parentId as string | undefined);
+      res.json(folders);
+    } catch (error) {
+      console.error("Get asset folders error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create asset folder (requires manage_assets permission)
+  app.post("/api/cms/asset-folders", async (req, res) => {
+    try {
+      const actorId = req.headers["x-user-id"] as string;
+      if (!actorId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const permissions = await storage.getUserCMSPermissions(actorId);
+      if (!permissions.includes("manage_assets")) {
+        return res.status(403).json({ error: "Insufficient permissions to manage assets" });
+      }
+      const { name, path } = req.body;
+      if (!name || !path) {
+        return res.status(400).json({ error: "name and path are required" });
+      }
+      const folder = await storage.createCMSAssetFolder({
+        ...req.body,
+        createdBy: actorId
+      });
+      res.status(201).json(folder);
+    } catch (error) {
+      console.error("Create asset folder error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

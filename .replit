@@ -47,3 +47,6 @@ DATABASE_PORT = "5432"
 DATABASE_NAME = "click_analytics"
 DATABASE_USERNAME = "postgres"
 DATABASE_SCHEMA = "strapi"
+
+[agent]
+integrations = ["javascript_object_storage:2.0.0"]
