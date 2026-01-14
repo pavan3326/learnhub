@@ -104,9 +104,9 @@ export default function CMSProductView() {
                   CMS Content
                 </Badge>
               </div>
-              {product.productType && (
+              {product.difficulty && (
                 <Badge variant="outline" className="capitalize">
-                  {product.productType}
+                  {product.difficulty}
                 </Badge>
               )}
             </div>

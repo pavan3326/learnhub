@@ -58,9 +58,10 @@ shared/           # Shared code between client/server
 ```
 
 ### Role-Based UI
-- **Learner Portal**: Dashboard, My Learning, Catalog, Course viewer, Learning history
+- **Learner Portal**: Dashboard, My Learning, Catalog, Course viewer, Learning history, CMS content viewing
 - **Instructor Console**: Dashboard, Cohort management, Learner progress tracking
 - **Admin Console**: Dashboard, User management, Cohort administration, Course management
+- **CMS Console**: Content management for Products, Modules, Units, Paths, Assessments, Certifications, Badges, Taxonomy, Knowledge Base
 
 ## Demo Credentials
 - **Learner**: demo_learner / demo123
@@ -76,7 +77,39 @@ Role switching is available via the user menu dropdown in the sidebar footer.
 - **Schema**: All tables defined in `shared/schema.ts` using Drizzle's `learnhubSchema.table` function
 - **Field Naming**: Database uses snake_case (e.g., `password_hash`, `last_login_at`), Drizzle maps to camelCase in TypeScript
 
+## CMS Architecture (Reuse-First Design)
+
+The CMS uses a reuse-first content architecture with link tables for content reuse:
+
+### Key Design Principles
+- **Modules are NOT directly tied to products** - Use `cms_product_modules` link table
+- **Units are NOT directly tied to modules** - Use `cms_module_units` link table
+- **Learning Paths link to Units** - Use `cms_learning_path_units` link table
+
+### Content Workflow States
+- `draft` → `in_review` → `published` → `archived`
+
+### CMS Tables (in learnhub schema)
+- **Products**: Courses/training programs with metadata
+- **Modules**: Reusable content containers linked to products
+- **Units**: Individual lessons/content items linked to modules
+- **Unit Blocks**: Content blocks within units (text, video, quiz, etc.)
+- **Learning Paths**: Curated sequences of units
+- **Assessments**: Quizzes and exams with questions
+- **Certifications/Badges**: Credentials issued upon completion
+- **Taxonomy**: Categories and tags for organization
+- **Knowledge Base**: FAQs and glossary terms
+
+### Learner CMS Access
+- Published CMS products appear in the Catalog (with "CMS" badge)
+- `/api/learner/cms-products` - Lists published CMS products
+- `/api/learner/cms-paths` - Lists published learning paths
+- Only published content (products, modules, units) is visible to learners
+
 ## Recent Changes (January 2026)
+- Added enterprise CMS with reuse-first architecture and 37+ tables
+- Integrated CMS Console accessible via role switcher for admin users
+- Added learner-facing CMS content viewing in catalog
 - Migrated from in-memory storage (MemStorage) to PostgreSQL database (DatabaseStorage)
 - Created `server/db.ts` for database connection management
 - Updated `server/storage.ts` with DatabaseStorage class using Drizzle ORM queries
