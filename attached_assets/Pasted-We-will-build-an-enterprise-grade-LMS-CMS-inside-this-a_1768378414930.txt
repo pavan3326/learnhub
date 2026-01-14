@@ -1,0 +1,423 @@
+We will build an enterprise-grade LMS CMS inside this app (no Strapi). The content model MUST be reuse-first.
+
+Primary objective (Intellect Design Arena Ltd):
+Create a clean, production-quality CMS for training content with:
+- Products -> (ordered) Product Modules -> (ordered) Module Units -> Unit Blocks
+- Reuse supported at every level via link tables (Modules reused across Products, Units reused across Modules, Units reused across Paths)
+- Learning Paths (curated sequences)
+- Assessments (reusable; attach to Units/Paths; learner attempts and scoring)
+- Credentials (Certifications + Badges) based on completion and assessment rules
+- Taxonomy (Role Personas, Skills, Topics) for catalog filtering and capability mapping
+- Supporting Knowledge content (FAQs, Glossary Terms, Features) linked to products/modules/units
+- Workflow: draft -> in_review -> published -> archived
+- Audit trail + version snapshot readiness
+
+Non-negotiable principles:
+1) REUSE: DO NOT create a strict tree model. Use link/junction tables with order_index.
+2) Stable keys: product_key, module_key, content_key, path_key, assessment_key, cert_key, badge_key are NOT NULL and UNIQUE per tenant.
+3) Ordering: All link tables have order_index NOT NULL and indexed.
+4) Learners see only published content (status='published' AND published_at IS NOT NULL).
+5) Separate content vs learner operational state:
+   - CMS tables: all cms_* content definitions
+   - LMS operational tables: enrollments, progress, attempts, issued credentials
+   NEVER mix them.
+
+------------------------------------------------------------
+A) Database: Create CMS tables (PostgreSQL)
+------------------------------------------------------------
+
+Create cms schema and these tables.
+
+Tenancy
+1) cms_tenants:
+- tenant_id uuid PK
+- tenant_key varchar UNIQUE NOT NULL
+- name text NOT NULL
+- status (active|suspended) default active
+- created_at, updated_at
+
+Core content entities
+2) cms_products:
+- product_id uuid PK
+- tenant_id FK
+- product_key varchar NOT NULL UNIQUE (per tenant)
+- title text NOT NULL
+- short_description text
+- long_description text
+- learning_objectives jsonb (array of strings)
+- difficulty (beginner|intermediate|advanced) nullable
+- estimated_duration_mins int nullable
+- compliance_category text nullable
+- validity_days int nullable
+- thumbnail_asset_id FK cms_assets nullable
+- tags jsonb nullable
+- status (draft|in_review|published|archived) default 'draft'
+- published_at timestamptz nullable
+- version_no int default 1
+- created_by, updated_by (user_id)
+- created_at, updated_at
+
+3) cms_modules:
+- module_id uuid PK
+- tenant_id FK
+- module_key varchar NOT NULL UNIQUE (per tenant)
+- title text NOT NULL
+- short_description text
+- long_description text
+- estimated_duration_mins int nullable
+- status, published_at, version_no, created_by, updated_by, created_at, updated_at
+
+4) cms_learning_units:
+- unit_id uuid PK
+- tenant_id FK
+- content_key varchar NOT NULL UNIQUE (per tenant)
+- title text NOT NULL
+- summary text
+- unit_type (reading|video|interactive|lab|quiz|assignment) default reading
+- difficulty nullable
+- estimated_duration_mins int nullable
+- prerequisites jsonb nullable
+- resources jsonb nullable
+- status, published_at, version_no, created_by, updated_by, created_at, updated_at
+
+Reuse + ordering link tables
+5) cms_product_modules:
+- tenant_id FK
+- product_id FK
+- module_id FK
+- order_index int NOT NULL
+- is_required boolean default true
+- unlock_rule (none|after_prev_complete|date_based|prereq_based) default none
+- unlock_params jsonb nullable
+- UNIQUE(product_id, module_id)
+- INDEX(product_id, order_index)
+
+6) cms_module_units:
+- tenant_id FK
+- module_id FK
+- unit_id FK
+- order_index int NOT NULL
+- is_required boolean default true
+- completion_rule (view_only|mark_complete|assessment_required|pass_required) default mark_complete
+- completion_params jsonb nullable
+- UNIQUE(module_id, unit_id)
+- INDEX(module_id, order_index)
+
+Blocks (Strapi components replacement)
+7) cms_unit_blocks:
+- block_id uuid PK
+- tenant_id FK
+- unit_id FK
+- block_type (rich_text|video|file|callout|code|external_link|image) NOT NULL
+- order_index int NOT NULL
+- block_key varchar nullable
+- data jsonb NOT NULL
+- created_at, updated_at
+- INDEX(unit_id, order_index)
+
+Assets (minimal media library)
+8) cms_assets:
+- asset_id uuid PK
+- tenant_id FK
+- asset_key varchar UNIQUE NOT NULL
+- kind (image|video|file) NOT NULL
+- filename text
+- mime_type text
+- size_bytes bigint
+- url text NOT NULL
+- created_at
+
+Learning paths (reuse units across path)
+9) cms_learning_paths:
+- path_id uuid PK
+- tenant_id FK
+- path_key varchar NOT NULL UNIQUE (per tenant)
+- title text NOT NULL
+- description text
+- objective text
+- status, published_at, version_no, created_by, updated_by, created_at, updated_at
+
+10) cms_learning_path_units:
+- tenant_id FK
+- path_id FK
+- unit_id FK
+- order_index int NOT NULL
+- is_required boolean default true
+- UNIQUE(path_id, unit_id)
+- INDEX(path_id, order_index)
+
+(Optional) show paths under products
+11) cms_product_paths:
+- tenant_id FK
+- product_id FK
+- path_id FK
+- order_index int NOT NULL
+- UNIQUE(product_id, path_id)
+- INDEX(product_id, order_index)
+
+Assessments (reusable)
+12) cms_assessments:
+- assessment_id uuid PK
+- tenant_id FK
+- assessment_key varchar NOT NULL UNIQUE (per tenant)
+- title text NOT NULL
+- description text
+- assessment_type (quiz|exam|survey) default quiz
+- time_limit_mins int nullable
+- max_attempts int nullable
+- pass_score_percent numeric(5,2) nullable
+- shuffle_questions boolean default false
+- shuffle_options boolean default false
+- show_results_mode (immediate|after_submit|after_review) default after_submit
+- status, published_at, version_no, created_by, updated_by, created_at, updated_at
+
+13) cms_questions:
+- question_id uuid PK
+- tenant_id FK
+- question_key varchar NOT NULL UNIQUE (per tenant)
+- question_type (single_choice|multi_choice|true_false|short_answer) NOT NULL
+- prompt text NOT NULL
+- explanation text nullable
+- points numeric(8,2) default 1
+- tags jsonb nullable
+- created_at, updated_at
+
+14) cms_question_options:
+- option_id uuid PK
+- question_id FK
+- order_index int NOT NULL
+- label text NOT NULL
+- is_correct boolean default false (NEVER exposed to learner GET)
+- INDEX(question_id, order_index)
+
+15) cms_assessment_questions:
+- assessment_id FK
+- question_id FK
+- order_index int NOT NULL
+- UNIQUE(assessment_id, question_id)
+- INDEX(assessment_id, order_index)
+
+Attach assessments to units and/or paths (reuse)
+16) cms_unit_assessments:
+- tenant_id FK
+- unit_id FK
+- assessment_id FK
+- mode (practice|required) default required
+- required_pass boolean default false
+- order_index int default 1
+- UNIQUE(unit_id, assessment_id)
+
+17) cms_path_assessments (optional but include):
+- tenant_id FK
+- path_id FK
+- assessment_id FK
+- mode (practice|required) default required
+- required_pass boolean default false
+- order_index int default 1
+- UNIQUE(path_id, assessment_id)
+
+Credentials
+18) cms_certifications:
+- cert_id uuid PK
+- tenant_id FK
+- cert_key varchar NOT NULL UNIQUE (per tenant)
+- title text NOT NULL
+- description text
+- validity_days int nullable
+- certificate_template_asset_id FK cms_assets nullable
+- status, published_at, version_no, created_at, updated_at
+
+19) cms_certification_rules:
+- cert_id FK
+- rule_type (product_complete|path_complete|assessment_pass|unit_complete)
+- rule_params jsonb NOT NULL
+
+20) cms_badges:
+- badge_id uuid PK
+- tenant_id FK
+- badge_key varchar NOT NULL UNIQUE (per tenant)
+- title text NOT NULL
+- description text
+- icon_asset_id FK cms_assets nullable
+- status, published_at, created_at, updated_at
+
+21) cms_badge_rules:
+- badge_id FK
+- rule_type (product_complete|path_complete|assessment_pass|unit_complete)
+- rule_params jsonb NOT NULL
+
+Taxonomy
+22) cms_role_personas:
+- persona_id uuid PK
+- tenant_id FK
+- persona_key varchar UNIQUE NOT NULL
+- name text NOT NULL
+- description text
+
+23) cms_skill_categories:
+- category_id uuid PK
+- tenant_id FK
+- category_key varchar UNIQUE NOT NULL
+- name text NOT NULL
+
+24) cms_skills:
+- skill_id uuid PK
+- tenant_id FK
+- skill_key varchar UNIQUE NOT NULL
+- name text NOT NULL
+- category_id FK cms_skill_categories nullable
+- description text
+
+25) cms_topics:
+- topic_id uuid PK
+- tenant_id FK
+- topic_key varchar UNIQUE NOT NULL
+- name text NOT NULL
+- description text
+
+Linking taxonomy to content
+26) cms_product_personas(product_id, persona_id)
+27) cms_product_topics(product_id, topic_id)
+28) cms_unit_topics(unit_id, topic_id)
+29) cms_unit_skills(unit_id, skill_id, proficiency_level nullable)
+
+Knowledge content
+30) cms_faqs:
+- faq_id uuid PK
+- tenant_id FK
+- question text NOT NULL
+- answer text NOT NULL
+- status, published_at, created_at, updated_at
+
+31) cms_product_faqs(product_id, faq_id, order_index)
+32) cms_unit_faqs(unit_id, faq_id, order_index)
+
+33) cms_glossary_terms:
+- term_id uuid PK
+- tenant_id FK
+- term_key varchar UNIQUE NOT NULL
+- term text NOT NULL
+- definition text NOT NULL
+- examples jsonb nullable
+- status, published_at, created_at, updated_at
+
+34) cms_features:
+- feature_id uuid PK
+- tenant_id FK
+- feature_key varchar UNIQUE NOT NULL
+- title text NOT NULL
+- description text
+- status, published_at, created_at, updated_at
+
+35) cms_product_features(product_id, feature_id, order_index)
+
+Workflow & audit
+36) cms_workflow_events:
+- event_id uuid PK
+- tenant_id FK
+- entity_type text
+- entity_id uuid
+- action text
+- from_status text
+- to_status text
+- actor_user_id uuid
+- notes text
+- created_at timestamptz default now()
+
+Version snapshots (optional but recommended)
+37) cms_entity_versions:
+- version_id uuid PK
+- tenant_id FK
+- entity_type text
+- entity_id uuid
+- version_no int
+- snapshot jsonb NOT NULL
+- created_by uuid
+- created_at timestamptz default now()
+
+Create appropriate foreign keys, NOT NULL constraints, UNIQUE constraints, and indexes (especially on keys and order_index joins).
+
+------------------------------------------------------------
+B) Workflow and Permissions
+------------------------------------------------------------
+
+Statuses: draft -> in_review -> published -> archived
+- Learners: published only
+- Authors/Instructors: create/edit draft, submit for review
+- Admin: approve/publish, reject to draft with notes, unpublish, archive
+
+Log all transitions to cms_workflow_events.
+
+------------------------------------------------------------
+C) APIs
+------------------------------------------------------------
+
+Learner read (published only):
+- GET /api/products (filters: persona, topic, difficulty, text search)
+- GET /api/products/:productKey (modules ordered + product metadata)
+- GET /api/products/:productKey/modules/:moduleKey (units ordered)
+- GET /api/learning-units/:contentKey (blocks ordered + taxonomy + attached assessment summaries)
+- GET /api/learning-paths
+- GET /api/learning-paths/:pathKey (units ordered + path assessments)
+- GET /api/assessments/:assessmentKey (questions/options ordered; DO NOT return is_correct)
+
+CMS authoring (role protected):
+CRUD for all cms entities plus:
+- submit-review / publish / unpublish / archive / reject
+Reorder endpoints:
+- reorder product modules
+- reorder module units
+- reorder path units
+- reorder assessment questions
+- reorder unit blocks
+
+Assessments operational (learner state):
+- POST /api/assessments/:assessmentKey/start
+- POST /api/assessments/:assessmentKey/submit (auto-grade objective questions server-side; never expose correct answers in GET)
+- GET /api/assessments/:assessmentKey/attempts/latest
+
+------------------------------------------------------------
+D) UI
+------------------------------------------------------------
+
+Learner portal:
+- /products catalog (grid/list)
+- /products/[productKey] product overview with ordered modules
+- /products/[productKey]/modules/[moduleKey] module overview with ordered units
+- /learning-units/[contentKey] unit player:
+  - left outline navigation (modules/units)
+  - center block renderer
+  - assessment section
+- /learning-paths and /learning-paths/[pathKey]
+- /my-learning, /history, /certificates, /settings
+
+CMS portal (Instructor/Admin):
+- Content Manager with tabs:
+  Products, Modules, Units, Paths, Assessments, Certifications, Badges, Taxonomy, Knowledge Base, Review Queue, Audit Log
+- Unit editor includes Block Editor (add/reorder/edit)
+- Assessment editor includes Question Bank + attach/reorder + options editor
+
+------------------------------------------------------------
+E) Seed Data
+------------------------------------------------------------
+
+Seed for tenant "intellect":
+- WealthForce.ai Introduction product with 2 modules and 6 units
+- WealthForce Landscape & Modules product with 2 modules and 6 units
+- Each unit has 3-6 blocks (mix rich text, callout, code, link, video)
+- Create one assessment with 5 questions and attach to 2 units (required_pass true for at least one)
+- Create one certification rule for product completion + assessment pass
+- Create 5 personas, 8 topics, 10 skills, link them to products and units
+- Add 5 glossary terms, 5 FAQs, 5 features
+
+Output requirement:
+- Provide a file-by-file summary
+- Provide run instructions
+- Ensure all learner pages show proper Product->Module->Unit structure (published only)
+- Ensure CMS pages support draft/review/publish workflow
+- Ensure reuse works (same module/unit can be linked in multiple contexts with different order_index)
+Start now by:
+1) generating the migrations/DDL
+2) implementing learner read APIs for products/modules/units/blocks (published only)
+3) implementing CMS authoring for products/modules/units + block editor
+Then proceed to assessments, paths, credentials, taxonomy, and KB.
