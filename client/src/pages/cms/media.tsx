@@ -1,0 +1,671 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ObjectUploader } from "@/components/ObjectUploader";
+import { useAuth } from "@/lib/auth-context";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import {
+  ImageIcon,
+  Video,
+  FileText,
+  Package,
+  Upload,
+  Trash2,
+  MoreVertical,
+  Grid,
+  List,
+  Search,
+  FolderPlus,
+  Folder,
+  ChevronRight,
+  Eye,
+  Download,
+  Edit2,
+  X,
+} from "lucide-react";
+
+type AssetCategory = "image" | "video" | "document" | "scorm" | "other";
+
+interface CMSAsset {
+  assetId: string;
+  tenantId: string | null;
+  name: string | null;
+  originalFilename: string | null;
+  fileName: string | null;
+  fileType: string | null;
+  url: string;
+  sizeBytes: number | null;
+  category: AssetCategory;
+  objectPath: string | null;
+  altText: string | null;
+  caption: string | null;
+  thumbnailUrl: string | null;
+  metadata: Record<string, unknown>;
+  uploadedBy: string | null;
+  folderId: string | null;
+  tags: string[] | null;
+  isPublic: boolean;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+interface CMSAssetFolder {
+  folderId: string;
+  name: string;
+  parentFolderId: string | null;
+  path: string;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+function getCategoryIcon(category: AssetCategory) {
+  switch (category) {
+    case "image":
+      return ImageIcon;
+    case "video":
+      return Video;
+    case "document":
+      return FileText;
+    case "scorm":
+      return Package;
+    default:
+      return FileText;
+  }
+}
+
+function getCategoryFromMime(mimeType: string): AssetCategory {
+  if (mimeType.startsWith("image/")) return "image";
+  if (mimeType.startsWith("video/")) return "video";
+  if (mimeType.startsWith("application/pdf") || mimeType.startsWith("text/")) return "document";
+  if (mimeType.includes("scorm") || mimeType.includes("zip")) return "scorm";
+  return "other";
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export default function CMSMedia() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedAsset, setSelectedAsset] = useState<CMSAsset | null>(null);
+  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
+  const [folderPath, setFolderPath] = useState<CMSAssetFolder[]>([]);
+  const [showNewFolderDialog, setShowNewFolderDialog] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+
+  const { data: assets, isLoading: loadingAssets } = useQuery<CMSAsset[]>({
+    queryKey: ["/api/cms/assets", categoryFilter, currentFolderId],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (categoryFilter !== "all") params.set("category", categoryFilter);
+      if (currentFolderId) params.set("folderId", currentFolderId);
+      const res = await fetch(`/api/cms/assets?${params.toString()}`);
+      return res.json();
+    },
+  });
+
+  const { data: folders } = useQuery<CMSAssetFolder[]>({
+    queryKey: ["/api/cms/asset-folders", currentFolderId],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (currentFolderId) params.set("parentId", currentFolderId);
+      const res = await fetch(`/api/cms/asset-folders?${params.toString()}`);
+      return res.json();
+    },
+  });
+
+  const createAssetMutation = useMutation({
+    mutationFn: async (assetData: Partial<CMSAsset>) => {
+      return apiRequest("POST", "/api/cms/assets", assetData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/assets"] });
+      toast({ title: "Asset uploaded successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteAssetMutation = useMutation({
+    mutationFn: async (assetId: string) => {
+      return apiRequest("DELETE", `/api/cms/assets/${assetId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/assets"] });
+      setSelectedAsset(null);
+      toast({ title: "Asset deleted successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Delete failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const createFolderMutation = useMutation({
+    mutationFn: async (data: { name: string; path: string; parentFolderId?: string }) => {
+      return apiRequest("POST", "/api/cms/asset-folders", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/asset-folders"] });
+      setShowNewFolderDialog(false);
+      setNewFolderName("");
+      toast({ title: "Folder created successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to create folder", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const handleUploadComplete = async (result: { successful?: Array<{ uploadURL?: string; meta?: Record<string, unknown> }> }) => {
+    const files = result.successful || [];
+    for (const file of files) {
+      if (file.uploadURL) {
+        const storageUrl = file.uploadURL.split("?")[0];
+        const fileType = (file.meta?.type as string) || "application/octet-stream";
+        await createAssetMutation.mutateAsync({
+          url: storageUrl,
+          fileType,
+          fileName: (file.meta?.name as string) || "Untitled",
+          sizeBytes: (file.meta?.size as number) || 0,
+          name: (file.meta?.name as string) || "Untitled",
+          originalFilename: (file.meta?.name as string) || null,
+          category: getCategoryFromMime(fileType),
+          folderId: currentFolderId,
+          isPublic: false,
+        });
+      }
+    }
+  };
+
+  const getUploadParameters = async (file: { name: string; type: string; size?: number | null }) => {
+    const res = await fetch("/api/uploads/request-url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: file.name,
+        contentType: file.type,
+        size: file.size || 0,
+      }),
+    });
+    const data = await res.json();
+    return {
+      method: "PUT" as const,
+      url: data.uploadURL as string,
+      headers: { "Content-Type": file.type },
+    };
+  };
+
+  const navigateToFolder = (folder: CMSAssetFolder) => {
+    setFolderPath([...folderPath, folder]);
+    setCurrentFolderId(folder.folderId);
+  };
+
+  const navigateToRoot = () => {
+    setFolderPath([]);
+    setCurrentFolderId(null);
+  };
+
+  const navigateToBreadcrumb = (index: number) => {
+    const newPath = folderPath.slice(0, index + 1);
+    setFolderPath(newPath);
+    setCurrentFolderId(newPath[newPath.length - 1]?.folderId || null);
+  };
+
+  const handleCreateFolder = () => {
+    if (!newFolderName.trim()) return;
+    const parentPath = folderPath.length > 0 ? folderPath[folderPath.length - 1].path : "/";
+    const newPath = parentPath === "/" ? `/${newFolderName}` : `${parentPath}/${newFolderName}`;
+    createFolderMutation.mutate({
+      name: newFolderName.trim(),
+      path: newPath,
+      parentFolderId: currentFolderId || undefined,
+    });
+  };
+
+  const filteredAssets = assets?.filter((asset) => {
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      return (
+        asset.name?.toLowerCase().includes(query) ||
+        asset.originalFilename?.toLowerCase().includes(query) ||
+        asset.tags?.some((tag) => tag.toLowerCase().includes(query))
+      );
+    }
+    return true;
+  });
+
+  const categories = [
+    { value: "all", label: "All Assets" },
+    { value: "image", label: "Images" },
+    { value: "video", label: "Videos" },
+    { value: "document", label: "Documents" },
+    { value: "scorm", label: "SCORM Packages" },
+  ];
+
+  return (
+    <div className="p-6 space-y-6" data-testid="cms-media-library">
+      <div className="flex items-center justify-between flex-wrap gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold" data-testid="text-page-title">Media Library</h1>
+          <p className="text-muted-foreground">Manage your content assets and files</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <ObjectUploader
+            maxNumberOfFiles={10}
+            maxFileSize={104857600}
+            onGetUploadParameters={getUploadParameters}
+            onComplete={handleUploadComplete}
+            buttonClassName="gap-2"
+          >
+            <Upload className="h-4 w-4" />
+            Upload Files
+          </ObjectUploader>
+          <Button
+            variant="outline"
+            onClick={() => setShowNewFolderDialog(true)}
+            data-testid="button-new-folder"
+          >
+            <FolderPlus className="h-4 w-4 mr-2" />
+            New Folder
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1 text-sm text-muted-foreground">
+          <button
+            onClick={navigateToRoot}
+            className="hover:text-foreground transition-colors"
+            data-testid="breadcrumb-root"
+          >
+            Media
+          </button>
+          {folderPath.map((folder, index) => (
+            <span key={folder.folderId} className="flex items-center">
+              <ChevronRight className="h-4 w-4" />
+              <button
+                onClick={() => navigateToBreadcrumb(index)}
+                className="hover:text-foreground transition-colors"
+                data-testid={`breadcrumb-${folder.folderId}`}
+              >
+                {folder.name}
+              </button>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-4 flex-wrap">
+        <div className="relative flex-1 min-w-[200px] max-w-md">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search assets..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+            data-testid="input-search"
+          />
+        </div>
+        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+          <SelectTrigger className="w-[180px]" data-testid="select-category">
+            <SelectValue placeholder="Category" />
+          </SelectTrigger>
+          <SelectContent>
+            {categories.map((cat) => (
+              <SelectItem key={cat.value} value={cat.value}>
+                {cat.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <div className="flex items-center border rounded-md">
+          <Button
+            variant={viewMode === "grid" ? "secondary" : "ghost"}
+            size="icon"
+            onClick={() => setViewMode("grid")}
+            data-testid="button-view-grid"
+          >
+            <Grid className="h-4 w-4" />
+          </Button>
+          <Button
+            variant={viewMode === "list" ? "secondary" : "ghost"}
+            size="icon"
+            onClick={() => setViewMode("list")}
+            data-testid="button-view-list"
+          >
+            <List className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      {loadingAssets ? (
+        <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {[...Array(12)].map((_, i) => (
+            <Skeleton key={i} className="aspect-square rounded-lg" />
+          ))}
+        </div>
+      ) : (
+        <>
+          {folders && folders.length > 0 && (
+            <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              {folders.map((folder) => (
+                <Card
+                  key={folder.folderId}
+                  className="hover-elevate cursor-pointer"
+                  onClick={() => navigateToFolder(folder)}
+                  data-testid={`folder-${folder.folderId}`}
+                >
+                  <CardContent className="p-4 flex flex-col items-center justify-center aspect-square">
+                    <Folder className="h-12 w-12 text-muted-foreground mb-2" />
+                    <span className="text-sm font-medium text-center truncate w-full">
+                      {folder.name}
+                    </span>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {viewMode === "grid" ? (
+            <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              {filteredAssets?.map((asset) => {
+                const IconComponent = getCategoryIcon(asset.category);
+                return (
+                  <Card
+                    key={asset.assetId}
+                    className="hover-elevate cursor-pointer overflow-hidden"
+                    onClick={() => setSelectedAsset(asset)}
+                    data-testid={`asset-${asset.assetId}`}
+                  >
+                    <div className="aspect-square relative bg-muted flex items-center justify-center">
+                      {asset.category === "image" ? (
+                        <img
+                          src={asset.thumbnailUrl || asset.url}
+                          alt={asset.altText || asset.name || "Asset"}
+                          className="object-cover w-full h-full"
+                        />
+                      ) : (
+                        <IconComponent className="h-12 w-12 text-muted-foreground" />
+                      )}
+                      <Badge className="absolute top-2 right-2" variant="secondary">
+                        {asset.category}
+                      </Badge>
+                    </div>
+                    <CardContent className="p-3">
+                      <p className="text-sm font-medium truncate">
+                        {asset.name || asset.originalFilename || "Untitled"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatFileSize(asset.sizeBytes || 0)}
+                      </p>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="border rounded-lg overflow-hidden">
+              <table className="w-full">
+                <thead className="bg-muted/50">
+                  <tr>
+                    <th className="text-left p-3 text-sm font-medium">Name</th>
+                    <th className="text-left p-3 text-sm font-medium">Type</th>
+                    <th className="text-left p-3 text-sm font-medium">Size</th>
+                    <th className="text-left p-3 text-sm font-medium">Uploaded</th>
+                    <th className="text-left p-3 text-sm font-medium w-[50px]"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAssets?.map((asset) => {
+                    const IconComponent = getCategoryIcon(asset.category);
+                    return (
+                      <tr
+                        key={asset.assetId}
+                        className="border-t hover-elevate cursor-pointer"
+                        onClick={() => setSelectedAsset(asset)}
+                        data-testid={`asset-row-${asset.assetId}`}
+                      >
+                        <td className="p-3">
+                          <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 rounded bg-muted flex items-center justify-center">
+                              {asset.category === "image" ? (
+                                <img
+                                  src={asset.thumbnailUrl || asset.url}
+                                  alt=""
+                                  className="object-cover w-full h-full rounded"
+                                />
+                              ) : (
+                                <IconComponent className="h-5 w-5 text-muted-foreground" />
+                              )}
+                            </div>
+                            <span className="font-medium">
+                              {asset.name || asset.originalFilename || "Untitled"}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          <Badge variant="outline">{asset.category}</Badge>
+                        </td>
+                        <td className="p-3 text-muted-foreground">
+                          {formatFileSize(asset.sizeBytes || 0)}
+                        </td>
+                        <td className="p-3 text-muted-foreground">
+                          {new Date(asset.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="p-3">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                              <Button variant="ghost" size="icon">
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedAsset(asset);
+                              }}>
+                                <Eye className="h-4 w-4 mr-2" />
+                                View Details
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="text-destructive"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  deleteAssetMutation.mutate(asset.assetId);
+                                }}
+                              >
+                                <Trash2 className="h-4 w-4 mr-2" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {filteredAssets?.length === 0 && (
+            <div className="text-center py-12">
+              <ImageIcon className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+              <h3 className="text-lg font-medium">No assets found</h3>
+              <p className="text-muted-foreground">
+                {searchQuery ? "Try adjusting your search" : "Upload your first asset to get started"}
+              </p>
+            </div>
+          )}
+        </>
+      )}
+
+      <Dialog open={!!selectedAsset} onOpenChange={() => setSelectedAsset(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Asset Details</DialogTitle>
+          </DialogHeader>
+          {selectedAsset && (
+            <div className="space-y-4">
+              <div className="aspect-video bg-muted rounded-lg overflow-hidden flex items-center justify-center">
+                {selectedAsset.category === "image" ? (
+                  <img
+                    src={selectedAsset.url}
+                    alt={selectedAsset.altText || selectedAsset.name || "Asset"}
+                    className="object-contain max-w-full max-h-full"
+                  />
+                ) : selectedAsset.category === "video" ? (
+                  <video
+                    src={selectedAsset.url}
+                    controls
+                    className="max-w-full max-h-full"
+                  />
+                ) : (
+                  <div className="text-center">
+                    {(() => {
+                      const IconComponent = getCategoryIcon(selectedAsset.category);
+                      return <IconComponent className="h-16 w-16 text-muted-foreground mb-2" />;
+                    })()}
+                    <p className="text-muted-foreground">{selectedAsset.fileType}</p>
+                  </div>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium">Name</label>
+                  <p className="text-muted-foreground">
+                    {selectedAsset.name || selectedAsset.originalFilename || "Untitled"}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Category</label>
+                  <p>
+                    <Badge variant="outline">{selectedAsset.category}</Badge>
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Size</label>
+                  <p className="text-muted-foreground">{formatFileSize(selectedAsset.sizeBytes || 0)}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">File Type</label>
+                  <p className="text-muted-foreground">{selectedAsset.fileType}</p>
+                </div>
+                <div className="col-span-2">
+                  <label className="text-sm font-medium">URL</label>
+                  <div className="flex items-center gap-2">
+                    <Input value={selectedAsset.url} readOnly className="font-mono text-xs" />
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => {
+                        navigator.clipboard.writeText(selectedAsset.url);
+                        toast({ title: "URL copied to clipboard" });
+                      }}
+                      data-testid="button-copy-url"
+                    >
+                      <Edit2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+                {selectedAsset.altText && (
+                  <div className="col-span-2">
+                    <label className="text-sm font-medium">Alt Text</label>
+                    <p className="text-muted-foreground">{selectedAsset.altText}</p>
+                  </div>
+                )}
+                {selectedAsset.tags && selectedAsset.tags.length > 0 && (
+                  <div className="col-span-2">
+                    <label className="text-sm font-medium">Tags</label>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {selectedAsset.tags.map((tag) => (
+                        <Badge key={tag} variant="secondary">{tag}</Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="flex justify-between pt-4">
+                <Button
+                  variant="destructive"
+                  onClick={() => deleteAssetMutation.mutate(selectedAsset.assetId)}
+                  data-testid="button-delete-asset"
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete Asset
+                </Button>
+                <a href={selectedAsset.url} download target="_blank" rel="noopener noreferrer">
+                  <Button variant="outline" data-testid="button-download">
+                    <Download className="h-4 w-4 mr-2" />
+                    Download
+                  </Button>
+                </a>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showNewFolderDialog} onOpenChange={setShowNewFolderDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create New Folder</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">Folder Name</label>
+              <Input
+                value={newFolderName}
+                onChange={(e) => setNewFolderName(e.target.value)}
+                placeholder="Enter folder name..."
+                data-testid="input-folder-name"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowNewFolderDialog(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleCreateFolder}
+                disabled={!newFolderName.trim() || createFolderMutation.isPending}
+                data-testid="button-create-folder"
+              >
+                Create Folder
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

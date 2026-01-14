@@ -52,6 +52,7 @@ import {
   BookMarked,
   Sparkles,
   Activity,
+  ImageIcon,
 } from "lucide-react";
 import type { UserRole } from "@shared/schema";
 
@@ -102,6 +103,7 @@ const cmsMenu: MenuItem[] = [
   { title: "Assessments", icon: ClipboardCheck, url: "/cms/assessments" },
   { title: "Certifications", icon: Medal, url: "/cms/certifications" },
   { title: "Badges", icon: BadgeCheck, url: "/cms/badges" },
+  { title: "Media Library", icon: ImageIcon, url: "/cms/media" },
   { title: "Taxonomy", icon: Tags, url: "/cms/taxonomy" },
   { title: "Knowledge Base", icon: BookMarked, url: "/cms/knowledge" },
   { title: "Workflow Log", icon: Activity, url: "/cms/workflow" },

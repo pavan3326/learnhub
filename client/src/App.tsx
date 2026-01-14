@@ -53,6 +53,7 @@ import CMSTaxonomy from "@/pages/cms/taxonomy";
 import CMSKnowledge from "@/pages/cms/knowledge";
 import CMSWorkflow from "@/pages/cms/workflow";
 import CMSSettings from "@/pages/cms/settings";
+import CMSMedia from "@/pages/cms/media";
 
 function AuthenticatedRouter() {
   const { user } = useAuth();
@@ -124,6 +125,7 @@ function AuthenticatedRouter() {
             <Route path="/cms/assessments" component={CMSAssessments} />
             <Route path="/cms/certifications" component={CMSCertifications} />
             <Route path="/cms/badges" component={CMSBadges} />
+            <Route path="/cms/media" component={CMSMedia} />
             <Route path="/cms/taxonomy" component={CMSTaxonomy} />
             <Route path="/cms/knowledge" component={CMSKnowledge} />
             <Route path="/cms/workflow" component={CMSWorkflow} />
