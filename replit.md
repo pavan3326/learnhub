@@ -116,6 +116,15 @@ The CMS uses a reuse-first content architecture with link tables for content reu
 - Updated `shared/schema.ts` to use `pgTable` for public schema (not custom schema)
 - Fixed field naming: `password` → `passwordHash`, `lastLogin` → `lastLoginAt`, `isEnabled` → `isPublished`
 - Seeded database with demo users, courses, modules, lessons, enrollments, and cohorts
+- **Added Media Library** (`/cms/media`) - Grid/list views, category filtering, folder navigation, Object Storage integration
+- **Added CMS Detail Pages** for content linking:
+  - `/cms/products/:id` - Product detail with module linking UI
+  - `/cms/modules/:id` - Module detail with unit linking UI
+  - `/cms/units/:id` - Unit detail view
+- **Added API Routes** for fetching linked content:
+  - `GET /api/cms/products/:productId/modules` - Get modules linked to product
+  - `GET /api/cms/modules/:moduleId/units` - Get units linked to module
+- Fixed schema for link tables (`cms_product_modules`, `cms_module_units`) - uses composite primary keys
 
 ## MVP Notes
 - Backend has demo fallbacks for unauthenticated requests (allows easy testing)

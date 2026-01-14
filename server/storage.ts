@@ -739,6 +739,26 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async getProductModules(productId: string): Promise<any[]> {
+    const links = await db.select().from(cmsProductModules)
+      .where(eq(cmsProductModules.productId, productId))
+      .orderBy(asc(cmsProductModules.orderIndex));
+    
+    const result = [];
+    for (const link of links) {
+      const module = await db.select().from(cmsModules).where(eq(cmsModules.moduleId, link.moduleId)).limit(1);
+      if (module[0]) {
+        result.push({
+          ...module[0],
+          linkId: `${link.productId}-${link.moduleId}`,
+          orderIndex: link.orderIndex,
+          isRequired: link.isRequired,
+        });
+      }
+    }
+    return result;
+  }
+
   // CMS Module-Unit Links
   async addUnitToModule(data: InsertCMSModuleUnit): Promise<CMSModuleUnit> {
     const result = await db.insert(cmsModuleUnits).values(data as any).returning();
@@ -754,6 +774,26 @@ export class DatabaseStorage implements IStorage {
     for (const order of unitOrders) {
       await db.update(cmsModuleUnits).set({ orderIndex: order.orderIndex }).where(and(eq(cmsModuleUnits.moduleId, moduleId), eq(cmsModuleUnits.unitId, order.unitId)));
     }
+  }
+
+  async getModuleUnits(moduleId: string): Promise<any[]> {
+    const links = await db.select().from(cmsModuleUnits)
+      .where(eq(cmsModuleUnits.moduleId, moduleId))
+      .orderBy(asc(cmsModuleUnits.orderIndex));
+    
+    const result = [];
+    for (const link of links) {
+      const unit = await db.select().from(cmsLearningUnits).where(eq(cmsLearningUnits.unitId, link.unitId)).limit(1);
+      if (unit[0]) {
+        result.push({
+          ...unit[0],
+          linkId: `${link.moduleId}-${link.unitId}`,
+          orderIndex: link.orderIndex,
+          isRequired: link.isRequired,
+        });
+      }
+    }
+    return result;
   }
 
   // CMS Unit Blocks

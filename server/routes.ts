@@ -896,6 +896,17 @@ export async function registerRoutes(
   });
 
   // CMS Product-Module Links
+  app.get("/api/cms/products/:productId/modules", async (req, res) => {
+    try {
+      const { productId } = req.params;
+      const linkedModules = await storage.getProductModules(productId);
+      res.json(linkedModules);
+    } catch (error) {
+      console.error("Get product modules error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   app.post("/api/cms/products/:productId/modules", async (req, res) => {
     try {
       const { productId } = req.params;
@@ -922,8 +933,9 @@ export async function registerRoutes(
   app.put("/api/cms/products/:productId/modules/reorder", async (req, res) => {
     try {
       const { productId } = req.params;
-      const { orders } = req.body;
-      await storage.reorderProductModules(productId, orders);
+      const { moduleIds, orders } = req.body;
+      const moduleOrders = orders || moduleIds?.map((id: string, idx: number) => ({ moduleId: id, orderIndex: idx }));
+      await storage.reorderProductModules(productId, moduleOrders);
       res.json({ message: "Modules reordered" });
     } catch (error) {
       console.error("Reorder product modules error:", error);
@@ -1025,6 +1037,17 @@ export async function registerRoutes(
   });
 
   // CMS Module-Unit Links
+  app.get("/api/cms/modules/:moduleId/units", async (req, res) => {
+    try {
+      const { moduleId } = req.params;
+      const linkedUnits = await storage.getModuleUnits(moduleId);
+      res.json(linkedUnits);
+    } catch (error) {
+      console.error("Get module units error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   app.post("/api/cms/modules/:moduleId/units", async (req, res) => {
     try {
       const { moduleId } = req.params;
@@ -1051,8 +1074,9 @@ export async function registerRoutes(
   app.put("/api/cms/modules/:moduleId/units/reorder", async (req, res) => {
     try {
       const { moduleId } = req.params;
-      const { orders } = req.body;
-      await storage.reorderModuleUnits(moduleId, orders);
+      const { unitIds, orders } = req.body;
+      const unitOrders = orders || unitIds?.map((id: string, idx: number) => ({ unitId: id, orderIndex: idx }));
+      await storage.reorderModuleUnits(moduleId, unitOrders);
       res.json({ message: "Units reordered" });
     } catch (error) {
       console.error("Reorder module units error:", error);

@@ -1,0 +1,379 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useRoute, Link } from "wouter";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Separator } from "@/components/ui/separator";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import {
+  ArrowLeft,
+  Plus,
+  Trash2,
+  GripVertical,
+  Layers,
+  Edit,
+  FileCheck,
+  Clock,
+  AlertCircle,
+  Eye,
+  ChevronUp,
+  ChevronDown,
+} from "lucide-react";
+
+interface CMSProduct {
+  productId: string;
+  productKey: string;
+  title: string;
+  description: string | null;
+  category: string | null;
+  thumbnailUrl: string | null;
+  status: string;
+  version: number;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+interface CMSModule {
+  moduleId: string;
+  moduleKey: string;
+  title: string;
+  description: string | null;
+  status: string;
+}
+
+interface LinkedModule extends CMSModule {
+  linkId: string;
+  orderIndex: number;
+  isRequired: boolean;
+}
+
+function getStatusBadge(status: string) {
+  switch (status) {
+    case "published":
+      return <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"><FileCheck className="h-3 w-3 mr-1" />Published</Badge>;
+    case "in_review":
+      return <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400"><Clock className="h-3 w-3 mr-1" />In Review</Badge>;
+    default:
+      return <Badge variant="secondary"><AlertCircle className="h-3 w-3 mr-1" />Draft</Badge>;
+  }
+}
+
+export default function CMSProductDetail() {
+  const [, params] = useRoute("/cms/products/:id");
+  const productId = params?.id;
+  const { toast } = useToast();
+  const [showLinkDialog, setShowLinkDialog] = useState(false);
+  const [selectedModuleId, setSelectedModuleId] = useState<string>("");
+
+  const { data: product, isLoading: loadingProduct } = useQuery<CMSProduct>({
+    queryKey: ["/api/cms/products", productId],
+    enabled: !!productId,
+  });
+
+  const { data: linkedModules, isLoading: loadingModules } = useQuery<LinkedModule[]>({
+    queryKey: ["/api/cms/products", productId, "modules"],
+    queryFn: async () => {
+      const res = await fetch(`/api/cms/products/${productId}/modules`);
+      return res.json();
+    },
+    enabled: !!productId,
+  });
+
+  const { data: allModules } = useQuery<CMSModule[]>({
+    queryKey: ["/api/cms/modules"],
+  });
+
+  const linkModuleMutation = useMutation({
+    mutationFn: async (moduleId: string) => {
+      const orderIndex = (linkedModules?.length || 0);
+      return apiRequest("POST", `/api/cms/products/${productId}/modules`, {
+        moduleId,
+        orderIndex,
+        isRequired: true,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "modules"] });
+      setShowLinkDialog(false);
+      setSelectedModuleId("");
+      toast({ title: "Module linked successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to link module", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const unlinkModuleMutation = useMutation({
+    mutationFn: async (moduleId: string) => {
+      return apiRequest("DELETE", `/api/cms/products/${productId}/modules/${moduleId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "modules"] });
+      toast({ title: "Module unlinked successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to unlink module", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const reorderModulesMutation = useMutation({
+    mutationFn: async (moduleIds: string[]) => {
+      return apiRequest("PUT", `/api/cms/products/${productId}/modules/reorder`, { moduleIds });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "modules"] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to reorder", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const moveModule = (index: number, direction: "up" | "down") => {
+    if (!linkedModules) return;
+    const newIndex = direction === "up" ? index - 1 : index + 1;
+    if (newIndex < 0 || newIndex >= linkedModules.length) return;
+    
+    const newOrder = [...linkedModules];
+    [newOrder[index], newOrder[newIndex]] = [newOrder[newIndex], newOrder[index]];
+    reorderModulesMutation.mutate(newOrder.map(m => m.moduleId));
+  };
+
+  const availableModules = allModules?.filter(
+    m => !linkedModules?.some(lm => lm.moduleId === m.moduleId)
+  );
+
+  if (loadingProduct) {
+    return (
+      <div className="p-6 space-y-6">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-32 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className="p-6">
+        <p className="text-muted-foreground">Product not found</p>
+        <Link href="/cms/products">
+          <Button variant="outline" className="mt-4">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Products
+          </Button>
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-6" data-testid="cms-product-detail">
+      <div className="flex items-center gap-4">
+        <Link href="/cms/products">
+          <Button variant="ghost" size="icon" data-testid="button-back">
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+        </Link>
+        <div className="flex-1">
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-semibold" data-testid="text-product-title">{product.title}</h1>
+            {getStatusBadge(product.status)}
+          </div>
+          <p className="text-muted-foreground">{product.productKey}</p>
+        </div>
+        <Link href={`/cms/products/${productId}/edit`}>
+          <Button variant="outline" data-testid="button-edit">
+            <Edit className="h-4 w-4 mr-2" />
+            Edit Product
+          </Button>
+        </Link>
+        <Button variant="outline" data-testid="button-preview">
+          <Eye className="h-4 w-4 mr-2" />
+          Preview
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Product Details</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {product.description && (
+            <div>
+              <label className="text-sm font-medium">Description</label>
+              <p className="text-muted-foreground">{product.description}</p>
+            </div>
+          )}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <label className="text-sm font-medium">Category</label>
+              <p className="text-muted-foreground">{product.category || "Not set"}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Version</label>
+              <p className="text-muted-foreground">{product.version}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Created</label>
+              <p className="text-muted-foreground">{new Date(product.createdAt).toLocaleDateString()}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Updated</label>
+              <p className="text-muted-foreground">
+                {product.updatedAt ? new Date(product.updatedAt).toLocaleDateString() : "Never"}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Layers className="h-5 w-5" />
+              Linked Modules
+            </CardTitle>
+            <CardDescription>
+              Modules included in this product. Drag to reorder.
+            </CardDescription>
+          </div>
+          <Button onClick={() => setShowLinkDialog(true)} data-testid="button-link-module">
+            <Plus className="h-4 w-4 mr-2" />
+            Link Module
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {loadingModules ? (
+            <div className="space-y-2">
+              {[...Array(3)].map((_, i) => (
+                <Skeleton key={i} className="h-16" />
+              ))}
+            </div>
+          ) : linkedModules && linkedModules.length > 0 ? (
+            <div className="space-y-2">
+              {linkedModules.sort((a, b) => a.orderIndex - b.orderIndex).map((module, index) => (
+                <div
+                  key={module.linkId}
+                  className="flex items-center gap-3 p-3 border rounded-lg hover-elevate"
+                  data-testid={`linked-module-${module.moduleId}`}
+                >
+                  <div className="flex flex-col gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      disabled={index === 0}
+                      onClick={() => moveModule(index, "up")}
+                      data-testid={`button-move-up-${module.moduleId}`}
+                    >
+                      <ChevronUp className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      disabled={index === linkedModules.length - 1}
+                      onClick={() => moveModule(index, "down")}
+                      data-testid={`button-move-down-${module.moduleId}`}
+                    >
+                      <ChevronDown className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <GripVertical className="h-4 w-4 text-muted-foreground" />
+                  <div className="flex-1">
+                    <div className="font-medium">{module.title}</div>
+                    <div className="text-sm text-muted-foreground">{module.moduleKey}</div>
+                  </div>
+                  {getStatusBadge(module.status)}
+                  {module.isRequired && (
+                    <Badge variant="outline">Required</Badge>
+                  )}
+                  <Link href={`/cms/modules/${module.moduleId}`}>
+                    <Button variant="ghost" size="icon" data-testid={`button-view-${module.moduleId}`}>
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => unlinkModuleMutation.mutate(module.moduleId)}
+                    data-testid={`button-unlink-${module.moduleId}`}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">
+              <Layers className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No modules linked yet</p>
+              <p className="text-sm">Link modules to build your product structure</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={showLinkDialog} onOpenChange={setShowLinkDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Link Module to Product</DialogTitle>
+            <DialogDescription>
+              Select a module to add to this product.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={selectedModuleId} onValueChange={setSelectedModuleId}>
+              <SelectTrigger data-testid="select-module">
+                <SelectValue placeholder="Select a module" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableModules?.map((module) => (
+                  <SelectItem key={module.moduleId} value={module.moduleId}>
+                    {module.title} ({module.moduleKey})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {availableModules?.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                All modules are already linked or no modules exist.
+                <Link href="/cms/modules" className="text-primary ml-1">Create a module first.</Link>
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowLinkDialog(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => linkModuleMutation.mutate(selectedModuleId)}
+                disabled={!selectedModuleId || linkModuleMutation.isPending}
+                data-testid="button-confirm-link"
+              >
+                Link Module
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

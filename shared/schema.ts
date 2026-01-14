@@ -506,35 +506,29 @@ export const insertCMSLearningUnitSchema = createInsertSchema(cmsLearningUnits).
 export type InsertCMSLearningUnit = z.infer<typeof insertCMSLearningUnitSchema>;
 export type CMSLearningUnit = typeof cmsLearningUnits.$inferSelect;
 
-// 5) CMS Product Modules - LINK TABLE with order_index for reuse
+// 5) CMS Product Modules - LINK TABLE with composite key for reuse
 export const cmsProductModules = learnhubSchema.table("cms_product_modules", {
-  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
   productId: uuid("product_id").notNull().references(() => cmsProducts.productId),
   moduleId: uuid("module_id").notNull().references(() => cmsModules.moduleId),
   orderIndex: integer("order_index").notNull(),
   isRequired: boolean("is_required").default(true),
-  unlockRule: text("unlock_rule").$type<UnlockRule>().default("none"),
-  unlockParams: jsonb("unlock_params"),
+  prerequisites: jsonb("prerequisites"),
 });
 
-export const insertCMSProductModuleSchema = createInsertSchema(cmsProductModules).omit({ id: true });
+export const insertCMSProductModuleSchema = createInsertSchema(cmsProductModules);
 export type InsertCMSProductModule = z.infer<typeof insertCMSProductModuleSchema>;
 export type CMSProductModule = typeof cmsProductModules.$inferSelect;
 
-// 6) CMS Module Units - LINK TABLE with order_index for reuse
+// 6) CMS Module Units - LINK TABLE with composite key for reuse
 export const cmsModuleUnits = learnhubSchema.table("cms_module_units", {
-  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
   moduleId: uuid("module_id").notNull().references(() => cmsModules.moduleId),
   unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
   orderIndex: integer("order_index").notNull(),
   isRequired: boolean("is_required").default(true),
-  completionRule: text("completion_rule").$type<CompletionRule>().default("mark_complete"),
-  completionParams: jsonb("completion_params"),
+  prerequisites: jsonb("prerequisites"),
 });
 
-export const insertCMSModuleUnitSchema = createInsertSchema(cmsModuleUnits).omit({ id: true });
+export const insertCMSModuleUnitSchema = createInsertSchema(cmsModuleUnits);
 export type InsertCMSModuleUnit = z.infer<typeof insertCMSModuleUnitSchema>;
 export type CMSModuleUnit = typeof cmsModuleUnits.$inferSelect;
 
