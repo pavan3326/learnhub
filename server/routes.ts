@@ -1179,6 +1179,46 @@ export async function registerRoutes(
     }
   });
 
+  // CMS Unit-Assessment Links
+  app.get("/api/cms/units/:unitId/assessments", async (req, res) => {
+    try {
+      const { unitId } = req.params;
+      const linkedAssessments = await storage.getUnitAssessments(unitId);
+      res.json(linkedAssessments);
+    } catch (error) {
+      console.error("Get unit assessments error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/units/:unitId/assessments", async (req, res) => {
+    try {
+      const { unitId } = req.params;
+      const { assessmentId, assessmentPosition, isRequired } = req.body;
+      const link = await storage.addAssessmentToUnit({
+        unitId,
+        assessmentId,
+        assessmentPosition: assessmentPosition || "end",
+        isRequired: isRequired !== false,
+      });
+      res.status(201).json(link);
+    } catch (error) {
+      console.error("Add assessment to unit error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/units/:unitId/assessments/:assessmentId", async (req, res) => {
+    try {
+      const { unitId, assessmentId } = req.params;
+      await storage.removeAssessmentFromUnit(unitId, assessmentId);
+      res.json({ message: "Assessment removed from unit" });
+    } catch (error) {
+      console.error("Remove assessment from unit error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // CMS Unit Blocks
   app.get("/api/cms/units/:unitId/blocks", async (req, res) => {
     try {

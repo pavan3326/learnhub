@@ -29,6 +29,7 @@ import {
   cmsQuestions,
   cmsQuestionOptions,
   cmsAssessmentQuestions,
+  cmsUnitAssessments,
   cmsCertifications,
   cmsBadges,
   cmsRolePersonas,
@@ -95,6 +96,8 @@ import {
   type InsertCMSQuestion,
   type CMSQuestionOption,
   type InsertCMSQuestionOption,
+  type CMSUnitAssessment,
+  type InsertCMSUnitAssessment,
   type CMSCertification,
   type InsertCMSCertification,
   type CMSBadge,
@@ -898,7 +901,38 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCMSAssessment(assessmentId: string): Promise<boolean> {
     await db.delete(cmsAssessmentQuestions).where(eq(cmsAssessmentQuestions.assessmentId, assessmentId));
+    await db.delete(cmsUnitAssessments).where(eq(cmsUnitAssessments.assessmentId, assessmentId));
     const result = await db.delete(cmsAssessments).where(eq(cmsAssessments.assessmentId, assessmentId)).returning();
+    return result.length > 0;
+  }
+
+  // CMS Unit-Assessment Links
+  async getUnitAssessments(unitId: string): Promise<any[]> {
+    const links = await db.select().from(cmsUnitAssessments)
+      .where(eq(cmsUnitAssessments.unitId, unitId));
+    
+    const result = [];
+    for (const link of links) {
+      const assessment = await db.select().from(cmsAssessments).where(eq(cmsAssessments.assessmentId, link.assessmentId)).limit(1);
+      if (assessment[0]) {
+        result.push({
+          ...assessment[0],
+          linkId: `${link.unitId}-${link.assessmentId}`,
+          assessmentPosition: link.assessmentPosition,
+          isRequired: link.isRequired,
+        });
+      }
+    }
+    return result;
+  }
+
+  async addAssessmentToUnit(data: InsertCMSUnitAssessment): Promise<CMSUnitAssessment> {
+    const result = await db.insert(cmsUnitAssessments).values(data as any).returning();
+    return result[0];
+  }
+
+  async removeAssessmentFromUnit(unitId: string, assessmentId: string): Promise<boolean> {
+    const result = await db.delete(cmsUnitAssessments).where(and(eq(cmsUnitAssessments.unitId, unitId), eq(cmsUnitAssessments.assessmentId, assessmentId))).returning();
     return result.length > 0;
   }
 

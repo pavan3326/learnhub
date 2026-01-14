@@ -667,18 +667,15 @@ export const insertCMSAssessmentQuestionSchema = createInsertSchema(cmsAssessmen
 export type InsertCMSAssessmentQuestion = z.infer<typeof insertCMSAssessmentQuestionSchema>;
 export type CMSAssessmentQuestion = typeof cmsAssessmentQuestions.$inferSelect;
 
-// 16) CMS Unit Assessments - LINK TABLE
+// 16) CMS Unit Assessments - LINK TABLE (composite key)
 export const cmsUnitAssessments = learnhubSchema.table("cms_unit_assessments", {
-  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
   unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
   assessmentId: uuid("assessment_id").notNull().references(() => cmsAssessments.assessmentId),
-  mode: text("mode").$type<AssessmentMode>().default("required"),
-  requiredPass: boolean("required_pass").default(false),
-  orderIndex: integer("order_index").default(1),
+  assessmentPosition: text("assessment_position").default("end"),
+  isRequired: boolean("is_required").default(true),
 });
 
-export const insertCMSUnitAssessmentSchema = createInsertSchema(cmsUnitAssessments).omit({ id: true });
+export const insertCMSUnitAssessmentSchema = createInsertSchema(cmsUnitAssessments);
 export type InsertCMSUnitAssessment = z.infer<typeof insertCMSUnitAssessmentSchema>;
 export type CMSUnitAssessment = typeof cmsUnitAssessments.$inferSelect;
 
