@@ -186,9 +186,6 @@ export const enrollments = learnhubSchema.table("enrollments", {
   dueDate: date("due_date"),
   lastAccessedAt: timestamp("last_accessed_at", { withTimezone: true }),
   score: integer("score"),
-  grade: varchar("grade", { length: 10 }),
-  feedback: text("feedback"),
-  instructorNotes: text("instructor_notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
@@ -535,14 +532,12 @@ export type CMSModuleUnit = typeof cmsModuleUnits.$inferSelect;
 // 7) CMS Unit Blocks - content blocks within units
 export const cmsUnitBlocks = learnhubSchema.table("cms_unit_blocks", {
   blockId: uuid("block_id").primaryKey().default(sql`gen_random_uuid()`),
-  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
   unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
   blockType: text("block_type").$type<BlockType>().notNull(),
   orderIndex: integer("order_index").notNull(),
-  blockKey: varchar("block_key", { length: 255 }),
-  data: jsonb("data").notNull().default({}),
+  contentData: jsonb("content_data").notNull().default({}),
+  assetId: uuid("asset_id").references(() => cmsAssets.assetId),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
 export const insertCMSUnitBlockSchema = createInsertSchema(cmsUnitBlocks).omit({ blockId: true });
@@ -630,12 +625,11 @@ export const cmsQuestions = learnhubSchema.table("cms_questions", {
   tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
   questionKey: varchar("question_key", { length: 255 }).notNull().unique(),
   questionType: text("question_type").$type<QuestionType>().notNull(),
-  prompt: text("prompt").notNull(),
+  questionText: text("question_text").notNull(),
   explanation: text("explanation"),
   points: integer("points").default(1),
-  tags: jsonb("tags").default([]),
+  metadata: jsonb("metadata").default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
 export const insertCMSQuestionSchema = createInsertSchema(cmsQuestions).omit({ questionId: true });
@@ -646,9 +640,9 @@ export type CMSQuestion = typeof cmsQuestions.$inferSelect;
 export const cmsQuestionOptions = learnhubSchema.table("cms_question_options", {
   optionId: uuid("option_id").primaryKey().default(sql`gen_random_uuid()`),
   questionId: uuid("question_id").notNull().references(() => cmsQuestions.questionId),
-  orderIndex: integer("order_index").notNull(),
-  label: text("label").notNull(),
+  optionText: text("option_text").notNull(),
   isCorrect: boolean("is_correct").default(false),
+  orderIndex: integer("order_index").notNull(),
 });
 
 export const insertCMSQuestionOptionSchema = createInsertSchema(cmsQuestionOptions).omit({ optionId: true });

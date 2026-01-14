@@ -810,7 +810,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateCMSUnitBlock(blockId: string, data: Partial<CMSUnitBlock>): Promise<CMSUnitBlock | undefined> {
-    const result = await db.update(cmsUnitBlocks).set({ ...data, updatedAt: new Date() }).where(eq(cmsUnitBlocks.blockId, blockId)).returning();
+    const result = await db.update(cmsUnitBlocks).set(data).where(eq(cmsUnitBlocks.blockId, blockId)).returning();
     return result[0];
   }
 
@@ -952,7 +952,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateCMSQuestion(questionId: string, data: Partial<CMSQuestion>): Promise<CMSQuestion | undefined> {
-    const result = await db.update(cmsQuestions).set({ ...data, updatedAt: new Date() }).where(eq(cmsQuestions.questionId, questionId)).returning();
+    const result = await db.update(cmsQuestions).set(data).where(eq(cmsQuestions.questionId, questionId)).returning();
     return result[0];
   }
 
@@ -980,6 +980,40 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCMSQuestionOption(optionId: string): Promise<boolean> {
     const result = await db.delete(cmsQuestionOptions).where(eq(cmsQuestionOptions.optionId, optionId)).returning();
+    return result.length > 0;
+  }
+
+  // CMS Assessment-Question Links
+  async getAssessmentQuestions(assessmentId: string): Promise<any[]> {
+    const links = await db.select().from(cmsAssessmentQuestions)
+      .where(eq(cmsAssessmentQuestions.assessmentId, assessmentId))
+      .orderBy(asc(cmsAssessmentQuestions.orderIndex));
+    
+    const result = [];
+    for (const link of links) {
+      const question = await db.select().from(cmsQuestions).where(eq(cmsQuestions.questionId, link.questionId)).limit(1);
+      if (question[0]) {
+        const options = await this.getCMSQuestionOptions(link.questionId);
+        result.push({
+          ...question[0],
+          options,
+          linkId: `${link.assessmentId}-${link.questionId}`,
+          orderIndex: link.orderIndex,
+        });
+      }
+    }
+    return result;
+  }
+
+  async addQuestionToAssessment(data: { assessmentId: string; questionId: string; orderIndex: number }): Promise<any> {
+    const result = await db.insert(cmsAssessmentQuestions).values(data as any).returning();
+    return result[0];
+  }
+
+  async removeQuestionFromAssessment(assessmentId: string, questionId: string): Promise<boolean> {
+    const result = await db.delete(cmsAssessmentQuestions).where(
+      and(eq(cmsAssessmentQuestions.assessmentId, assessmentId), eq(cmsAssessmentQuestions.questionId, questionId))
+    ).returning();
     return result.length > 0;
   }
 

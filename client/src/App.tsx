@@ -57,6 +57,8 @@ import CMSMedia from "@/pages/cms/media";
 import CMSProductDetail from "@/pages/cms/product-detail";
 import CMSModuleDetail from "@/pages/cms/module-detail";
 import CMSUnitDetail from "@/pages/cms/unit-detail";
+import CMSUnitEditor from "@/pages/cms/unit-editor";
+import CMSAssessmentDetail from "@/pages/cms/assessment-detail";
 
 function AuthenticatedRouter() {
   const { user } = useAuth();
@@ -126,9 +128,11 @@ function AuthenticatedRouter() {
             <Route path="/cms/modules" component={CMSModules} />
             <Route path="/cms/modules/:id" component={CMSModuleDetail} />
             <Route path="/cms/units" component={CMSUnits} />
+            <Route path="/cms/units/:id/edit" component={CMSUnitEditor} />
             <Route path="/cms/units/:id" component={CMSUnitDetail} />
             <Route path="/cms/paths" component={CMSPaths} />
             <Route path="/cms/assessments" component={CMSAssessments} />
+            <Route path="/cms/assessments/:id" component={CMSAssessmentDetail} />
             <Route path="/cms/certifications" component={CMSCertifications} />
             <Route path="/cms/badges" component={CMSBadges} />
             <Route path="/cms/media" component={CMSMedia} />

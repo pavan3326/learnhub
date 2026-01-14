@@ -1234,8 +1234,14 @@ export async function registerRoutes(
   app.post("/api/cms/units/:unitId/blocks", async (req, res) => {
     try {
       const { unitId } = req.params;
-      const { blockType, orderIndex, data, blockKey } = req.body;
-      const block = await storage.createCMSUnitBlock({ unitId, blockType, orderIndex: orderIndex || 0, data, blockKey });
+      const { blockType, orderIndex, contentData, assetId } = req.body;
+      const block = await storage.createCMSUnitBlock({ 
+        unitId, 
+        blockType, 
+        orderIndex: orderIndex || 0, 
+        contentData: contentData || {},
+        assetId: assetId || null
+      });
       res.status(201).json(block);
     } catch (error) {
       console.error("Create CMS unit block error:", error);
@@ -1457,22 +1463,115 @@ export async function registerRoutes(
 
   app.post("/api/cms/questions", async (req, res) => {
     try {
-      const { prompt, questionKey, questionType, explanation, points } = req.body;
+      const { questionText, questionKey, questionType, explanation, points, metadata } = req.body;
 
-      if (!prompt || !questionKey || !questionType) {
-        return res.status(400).json({ error: "Prompt, question key, and question type are required" });
+      if (!questionText || !questionKey || !questionType) {
+        return res.status(400).json({ error: "Question text, question key, and question type are required" });
       }
 
       const question = await storage.createCMSQuestion({
-        prompt,
+        questionText,
         questionKey,
         questionType,
         explanation,
         points,
+        metadata,
       });
       res.status(201).json(question);
     } catch (error) {
       console.error("Create CMS question error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/cms/questions/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const question = await storage.getCMSQuestion(id);
+      if (!question) {
+        return res.status(404).json({ error: "Question not found" });
+      }
+      res.json(question);
+    } catch (error) {
+      console.error("CMS question error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/cms/questions/:id/options", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const options = await storage.getCMSQuestionOptions(id);
+      res.json(options);
+    } catch (error) {
+      console.error("CMS question options error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/questions/:id/options", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { optionText, isCorrect, orderIndex } = req.body;
+      const option = await storage.createCMSQuestionOption({
+        questionId: id,
+        optionText,
+        isCorrect: isCorrect || false,
+        orderIndex: orderIndex || 0,
+      });
+      res.status(201).json(option);
+    } catch (error) {
+      console.error("Create question option error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/questions/:questionId/options/:optionId", async (req, res) => {
+    try {
+      const { optionId } = req.params;
+      await storage.deleteCMSQuestionOption(optionId);
+      res.json({ message: "Option deleted" });
+    } catch (error) {
+      console.error("Delete question option error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Assessment-Question Links
+  app.get("/api/cms/assessments/:assessmentId/questions", async (req, res) => {
+    try {
+      const { assessmentId } = req.params;
+      const questions = await storage.getAssessmentQuestions(assessmentId);
+      res.json(questions);
+    } catch (error) {
+      console.error("Get assessment questions error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/assessments/:assessmentId/questions", async (req, res) => {
+    try {
+      const { assessmentId } = req.params;
+      const { questionId, orderIndex } = req.body;
+      const link = await storage.addQuestionToAssessment({
+        assessmentId,
+        questionId,
+        orderIndex: orderIndex || 0,
+      });
+      res.status(201).json(link);
+    } catch (error) {
+      console.error("Add question to assessment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/assessments/:assessmentId/questions/:questionId", async (req, res) => {
+    try {
+      const { assessmentId, questionId } = req.params;
+      await storage.removeQuestionFromAssessment(assessmentId, questionId);
+      res.json({ message: "Question removed from assessment" });
+    } catch (error) {
+      console.error("Remove question from assessment error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
