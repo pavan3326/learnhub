@@ -39,6 +39,19 @@ import {
   FileText,
   ChevronDown,
   LogOut,
+  Blocks,
+  Package,
+  Layers,
+  FileCode,
+  Route,
+  ClipboardCheck,
+  Medal,
+  BadgeCheck,
+  Tags,
+  HelpCircle,
+  BookMarked,
+  Sparkles,
+  Activity,
 } from "lucide-react";
 import type { UserRole } from "@shared/schema";
 
@@ -80,37 +93,63 @@ const adminMenu: MenuItem[] = [
   { title: "Settings", icon: Settings, url: "/admin/settings" },
 ];
 
-const roleMenus: Record<UserRole, MenuItem[]> = {
+const cmsMenu: MenuItem[] = [
+  { title: "Dashboard", icon: LayoutDashboard, url: "/cms" },
+  { title: "Products", icon: Package, url: "/cms/products" },
+  { title: "Modules", icon: Layers, url: "/cms/modules" },
+  { title: "Learning Units", icon: FileCode, url: "/cms/units" },
+  { title: "Learning Paths", icon: Route, url: "/cms/paths" },
+  { title: "Assessments", icon: ClipboardCheck, url: "/cms/assessments" },
+  { title: "Certifications", icon: Medal, url: "/cms/certifications" },
+  { title: "Badges", icon: BadgeCheck, url: "/cms/badges" },
+  { title: "Taxonomy", icon: Tags, url: "/cms/taxonomy" },
+  { title: "Knowledge Base", icon: BookMarked, url: "/cms/knowledge" },
+  { title: "Workflow Log", icon: Activity, url: "/cms/workflow" },
+  { title: "Settings", icon: Settings, url: "/cms/settings" },
+];
+
+type ExtendedRole = UserRole | "cms";
+
+const roleMenus: Record<ExtendedRole, MenuItem[]> = {
   learner: learnerMenu,
   instructor: instructorMenu,
   admin: adminMenu,
+  cms: cmsMenu,
 };
 
-const roleLabels: Record<UserRole, string> = {
+const roleLabels: Record<ExtendedRole, string> = {
   learner: "Learner Portal",
   instructor: "Instructor Console",
   admin: "Admin Console",
+  cms: "CMS Console",
 };
 
-const dashboardPaths: Record<UserRole, string> = {
+const dashboardPaths: Record<ExtendedRole, string> = {
   admin: "/admin",
   instructor: "/instructor",
   learner: "/",
+  cms: "/cms",
 };
 
 export function AppSidebar() {
   const { user, logout, switchRole } = useAuth();
   const [location, setLocation] = useLocation();
 
-  const handleSwitchRole = (role: UserRole) => {
-    switchRole(role);
-    setLocation(dashboardPaths[role]);
+  const handleSwitchRole = (role: ExtendedRole) => {
+    if (role === "cms") {
+      setLocation("/cms");
+    } else {
+      switchRole(role);
+      setLocation(dashboardPaths[role]);
+    }
   };
 
   if (!user) return null;
 
-  const menu = roleMenus[user.role] || learnerMenu;
-  const roleLabel = roleLabels[user.role] || "Learner Portal";
+  const isCmsRoute = location.startsWith("/cms");
+  const currentRole: ExtendedRole = isCmsRoute ? "cms" : user.role;
+  const menu = roleMenus[currentRole] || learnerMenu;
+  const roleLabel = roleLabels[currentRole] || "Learner Portal";
 
   const getInitials = (name?: string | null) => {
     if (!name) return "U";
@@ -191,19 +230,25 @@ export function AppSidebar() {
               onClick={() => handleSwitchRole("learner")}
               data-testid="switch-role-learner"
             >
-              Switch to Learner
+              Switch to Learner Portal
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => handleSwitchRole("instructor")}
               data-testid="switch-role-instructor"
             >
-              Switch to Instructor
+              Switch to Instructor Console
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => handleSwitchRole("admin")}
               data-testid="switch-role-admin"
             >
-              Switch to Admin
+              Switch to Admin Console
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleSwitchRole("cms")}
+              data-testid="switch-role-cms"
+            >
+              Switch to CMS Console
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem

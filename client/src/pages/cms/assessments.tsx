@@ -1,0 +1,234 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { Plus, ClipboardCheck, MoreHorizontal, Edit, Trash2, Eye, Clock, Target } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import type { CMSAssessment, CMSStatus } from "@shared/schema";
+import { Link } from "wouter";
+
+const statusColors: Record<CMSStatus, string> = {
+  draft: "bg-muted text-muted-foreground",
+  in_review: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400",
+  published: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
+  archived: "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400",
+};
+
+export default function CMSAssessments() {
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const { toast } = useToast();
+
+  const { data: assessments, isLoading } = useQuery<CMSAssessment[]>({
+    queryKey: ["/api/cms/assessments"],
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: { title: string; assessmentKey: string; description?: string; assessmentType?: string; timeLimitMins?: number; passScorePercent?: number }) => {
+      return await apiRequest("/api/cms/assessments", { method: "POST", body: JSON.stringify(data) });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/assessments"] });
+      setIsCreateOpen(false);
+      toast({ title: "Assessment created successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error creating assessment", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest(`/api/cms/assessments/${id}`, { method: "DELETE" });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/assessments"] });
+      toast({ title: "Assessment deleted" });
+    },
+  });
+
+  const handleCreate = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    createMutation.mutate({
+      title: formData.get("title") as string,
+      assessmentKey: formData.get("assessmentKey") as string,
+      description: formData.get("description") as string,
+      assessmentType: formData.get("assessmentType") as string,
+      timeLimitMins: parseInt(formData.get("timeLimitMins") as string) || undefined,
+      passScorePercent: parseInt(formData.get("passScorePercent") as string) || undefined,
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <div className="p-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-8 w-32" />
+          <Skeleton className="h-10 w-32" />
+        </div>
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {[...Array(6)].map((_, i) => (
+            <Skeleton key={i} className="h-48" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-6" data-testid="cms-assessments">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold" data-testid="text-page-title">Assessments</h1>
+          <p className="text-muted-foreground">Manage tests, quizzes, and evaluations</p>
+        </div>
+        <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+          <DialogTrigger asChild>
+            <Button data-testid="button-create-assessment">
+              <Plus className="h-4 w-4 mr-2" />
+              Create Assessment
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Create New Assessment</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleCreate} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="title">Title</Label>
+                <Input id="title" name="title" required placeholder="e.g., Python Basics Quiz" data-testid="input-title" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="assessmentKey">Assessment Key</Label>
+                <Input id="assessmentKey" name="assessmentKey" required placeholder="e.g., python-basics-quiz" data-testid="input-assessment-key" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="assessmentType">Type</Label>
+                <Select name="assessmentType" defaultValue="quiz">
+                  <SelectTrigger data-testid="select-type">
+                    <SelectValue placeholder="Select type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="quiz">Quiz</SelectItem>
+                    <SelectItem value="exam">Exam</SelectItem>
+                    <SelectItem value="practice">Practice</SelectItem>
+                    <SelectItem value="survey">Survey</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="timeLimitMins">Time Limit (mins)</Label>
+                  <Input id="timeLimitMins" name="timeLimitMins" type="number" placeholder="30" data-testid="input-time-limit" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="passScorePercent">Pass Score (%)</Label>
+                  <Input id="passScorePercent" name="passScorePercent" type="number" placeholder="70" data-testid="input-pass-score" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="description">Description</Label>
+                <Textarea id="description" name="description" placeholder="Describe the assessment..." data-testid="input-description" />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)} data-testid="button-cancel">
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={createMutation.isPending} data-testid="button-submit">
+                  {createMutation.isPending ? "Creating..." : "Create Assessment"}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {assessments?.length === 0 ? (
+        <Card className="p-12 text-center">
+          <ClipboardCheck className="h-12 w-12 mx-auto text-muted-foreground" />
+          <h3 className="mt-4 text-lg font-medium">No assessments yet</h3>
+          <p className="text-muted-foreground mt-1">Create your first assessment to evaluate learners.</p>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {assessments?.map((assessment) => (
+            <Card key={assessment.assessmentId} className="hover-elevate" data-testid={`card-assessment-${assessment.assessmentId}`}>
+              <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+                <div className="flex-1 min-w-0">
+                  <CardTitle className="text-lg truncate">{assessment.title}</CardTitle>
+                  <CardDescription className="text-sm">{assessment.assessmentKey}</CardDescription>
+                </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" data-testid={`button-menu-${assessment.assessmentId}`}>
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem asChild>
+                      <Link href={`/cms/assessments/${assessment.assessmentId}`}>
+                        <Eye className="h-4 w-4 mr-2" />
+                        View Details
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href={`/cms/assessments/${assessment.assessmentId}/edit`}>
+                        <Edit className="h-4 w-4 mr-2" />
+                        Edit
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="text-destructive"
+                      onClick={() => {
+                        if (confirm("Are you sure you want to delete this assessment?")) {
+                          deleteMutation.mutate(assessment.assessmentId);
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Badge className={statusColors[assessment.status as CMSStatus]}>{assessment.status}</Badge>
+                    {assessment.assessmentType && <Badge variant="outline" className="capitalize">{assessment.assessmentType}</Badge>}
+                  </div>
+                  {assessment.description && (
+                    <p className="text-sm text-muted-foreground line-clamp-2">{assessment.description}</p>
+                  )}
+                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                    {assessment.timeLimitMins && (
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {assessment.timeLimitMins} mins
+                      </span>
+                    )}
+                    {assessment.passScorePercent && (
+                      <span className="flex items-center gap-1">
+                        <Target className="h-3 w-3" />
+                        {assessment.passScorePercent}% to pass
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

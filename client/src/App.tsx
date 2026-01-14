@@ -40,6 +40,19 @@ import AdminNotifications from "@/pages/admin/notifications";
 import AdminIntegrations from "@/pages/admin/integrations";
 import AuditLog from "@/pages/admin/audit";
 
+import CMSDashboard from "@/pages/cms/dashboard";
+import CMSProducts from "@/pages/cms/products";
+import CMSModules from "@/pages/cms/modules";
+import CMSUnits from "@/pages/cms/units";
+import CMSPaths from "@/pages/cms/paths";
+import CMSAssessments from "@/pages/cms/assessments";
+import CMSCertifications from "@/pages/cms/certifications";
+import CMSBadges from "@/pages/cms/badges";
+import CMSTaxonomy from "@/pages/cms/taxonomy";
+import CMSKnowledge from "@/pages/cms/knowledge";
+import CMSWorkflow from "@/pages/cms/workflow";
+import CMSSettings from "@/pages/cms/settings";
+
 function AuthenticatedRouter() {
   const { user } = useAuth();
 
@@ -99,6 +112,20 @@ function AuthenticatedRouter() {
             <Route path="/admin/integrations" component={AdminIntegrations} />
             <Route path="/admin/audit" component={AuditLog} />
             <Route path="/admin/settings" component={Settings} />
+
+            {/* CMS Routes */}
+            <Route path="/cms" component={CMSDashboard} />
+            <Route path="/cms/products" component={CMSProducts} />
+            <Route path="/cms/modules" component={CMSModules} />
+            <Route path="/cms/units" component={CMSUnits} />
+            <Route path="/cms/paths" component={CMSPaths} />
+            <Route path="/cms/assessments" component={CMSAssessments} />
+            <Route path="/cms/certifications" component={CMSCertifications} />
+            <Route path="/cms/badges" component={CMSBadges} />
+            <Route path="/cms/taxonomy" component={CMSTaxonomy} />
+            <Route path="/cms/knowledge" component={CMSKnowledge} />
+            <Route path="/cms/workflow" component={CMSWorkflow} />
+            <Route path="/cms/settings" component={CMSSettings} />
 
             <Route component={NotFound} />
           </Switch>

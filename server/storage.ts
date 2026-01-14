@@ -1,4 +1,4 @@
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, asc } from "drizzle-orm";
 import { db } from "./db";
 import {
   users,
@@ -14,6 +14,30 @@ import {
   moduleProgress,
   notifications,
   certificates,
+  cmsTenants,
+  cmsProducts,
+  cmsModules,
+  cmsLearningUnits,
+  cmsProductModules,
+  cmsModuleUnits,
+  cmsUnitBlocks,
+  cmsAssets,
+  cmsLearningPaths,
+  cmsLearningPathUnits,
+  cmsAssessments,
+  cmsQuestions,
+  cmsQuestionOptions,
+  cmsAssessmentQuestions,
+  cmsCertifications,
+  cmsBadges,
+  cmsRolePersonas,
+  cmsSkillCategories,
+  cmsSkills,
+  cmsTopics,
+  cmsFaqs,
+  cmsGlossaryTerms,
+  cmsFeatures,
+  cmsWorkflowEvents,
   type User,
   type InsertUser,
   type Course,
@@ -39,6 +63,56 @@ import {
   type InstructorStats,
   type AdminStats,
   type ProgressStatus,
+  type CMSTenant,
+  type InsertCMSTenant,
+  type CMSProduct,
+  type InsertCMSProduct,
+  type CMSModule,
+  type InsertCMSModule,
+  type CMSLearningUnit,
+  type InsertCMSLearningUnit,
+  type CMSProductModule,
+  type InsertCMSProductModule,
+  type CMSModuleUnit,
+  type InsertCMSModuleUnit,
+  type CMSUnitBlock,
+  type InsertCMSUnitBlock,
+  type CMSAsset,
+  type InsertCMSAsset,
+  type CMSLearningPath,
+  type InsertCMSLearningPath,
+  type CMSLearningPathUnit,
+  type InsertCMSLearningPathUnit,
+  type CMSAssessment,
+  type InsertCMSAssessment,
+  type CMSQuestion,
+  type InsertCMSQuestion,
+  type CMSQuestionOption,
+  type InsertCMSQuestionOption,
+  type CMSCertification,
+  type InsertCMSCertification,
+  type CMSBadge,
+  type InsertCMSBadge,
+  type CMSRolePersona,
+  type InsertCMSRolePersona,
+  type CMSSkillCategory,
+  type InsertCMSSkillCategory,
+  type CMSSkill,
+  type InsertCMSSkill,
+  type CMSTopic,
+  type InsertCMSTopic,
+  type CMSFaq,
+  type InsertCMSFaq,
+  type CMSGlossaryTerm,
+  type InsertCMSGlossaryTerm,
+  type CMSFeature,
+  type InsertCMSFeature,
+  type CMSWorkflowEvent,
+  type InsertCMSWorkflowEvent,
+  type CMSProductWithModules,
+  type CMSModuleWithUnits,
+  type CMSDashboardStats,
+  type CMSStatus,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -461,6 +535,532 @@ export class DatabaseStorage implements IStorage {
       completionRate: allEnrollments.length > 0 ? Math.round((completedEnrollments / allEnrollments.length) * 100) : 0,
       overdueCount: overdueEnrollments,
     };
+  }
+
+  // ============================================================================
+  // CMS STORAGE METHODS
+  // ============================================================================
+
+  // CMS Products
+  async getCMSProducts(): Promise<CMSProduct[]> {
+    return await db.select().from(cmsProducts).orderBy(desc(cmsProducts.createdAt));
+  }
+
+  async getCMSProduct(productId: string): Promise<CMSProduct | undefined> {
+    const result = await db.select().from(cmsProducts).where(eq(cmsProducts.productId, productId)).limit(1);
+    return result[0];
+  }
+
+  async getCMSProductByKey(productKey: string): Promise<CMSProduct | undefined> {
+    const result = await db.select().from(cmsProducts).where(eq(cmsProducts.productKey, productKey)).limit(1);
+    return result[0];
+  }
+
+  async createCMSProduct(product: InsertCMSProduct): Promise<CMSProduct> {
+    const result = await db.insert(cmsProducts).values(product as any).returning();
+    return result[0];
+  }
+
+  async updateCMSProduct(productId: string, data: Partial<CMSProduct>): Promise<CMSProduct | undefined> {
+    const result = await db.update(cmsProducts).set({ ...data, updatedAt: new Date() }).where(eq(cmsProducts.productId, productId)).returning();
+    return result[0];
+  }
+
+  async deleteCMSProduct(productId: string): Promise<boolean> {
+    await db.delete(cmsProductModules).where(eq(cmsProductModules.productId, productId));
+    const result = await db.delete(cmsProducts).where(eq(cmsProducts.productId, productId)).returning();
+    return result.length > 0;
+  }
+
+  async getCMSProductWithModules(productId: string): Promise<CMSProductWithModules | undefined> {
+    const product = await this.getCMSProduct(productId);
+    if (!product) return undefined;
+
+    const productModuleLinks = await db.select().from(cmsProductModules).where(eq(cmsProductModules.productId, productId)).orderBy(asc(cmsProductModules.orderIndex));
+    
+    const modulesWithOrder: (CMSModule & { orderIndex: number })[] = [];
+    for (const link of productModuleLinks) {
+      const mod = await db.select().from(cmsModules).where(eq(cmsModules.moduleId, link.moduleId)).limit(1);
+      if (mod[0]) {
+        modulesWithOrder.push({ ...mod[0], orderIndex: link.orderIndex });
+      }
+    }
+
+    return {
+      ...product,
+      modules: modulesWithOrder,
+      moduleCount: modulesWithOrder.length,
+    };
+  }
+
+  async getPublishedCMSProducts(): Promise<CMSProduct[]> {
+    return await db.select().from(cmsProducts).where(eq(cmsProducts.status, "published")).orderBy(desc(cmsProducts.publishedAt));
+  }
+
+  // CMS Modules
+  async getCMSModules(): Promise<CMSModule[]> {
+    return await db.select().from(cmsModules).orderBy(desc(cmsModules.createdAt));
+  }
+
+  async getCMSModule(moduleId: string): Promise<CMSModule | undefined> {
+    const result = await db.select().from(cmsModules).where(eq(cmsModules.moduleId, moduleId)).limit(1);
+    return result[0];
+  }
+
+  async createCMSModule(module: InsertCMSModule): Promise<CMSModule> {
+    const result = await db.insert(cmsModules).values(module as any).returning();
+    return result[0];
+  }
+
+  async updateCMSModule(moduleId: string, data: Partial<CMSModule>): Promise<CMSModule | undefined> {
+    const result = await db.update(cmsModules).set({ ...data, updatedAt: new Date() }).where(eq(cmsModules.moduleId, moduleId)).returning();
+    return result[0];
+  }
+
+  async deleteCMSModule(moduleId: string): Promise<boolean> {
+    await db.delete(cmsProductModules).where(eq(cmsProductModules.moduleId, moduleId));
+    await db.delete(cmsModuleUnits).where(eq(cmsModuleUnits.moduleId, moduleId));
+    const result = await db.delete(cmsModules).where(eq(cmsModules.moduleId, moduleId)).returning();
+    return result.length > 0;
+  }
+
+  async getCMSModuleWithUnits(moduleId: string): Promise<CMSModuleWithUnits | undefined> {
+    const module = await this.getCMSModule(moduleId);
+    if (!module) return undefined;
+
+    const moduleUnitLinks = await db.select().from(cmsModuleUnits).where(eq(cmsModuleUnits.moduleId, moduleId)).orderBy(asc(cmsModuleUnits.orderIndex));
+    
+    const unitsWithOrder: (CMSLearningUnit & { orderIndex: number })[] = [];
+    for (const link of moduleUnitLinks) {
+      const unit = await db.select().from(cmsLearningUnits).where(eq(cmsLearningUnits.unitId, link.unitId)).limit(1);
+      if (unit[0]) {
+        unitsWithOrder.push({ ...unit[0], orderIndex: link.orderIndex });
+      }
+    }
+
+    return {
+      ...module,
+      units: unitsWithOrder,
+      unitCount: unitsWithOrder.length,
+    };
+  }
+
+  // CMS Learning Units
+  async getCMSLearningUnits(): Promise<CMSLearningUnit[]> {
+    return await db.select().from(cmsLearningUnits).orderBy(desc(cmsLearningUnits.createdAt));
+  }
+
+  async getCMSLearningUnit(unitId: string): Promise<CMSLearningUnit | undefined> {
+    const result = await db.select().from(cmsLearningUnits).where(eq(cmsLearningUnits.unitId, unitId)).limit(1);
+    return result[0];
+  }
+
+  async createCMSLearningUnit(unit: InsertCMSLearningUnit): Promise<CMSLearningUnit> {
+    const result = await db.insert(cmsLearningUnits).values(unit as any).returning();
+    return result[0];
+  }
+
+  async updateCMSLearningUnit(unitId: string, data: Partial<CMSLearningUnit>): Promise<CMSLearningUnit | undefined> {
+    const result = await db.update(cmsLearningUnits).set({ ...data, updatedAt: new Date() }).where(eq(cmsLearningUnits.unitId, unitId)).returning();
+    return result[0];
+  }
+
+  async deleteCMSLearningUnit(unitId: string): Promise<boolean> {
+    await db.delete(cmsModuleUnits).where(eq(cmsModuleUnits.unitId, unitId));
+    await db.delete(cmsUnitBlocks).where(eq(cmsUnitBlocks.unitId, unitId));
+    const result = await db.delete(cmsLearningUnits).where(eq(cmsLearningUnits.unitId, unitId)).returning();
+    return result.length > 0;
+  }
+
+  // CMS Product-Module Links
+  async addModuleToProduct(data: InsertCMSProductModule): Promise<CMSProductModule> {
+    const result = await db.insert(cmsProductModules).values(data as any).returning();
+    return result[0];
+  }
+
+  async removeModuleFromProduct(productId: string, moduleId: string): Promise<boolean> {
+    const result = await db.delete(cmsProductModules).where(and(eq(cmsProductModules.productId, productId), eq(cmsProductModules.moduleId, moduleId))).returning();
+    return result.length > 0;
+  }
+
+  async reorderProductModules(productId: string, moduleOrders: { moduleId: string; orderIndex: number }[]): Promise<void> {
+    for (const order of moduleOrders) {
+      await db.update(cmsProductModules).set({ orderIndex: order.orderIndex }).where(and(eq(cmsProductModules.productId, productId), eq(cmsProductModules.moduleId, order.moduleId)));
+    }
+  }
+
+  // CMS Module-Unit Links
+  async addUnitToModule(data: InsertCMSModuleUnit): Promise<CMSModuleUnit> {
+    const result = await db.insert(cmsModuleUnits).values(data as any).returning();
+    return result[0];
+  }
+
+  async removeUnitFromModule(moduleId: string, unitId: string): Promise<boolean> {
+    const result = await db.delete(cmsModuleUnits).where(and(eq(cmsModuleUnits.moduleId, moduleId), eq(cmsModuleUnits.unitId, unitId))).returning();
+    return result.length > 0;
+  }
+
+  async reorderModuleUnits(moduleId: string, unitOrders: { unitId: string; orderIndex: number }[]): Promise<void> {
+    for (const order of unitOrders) {
+      await db.update(cmsModuleUnits).set({ orderIndex: order.orderIndex }).where(and(eq(cmsModuleUnits.moduleId, moduleId), eq(cmsModuleUnits.unitId, order.unitId)));
+    }
+  }
+
+  // CMS Unit Blocks
+  async getCMSUnitBlocks(unitId: string): Promise<CMSUnitBlock[]> {
+    return await db.select().from(cmsUnitBlocks).where(eq(cmsUnitBlocks.unitId, unitId)).orderBy(asc(cmsUnitBlocks.orderIndex));
+  }
+
+  async createCMSUnitBlock(block: InsertCMSUnitBlock): Promise<CMSUnitBlock> {
+    const result = await db.insert(cmsUnitBlocks).values(block as any).returning();
+    return result[0];
+  }
+
+  async updateCMSUnitBlock(blockId: string, data: Partial<CMSUnitBlock>): Promise<CMSUnitBlock | undefined> {
+    const result = await db.update(cmsUnitBlocks).set({ ...data, updatedAt: new Date() }).where(eq(cmsUnitBlocks.blockId, blockId)).returning();
+    return result[0];
+  }
+
+  async deleteCMSUnitBlock(blockId: string): Promise<boolean> {
+    const result = await db.delete(cmsUnitBlocks).where(eq(cmsUnitBlocks.blockId, blockId)).returning();
+    return result.length > 0;
+  }
+
+  // CMS Learning Paths
+  async getCMSLearningPaths(): Promise<CMSLearningPath[]> {
+    return await db.select().from(cmsLearningPaths).orderBy(desc(cmsLearningPaths.createdAt));
+  }
+
+  async getCMSLearningPath(pathId: string): Promise<CMSLearningPath | undefined> {
+    const result = await db.select().from(cmsLearningPaths).where(eq(cmsLearningPaths.pathId, pathId)).limit(1);
+    return result[0];
+  }
+
+  async createCMSLearningPath(path: InsertCMSLearningPath): Promise<CMSLearningPath> {
+    const result = await db.insert(cmsLearningPaths).values(path as any).returning();
+    return result[0];
+  }
+
+  async updateCMSLearningPath(pathId: string, data: Partial<CMSLearningPath>): Promise<CMSLearningPath | undefined> {
+    const result = await db.update(cmsLearningPaths).set({ ...data, updatedAt: new Date() }).where(eq(cmsLearningPaths.pathId, pathId)).returning();
+    return result[0];
+  }
+
+  async deleteCMSLearningPath(pathId: string): Promise<boolean> {
+    await db.delete(cmsLearningPathUnits).where(eq(cmsLearningPathUnits.pathId, pathId));
+    const result = await db.delete(cmsLearningPaths).where(eq(cmsLearningPaths.pathId, pathId)).returning();
+    return result.length > 0;
+  }
+
+  // CMS Assessments
+  async getCMSAssessments(): Promise<CMSAssessment[]> {
+    return await db.select().from(cmsAssessments).orderBy(desc(cmsAssessments.createdAt));
+  }
+
+  async getCMSAssessment(assessmentId: string): Promise<CMSAssessment | undefined> {
+    const result = await db.select().from(cmsAssessments).where(eq(cmsAssessments.assessmentId, assessmentId)).limit(1);
+    return result[0];
+  }
+
+  async createCMSAssessment(assessment: InsertCMSAssessment): Promise<CMSAssessment> {
+    const result = await db.insert(cmsAssessments).values(assessment as any).returning();
+    return result[0];
+  }
+
+  async updateCMSAssessment(assessmentId: string, data: Partial<CMSAssessment>): Promise<CMSAssessment | undefined> {
+    const result = await db.update(cmsAssessments).set({ ...data, updatedAt: new Date() }).where(eq(cmsAssessments.assessmentId, assessmentId)).returning();
+    return result[0];
+  }
+
+  async deleteCMSAssessment(assessmentId: string): Promise<boolean> {
+    await db.delete(cmsAssessmentQuestions).where(eq(cmsAssessmentQuestions.assessmentId, assessmentId));
+    const result = await db.delete(cmsAssessments).where(eq(cmsAssessments.assessmentId, assessmentId)).returning();
+    return result.length > 0;
+  }
+
+  // CMS Questions
+  async getCMSQuestions(): Promise<CMSQuestion[]> {
+    return await db.select().from(cmsQuestions).orderBy(desc(cmsQuestions.createdAt));
+  }
+
+  async getCMSQuestion(questionId: string): Promise<CMSQuestion | undefined> {
+    const result = await db.select().from(cmsQuestions).where(eq(cmsQuestions.questionId, questionId)).limit(1);
+    return result[0];
+  }
+
+  async createCMSQuestion(question: InsertCMSQuestion): Promise<CMSQuestion> {
+    const result = await db.insert(cmsQuestions).values(question as any).returning();
+    return result[0];
+  }
+
+  async updateCMSQuestion(questionId: string, data: Partial<CMSQuestion>): Promise<CMSQuestion | undefined> {
+    const result = await db.update(cmsQuestions).set({ ...data, updatedAt: new Date() }).where(eq(cmsQuestions.questionId, questionId)).returning();
+    return result[0];
+  }
+
+  async deleteCMSQuestion(questionId: string): Promise<boolean> {
+    await db.delete(cmsQuestionOptions).where(eq(cmsQuestionOptions.questionId, questionId));
+    await db.delete(cmsAssessmentQuestions).where(eq(cmsAssessmentQuestions.questionId, questionId));
+    const result = await db.delete(cmsQuestions).where(eq(cmsQuestions.questionId, questionId)).returning();
+    return result.length > 0;
+  }
+
+  // CMS Question Options
+  async getCMSQuestionOptions(questionId: string): Promise<CMSQuestionOption[]> {
+    return await db.select().from(cmsQuestionOptions).where(eq(cmsQuestionOptions.questionId, questionId)).orderBy(asc(cmsQuestionOptions.orderIndex));
+  }
+
+  async createCMSQuestionOption(option: InsertCMSQuestionOption): Promise<CMSQuestionOption> {
+    const result = await db.insert(cmsQuestionOptions).values(option as any).returning();
+    return result[0];
+  }
+
+  async updateCMSQuestionOption(optionId: string, data: Partial<CMSQuestionOption>): Promise<CMSQuestionOption | undefined> {
+    const result = await db.update(cmsQuestionOptions).set(data).where(eq(cmsQuestionOptions.optionId, optionId)).returning();
+    return result[0];
+  }
+
+  async deleteCMSQuestionOption(optionId: string): Promise<boolean> {
+    const result = await db.delete(cmsQuestionOptions).where(eq(cmsQuestionOptions.optionId, optionId)).returning();
+    return result.length > 0;
+  }
+
+  // CMS Certifications
+  async getCMSCertifications(): Promise<CMSCertification[]> {
+    return await db.select().from(cmsCertifications).orderBy(desc(cmsCertifications.createdAt));
+  }
+
+  async getCMSCertification(certId: string): Promise<CMSCertification | undefined> {
+    const result = await db.select().from(cmsCertifications).where(eq(cmsCertifications.certId, certId)).limit(1);
+    return result[0];
+  }
+
+  async createCMSCertification(cert: InsertCMSCertification): Promise<CMSCertification> {
+    const result = await db.insert(cmsCertifications).values(cert as any).returning();
+    return result[0];
+  }
+
+  async updateCMSCertification(certId: string, data: Partial<CMSCertification>): Promise<CMSCertification | undefined> {
+    const result = await db.update(cmsCertifications).set({ ...data, updatedAt: new Date() }).where(eq(cmsCertifications.certId, certId)).returning();
+    return result[0];
+  }
+
+  // CMS Badges
+  async getCMSBadges(): Promise<CMSBadge[]> {
+    return await db.select().from(cmsBadges).orderBy(desc(cmsBadges.createdAt));
+  }
+
+  async getCMSBadge(badgeId: string): Promise<CMSBadge | undefined> {
+    const result = await db.select().from(cmsBadges).where(eq(cmsBadges.badgeId, badgeId)).limit(1);
+    return result[0];
+  }
+
+  async createCMSBadge(badge: InsertCMSBadge): Promise<CMSBadge> {
+    const result = await db.insert(cmsBadges).values(badge as any).returning();
+    return result[0];
+  }
+
+  async updateCMSBadge(badgeId: string, data: Partial<CMSBadge>): Promise<CMSBadge | undefined> {
+    const result = await db.update(cmsBadges).set({ ...data, updatedAt: new Date() }).where(eq(cmsBadges.badgeId, badgeId)).returning();
+    return result[0];
+  }
+
+  // CMS Taxonomy - Topics
+  async getCMSTopics(): Promise<CMSTopic[]> {
+    return await db.select().from(cmsTopics).orderBy(cmsTopics.name);
+  }
+
+  async createCMSTopic(topic: InsertCMSTopic): Promise<CMSTopic> {
+    const result = await db.insert(cmsTopics).values(topic as any).returning();
+    return result[0];
+  }
+
+  async updateCMSTopic(topicId: string, data: Partial<CMSTopic>): Promise<CMSTopic | undefined> {
+    const result = await db.update(cmsTopics).set(data).where(eq(cmsTopics.topicId, topicId)).returning();
+    return result[0];
+  }
+
+  async deleteCMSTopic(topicId: string): Promise<boolean> {
+    const result = await db.delete(cmsTopics).where(eq(cmsTopics.topicId, topicId)).returning();
+    return result.length > 0;
+  }
+
+  // CMS Taxonomy - Skills
+  async getCMSSkills(): Promise<CMSSkill[]> {
+    return await db.select().from(cmsSkills).orderBy(cmsSkills.name);
+  }
+
+  async createCMSSkill(skill: InsertCMSSkill): Promise<CMSSkill> {
+    const result = await db.insert(cmsSkills).values(skill as any).returning();
+    return result[0];
+  }
+
+  async updateCMSSkill(skillId: string, data: Partial<CMSSkill>): Promise<CMSSkill | undefined> {
+    const result = await db.update(cmsSkills).set(data).where(eq(cmsSkills.skillId, skillId)).returning();
+    return result[0];
+  }
+
+  async deleteCMSSkill(skillId: string): Promise<boolean> {
+    const result = await db.delete(cmsSkills).where(eq(cmsSkills.skillId, skillId)).returning();
+    return result.length > 0;
+  }
+
+  // CMS Taxonomy - Skill Categories
+  async getCMSSkillCategories(): Promise<CMSSkillCategory[]> {
+    return await db.select().from(cmsSkillCategories).orderBy(cmsSkillCategories.name);
+  }
+
+  async createCMSSkillCategory(category: InsertCMSSkillCategory): Promise<CMSSkillCategory> {
+    const result = await db.insert(cmsSkillCategories).values(category as any).returning();
+    return result[0];
+  }
+
+  // CMS Taxonomy - Role Personas
+  async getCMSRolePersonas(): Promise<CMSRolePersona[]> {
+    return await db.select().from(cmsRolePersonas).orderBy(cmsRolePersonas.name);
+  }
+
+  async createCMSRolePersona(persona: InsertCMSRolePersona): Promise<CMSRolePersona> {
+    const result = await db.insert(cmsRolePersonas).values(persona as any).returning();
+    return result[0];
+  }
+
+  // CMS Knowledge - FAQs
+  async getCMSFaqs(): Promise<CMSFaq[]> {
+    return await db.select().from(cmsFaqs).orderBy(desc(cmsFaqs.createdAt));
+  }
+
+  async createCMSFaq(faq: InsertCMSFaq): Promise<CMSFaq> {
+    const result = await db.insert(cmsFaqs).values(faq as any).returning();
+    return result[0];
+  }
+
+  async updateCMSFaq(faqId: string, data: Partial<CMSFaq>): Promise<CMSFaq | undefined> {
+    const result = await db.update(cmsFaqs).set({ ...data, updatedAt: new Date() }).where(eq(cmsFaqs.faqId, faqId)).returning();
+    return result[0];
+  }
+
+  async deleteCMSFaq(faqId: string): Promise<boolean> {
+    const result = await db.delete(cmsFaqs).where(eq(cmsFaqs.faqId, faqId)).returning();
+    return result.length > 0;
+  }
+
+  // CMS Knowledge - Glossary Terms
+  async getCMSGlossaryTerms(): Promise<CMSGlossaryTerm[]> {
+    return await db.select().from(cmsGlossaryTerms).orderBy(cmsGlossaryTerms.term);
+  }
+
+  async createCMSGlossaryTerm(term: InsertCMSGlossaryTerm): Promise<CMSGlossaryTerm> {
+    const result = await db.insert(cmsGlossaryTerms).values(term as any).returning();
+    return result[0];
+  }
+
+  async updateCMSGlossaryTerm(termId: string, data: Partial<CMSGlossaryTerm>): Promise<CMSGlossaryTerm | undefined> {
+    const result = await db.update(cmsGlossaryTerms).set({ ...data, updatedAt: new Date() }).where(eq(cmsGlossaryTerms.termId, termId)).returning();
+    return result[0];
+  }
+
+  // CMS Knowledge - Features  
+  async getCMSFeatures(): Promise<CMSFeature[]> {
+    return await db.select().from(cmsFeatures).orderBy(desc(cmsFeatures.createdAt));
+  }
+
+  async createCMSFeature(feature: InsertCMSFeature): Promise<CMSFeature> {
+    const result = await db.insert(cmsFeatures).values(feature as any).returning();
+    return result[0];
+  }
+
+  async updateCMSFeature(featureId: string, data: Partial<CMSFeature>): Promise<CMSFeature | undefined> {
+    const result = await db.update(cmsFeatures).set({ ...data, updatedAt: new Date() }).where(eq(cmsFeatures.featureId, featureId)).returning();
+    return result[0];
+  }
+
+  // CMS Workflow Events
+  async logCMSWorkflowEvent(event: InsertCMSWorkflowEvent): Promise<CMSWorkflowEvent> {
+    const result = await db.insert(cmsWorkflowEvents).values(event as any).returning();
+    return result[0];
+  }
+
+  async getCMSWorkflowEvents(entityType?: string, entityId?: string): Promise<CMSWorkflowEvent[]> {
+    if (entityType && entityId) {
+      return await db.select().from(cmsWorkflowEvents).where(and(eq(cmsWorkflowEvents.entityType, entityType), eq(cmsWorkflowEvents.entityId, entityId))).orderBy(desc(cmsWorkflowEvents.createdAt));
+    }
+    return await db.select().from(cmsWorkflowEvents).orderBy(desc(cmsWorkflowEvents.createdAt)).limit(100);
+  }
+
+  // CMS Dashboard Stats
+  async getCMSDashboardStats(): Promise<CMSDashboardStats> {
+    const allProducts = await this.getCMSProducts();
+    const allModules = await this.getCMSModules();
+    const allUnits = await this.getCMSLearningUnits();
+    const allPaths = await this.getCMSLearningPaths();
+    const allAssessments = await this.getCMSAssessments();
+
+    const allContent = [...allProducts, ...allModules, ...allUnits, ...allPaths, ...allAssessments];
+
+    return {
+      totalProducts: allProducts.length,
+      totalModules: allModules.length,
+      totalUnits: allUnits.length,
+      totalPaths: allPaths.length,
+      totalAssessments: allAssessments.length,
+      draftCount: allContent.filter(c => c.status === "draft").length,
+      publishedCount: allContent.filter(c => c.status === "published").length,
+      inReviewCount: allContent.filter(c => c.status === "in_review").length,
+    };
+  }
+
+  // CMS Status Update (with workflow logging)
+  async updateCMSEntityStatus(entityType: string, entityId: string, newStatus: CMSStatus, userId?: string, notes?: string): Promise<void> {
+    let currentStatus: CMSStatus | undefined;
+
+    if (entityType === "product") {
+      const product = await this.getCMSProduct(entityId);
+      currentStatus = product?.status as CMSStatus;
+      await this.updateCMSProduct(entityId, { 
+        status: newStatus, 
+        publishedAt: newStatus === "published" ? new Date() : undefined,
+        versionNo: newStatus === "published" ? (product?.versionNo || 0) + 1 : product?.versionNo
+      });
+    } else if (entityType === "module") {
+      const mod = await this.getCMSModule(entityId);
+      currentStatus = mod?.status as CMSStatus;
+      await this.updateCMSModule(entityId, { 
+        status: newStatus, 
+        publishedAt: newStatus === "published" ? new Date() : undefined 
+      });
+    } else if (entityType === "unit") {
+      const unit = await this.getCMSLearningUnit(entityId);
+      currentStatus = unit?.status as CMSStatus;
+      await this.updateCMSLearningUnit(entityId, { 
+        status: newStatus, 
+        publishedAt: newStatus === "published" ? new Date() : undefined 
+      });
+    } else if (entityType === "path") {
+      const path = await this.getCMSLearningPath(entityId);
+      currentStatus = path?.status as CMSStatus;
+      await this.updateCMSLearningPath(entityId, { 
+        status: newStatus, 
+        publishedAt: newStatus === "published" ? new Date() : undefined 
+      });
+    } else if (entityType === "assessment") {
+      const assessment = await this.getCMSAssessment(entityId);
+      currentStatus = assessment?.status as CMSStatus;
+      await this.updateCMSAssessment(entityId, { 
+        status: newStatus, 
+        publishedAt: newStatus === "published" ? new Date() : undefined 
+      });
+    }
+
+    await this.logCMSWorkflowEvent({
+      entityType,
+      entityId,
+      action: `status_change_to_${newStatus}`,
+      fromStatus: currentStatus,
+      toStatus: newStatus,
+      actorUserId: userId,
+      notes,
+    });
   }
 }
 

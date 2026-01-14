@@ -777,5 +777,870 @@ export async function registerRoutes(
     }
   });
 
+  // ============================================================================
+  // CMS ROUTES
+  // ============================================================================
+
+  // CMS Dashboard Stats
+  app.get("/api/cms/stats", async (req, res) => {
+    try {
+      const stats = await storage.getCMSDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("CMS stats error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Products
+  app.get("/api/cms/products", async (req, res) => {
+    try {
+      const products = await storage.getCMSProducts();
+      res.json(products);
+    } catch (error) {
+      console.error("CMS products error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/cms/products/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const product = await storage.getCMSProductWithModules(id);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      res.json(product);
+    } catch (error) {
+      console.error("CMS product detail error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/products", async (req, res) => {
+    try {
+      const { title, productKey, shortDescription, longDescription, difficulty, estimatedDurationMins } = req.body;
+      const userId = req.headers["x-user-id"] as string;
+
+      if (!title || !productKey) {
+        return res.status(400).json({ error: "Title and product key are required" });
+      }
+
+      const existing = await storage.getCMSProductByKey(productKey);
+      if (existing) {
+        return res.status(400).json({ error: "Product key already exists" });
+      }
+
+      const product = await storage.createCMSProduct({
+        title,
+        productKey,
+        shortDescription,
+        longDescription,
+        difficulty,
+        estimatedDurationMins,
+        createdBy: userId,
+        updatedBy: userId,
+      });
+      res.status(201).json(product);
+    } catch (error) {
+      console.error("Create CMS product error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/cms/products/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.headers["x-user-id"] as string;
+      const product = await storage.updateCMSProduct(id, { ...req.body, updatedBy: userId });
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      res.json(product);
+    } catch (error) {
+      console.error("Update CMS product error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/products/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteCMSProduct(id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      res.json({ message: "Product deleted" });
+    } catch (error) {
+      console.error("Delete CMS product error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/products/:id/status", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status, notes } = req.body;
+      const userId = req.headers["x-user-id"] as string;
+      await storage.updateCMSEntityStatus("product", id, status, userId, notes);
+      const product = await storage.getCMSProduct(id);
+      res.json(product);
+    } catch (error) {
+      console.error("Update product status error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Product-Module Links
+  app.post("/api/cms/products/:productId/modules", async (req, res) => {
+    try {
+      const { productId } = req.params;
+      const { moduleId, orderIndex } = req.body;
+      const link = await storage.addModuleToProduct({ productId, moduleId, orderIndex: orderIndex || 0 });
+      res.status(201).json(link);
+    } catch (error) {
+      console.error("Add module to product error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/products/:productId/modules/:moduleId", async (req, res) => {
+    try {
+      const { productId, moduleId } = req.params;
+      await storage.removeModuleFromProduct(productId, moduleId);
+      res.json({ message: "Module removed from product" });
+    } catch (error) {
+      console.error("Remove module from product error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/cms/products/:productId/modules/reorder", async (req, res) => {
+    try {
+      const { productId } = req.params;
+      const { orders } = req.body;
+      await storage.reorderProductModules(productId, orders);
+      res.json({ message: "Modules reordered" });
+    } catch (error) {
+      console.error("Reorder product modules error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Modules
+  app.get("/api/cms/modules", async (req, res) => {
+    try {
+      const modules = await storage.getCMSModules();
+      res.json(modules);
+    } catch (error) {
+      console.error("CMS modules error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/cms/modules/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const module = await storage.getCMSModuleWithUnits(id);
+      if (!module) {
+        return res.status(404).json({ error: "Module not found" });
+      }
+      res.json(module);
+    } catch (error) {
+      console.error("CMS module detail error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/modules", async (req, res) => {
+    try {
+      const { title, moduleKey, shortDescription, longDescription, estimatedDurationMins } = req.body;
+      const userId = req.headers["x-user-id"] as string;
+
+      if (!title || !moduleKey) {
+        return res.status(400).json({ error: "Title and module key are required" });
+      }
+
+      const module = await storage.createCMSModule({
+        title,
+        moduleKey,
+        shortDescription,
+        longDescription,
+        estimatedDurationMins,
+        createdBy: userId,
+        updatedBy: userId,
+      });
+      res.status(201).json(module);
+    } catch (error) {
+      console.error("Create CMS module error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/cms/modules/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.headers["x-user-id"] as string;
+      const module = await storage.updateCMSModule(id, { ...req.body, updatedBy: userId });
+      if (!module) {
+        return res.status(404).json({ error: "Module not found" });
+      }
+      res.json(module);
+    } catch (error) {
+      console.error("Update CMS module error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/modules/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteCMSModule(id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Module not found" });
+      }
+      res.json({ message: "Module deleted" });
+    } catch (error) {
+      console.error("Delete CMS module error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/modules/:id/status", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status, notes } = req.body;
+      const userId = req.headers["x-user-id"] as string;
+      await storage.updateCMSEntityStatus("module", id, status, userId, notes);
+      const module = await storage.getCMSModule(id);
+      res.json(module);
+    } catch (error) {
+      console.error("Update module status error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Module-Unit Links
+  app.post("/api/cms/modules/:moduleId/units", async (req, res) => {
+    try {
+      const { moduleId } = req.params;
+      const { unitId, orderIndex } = req.body;
+      const link = await storage.addUnitToModule({ moduleId, unitId, orderIndex: orderIndex || 0 });
+      res.status(201).json(link);
+    } catch (error) {
+      console.error("Add unit to module error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/modules/:moduleId/units/:unitId", async (req, res) => {
+    try {
+      const { moduleId, unitId } = req.params;
+      await storage.removeUnitFromModule(moduleId, unitId);
+      res.json({ message: "Unit removed from module" });
+    } catch (error) {
+      console.error("Remove unit from module error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/cms/modules/:moduleId/units/reorder", async (req, res) => {
+    try {
+      const { moduleId } = req.params;
+      const { orders } = req.body;
+      await storage.reorderModuleUnits(moduleId, orders);
+      res.json({ message: "Units reordered" });
+    } catch (error) {
+      console.error("Reorder module units error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Learning Units
+  app.get("/api/cms/units", async (req, res) => {
+    try {
+      const units = await storage.getCMSLearningUnits();
+      res.json(units);
+    } catch (error) {
+      console.error("CMS units error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/cms/units/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const unit = await storage.getCMSLearningUnit(id);
+      if (!unit) {
+        return res.status(404).json({ error: "Unit not found" });
+      }
+      const blocks = await storage.getCMSUnitBlocks(id);
+      res.json({ ...unit, blocks });
+    } catch (error) {
+      console.error("CMS unit detail error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/units", async (req, res) => {
+    try {
+      const { title, contentKey, summary, unitType, difficulty, estimatedDurationMins } = req.body;
+      const userId = req.headers["x-user-id"] as string;
+
+      if (!title || !contentKey) {
+        return res.status(400).json({ error: "Title and content key are required" });
+      }
+
+      const unit = await storage.createCMSLearningUnit({
+        title,
+        contentKey,
+        summary,
+        unitType,
+        difficulty,
+        estimatedDurationMins,
+        createdBy: userId,
+        updatedBy: userId,
+      });
+      res.status(201).json(unit);
+    } catch (error) {
+      console.error("Create CMS unit error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/cms/units/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.headers["x-user-id"] as string;
+      const unit = await storage.updateCMSLearningUnit(id, { ...req.body, updatedBy: userId });
+      if (!unit) {
+        return res.status(404).json({ error: "Unit not found" });
+      }
+      res.json(unit);
+    } catch (error) {
+      console.error("Update CMS unit error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/units/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteCMSLearningUnit(id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Unit not found" });
+      }
+      res.json({ message: "Unit deleted" });
+    } catch (error) {
+      console.error("Delete CMS unit error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/units/:id/status", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status, notes } = req.body;
+      const userId = req.headers["x-user-id"] as string;
+      await storage.updateCMSEntityStatus("unit", id, status, userId, notes);
+      const unit = await storage.getCMSLearningUnit(id);
+      res.json(unit);
+    } catch (error) {
+      console.error("Update unit status error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Unit Blocks
+  app.get("/api/cms/units/:unitId/blocks", async (req, res) => {
+    try {
+      const { unitId } = req.params;
+      const blocks = await storage.getCMSUnitBlocks(unitId);
+      res.json(blocks);
+    } catch (error) {
+      console.error("CMS unit blocks error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/units/:unitId/blocks", async (req, res) => {
+    try {
+      const { unitId } = req.params;
+      const { blockType, orderIndex, data, blockKey } = req.body;
+      const block = await storage.createCMSUnitBlock({ unitId, blockType, orderIndex: orderIndex || 0, data, blockKey });
+      res.status(201).json(block);
+    } catch (error) {
+      console.error("Create CMS unit block error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/cms/blocks/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const block = await storage.updateCMSUnitBlock(id, req.body);
+      if (!block) {
+        return res.status(404).json({ error: "Block not found" });
+      }
+      res.json(block);
+    } catch (error) {
+      console.error("Update CMS unit block error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/blocks/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteCMSUnitBlock(id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Block not found" });
+      }
+      res.json({ message: "Block deleted" });
+    } catch (error) {
+      console.error("Delete CMS unit block error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Learning Paths
+  app.get("/api/cms/paths", async (req, res) => {
+    try {
+      const paths = await storage.getCMSLearningPaths();
+      res.json(paths);
+    } catch (error) {
+      console.error("CMS paths error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/cms/paths/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const path = await storage.getCMSLearningPath(id);
+      if (!path) {
+        return res.status(404).json({ error: "Path not found" });
+      }
+      res.json(path);
+    } catch (error) {
+      console.error("CMS path detail error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/paths", async (req, res) => {
+    try {
+      const { title, pathKey, description, objective } = req.body;
+      const userId = req.headers["x-user-id"] as string;
+
+      if (!title || !pathKey) {
+        return res.status(400).json({ error: "Title and path key are required" });
+      }
+
+      const path = await storage.createCMSLearningPath({
+        title,
+        pathKey,
+        description,
+        objective,
+        createdBy: userId,
+        updatedBy: userId,
+      });
+      res.status(201).json(path);
+    } catch (error) {
+      console.error("Create CMS path error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/cms/paths/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.headers["x-user-id"] as string;
+      const path = await storage.updateCMSLearningPath(id, { ...req.body, updatedBy: userId });
+      if (!path) {
+        return res.status(404).json({ error: "Path not found" });
+      }
+      res.json(path);
+    } catch (error) {
+      console.error("Update CMS path error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/paths/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteCMSLearningPath(id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Path not found" });
+      }
+      res.json({ message: "Path deleted" });
+    } catch (error) {
+      console.error("Delete CMS path error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/paths/:id/status", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status, notes } = req.body;
+      const userId = req.headers["x-user-id"] as string;
+      await storage.updateCMSEntityStatus("path", id, status, userId, notes);
+      const path = await storage.getCMSLearningPath(id);
+      res.json(path);
+    } catch (error) {
+      console.error("Update path status error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Assessments
+  app.get("/api/cms/assessments", async (req, res) => {
+    try {
+      const assessments = await storage.getCMSAssessments();
+      res.json(assessments);
+    } catch (error) {
+      console.error("CMS assessments error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/cms/assessments/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const assessment = await storage.getCMSAssessment(id);
+      if (!assessment) {
+        return res.status(404).json({ error: "Assessment not found" });
+      }
+      res.json(assessment);
+    } catch (error) {
+      console.error("CMS assessment detail error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/assessments", async (req, res) => {
+    try {
+      const { title, assessmentKey, description, assessmentType, timeLimitMins, maxAttempts, passScorePercent } = req.body;
+      const userId = req.headers["x-user-id"] as string;
+
+      if (!title || !assessmentKey) {
+        return res.status(400).json({ error: "Title and assessment key are required" });
+      }
+
+      const assessment = await storage.createCMSAssessment({
+        title,
+        assessmentKey,
+        description,
+        assessmentType,
+        timeLimitMins,
+        maxAttempts,
+        passScorePercent,
+        createdBy: userId,
+        updatedBy: userId,
+      });
+      res.status(201).json(assessment);
+    } catch (error) {
+      console.error("Create CMS assessment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/cms/assessments/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.headers["x-user-id"] as string;
+      const assessment = await storage.updateCMSAssessment(id, { ...req.body, updatedBy: userId });
+      if (!assessment) {
+        return res.status(404).json({ error: "Assessment not found" });
+      }
+      res.json(assessment);
+    } catch (error) {
+      console.error("Update CMS assessment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/assessments/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteCMSAssessment(id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Assessment not found" });
+      }
+      res.json({ message: "Assessment deleted" });
+    } catch (error) {
+      console.error("Delete CMS assessment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Questions
+  app.get("/api/cms/questions", async (req, res) => {
+    try {
+      const questions = await storage.getCMSQuestions();
+      res.json(questions);
+    } catch (error) {
+      console.error("CMS questions error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/questions", async (req, res) => {
+    try {
+      const { prompt, questionKey, questionType, explanation, points } = req.body;
+
+      if (!prompt || !questionKey || !questionType) {
+        return res.status(400).json({ error: "Prompt, question key, and question type are required" });
+      }
+
+      const question = await storage.createCMSQuestion({
+        prompt,
+        questionKey,
+        questionType,
+        explanation,
+        points,
+      });
+      res.status(201).json(question);
+    } catch (error) {
+      console.error("Create CMS question error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Certifications
+  app.get("/api/cms/certifications", async (req, res) => {
+    try {
+      const certs = await storage.getCMSCertifications();
+      res.json(certs);
+    } catch (error) {
+      console.error("CMS certifications error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/certifications", async (req, res) => {
+    try {
+      const { title, certKey, description, validityDays } = req.body;
+
+      if (!title || !certKey) {
+        return res.status(400).json({ error: "Title and cert key are required" });
+      }
+
+      const cert = await storage.createCMSCertification({
+        title,
+        certKey,
+        description,
+        validityDays,
+      });
+      res.status(201).json(cert);
+    } catch (error) {
+      console.error("Create CMS certification error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Badges
+  app.get("/api/cms/badges", async (req, res) => {
+    try {
+      const badges = await storage.getCMSBadges();
+      res.json(badges);
+    } catch (error) {
+      console.error("CMS badges error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/badges", async (req, res) => {
+    try {
+      const { title, badgeKey, description } = req.body;
+
+      if (!title || !badgeKey) {
+        return res.status(400).json({ error: "Title and badge key are required" });
+      }
+
+      const badge = await storage.createCMSBadge({
+        title,
+        badgeKey,
+        description,
+      });
+      res.status(201).json(badge);
+    } catch (error) {
+      console.error("Create CMS badge error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Taxonomy
+  app.get("/api/cms/topics", async (req, res) => {
+    try {
+      const topics = await storage.getCMSTopics();
+      res.json(topics);
+    } catch (error) {
+      console.error("CMS topics error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/topics", async (req, res) => {
+    try {
+      const { name, topicKey, description } = req.body;
+
+      if (!name || !topicKey) {
+        return res.status(400).json({ error: "Name and topic key are required" });
+      }
+
+      const topic = await storage.createCMSTopic({ name, topicKey, description });
+      res.status(201).json(topic);
+    } catch (error) {
+      console.error("Create CMS topic error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/cms/skills", async (req, res) => {
+    try {
+      const skills = await storage.getCMSSkills();
+      res.json(skills);
+    } catch (error) {
+      console.error("CMS skills error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/skills", async (req, res) => {
+    try {
+      const { name, skillKey, description, categoryId } = req.body;
+
+      if (!name || !skillKey) {
+        return res.status(400).json({ error: "Name and skill key are required" });
+      }
+
+      const skill = await storage.createCMSSkill({ name, skillKey, description, categoryId });
+      res.status(201).json(skill);
+    } catch (error) {
+      console.error("Create CMS skill error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/cms/personas", async (req, res) => {
+    try {
+      const personas = await storage.getCMSRolePersonas();
+      res.json(personas);
+    } catch (error) {
+      console.error("CMS personas error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/personas", async (req, res) => {
+    try {
+      const { name, personaKey, description } = req.body;
+
+      if (!name || !personaKey) {
+        return res.status(400).json({ error: "Name and persona key are required" });
+      }
+
+      const persona = await storage.createCMSRolePersona({ name, personaKey, description });
+      res.status(201).json(persona);
+    } catch (error) {
+      console.error("Create CMS persona error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Knowledge Content
+  app.get("/api/cms/faqs", async (req, res) => {
+    try {
+      const faqs = await storage.getCMSFaqs();
+      res.json(faqs);
+    } catch (error) {
+      console.error("CMS faqs error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/faqs", async (req, res) => {
+    try {
+      const { question, answer } = req.body;
+
+      if (!question || !answer) {
+        return res.status(400).json({ error: "Question and answer are required" });
+      }
+
+      const faq = await storage.createCMSFaq({ question, answer });
+      res.status(201).json(faq);
+    } catch (error) {
+      console.error("Create CMS faq error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/cms/glossary", async (req, res) => {
+    try {
+      const terms = await storage.getCMSGlossaryTerms();
+      res.json(terms);
+    } catch (error) {
+      console.error("CMS glossary error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/glossary", async (req, res) => {
+    try {
+      const { term, termKey, definition, examples } = req.body;
+
+      if (!term || !termKey || !definition) {
+        return res.status(400).json({ error: "Term, term key, and definition are required" });
+      }
+
+      const glossaryTerm = await storage.createCMSGlossaryTerm({ term, termKey, definition, examples });
+      res.status(201).json(glossaryTerm);
+    } catch (error) {
+      console.error("Create CMS glossary term error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/cms/features", async (req, res) => {
+    try {
+      const features = await storage.getCMSFeatures();
+      res.json(features);
+    } catch (error) {
+      console.error("CMS features error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/features", async (req, res) => {
+    try {
+      const { title, featureKey, description } = req.body;
+
+      if (!title || !featureKey) {
+        return res.status(400).json({ error: "Title and feature key are required" });
+      }
+
+      const feature = await storage.createCMSFeature({ title, featureKey, description });
+      res.status(201).json(feature);
+    } catch (error) {
+      console.error("Create CMS feature error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Workflow Events (Audit Log)
+  app.get("/api/cms/workflow-events", async (req, res) => {
+    try {
+      const { entityType, entityId } = req.query;
+      const events = await storage.getCMSWorkflowEvents(entityType as string, entityId as string);
+      res.json(events);
+    } catch (error) {
+      console.error("CMS workflow events error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   return httpServer;
 }

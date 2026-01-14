@@ -367,3 +367,603 @@ export interface AdminStats {
   completionRate: number;
   overdueCount: number;
 }
+
+// ============================================================================
+// CMS SCHEMA - Reuse-first content management system
+// ============================================================================
+
+// CMS Types
+export type CMSStatus = "draft" | "in_review" | "published" | "archived";
+export type TenantStatus = "active" | "suspended";
+export type UnitType = "reading" | "video" | "interactive" | "lab" | "quiz" | "assignment";
+export type DifficultyLevel = "beginner" | "intermediate" | "advanced";
+export type BlockType = "rich_text" | "video" | "file" | "callout" | "code" | "external_link" | "image";
+export type UnlockRule = "none" | "after_prev_complete" | "date_based" | "prereq_based";
+export type CompletionRule = "view_only" | "mark_complete" | "assessment_required" | "pass_required";
+export type AssessmentType = "quiz" | "exam" | "survey";
+export type QuestionType = "single_choice" | "multi_choice" | "true_false" | "short_answer";
+export type ShowResultsMode = "immediate" | "after_submit" | "after_review";
+export type AssessmentMode = "practice" | "required";
+export type RuleType = "product_complete" | "path_complete" | "assessment_pass" | "unit_complete";
+export type AssetKind = "image" | "video" | "file";
+
+// 1) CMS Tenants
+export const cmsTenants = learnhubSchema.table("cms_tenants", {
+  tenantId: uuid("tenant_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantKey: varchar("tenant_key", { length: 100 }).notNull().unique(),
+  name: text("name").notNull(),
+  status: text("status").$type<TenantStatus>().default("active"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSTenantSchema = createInsertSchema(cmsTenants).omit({ tenantId: true });
+export type InsertCMSTenant = z.infer<typeof insertCMSTenantSchema>;
+export type CMSTenant = typeof cmsTenants.$inferSelect;
+
+// 8) CMS Assets (needed before products for thumbnail reference)
+export const cmsAssets = learnhubSchema.table("cms_assets", {
+  assetId: uuid("asset_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  assetKey: varchar("asset_key", { length: 255 }).notNull().unique(),
+  kind: text("kind").$type<AssetKind>().notNull(),
+  filename: text("filename"),
+  mimeType: text("mime_type"),
+  sizeBytes: bigint("size_bytes", { mode: "number" }),
+  url: text("url").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSAssetSchema = createInsertSchema(cmsAssets).omit({ assetId: true });
+export type InsertCMSAsset = z.infer<typeof insertCMSAssetSchema>;
+export type CMSAsset = typeof cmsAssets.$inferSelect;
+
+// 2) CMS Products - standalone, no FK to modules
+export const cmsProducts = learnhubSchema.table("cms_products", {
+  productId: uuid("product_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  productKey: varchar("product_key", { length: 255 }).notNull().unique(),
+  title: text("title").notNull(),
+  shortDescription: text("short_description"),
+  longDescription: text("long_description"),
+  learningObjectives: jsonb("learning_objectives").default([]),
+  difficulty: text("difficulty").$type<DifficultyLevel>(),
+  estimatedDurationMins: integer("estimated_duration_mins"),
+  complianceCategory: text("compliance_category"),
+  validityDays: integer("validity_days"),
+  thumbnailAssetId: uuid("thumbnail_asset_id").references(() => cmsAssets.assetId),
+  tags: jsonb("tags").default([]),
+  status: text("status").$type<CMSStatus>().default("draft"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  versionNo: integer("version_no").default(1),
+  createdBy: uuid("created_by").references(() => users.id),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSProductSchema = createInsertSchema(cmsProducts).omit({ productId: true });
+export type InsertCMSProduct = z.infer<typeof insertCMSProductSchema>;
+export type CMSProduct = typeof cmsProducts.$inferSelect;
+
+// 3) CMS Modules - standalone, NO product_id (reuse via link table)
+export const cmsModules = learnhubSchema.table("cms_modules", {
+  moduleId: uuid("module_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  moduleKey: varchar("module_key", { length: 255 }).notNull().unique(),
+  title: text("title").notNull(),
+  shortDescription: text("short_description"),
+  longDescription: text("long_description"),
+  estimatedDurationMins: integer("estimated_duration_mins"),
+  status: text("status").$type<CMSStatus>().default("draft"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  versionNo: integer("version_no").default(1),
+  createdBy: uuid("created_by").references(() => users.id),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSModuleSchema = createInsertSchema(cmsModules).omit({ moduleId: true });
+export type InsertCMSModule = z.infer<typeof insertCMSModuleSchema>;
+export type CMSModule = typeof cmsModules.$inferSelect;
+
+// 4) CMS Learning Units - standalone, NO module_id (reuse via link table)
+export const cmsLearningUnits = learnhubSchema.table("cms_learning_units", {
+  unitId: uuid("unit_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  contentKey: varchar("content_key", { length: 255 }).notNull().unique(),
+  title: text("title").notNull(),
+  summary: text("summary"),
+  unitType: text("unit_type").$type<UnitType>().default("reading"),
+  difficulty: text("difficulty").$type<DifficultyLevel>(),
+  estimatedDurationMins: integer("estimated_duration_mins"),
+  prerequisites: jsonb("prerequisites").default([]),
+  resources: jsonb("resources").default([]),
+  status: text("status").$type<CMSStatus>().default("draft"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  versionNo: integer("version_no").default(1),
+  createdBy: uuid("created_by").references(() => users.id),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSLearningUnitSchema = createInsertSchema(cmsLearningUnits).omit({ unitId: true });
+export type InsertCMSLearningUnit = z.infer<typeof insertCMSLearningUnitSchema>;
+export type CMSLearningUnit = typeof cmsLearningUnits.$inferSelect;
+
+// 5) CMS Product Modules - LINK TABLE with order_index for reuse
+export const cmsProductModules = learnhubSchema.table("cms_product_modules", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  productId: uuid("product_id").notNull().references(() => cmsProducts.productId),
+  moduleId: uuid("module_id").notNull().references(() => cmsModules.moduleId),
+  orderIndex: integer("order_index").notNull(),
+  isRequired: boolean("is_required").default(true),
+  unlockRule: text("unlock_rule").$type<UnlockRule>().default("none"),
+  unlockParams: jsonb("unlock_params"),
+});
+
+export const insertCMSProductModuleSchema = createInsertSchema(cmsProductModules).omit({ id: true });
+export type InsertCMSProductModule = z.infer<typeof insertCMSProductModuleSchema>;
+export type CMSProductModule = typeof cmsProductModules.$inferSelect;
+
+// 6) CMS Module Units - LINK TABLE with order_index for reuse
+export const cmsModuleUnits = learnhubSchema.table("cms_module_units", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  moduleId: uuid("module_id").notNull().references(() => cmsModules.moduleId),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  orderIndex: integer("order_index").notNull(),
+  isRequired: boolean("is_required").default(true),
+  completionRule: text("completion_rule").$type<CompletionRule>().default("mark_complete"),
+  completionParams: jsonb("completion_params"),
+});
+
+export const insertCMSModuleUnitSchema = createInsertSchema(cmsModuleUnits).omit({ id: true });
+export type InsertCMSModuleUnit = z.infer<typeof insertCMSModuleUnitSchema>;
+export type CMSModuleUnit = typeof cmsModuleUnits.$inferSelect;
+
+// 7) CMS Unit Blocks - content blocks within units
+export const cmsUnitBlocks = learnhubSchema.table("cms_unit_blocks", {
+  blockId: uuid("block_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  blockType: text("block_type").$type<BlockType>().notNull(),
+  orderIndex: integer("order_index").notNull(),
+  blockKey: varchar("block_key", { length: 255 }),
+  data: jsonb("data").notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSUnitBlockSchema = createInsertSchema(cmsUnitBlocks).omit({ blockId: true });
+export type InsertCMSUnitBlock = z.infer<typeof insertCMSUnitBlockSchema>;
+export type CMSUnitBlock = typeof cmsUnitBlocks.$inferSelect;
+
+// 9) CMS Learning Paths
+export const cmsLearningPaths = learnhubSchema.table("cms_learning_paths", {
+  pathId: uuid("path_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  pathKey: varchar("path_key", { length: 255 }).notNull().unique(),
+  title: text("title").notNull(),
+  description: text("description"),
+  objective: text("objective"),
+  status: text("status").$type<CMSStatus>().default("draft"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  versionNo: integer("version_no").default(1),
+  createdBy: uuid("created_by").references(() => users.id),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSLearningPathSchema = createInsertSchema(cmsLearningPaths).omit({ pathId: true });
+export type InsertCMSLearningPath = z.infer<typeof insertCMSLearningPathSchema>;
+export type CMSLearningPath = typeof cmsLearningPaths.$inferSelect;
+
+// 10) CMS Learning Path Units - LINK TABLE
+export const cmsLearningPathUnits = learnhubSchema.table("cms_learning_path_units", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  pathId: uuid("path_id").notNull().references(() => cmsLearningPaths.pathId),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  orderIndex: integer("order_index").notNull(),
+  isRequired: boolean("is_required").default(true),
+});
+
+export const insertCMSLearningPathUnitSchema = createInsertSchema(cmsLearningPathUnits).omit({ id: true });
+export type InsertCMSLearningPathUnit = z.infer<typeof insertCMSLearningPathUnitSchema>;
+export type CMSLearningPathUnit = typeof cmsLearningPathUnits.$inferSelect;
+
+// 11) CMS Product Paths - LINK TABLE
+export const cmsProductPaths = learnhubSchema.table("cms_product_paths", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  productId: uuid("product_id").notNull().references(() => cmsProducts.productId),
+  pathId: uuid("path_id").notNull().references(() => cmsLearningPaths.pathId),
+  orderIndex: integer("order_index").notNull(),
+});
+
+export const insertCMSProductPathSchema = createInsertSchema(cmsProductPaths).omit({ id: true });
+export type InsertCMSProductPath = z.infer<typeof insertCMSProductPathSchema>;
+export type CMSProductPath = typeof cmsProductPaths.$inferSelect;
+
+// 12) CMS Assessments
+export const cmsAssessments = learnhubSchema.table("cms_assessments", {
+  assessmentId: uuid("assessment_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  assessmentKey: varchar("assessment_key", { length: 255 }).notNull().unique(),
+  title: text("title").notNull(),
+  description: text("description"),
+  assessmentType: text("assessment_type").$type<AssessmentType>().default("quiz"),
+  timeLimitMins: integer("time_limit_mins"),
+  maxAttempts: integer("max_attempts"),
+  passScorePercent: integer("pass_score_percent"),
+  shuffleQuestions: boolean("shuffle_questions").default(false),
+  shuffleOptions: boolean("shuffle_options").default(false),
+  showResultsMode: text("show_results_mode").$type<ShowResultsMode>().default("after_submit"),
+  status: text("status").$type<CMSStatus>().default("draft"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  versionNo: integer("version_no").default(1),
+  createdBy: uuid("created_by").references(() => users.id),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSAssessmentSchema = createInsertSchema(cmsAssessments).omit({ assessmentId: true });
+export type InsertCMSAssessment = z.infer<typeof insertCMSAssessmentSchema>;
+export type CMSAssessment = typeof cmsAssessments.$inferSelect;
+
+// 13) CMS Questions
+export const cmsQuestions = learnhubSchema.table("cms_questions", {
+  questionId: uuid("question_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  questionKey: varchar("question_key", { length: 255 }).notNull().unique(),
+  questionType: text("question_type").$type<QuestionType>().notNull(),
+  prompt: text("prompt").notNull(),
+  explanation: text("explanation"),
+  points: integer("points").default(1),
+  tags: jsonb("tags").default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSQuestionSchema = createInsertSchema(cmsQuestions).omit({ questionId: true });
+export type InsertCMSQuestion = z.infer<typeof insertCMSQuestionSchema>;
+export type CMSQuestion = typeof cmsQuestions.$inferSelect;
+
+// 14) CMS Question Options
+export const cmsQuestionOptions = learnhubSchema.table("cms_question_options", {
+  optionId: uuid("option_id").primaryKey().default(sql`gen_random_uuid()`),
+  questionId: uuid("question_id").notNull().references(() => cmsQuestions.questionId),
+  orderIndex: integer("order_index").notNull(),
+  label: text("label").notNull(),
+  isCorrect: boolean("is_correct").default(false),
+});
+
+export const insertCMSQuestionOptionSchema = createInsertSchema(cmsQuestionOptions).omit({ optionId: true });
+export type InsertCMSQuestionOption = z.infer<typeof insertCMSQuestionOptionSchema>;
+export type CMSQuestionOption = typeof cmsQuestionOptions.$inferSelect;
+
+// 15) CMS Assessment Questions - LINK TABLE
+export const cmsAssessmentQuestions = learnhubSchema.table("cms_assessment_questions", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  assessmentId: uuid("assessment_id").notNull().references(() => cmsAssessments.assessmentId),
+  questionId: uuid("question_id").notNull().references(() => cmsQuestions.questionId),
+  orderIndex: integer("order_index").notNull(),
+});
+
+export const insertCMSAssessmentQuestionSchema = createInsertSchema(cmsAssessmentQuestions).omit({ id: true });
+export type InsertCMSAssessmentQuestion = z.infer<typeof insertCMSAssessmentQuestionSchema>;
+export type CMSAssessmentQuestion = typeof cmsAssessmentQuestions.$inferSelect;
+
+// 16) CMS Unit Assessments - LINK TABLE
+export const cmsUnitAssessments = learnhubSchema.table("cms_unit_assessments", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  assessmentId: uuid("assessment_id").notNull().references(() => cmsAssessments.assessmentId),
+  mode: text("mode").$type<AssessmentMode>().default("required"),
+  requiredPass: boolean("required_pass").default(false),
+  orderIndex: integer("order_index").default(1),
+});
+
+export const insertCMSUnitAssessmentSchema = createInsertSchema(cmsUnitAssessments).omit({ id: true });
+export type InsertCMSUnitAssessment = z.infer<typeof insertCMSUnitAssessmentSchema>;
+export type CMSUnitAssessment = typeof cmsUnitAssessments.$inferSelect;
+
+// 17) CMS Path Assessments - LINK TABLE
+export const cmsPathAssessments = learnhubSchema.table("cms_path_assessments", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  pathId: uuid("path_id").notNull().references(() => cmsLearningPaths.pathId),
+  assessmentId: uuid("assessment_id").notNull().references(() => cmsAssessments.assessmentId),
+  mode: text("mode").$type<AssessmentMode>().default("required"),
+  requiredPass: boolean("required_pass").default(false),
+  orderIndex: integer("order_index").default(1),
+});
+
+export const insertCMSPathAssessmentSchema = createInsertSchema(cmsPathAssessments).omit({ id: true });
+export type InsertCMSPathAssessment = z.infer<typeof insertCMSPathAssessmentSchema>;
+export type CMSPathAssessment = typeof cmsPathAssessments.$inferSelect;
+
+// 18) CMS Certifications
+export const cmsCertifications = learnhubSchema.table("cms_certifications", {
+  certId: uuid("cert_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  certKey: varchar("cert_key", { length: 255 }).notNull().unique(),
+  title: text("title").notNull(),
+  description: text("description"),
+  validityDays: integer("validity_days"),
+  certificateTemplateAssetId: uuid("certificate_template_asset_id").references(() => cmsAssets.assetId),
+  status: text("status").$type<CMSStatus>().default("draft"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  versionNo: integer("version_no").default(1),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSCertificationSchema = createInsertSchema(cmsCertifications).omit({ certId: true });
+export type InsertCMSCertification = z.infer<typeof insertCMSCertificationSchema>;
+export type CMSCertification = typeof cmsCertifications.$inferSelect;
+
+// 19) CMS Certification Rules
+export const cmsCertificationRules = learnhubSchema.table("cms_certification_rules", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  certId: uuid("cert_id").notNull().references(() => cmsCertifications.certId),
+  ruleType: text("rule_type").$type<RuleType>().notNull(),
+  ruleParams: jsonb("rule_params").notNull().default({}),
+});
+
+export const insertCMSCertificationRuleSchema = createInsertSchema(cmsCertificationRules).omit({ id: true });
+export type InsertCMSCertificationRule = z.infer<typeof insertCMSCertificationRuleSchema>;
+export type CMSCertificationRule = typeof cmsCertificationRules.$inferSelect;
+
+// 20) CMS Badges
+export const cmsBadges = learnhubSchema.table("cms_badges", {
+  badgeId: uuid("badge_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  badgeKey: varchar("badge_key", { length: 255 }).notNull().unique(),
+  title: text("title").notNull(),
+  description: text("description"),
+  iconAssetId: uuid("icon_asset_id").references(() => cmsAssets.assetId),
+  status: text("status").$type<CMSStatus>().default("draft"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSBadgeSchema = createInsertSchema(cmsBadges).omit({ badgeId: true });
+export type InsertCMSBadge = z.infer<typeof insertCMSBadgeSchema>;
+export type CMSBadge = typeof cmsBadges.$inferSelect;
+
+// 21) CMS Badge Rules
+export const cmsBadgeRules = learnhubSchema.table("cms_badge_rules", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  badgeId: uuid("badge_id").notNull().references(() => cmsBadges.badgeId),
+  ruleType: text("rule_type").$type<RuleType>().notNull(),
+  ruleParams: jsonb("rule_params").notNull().default({}),
+});
+
+export const insertCMSBadgeRuleSchema = createInsertSchema(cmsBadgeRules).omit({ id: true });
+export type InsertCMSBadgeRule = z.infer<typeof insertCMSBadgeRuleSchema>;
+export type CMSBadgeRule = typeof cmsBadgeRules.$inferSelect;
+
+// 22) CMS Role Personas (Taxonomy)
+export const cmsRolePersonas = learnhubSchema.table("cms_role_personas", {
+  personaId: uuid("persona_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  personaKey: varchar("persona_key", { length: 255 }).notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description"),
+});
+
+export const insertCMSRolePersonaSchema = createInsertSchema(cmsRolePersonas).omit({ personaId: true });
+export type InsertCMSRolePersona = z.infer<typeof insertCMSRolePersonaSchema>;
+export type CMSRolePersona = typeof cmsRolePersonas.$inferSelect;
+
+// 23) CMS Skill Categories
+export const cmsSkillCategories = learnhubSchema.table("cms_skill_categories", {
+  categoryId: uuid("category_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  categoryKey: varchar("category_key", { length: 255 }).notNull().unique(),
+  name: text("name").notNull(),
+});
+
+export const insertCMSSkillCategorySchema = createInsertSchema(cmsSkillCategories).omit({ categoryId: true });
+export type InsertCMSSkillCategory = z.infer<typeof insertCMSSkillCategorySchema>;
+export type CMSSkillCategory = typeof cmsSkillCategories.$inferSelect;
+
+// 24) CMS Skills
+export const cmsSkills = learnhubSchema.table("cms_skills", {
+  skillId: uuid("skill_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  skillKey: varchar("skill_key", { length: 255 }).notNull().unique(),
+  name: text("name").notNull(),
+  categoryId: uuid("category_id").references(() => cmsSkillCategories.categoryId),
+  description: text("description"),
+});
+
+export const insertCMSSkillSchema = createInsertSchema(cmsSkills).omit({ skillId: true });
+export type InsertCMSSkill = z.infer<typeof insertCMSSkillSchema>;
+export type CMSSkill = typeof cmsSkills.$inferSelect;
+
+// 25) CMS Topics
+export const cmsTopics = learnhubSchema.table("cms_topics", {
+  topicId: uuid("topic_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  topicKey: varchar("topic_key", { length: 255 }).notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description"),
+});
+
+export const insertCMSTopicSchema = createInsertSchema(cmsTopics).omit({ topicId: true });
+export type InsertCMSTopic = z.infer<typeof insertCMSTopicSchema>;
+export type CMSTopic = typeof cmsTopics.$inferSelect;
+
+// 26) CMS Product Personas - LINK TABLE
+export const cmsProductPersonas = learnhubSchema.table("cms_product_personas", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  productId: uuid("product_id").notNull().references(() => cmsProducts.productId),
+  personaId: uuid("persona_id").notNull().references(() => cmsRolePersonas.personaId),
+});
+
+// 27) CMS Product Topics - LINK TABLE
+export const cmsProductTopics = learnhubSchema.table("cms_product_topics", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  productId: uuid("product_id").notNull().references(() => cmsProducts.productId),
+  topicId: uuid("topic_id").notNull().references(() => cmsTopics.topicId),
+});
+
+// 28) CMS Unit Topics - LINK TABLE
+export const cmsUnitTopics = learnhubSchema.table("cms_unit_topics", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  topicId: uuid("topic_id").notNull().references(() => cmsTopics.topicId),
+});
+
+// 29) CMS Unit Skills - LINK TABLE
+export const cmsUnitSkills = learnhubSchema.table("cms_unit_skills", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  skillId: uuid("skill_id").notNull().references(() => cmsSkills.skillId),
+  proficiencyLevel: text("proficiency_level"),
+});
+
+// 30) CMS FAQs
+export const cmsFaqs = learnhubSchema.table("cms_faqs", {
+  faqId: uuid("faq_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  question: text("question").notNull(),
+  answer: text("answer").notNull(),
+  status: text("status").$type<CMSStatus>().default("draft"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSFaqSchema = createInsertSchema(cmsFaqs).omit({ faqId: true });
+export type InsertCMSFaq = z.infer<typeof insertCMSFaqSchema>;
+export type CMSFaq = typeof cmsFaqs.$inferSelect;
+
+// 31) CMS Product FAQs - LINK TABLE
+export const cmsProductFaqs = learnhubSchema.table("cms_product_faqs", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  productId: uuid("product_id").notNull().references(() => cmsProducts.productId),
+  faqId: uuid("faq_id").notNull().references(() => cmsFaqs.faqId),
+  orderIndex: integer("order_index").notNull(),
+});
+
+// 32) CMS Unit FAQs - LINK TABLE
+export const cmsUnitFaqs = learnhubSchema.table("cms_unit_faqs", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  faqId: uuid("faq_id").notNull().references(() => cmsFaqs.faqId),
+  orderIndex: integer("order_index").notNull(),
+});
+
+// 33) CMS Glossary Terms
+export const cmsGlossaryTerms = learnhubSchema.table("cms_glossary_terms", {
+  termId: uuid("term_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  termKey: varchar("term_key", { length: 255 }).notNull().unique(),
+  term: text("term").notNull(),
+  definition: text("definition").notNull(),
+  examples: jsonb("examples").default([]),
+  status: text("status").$type<CMSStatus>().default("draft"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSGlossaryTermSchema = createInsertSchema(cmsGlossaryTerms).omit({ termId: true });
+export type InsertCMSGlossaryTerm = z.infer<typeof insertCMSGlossaryTermSchema>;
+export type CMSGlossaryTerm = typeof cmsGlossaryTerms.$inferSelect;
+
+// 34) CMS Features
+export const cmsFeatures = learnhubSchema.table("cms_features", {
+  featureId: uuid("feature_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  featureKey: varchar("feature_key", { length: 255 }).notNull().unique(),
+  title: text("title").notNull(),
+  description: text("description"),
+  status: text("status").$type<CMSStatus>().default("draft"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSFeatureSchema = createInsertSchema(cmsFeatures).omit({ featureId: true });
+export type InsertCMSFeature = z.infer<typeof insertCMSFeatureSchema>;
+export type CMSFeature = typeof cmsFeatures.$inferSelect;
+
+// 35) CMS Product Features - LINK TABLE
+export const cmsProductFeatures = learnhubSchema.table("cms_product_features", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  productId: uuid("product_id").notNull().references(() => cmsProducts.productId),
+  featureId: uuid("feature_id").notNull().references(() => cmsFeatures.featureId),
+  orderIndex: integer("order_index").notNull(),
+});
+
+// 36) CMS Workflow Events
+export const cmsWorkflowEvents = learnhubSchema.table("cms_workflow_events", {
+  eventId: uuid("event_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  entityType: text("entity_type").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  action: text("action").notNull(),
+  fromStatus: text("from_status"),
+  toStatus: text("to_status"),
+  actorUserId: uuid("actor_user_id").references(() => users.id),
+  notes: text("notes"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSWorkflowEventSchema = createInsertSchema(cmsWorkflowEvents).omit({ eventId: true });
+export type InsertCMSWorkflowEvent = z.infer<typeof insertCMSWorkflowEventSchema>;
+export type CMSWorkflowEvent = typeof cmsWorkflowEvents.$inferSelect;
+
+// 37) CMS Entity Versions
+export const cmsEntityVersions = learnhubSchema.table("cms_entity_versions", {
+  versionId: uuid("version_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  entityType: text("entity_type").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  versionNo: integer("version_no").notNull(),
+  snapshot: jsonb("snapshot").notNull().default({}),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSEntityVersionSchema = createInsertSchema(cmsEntityVersions).omit({ versionId: true });
+export type InsertCMSEntityVersion = z.infer<typeof insertCMSEntityVersionSchema>;
+export type CMSEntityVersion = typeof cmsEntityVersions.$inferSelect;
+
+// CMS Extended interfaces for UI
+export interface CMSProductWithModules extends CMSProduct {
+  modules: (CMSModule & { orderIndex: number })[];
+  moduleCount: number;
+}
+
+export interface CMSModuleWithUnits extends CMSModule {
+  units: (CMSLearningUnit & { orderIndex: number })[];
+  unitCount: number;
+}
+
+export interface CMSLearningUnitWithBlocks extends CMSLearningUnit {
+  blocks: CMSUnitBlock[];
+}
+
+export interface CMSDashboardStats {
+  totalProducts: number;
+  totalModules: number;
+  totalUnits: number;
+  totalPaths: number;
+  totalAssessments: number;
+  draftCount: number;
+  publishedCount: number;
+  inReviewCount: number;
+}
