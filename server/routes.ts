@@ -1642,5 +1642,59 @@ export async function registerRoutes(
     }
   });
 
+  // ========================================
+  // LEARNER-FACING PUBLISHED CMS CONTENT
+  // ========================================
+
+  // Get all published CMS products for catalog
+  app.get("/api/learner/cms-products", async (req, res) => {
+    try {
+      const products = await storage.getPublishedCMSProducts();
+      res.json(products);
+    } catch (error) {
+      console.error("Published CMS products error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get a specific published product with modules and units
+  app.get("/api/learner/cms-products/:id", async (req, res) => {
+    try {
+      const product = await storage.getPublishedCMSProductWithModules(req.params.id);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      res.json(product);
+    } catch (error) {
+      console.error("Get CMS product error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get published learning paths
+  app.get("/api/learner/cms-paths", async (req, res) => {
+    try {
+      const paths = await storage.getPublishedCMSPaths();
+      res.json(paths);
+    } catch (error) {
+      console.error("Published CMS paths error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get learning path details with products
+  app.get("/api/learner/cms-paths/:id", async (req, res) => {
+    try {
+      const path = await storage.getCMSPathWithProducts(req.params.id);
+      if (!path || path.status !== "published") {
+        return res.status(404).json({ error: "Learning path not found" });
+      }
+      res.json(path);
+    } catch (error) {
+      console.error("Get CMS path error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   return httpServer;
 }

@@ -597,6 +597,35 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(cmsProducts).where(eq(cmsProducts.status, "published")).orderBy(desc(cmsProducts.publishedAt));
   }
 
+  async getPublishedCMSProductWithModules(productId: string): Promise<CMSProductWithModules | undefined> {
+    const product = await this.getCMSProduct(productId);
+    if (!product || product.status !== "published") return undefined;
+
+    const productModuleLinks = await db.select().from(cmsProductModules).where(eq(cmsProductModules.productId, productId)).orderBy(asc(cmsProductModules.orderIndex));
+    
+    const modulesWithOrder: any[] = [];
+    for (const link of productModuleLinks) {
+      const mod = await db.select().from(cmsModules).where(and(eq(cmsModules.moduleId, link.moduleId), eq(cmsModules.status, "published"))).limit(1);
+      if (mod[0]) {
+        const moduleUnitLinks = await db.select().from(cmsModuleUnits).where(eq(cmsModuleUnits.moduleId, mod[0].moduleId)).orderBy(asc(cmsModuleUnits.orderIndex));
+        const publishedUnits: any[] = [];
+        for (const unitLink of moduleUnitLinks) {
+          const unit = await db.select().from(cmsLearningUnits).where(and(eq(cmsLearningUnits.unitId, unitLink.unitId), eq(cmsLearningUnits.status, "published"))).limit(1);
+          if (unit[0]) {
+            publishedUnits.push({ ...unit[0], orderIndex: unitLink.orderIndex });
+          }
+        }
+        modulesWithOrder.push({ ...mod[0], orderIndex: link.orderIndex, units: publishedUnits });
+      }
+    }
+
+    return {
+      ...product,
+      modules: modulesWithOrder,
+      moduleCount: modulesWithOrder.length,
+    };
+  }
+
   // CMS Modules
   async getCMSModules(): Promise<CMSModule[]> {
     return await db.select().from(cmsModules).orderBy(desc(cmsModules.createdAt));
@@ -750,6 +779,40 @@ export class DatabaseStorage implements IStorage {
     await db.delete(cmsLearningPathUnits).where(eq(cmsLearningPathUnits.pathId, pathId));
     const result = await db.delete(cmsLearningPaths).where(eq(cmsLearningPaths.pathId, pathId)).returning();
     return result.length > 0;
+  }
+
+  async getPublishedCMSPaths(): Promise<CMSLearningPath[]> {
+    return await db.select().from(cmsLearningPaths).where(eq(cmsLearningPaths.status, "published")).orderBy(desc(cmsLearningPaths.publishedAt));
+  }
+
+  async getCMSPathWithProducts(pathId: string): Promise<any> {
+    const path = await this.getCMSLearningPath(pathId);
+    if (!path || path.status !== "published") return undefined;
+
+    // Get units linked to this path (only published)
+    const pathUnits = await db.select().from(cmsLearningPathUnits)
+      .where(eq(cmsLearningPathUnits.pathId, pathId))
+      .orderBy(asc(cmsLearningPathUnits.orderIndex));
+    
+    const units = [];
+    for (const pu of pathUnits) {
+      const unit = await db.select().from(cmsLearningUnits).where(and(eq(cmsLearningUnits.unitId, pu.unitId), eq(cmsLearningUnits.status, "published"))).limit(1);
+      if (unit[0]) {
+        // Blocks inherit visibility from published unit - no separate status on blocks
+        const blocks = await db.select().from(cmsUnitBlocks).where(eq(cmsUnitBlocks.unitId, unit[0].unitId)).orderBy(asc(cmsUnitBlocks.orderIndex));
+        units.push({ ...unit[0], blocks, orderIndex: pu.orderIndex, isRequired: pu.isRequired });
+      }
+    }
+
+    return { ...path, units };
+  }
+
+  async getCMSUnitWithBlocks(unitId: string): Promise<any> {
+    const unit = await this.getCMSUnit(unitId);
+    if (!unit) return undefined;
+
+    const blocks = await this.getCMSUnitBlocks(unitId);
+    return { ...unit, blocks };
   }
 
   // CMS Assessments

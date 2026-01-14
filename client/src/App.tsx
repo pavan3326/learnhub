@@ -19,6 +19,7 @@ import CourseLearnRedirect from "@/pages/learner/course-learn-redirect";
 import Catalog from "@/pages/learner/catalog";
 import LearningHistory from "@/pages/learner/history";
 import Certificates from "@/pages/learner/certificates";
+import CMSProductView from "@/pages/learner/cms-product-view";
 
 import InstructorDashboard from "@/pages/instructor/dashboard";
 import InstructorCohorts from "@/pages/instructor/cohorts";
@@ -81,6 +82,7 @@ function AuthenticatedRouter() {
             <Route path="/" component={LearnerDashboard} />
             <Route path="/my-learning" component={MyLearning} />
             <Route path="/catalog" component={Catalog} />
+            <Route path="/cms-product/:id" component={CMSProductView} />
             <Route path="/history" component={LearningHistory} />
             <Route path="/certificates" component={Certificates} />
             <Route path="/settings" component={Settings} />

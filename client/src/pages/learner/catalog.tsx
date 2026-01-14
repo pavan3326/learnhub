@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -13,22 +14,40 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Course } from "@shared/schema";
-import { Search, Clock, BookOpen, GraduationCap, Filter, Check } from "lucide-react";
+import type { Course, CMSProduct } from "@shared/schema";
+import { Search, Clock, BookOpen, GraduationCap, Filter, Check, Sparkles } from "lucide-react";
 import { useState, useMemo } from "react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+
+interface CatalogItem {
+  id: string;
+  title: string;
+  description?: string | null;
+  category?: string | null;
+  level?: string | null;
+  duration?: number | null;
+  thumbnailUrl?: string | null;
+  source: "course" | "cms";
+}
 
 export default function Catalog() {
   const [, navigate] = useLocation();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string>("all");
   const [level, setLevel] = useState<string>("all");
+  const [contentType, setContentType] = useState<"all" | "courses" | "cms">("all");
   const { toast } = useToast();
 
-  const { data: courses, isLoading } = useQuery<Course[]>({
+  const { data: courses, isLoading: coursesLoading } = useQuery<Course[]>({
     queryKey: ["/api/catalog"],
   });
+
+  const { data: cmsProducts, isLoading: cmsLoading } = useQuery<CMSProduct[]>({
+    queryKey: ["/api/learner/cms-products"],
+  });
+
+  const isLoading = coursesLoading || cmsLoading;
 
   const { data: enrolledCourses } = useQuery<{ id: string }[]>({
     queryKey: ["/api/learner/courses"],
@@ -58,24 +77,57 @@ export default function Catalog() {
     },
   });
 
+  const allCatalogItems = useMemo<CatalogItem[]>(() => {
+    const items: CatalogItem[] = [];
+    
+    if (courses) {
+      items.push(...courses.map(c => ({
+        id: c.id,
+        title: c.title,
+        description: c.description,
+        category: c.category,
+        level: c.difficultyLevel || c.level,
+        duration: c.durationMinutes,
+        thumbnailUrl: c.thumbnailUrl,
+        source: "course" as const,
+      })));
+    }
+    
+    if (cmsProducts) {
+      items.push(...cmsProducts.map(p => ({
+        id: p.productId,
+        title: p.title,
+        description: p.shortDescription || p.longDescription,
+        category: p.productType || "CMS Product",
+        level: null,
+        duration: null,
+        thumbnailUrl: null,
+        source: "cms" as const,
+      })));
+    }
+    
+    return items;
+  }, [courses, cmsProducts]);
+
   const categories = useMemo(() => {
-    if (!courses) return [];
-    const cats = new Set(courses.map((c) => c.category).filter(Boolean));
+    const cats = new Set(allCatalogItems.map((c) => c.category).filter(Boolean));
     return Array.from(cats) as string[];
-  }, [courses]);
+  }, [allCatalogItems]);
 
   const filteredCourses = useMemo(() => {
-    if (!courses) return [];
-    return courses.filter((course) => {
+    return allCatalogItems.filter((item) => {
       const matchesSearch =
         !search ||
-        course.title.toLowerCase().includes(search.toLowerCase()) ||
-        course.description?.toLowerCase().includes(search.toLowerCase());
-      const matchesCategory = category === "all" || course.category === category;
-      const matchesLevel = level === "all" || course.level === level;
-      return matchesSearch && matchesCategory && matchesLevel;
+        item.title.toLowerCase().includes(search.toLowerCase()) ||
+        item.description?.toLowerCase().includes(search.toLowerCase());
+      const matchesCategory = category === "all" || item.category === category;
+      const matchesLevel = level === "all" || item.level === level;
+      const matchesType = contentType === "all" || 
+        (contentType === "courses" && item.source === "course") ||
+        (contentType === "cms" && item.source === "cms");
+      return matchesSearch && matchesCategory && matchesLevel && matchesType;
     });
-  }, [courses, search, category, level]);
+  }, [allCatalogItems, search, category, level, contentType]);
 
   const isEnrolled = (courseId: string) => {
     return enrolledCourses?.some((c) => c.id === courseId) ?? false;
@@ -138,6 +190,17 @@ export default function Catalog() {
           </div>
         </div>
 
+        <Tabs value={contentType} onValueChange={(v) => setContentType(v as typeof contentType)} className="mb-4">
+          <TabsList>
+            <TabsTrigger value="all" data-testid="tab-all-content">All</TabsTrigger>
+            <TabsTrigger value="courses" data-testid="tab-courses">Courses</TabsTrigger>
+            <TabsTrigger value="cms" data-testid="tab-cms">
+              <Sparkles className="h-3.5 w-3.5 mr-1" />
+              CMS Content
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -156,66 +219,98 @@ export default function Catalog() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredCourses.map((course) => {
-              const enrolled = isEnrolled(course.id);
+            {filteredCourses.map((item) => {
+              const isCMSContent = item.source === "cms";
+              const enrolled = !isCMSContent && isEnrolled(item.id);
+              const handleClick = () => {
+                if (isCMSContent) {
+                  navigate(`/cms-product/${item.id}`);
+                } else if (enrolled) {
+                  navigate(`/course/${item.id}`);
+                }
+              };
+              
               return (
                 <Card
-                  key={course.id}
+                  key={`${item.source}-${item.id}`}
                   className="overflow-hidden hover-elevate cursor-pointer group"
-                  onClick={() => navigate(enrolled ? `/course/${course.id}` : "#")}
-                  data-testid={`catalog-course-${course.id}`}
+                  onClick={handleClick}
+                  data-testid={`catalog-${item.source}-${item.id}`}
                 >
                   <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
-                    {course.thumbnailUrl ? (
+                    {item.thumbnailUrl ? (
                       <img
-                        src={course.thumbnailUrl}
-                        alt={course.title}
+                        src={item.thumbnailUrl}
+                        alt={item.title}
                         className="w-full h-full object-cover"
                       />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <BookOpen className="h-12 w-12 text-primary/40" />
+                        {isCMSContent ? (
+                          <Sparkles className="h-12 w-12 text-primary/40" />
+                        ) : (
+                          <BookOpen className="h-12 w-12 text-primary/40" />
+                        )}
                       </div>
                     )}
-                    {course.level && (
+                    {item.level && (
                       <Badge className="absolute top-3 left-3 capitalize">
-                        {course.level}
+                        {item.level}
+                      </Badge>
+                    )}
+                    {isCMSContent && (
+                      <Badge className="absolute top-3 right-3" variant="secondary">
+                        <Sparkles className="h-3 w-3 mr-1" />
+                        CMS
                       </Badge>
                     )}
                   </div>
 
                   <div className="p-4 space-y-3">
                     <div>
-                      {course.category && (
+                      {item.category && (
                         <p className="text-xs font-medium text-primary uppercase tracking-wide mb-1">
-                          {course.category}
+                          {item.category}
                         </p>
                       )}
                       <h3 className="font-semibold text-foreground line-clamp-2 group-hover:text-primary transition-colors">
-                        {course.title}
+                        {item.title}
                       </h3>
                     </div>
 
-                    {course.description && (
+                    {item.description && (
                       <p className="text-sm text-muted-foreground line-clamp-2">
-                        {course.description}
+                        {item.description}
                       </p>
                     )}
 
                     <div className="flex items-center justify-between gap-4 pt-2">
                       <div className="flex items-center gap-1 text-sm text-muted-foreground">
                         <Clock className="h-4 w-4" />
-                        <span>{formatDuration(course.duration) || "—"}</span>
+                        <span>{formatDuration(item.duration) || "—"}</span>
                       </div>
-                      {enrolled ? (
+                      {isCMSContent ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/cms-product/${item.id}`);
+                          }}
+                          data-testid={`button-view-cms-${item.id}`}
+                        >
+                          <BookOpen className="h-4 w-4 mr-1" />
+                          View
+                        </Button>
+                      ) : enrolled ? (
                         <Button
                           size="sm"
                           variant="secondary"
                           onClick={(e) => {
                             e.stopPropagation();
-                            navigate(`/course/${course.id}`);
+                            navigate(`/course/${item.id}`);
                           }}
-                          data-testid={`button-view-${course.id}`}
+                          data-testid={`button-view-${item.id}`}
                         >
                           <Check className="h-4 w-4 mr-1" />
                           Enrolled
@@ -223,9 +318,9 @@ export default function Catalog() {
                       ) : (
                         <Button
                           size="sm"
-                          onClick={(e) => handleEnroll(e, course.id)}
+                          onClick={(e) => handleEnroll(e, item.id)}
                           disabled={enrollMutation.isPending}
-                          data-testid={`button-enroll-${course.id}`}
+                          data-testid={`button-enroll-${item.id}`}
                         >
                           <GraduationCap className="h-4 w-4 mr-1" />
                           Enroll
