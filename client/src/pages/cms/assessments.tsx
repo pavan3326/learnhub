@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Plus, ClipboardCheck, MoreHorizontal, Edit, Trash2, Eye, Clock, Target } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { CMSAssessment, CMSStatus } from "@shared/schema";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 
 const statusColors: Record<CMSStatus, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -26,6 +26,7 @@ const statusColors: Record<CMSStatus, string> = {
 export default function CMSAssessments() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const { toast } = useToast();
+  const [, navigate] = useLocation();
 
   const { data: assessments, isLoading } = useQuery<CMSAssessment[]>({
     queryKey: ["/api/cms/assessments"],
@@ -33,12 +34,13 @@ export default function CMSAssessments() {
 
   const createMutation = useMutation({
     mutationFn: async (data: { title: string; assessmentKey: string; description?: string; assessmentType?: string; timeLimitMins?: number; passScorePercent?: number }) => {
-      return await apiRequest("POST", "/api/cms/assessments", data);
+      return await apiRequest("POST", "/api/cms/assessments", data) as CMSAssessment;
     },
-    onSuccess: () => {
+    onSuccess: (data: CMSAssessment) => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/assessments"] });
       setIsCreateOpen(false);
-      toast({ title: "Assessment created successfully" });
+      toast({ title: "Assessment created - opening details..." });
+      navigate(`/cms/assessments/${data.assessmentId}`);
     },
     onError: (error: Error) => {
       toast({ title: "Error creating assessment", description: error.message, variant: "destructive" });

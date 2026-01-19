@@ -1,6 +1,6 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRoute, Link, useLocation } from "wouter";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +26,11 @@ import {
   ChevronUp,
   ChevronDown,
   Play,
+  Settings,
+  ChevronRight,
 } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Label } from "@/components/ui/label";
 import { CommentsPanel } from "@/components/cms/comments-panel";
 import { SchedulePanel } from "@/components/cms/schedule-panel";
 import { RichTextEditor } from "@/components/cms/rich-text-editor";
@@ -37,6 +41,7 @@ interface CMSUnit {
   title: string;
   summary: string | null;
   unitType: string;
+  difficulty: string | null;
   estimatedDurationMins: number | null;
   status: string;
   versionNo: number;
@@ -361,6 +366,14 @@ export default function CMSUnitEditor() {
   const { toast } = useToast();
   const [addBlockDialogOpen, setAddBlockDialogOpen] = useState(false);
   const [pendingChanges, setPendingChanges] = useState<Record<string, Record<string, any>>>({});
+  const [settingsOpen, setSettingsOpen] = useState(true);
+  const [unitSettings, setUnitSettings] = useState<{
+    title: string;
+    summary: string;
+    unitType: string;
+    difficulty: string;
+    estimatedDurationMins: string;
+  } | null>(null);
 
   const { data: unit, isLoading: unitLoading } = useQuery<CMSUnit>({
     queryKey: ["/api/cms/units", unitId],
@@ -370,6 +383,32 @@ export default function CMSUnitEditor() {
   const { data: blocks = [], isLoading: blocksLoading } = useQuery<CMSUnitBlock[]>({
     queryKey: ["/api/cms/units", unitId, "blocks"],
     enabled: !!unitId,
+  });
+
+  // Initialize settings when unit loads or changes
+  useEffect(() => {
+    if (unit) {
+      setUnitSettings({
+        title: unit.title || "",
+        summary: unit.summary || "",
+        unitType: unit.unitType || "article",
+        difficulty: unit.difficulty || "beginner",
+        estimatedDurationMins: unit.estimatedDurationMins?.toString() || "",
+      });
+    }
+  }, [unitId, unit]);
+
+  const updateUnitMutation = useMutation({
+    mutationFn: async (data: { title?: string; summary?: string; unitType?: string; difficulty?: string; estimatedDurationMins?: number }) => {
+      return apiRequest("PATCH", `/api/cms/units/${unitId}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/units", unitId] });
+      toast({ title: "Unit settings saved" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error saving settings", description: error.message, variant: "destructive" });
+    },
   });
 
   const addBlockMutation = useMutation({
@@ -499,6 +538,117 @@ export default function CMSUnitEditor() {
           Save Changes
         </Button>
       </div>
+
+      {/* Unit Settings Panel */}
+      <Collapsible open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <Card>
+          <CollapsibleTrigger asChild>
+            <CardHeader className="cursor-pointer hover-elevate">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Settings className="h-5 w-5" />
+                  <CardTitle className="text-base">Unit Settings</CardTitle>
+                </div>
+                <ChevronRight className={`h-5 w-5 transition-transform ${settingsOpen ? "rotate-90" : ""}`} />
+              </div>
+            </CardHeader>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <CardContent className="space-y-4 pt-0">
+              {unitSettings && (
+                <>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="title">Title</Label>
+                      <Input
+                        id="title"
+                        value={unitSettings.title}
+                        onChange={(e) => setUnitSettings({ ...unitSettings, title: e.target.value })}
+                        placeholder="Unit title"
+                        data-testid="input-settings-title"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="unitType">Unit Type</Label>
+                      <Select
+                        value={unitSettings.unitType}
+                        onValueChange={(value) => setUnitSettings({ ...unitSettings, unitType: value })}
+                      >
+                        <SelectTrigger data-testid="select-settings-unit-type">
+                          <SelectValue placeholder="Select type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="video">Video</SelectItem>
+                          <SelectItem value="article">Article</SelectItem>
+                          <SelectItem value="audio">Audio</SelectItem>
+                          <SelectItem value="interactive">Interactive</SelectItem>
+                          <SelectItem value="quiz">Quiz</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="difficulty">Difficulty</Label>
+                      <Select
+                        value={unitSettings.difficulty}
+                        onValueChange={(value) => setUnitSettings({ ...unitSettings, difficulty: value })}
+                      >
+                        <SelectTrigger data-testid="select-settings-difficulty">
+                          <SelectValue placeholder="Select difficulty" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="beginner">Beginner</SelectItem>
+                          <SelectItem value="intermediate">Intermediate</SelectItem>
+                          <SelectItem value="advanced">Advanced</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="duration">Estimated Duration (mins)</Label>
+                      <Input
+                        id="duration"
+                        type="number"
+                        value={unitSettings.estimatedDurationMins}
+                        onChange={(e) => setUnitSettings({ ...unitSettings, estimatedDurationMins: e.target.value })}
+                        placeholder="e.g., 15"
+                        data-testid="input-settings-duration"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="summary">Summary</Label>
+                    <Textarea
+                      id="summary"
+                      value={unitSettings.summary}
+                      onChange={(e) => setUnitSettings({ ...unitSettings, summary: e.target.value })}
+                      placeholder="Brief description of this unit..."
+                      data-testid="input-settings-summary"
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <Button
+                      onClick={() => {
+                        updateUnitMutation.mutate({
+                          title: unitSettings.title,
+                          summary: unitSettings.summary || undefined,
+                          unitType: unitSettings.unitType,
+                          difficulty: unitSettings.difficulty,
+                          estimatedDurationMins: unitSettings.estimatedDurationMins ? parseInt(unitSettings.estimatedDurationMins) : undefined,
+                        });
+                      }}
+                      disabled={updateUnitMutation.isPending}
+                      data-testid="button-save-settings"
+                    >
+                      {updateUnitMutation.isPending ? "Saving..." : "Save Settings"}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </CollapsibleContent>
+        </Card>
+      </Collapsible>
 
       <div className="space-y-4">
         {sortedBlocks.length === 0 ? (

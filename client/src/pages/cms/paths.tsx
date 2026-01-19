@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Plus, Route, MoreHorizontal, Edit, Trash2, Eye, Send } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { CMSLearningPath, CMSStatus } from "@shared/schema";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 
 const statusColors: Record<CMSStatus, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -25,6 +25,7 @@ const statusColors: Record<CMSStatus, string> = {
 export default function CMSPaths() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const { toast } = useToast();
+  const [, navigate] = useLocation();
 
   const { data: paths, isLoading } = useQuery<CMSLearningPath[]>({
     queryKey: ["/api/cms/paths"],
@@ -32,12 +33,13 @@ export default function CMSPaths() {
 
   const createMutation = useMutation({
     mutationFn: async (data: { title: string; pathKey: string; description?: string; objective?: string }) => {
-      return await apiRequest("POST", "/api/cms/paths", data);
+      return await apiRequest("POST", "/api/cms/paths", data) as CMSLearningPath;
     },
-    onSuccess: () => {
+    onSuccess: (data: CMSLearningPath) => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/paths"] });
       setIsCreateOpen(false);
-      toast({ title: "Learning path created successfully" });
+      toast({ title: "Learning path created - opening details..." });
+      navigate(`/cms/paths/${data.pathId}`);
     },
     onError: (error: Error) => {
       toast({ title: "Error creating path", description: error.message, variant: "destructive" });

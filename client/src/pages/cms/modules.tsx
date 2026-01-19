@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Plus, Layers, MoreHorizontal, Edit, Trash2, Eye, Send } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { CMSModule, CMSStatus } from "@shared/schema";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 
 const statusColors: Record<CMSStatus, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -25,6 +25,7 @@ const statusColors: Record<CMSStatus, string> = {
 export default function CMSModules() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const { toast } = useToast();
+  const [, navigate] = useLocation();
 
   const { data: modules, isLoading } = useQuery<CMSModule[]>({
     queryKey: ["/api/cms/modules"],
@@ -32,12 +33,13 @@ export default function CMSModules() {
 
   const createMutation = useMutation({
     mutationFn: async (data: { title: string; moduleKey: string; shortDescription?: string }) => {
-      return await apiRequest("POST", "/api/cms/modules", data);
+      return await apiRequest("POST", "/api/cms/modules", data) as CMSModule;
     },
-    onSuccess: () => {
+    onSuccess: (data: CMSModule) => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/modules"] });
       setIsCreateOpen(false);
-      toast({ title: "Module created successfully" });
+      toast({ title: "Module created - opening details..." });
+      navigate(`/cms/modules/${data.moduleId}`);
     },
     onError: (error: Error) => {
       toast({ title: "Error creating module", description: error.message, variant: "destructive" });

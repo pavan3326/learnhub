@@ -1532,6 +1532,21 @@ export async function registerRoutes(
     }
   });
 
+  app.patch("/api/cms/units/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.headers["x-user-id"] as string;
+      const unit = await storage.updateCMSLearningUnit(id, { ...req.body, updatedBy: userId });
+      if (!unit) {
+        return res.status(404).json({ error: "Unit not found" });
+      }
+      res.json(unit);
+    } catch (error) {
+      console.error("Update CMS unit error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   app.delete("/api/cms/units/:id", async (req, res) => {
     try {
       const { id } = req.params;

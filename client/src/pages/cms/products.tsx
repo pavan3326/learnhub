@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Plus, Package, MoreHorizontal, Edit, Trash2, Eye, Send } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { CMSProduct, CMSStatus } from "@shared/schema";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 
 const statusColors: Record<CMSStatus, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -26,6 +26,7 @@ const statusColors: Record<CMSStatus, string> = {
 export default function CMSProducts() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const { toast } = useToast();
+  const [, navigate] = useLocation();
 
   const { data: products, isLoading } = useQuery<CMSProduct[]>({
     queryKey: ["/api/cms/products"],
@@ -33,12 +34,13 @@ export default function CMSProducts() {
 
   const createMutation = useMutation({
     mutationFn: async (data: { title: string; productKey: string; shortDescription?: string; difficulty?: string }) => {
-      return await apiRequest("POST", "/api/cms/products", data);
+      return await apiRequest("POST", "/api/cms/products", data) as CMSProduct;
     },
-    onSuccess: () => {
+    onSuccess: (data: CMSProduct) => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/products"] });
       setIsCreateOpen(false);
-      toast({ title: "Product created successfully" });
+      toast({ title: "Product created - opening details..." });
+      navigate(`/cms/products/${data.productId}`);
     },
     onError: (error: Error) => {
       toast({ title: "Error creating product", description: error.message, variant: "destructive" });
