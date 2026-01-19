@@ -1,0 +1,119 @@
+✅ UI Bug-Fix Prompt: Scroll Not Reaching End of Content
+
+Context
+In the application, every page shows a vertical scrollbar, but the scrollbar does not scroll proportionally to the actual content height. As a result, users cannot scroll to the bottom of the page, and part of the content remains inaccessible.
+This issue is present across all pages, not just a single screen.
+
+🎯 Objective
+
+Identify and fix the root cause of incorrect scrolling behavior so that:
+
+The scroll height always matches the rendered content height.
+
+Users can scroll fully to the end of every page.
+
+The fix works consistently across all layouts and pages.
+
+🔍 What to Investigate
+
+Systematically review the layout and CSS for the following common causes:
+
+Incorrect height constraints
+
+Fixed heights (height: 100vh, height: calc(100vh - Xpx))
+
+Parent containers using overflow: hidden
+
+Nested containers with competing overflow rules
+
+Layout wrappers
+
+App layout (AppLayout, MainLayout, RootLayout, etc.)
+
+Sidebar + header + content container composition
+
+Flexbox (display: flex) or grid containers with missing min-height: 0
+
+Scroll ownership
+
+Ensure there is exactly one intended scroll container
+
+Avoid multiple nested scrollable divs unless explicitly required
+
+Confirm whether scrolling should be on:
+
+body
+
+main content wrapper
+
+page container
+
+Flexbox pitfalls
+
+Any flex child that scrolls must have:
+
+min-height: 0;
+overflow-y: auto;
+
+
+Verify flex: 1 usage is correct and not truncating content
+
+Global styles
+
+Check html, body, #root, or #__next
+
+Ensure no global CSS restricts scrolling unintentionally
+
+🛠️ Expected Fix Approach
+
+Refactor the layout so that:
+
+Header and sidebar have fixed heights
+
+Main content grows naturally
+
+Scrolling is handled by a single container with overflow-y: auto
+
+Remove any unnecessary overflow: hidden
+
+Replace hardcoded height calculations with flexible layouts where possible
+
+Ensure the scroll container dynamically adapts to content length
+
+📦 Deliverables
+
+Root cause explanation (what exactly was breaking scrolling)
+
+Concrete code changes, including:
+
+CSS fixes
+
+Layout component updates
+
+Any required global style adjustments
+
+Final structure showing:
+
+Which container owns scrolling
+
+Why it now scrolls correctly to the end
+
+🧪 Acceptance Criteria
+
+User can scroll to the very bottom of every page
+
+Scroll length matches visible content length
+
+No content is cut off
+
+Works consistently across all screens and resolutions
+
+🔒 Important Constraints
+
+Do not introduce page-specific hacks
+
+The fix must be layout-level and reusable
+
+Follow enterprise UI best practices
+
+Do not break existing sidebar/header behavior
