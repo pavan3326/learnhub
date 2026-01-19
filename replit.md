@@ -157,6 +157,27 @@ The CMS uses a reuse-first content architecture with link tables for content reu
   - Rule evaluation integrated with checkAndIssueCredentials flow
 - **Added Rules Management UI**: Rules panel on certification and badge detail pages with add/delete functionality, rule type selection dialog, and visual icons
 - **Fixed CMS Navigation**: Certification and badge list cards now navigate to detail pages on click
+- **Added Audit Logging System** (2 new tables):
+  - `audit_logs` - Tracks admin/system actions with actor, action, entity details, severity levels
+  - `activity_events` - Tracks learner activities and events with metadata
+  - API: `GET/POST /api/admin/audit-logs`, `GET /api/admin/activity-events`, `GET /api/admin/users/:userId/activity-summary`
+  - Admin UI at `/admin/audit` with date range, entity type, and severity filtering
+- **Added Bulk Import/Export**:
+  - `GET /api/admin/export/users?format=csv` - Export all users as CSV
+  - `GET /api/admin/export/enrollments?format=csv` - Export enrollments as CSV
+  - `POST /api/admin/import/users` - Bulk create users with validation
+- **Added Instructor Analytics Dashboard** (`/instructor/insights`):
+  - `GET /api/instructor/analytics?timeRange=` - Aggregated cohort and enrollment data
+  - Charts and KPIs for cohort performance, completion rates, active learners
+- **Added Instructor Grading Interface** (`/instructor/grading`):
+  - `GET /api/instructor/assessment-attempts?status=` - Fetch attempts by status
+  - `PATCH /api/instructor/assessment-attempts/:attemptId/grade` - Grade with score/feedback
+  - DataTable with status filter, grade dialog with score input (0-100) and feedback
+- **Added Admin Analytics Dashboard** (`/admin/reports`):
+  - `GET /api/admin/analytics?timeRange=` - Comprehensive aggregations with time filtering
+  - KPI cards (users, courses, enrollments, avg progress)
+  - PieChart for enrollment distribution, LineChart for user growth, BarChart for course performance
+  - Quick export buttons for users and enrollments
 
 ## MVP Notes
 - Backend has demo fallbacks for unauthenticated requests (allows easy testing)
