@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Plus, FileCode, MoreHorizontal, Edit, Trash2, Eye, Send, Video, FileText, Headphones, Code, HelpCircle } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { CMSLearningUnit, CMSStatus } from "@shared/schema";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 
 const statusColors: Record<CMSStatus, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -34,6 +34,7 @@ const unitTypeIcons: Record<string, typeof FileCode> = {
 export default function CMSUnits() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const { toast } = useToast();
+  const [, navigate] = useLocation();
 
   const { data: units, isLoading } = useQuery<CMSLearningUnit[]>({
     queryKey: ["/api/cms/units"],
@@ -41,12 +42,13 @@ export default function CMSUnits() {
 
   const createMutation = useMutation({
     mutationFn: async (data: { title: string; contentKey: string; summary?: string; unitType?: string; difficulty?: string }) => {
-      return await apiRequest("POST", "/api/cms/units", data);
+      return await apiRequest("POST", "/api/cms/units", data) as CMSLearningUnit;
     },
-    onSuccess: () => {
+    onSuccess: (data: CMSLearningUnit) => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/units"] });
       setIsCreateOpen(false);
-      toast({ title: "Learning unit created successfully" });
+      toast({ title: "Learning unit created - opening editor..." });
+      navigate(`/cms/units/${data.unitId}/edit`);
     },
     onError: (error: Error) => {
       toast({ title: "Error creating unit", description: error.message, variant: "destructive" });
