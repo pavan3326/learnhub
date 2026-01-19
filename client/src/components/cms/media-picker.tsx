@@ -307,7 +307,7 @@ export function MediaPicker({
 
             <DialogFooter>
               <DialogClose asChild>
-                <Button variant="outline">Cancel</Button>
+                <Button variant="outline" data-testid="button-cancel-library">Cancel</Button>
               </DialogClose>
               <Button
                 onClick={handleConfirmAsset}
@@ -370,7 +370,7 @@ export function MediaPicker({
 
             <DialogFooter>
               <DialogClose asChild>
-                <Button variant="outline">Cancel</Button>
+                <Button variant="outline" data-testid="button-cancel-url">Cancel</Button>
               </DialogClose>
               <Button
                 onClick={handleConfirmUrl}
