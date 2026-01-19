@@ -25,19 +25,11 @@ import {
   Link as LinkIcon,
   ChevronUp,
   ChevronDown,
-  Bold,
-  Italic,
-  Underline,
-  List,
-  ListOrdered,
-  Heading1,
-  Heading2,
-  Heading3,
-  Quote,
   Play,
 } from "lucide-react";
 import { CommentsPanel } from "@/components/cms/comments-panel";
 import { SchedulePanel } from "@/components/cms/schedule-panel";
+import { RichTextEditor } from "@/components/cms/rich-text-editor";
 
 interface CMSUnit {
   unitId: string;
@@ -78,194 +70,17 @@ function BlockTypeIcon({ blockType }: { blockType: string }) {
   return <Icon className="h-5 w-5" />;
 }
 
-function RichTextToolbar({ onFormat }: { onFormat: (format: string) => void }) {
-  return (
-    <div className="flex flex-wrap gap-1 p-2 border-b bg-muted/30 rounded-t-md">
-      <Button 
-        type="button" 
-        variant="ghost" 
-        size="icon" 
-        className="h-8 w-8"
-        onClick={() => onFormat("bold")}
-        title="Bold"
-        data-testid="button-format-bold"
-      >
-        <Bold className="h-4 w-4" />
-      </Button>
-      <Button 
-        type="button" 
-        variant="ghost" 
-        size="icon" 
-        className="h-8 w-8"
-        onClick={() => onFormat("italic")}
-        title="Italic"
-        data-testid="button-format-italic"
-      >
-        <Italic className="h-4 w-4" />
-      </Button>
-      <Button 
-        type="button" 
-        variant="ghost" 
-        size="icon" 
-        className="h-8 w-8"
-        onClick={() => onFormat("underline")}
-        title="Underline"
-        data-testid="button-format-underline"
-      >
-        <Underline className="h-4 w-4" />
-      </Button>
-      <div className="w-px h-6 bg-border mx-1 self-center" />
-      <Button 
-        type="button" 
-        variant="ghost" 
-        size="icon" 
-        className="h-8 w-8"
-        onClick={() => onFormat("h1")}
-        title="Heading 1"
-        data-testid="button-format-h1"
-      >
-        <Heading1 className="h-4 w-4" />
-      </Button>
-      <Button 
-        type="button" 
-        variant="ghost" 
-        size="icon" 
-        className="h-8 w-8"
-        onClick={() => onFormat("h2")}
-        title="Heading 2"
-        data-testid="button-format-h2"
-      >
-        <Heading2 className="h-4 w-4" />
-      </Button>
-      <Button 
-        type="button" 
-        variant="ghost" 
-        size="icon" 
-        className="h-8 w-8"
-        onClick={() => onFormat("h3")}
-        title="Heading 3"
-        data-testid="button-format-h3"
-      >
-        <Heading3 className="h-4 w-4" />
-      </Button>
-      <div className="w-px h-6 bg-border mx-1 self-center" />
-      <Button 
-        type="button" 
-        variant="ghost" 
-        size="icon" 
-        className="h-8 w-8"
-        onClick={() => onFormat("ul")}
-        title="Bullet List"
-        data-testid="button-format-ul"
-      >
-        <List className="h-4 w-4" />
-      </Button>
-      <Button 
-        type="button" 
-        variant="ghost" 
-        size="icon" 
-        className="h-8 w-8"
-        onClick={() => onFormat("ol")}
-        title="Numbered List"
-        data-testid="button-format-ol"
-      >
-        <ListOrdered className="h-4 w-4" />
-      </Button>
-      <Button 
-        type="button" 
-        variant="ghost" 
-        size="icon" 
-        className="h-8 w-8"
-        onClick={() => onFormat("quote")}
-        title="Blockquote"
-        data-testid="button-format-quote"
-      >
-        <Quote className="h-4 w-4" />
-      </Button>
-    </div>
-  );
-}
-
 function TextBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
-  const [content, setContent] = useState(block.contentData.content || "");
-  const [format, setFormat] = useState(block.contentData.format || "markdown");
-  
-  const handleFormat = (formatType: string) => {
-    const textarea = document.querySelector(`[data-block-id="${block.blockId}"]`) as HTMLTextAreaElement;
-    if (!textarea) return;
-    
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selected = content.substring(start, end);
-    
-    let before = content.substring(0, start);
-    let after = content.substring(end);
-    let formatted = selected;
-    
-    switch (formatType) {
-      case "bold":
-        formatted = `**${selected || "bold text"}**`;
-        break;
-      case "italic":
-        formatted = `*${selected || "italic text"}*`;
-        break;
-      case "underline":
-        formatted = `__${selected || "underlined text"}__`;
-        break;
-      case "h1":
-        formatted = `\n# ${selected || "Heading 1"}\n`;
-        break;
-      case "h2":
-        formatted = `\n## ${selected || "Heading 2"}\n`;
-        break;
-      case "h3":
-        formatted = `\n### ${selected || "Heading 3"}\n`;
-        break;
-      case "ul":
-        formatted = selected ? selected.split("\n").map((line: string) => `- ${line}`).join("\n") : "- List item";
-        break;
-      case "ol":
-        formatted = selected ? selected.split("\n").map((line: string, i: number) => `${i+1}. ${line}`).join("\n") : "1. List item";
-        break;
-      case "quote":
-        formatted = selected ? selected.split("\n").map((line: string) => `> ${line}`).join("\n") : "> Blockquote";
-        break;
-    }
-    
-    const newContent = before + formatted + after;
-    setContent(newContent);
-    onUpdate({ content: newContent, format });
+  const handleContentChange = (html: string) => {
+    onUpdate({ content: html, format: "html" });
   };
   
   return (
-    <div className="space-y-0 border rounded-md">
-      <RichTextToolbar onFormat={handleFormat} />
-      <Textarea
-        value={content}
-        onChange={(e) => {
-          setContent(e.target.value);
-          onUpdate({ content: e.target.value, format });
-        }}
-        placeholder="Enter text content using Markdown formatting..."
-        className="min-h-[200px] border-0 rounded-t-none focus-visible:ring-0 focus-visible:ring-offset-0"
-        data-testid="input-text-content"
-        data-block-id={block.blockId}
-      />
-      <div className="flex items-center gap-2 p-2 border-t bg-muted/30 text-xs text-muted-foreground">
-        <span>Format:</span>
-        <Select value={format} onValueChange={(v) => { setFormat(v); onUpdate({ content, format: v }); }}>
-          <SelectTrigger className="h-6 w-28 text-xs" data-testid="select-format">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="markdown">Markdown</SelectItem>
-            <SelectItem value="html">HTML</SelectItem>
-            <SelectItem value="plain">Plain Text</SelectItem>
-          </SelectContent>
-        </Select>
-        <span className="ml-auto">Supports **bold**, *italic*, # headings, - lists</span>
-      </div>
-    </div>
+    <RichTextEditor
+      content={block.contentData.content || ""}
+      onChange={handleContentChange}
+      placeholder="Start writing your content..."
+    />
   );
 }
 
