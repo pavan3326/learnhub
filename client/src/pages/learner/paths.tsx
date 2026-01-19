@@ -23,7 +23,10 @@ import {
   Layers,
   Target,
   CheckCircle,
+  Heart,
 } from "lucide-react";
+import { PathSubscribeButton } from "@/components/path-subscribe-button";
+import { WishlistButton } from "@/components/wishlist-button";
 import { useState, useMemo } from "react";
 
 interface CMSLearningPath {
@@ -236,19 +239,28 @@ export default function LearnerPaths() {
                         ) : (
                           <div />
                         )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="gap-1"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/path/${path.pathId}`);
-                          }}
-                          data-testid={`button-view-path-${path.pathId}`}
-                        >
-                          {isStarted ? "Continue" : "Start"}
-                          <ArrowRight className="h-4 w-4" />
-                        </Button>
+                        <div className="flex items-center gap-2">
+                          <WishlistButton
+                            itemType="learning_path"
+                            itemId={path.pathId}
+                            size="sm"
+                            className="bg-transparent"
+                          />
+                          <PathSubscribeButton pathId={path.pathId} />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="gap-1"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/path/${path.pathId}`);
+                            }}
+                            data-testid={`button-view-path-${path.pathId}`}
+                          >
+                            {isStarted ? "Continue" : "Start"}
+                            <ArrowRight className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
                     </CardContent>
                   </Card>

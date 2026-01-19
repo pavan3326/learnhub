@@ -23,7 +23,8 @@ import {
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import type { Course, CMSProduct } from "@shared/schema";
-import { Search, Clock, BookOpen, GraduationCap, Filter, Check, Sparkles, Tags, X } from "lucide-react";
+import { Search, Clock, BookOpen, GraduationCap, Filter, Check, Sparkles, Tags, X, Heart, Layers, FileText } from "lucide-react";
+import { WishlistButton } from "@/components/wishlist-button";
 import { useState, useMemo } from "react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -49,6 +50,8 @@ interface CatalogItem {
   duration?: number | null;
   thumbnailUrl?: string | null;
   source: "course" | "cms";
+  moduleCount?: number;
+  unitCount?: number;
 }
 
 export default function Catalog() {
@@ -130,6 +133,7 @@ export default function Catalog() {
         duration: c.durationMinutes,
         thumbnailUrl: c.thumbnailUrl,
         source: "course" as const,
+        moduleCount: (c as any).moduleCount,
       })));
     }
     
@@ -143,6 +147,7 @@ export default function Catalog() {
         duration: p.estimatedDurationMins,
         thumbnailUrl: null,
         source: "cms" as const,
+        unitCount: (p as any).unitCount,
       })));
     }
     
@@ -456,12 +461,19 @@ export default function Catalog() {
                         {item.level}
                       </Badge>
                     )}
-                    {isCMSContent && (
-                      <Badge className="absolute top-3 right-3" variant="secondary">
-                        <Sparkles className="h-3 w-3 mr-1" />
-                        CMS
-                      </Badge>
-                    )}
+                    <div className="absolute top-3 right-3 flex items-center gap-2">
+                      {isCMSContent && (
+                        <Badge variant="secondary">
+                          <Sparkles className="h-3 w-3 mr-1" />
+                          CMS
+                        </Badge>
+                      )}
+                      <WishlistButton
+                        itemType={isCMSContent ? "cms_product" : "course"}
+                        itemId={item.id}
+                        size="icon"
+                      />
+                    </div>
                   </div>
 
                   <div className="p-4 space-y-3">
@@ -483,9 +495,23 @@ export default function Catalog() {
                     )}
 
                     <div className="flex items-center justify-between gap-4 pt-2">
-                      <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                        <Clock className="h-4 w-4" />
-                        <span>{formatDuration(item.duration) || "—"}</span>
+                      <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                        <div className="flex items-center gap-1">
+                          <Clock className="h-4 w-4" />
+                          <span>{formatDuration(item.duration) || "—"}</span>
+                        </div>
+                        {item.moduleCount !== undefined && item.moduleCount > 0 && (
+                          <div className="flex items-center gap-1">
+                            <Layers className="h-4 w-4" />
+                            <span>{item.moduleCount} modules</span>
+                          </div>
+                        )}
+                        {item.unitCount !== undefined && item.unitCount > 0 && (
+                          <div className="flex items-center gap-1">
+                            <FileText className="h-4 w-4" />
+                            <span>{item.unitCount} units</span>
+                          </div>
+                        )}
                       </div>
                       {isCMSContent ? (
                         <Button

@@ -54,6 +54,7 @@ import {
   Activity,
   ImageIcon,
   Search,
+  Heart,
 } from "lucide-react";
 import type { UserRole } from "@shared/schema";
 
@@ -68,6 +69,7 @@ const learnerMenu: MenuItem[] = [
   { title: "My Learning", icon: BookOpen, url: "/my-learning" },
   { title: "Catalog", icon: GraduationCap, url: "/catalog" },
   { title: "Learning Paths", icon: Route, url: "/paths" },
+  { title: "Saved Items", icon: Heart, url: "/saved" },
   { title: "Forums", icon: MessageSquare, url: "/forums" },
   { title: "Search", icon: Search, url: "/search" },
   { title: "Learning History", icon: History, url: "/history" },

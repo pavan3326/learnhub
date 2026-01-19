@@ -15,7 +15,10 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import type { CourseWithProgress, ModuleWithLessons, LessonWithProgress } from "@shared/schema";
-import { Clock, Calendar, Play, CheckCircle2, Lock, BookOpen, FileText, Video, FileQuestion } from "lucide-react";
+import { Clock, Calendar, Play, CheckCircle2, Lock, BookOpen, FileText, Video, FileQuestion, Star } from "lucide-react";
+import { CourseReviews } from "@/components/course-reviews";
+import { StarRating } from "@/components/star-rating";
+import { PrerequisitesChain } from "@/components/prerequisites-chain";
 import { formatDistanceToNow, format } from "date-fns";
 
 const contentTypeIcons: Record<string, typeof FileText> = {
@@ -25,6 +28,11 @@ const contentTypeIcons: Record<string, typeof FileText> = {
   quiz: FileQuestion,
 };
 
+interface Enrollment {
+  id: string;
+  courseId: string;
+}
+
 export default function CourseOverview() {
   const { id } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
@@ -32,6 +40,18 @@ export default function CourseOverview() {
   const { data: course, isLoading } = useQuery<CourseWithProgress>({
     queryKey: ["/api/courses", id],
   });
+
+  const { data: courseRating } = useQuery<{ averageRating: number; totalReviews: number }>({
+    queryKey: ["/api/courses", id, "rating"],
+    enabled: !!id,
+  });
+
+  const { data: enrolledCourses } = useQuery<Enrollment[]>({
+    queryKey: ["/api/learner/courses"],
+    select: (data: any[]) => data.map((c) => ({ id: c.id, courseId: c.id })),
+  });
+
+  const isEnrolled = enrolledCourses?.some((e) => e.courseId === id) ?? false;
 
   const formatDuration = (minutes?: number | null) => {
     if (!minutes) return "—";
@@ -125,9 +145,21 @@ export default function CourseOverview() {
                   {course.level && (
                     <span className="capitalize">{course.level}</span>
                   )}
+                  {courseRating && courseRating.totalReviews > 0 && (
+                    <div className="flex items-center gap-1.5">
+                      <StarRating
+                        rating={courseRating.averageRating}
+                        size="sm"
+                        showValue
+                        totalReviews={courseRating.totalReviews}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
+
+            <PrerequisitesChain courseId={id!} />
 
             {course.description && (
               <Card className="p-6">
@@ -155,7 +187,7 @@ export default function CourseOverview() {
                         <div className="flex-1">
                           <h3 className="font-medium">{module.title}</h3>
                           <p className="text-sm text-muted-foreground">
-                            {module.lessons?.length || 0} lessons • {formatDuration(module.duration)}
+                            {module.lessons?.length || 0} lessons
                           </p>
                         </div>
                         <div className="w-24 mr-4">
@@ -166,7 +198,7 @@ export default function CourseOverview() {
                     <AccordionContent>
                       <div className="space-y-2 pb-4">
                         {module.lessons?.map((lesson, lessonIndex) => {
-                          const Icon = contentTypeIcons[lesson.contentType] || FileText;
+                          const Icon = contentTypeIcons[lesson.contentType || "text"] || FileText;
                           const isCompleted = lesson.status === "completed";
                           const isLocked = false; // Could be based on prerequisites
 
@@ -208,6 +240,8 @@ export default function CourseOverview() {
                 ))}
               </Accordion>
             </div>
+
+            <CourseReviews courseId={id!} isEnrolled={isEnrolled} />
           </div>
 
           <div className="space-y-6">

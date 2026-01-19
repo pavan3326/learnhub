@@ -30,6 +30,7 @@ import LearnerForums from "@/pages/learner/forums";
 import LearnerForumDetail from "@/pages/learner/forum-detail";
 import LearnerThreadDetail from "@/pages/learner/thread-detail";
 import LearnerSearch from "@/pages/learner/search";
+import SavedItems from "@/pages/learner/saved";
 
 import InstructorDashboard from "@/pages/instructor/dashboard";
 import InstructorCohorts from "@/pages/instructor/cohorts";
@@ -109,6 +110,7 @@ function AuthenticatedRouter() {
             <Route path="/forums/:forumId" component={LearnerForumDetail} />
             <Route path="/threads/:threadId" component={LearnerThreadDetail} />
             <Route path="/search" component={LearnerSearch} />
+            <Route path="/saved" component={SavedItems} />
             <Route path="/cms-product/:id" component={CMSProductView} />
             <Route path="/learn/units/:id" component={LearnerUnitViewer} />
             <Route path="/learn/assessments/:id/take" component={AssessmentTake} />
