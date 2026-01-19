@@ -14,7 +14,23 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { User, Bell, Shield, Settings, Database, Workflow, Globe, Camera } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { User, Bell, Shield, Settings, Database, Workflow, Globe, Camera, ChevronRight } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -47,6 +63,37 @@ export default function CMSSettings() {
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [publishNotifications, setPublishNotifications] = useState(true);
   const [reviewNotifications, setReviewNotifications] = useState(true);
+
+  // Dialog states
+  const [workflowDialogOpen, setWorkflowDialogOpen] = useState(false);
+  const [permissionsDialogOpen, setPermissionsDialogOpen] = useState(false);
+  const [schemaDialogOpen, setSchemaDialogOpen] = useState(false);
+  const [publishingDialogOpen, setPublishingDialogOpen] = useState(false);
+
+  // Workflow settings state
+  const [requireApproval, setRequireApproval] = useState(true);
+  const [autoArchiveDays, setAutoArchiveDays] = useState("90");
+  const [draftAutoSave, setDraftAutoSave] = useState(true);
+
+  // Permissions settings state
+  const [authorCanPublish, setAuthorCanPublish] = useState(false);
+  const [reviewerCanEdit, setReviewerCanEdit] = useState(true);
+  const [adminOnlyDelete, setAdminOnlyDelete] = useState(true);
+
+  // Schema settings state
+  const [allowCustomFields, setAllowCustomFields] = useState(true);
+  const [enforceTemplates, setEnforceTemplates] = useState(false);
+  const [defaultContentType, setDefaultContentType] = useState("article");
+
+  // Publishing settings state
+  const [scheduleEnabled, setScheduleEnabled] = useState(true);
+  const [requirePreview, setRequirePreview] = useState(true);
+  const [publishChannel, setPublishChannel] = useState("all");
+
+  // System config toggles
+  const [contentVersioning, setContentVersioning] = useState(true);
+  const [workflowLogging, setWorkflowLogging] = useState(true);
+  const [contentReuse, setContentReuse] = useState(true);
 
   const profileForm = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
@@ -115,6 +162,13 @@ export default function CMSSettings() {
       .join("")
       .toUpperCase()
       .slice(0, 2);
+  };
+
+  const handleSaveSettings = (settingName: string) => {
+    toast({
+      title: "Settings saved",
+      description: `${settingName} settings have been updated.`,
+    });
   };
 
   return (
@@ -338,11 +392,18 @@ export default function CMSSettings() {
 
           <TabsContent value="system" className="space-y-6">
             <div className="grid gap-6 md:grid-cols-2">
-              <Card className="hover-elevate">
+              <Card 
+                className="hover-elevate cursor-pointer" 
+                onClick={() => setWorkflowDialogOpen(true)}
+                data-testid="card-workflow-settings"
+              >
                 <div className="p-6">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Workflow className="h-5 w-5 text-primary" />
-                    <h3 className="font-semibold">Workflow Settings</h3>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <Workflow className="h-5 w-5 text-primary" />
+                      <h3 className="font-semibold">Workflow Settings</h3>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
                   </div>
                   <p className="text-sm text-muted-foreground mb-4">
                     Configure content approval workflows
@@ -353,11 +414,18 @@ export default function CMSSettings() {
                 </div>
               </Card>
 
-              <Card className="hover-elevate">
+              <Card 
+                className="hover-elevate cursor-pointer" 
+                onClick={() => setPermissionsDialogOpen(true)}
+                data-testid="card-permissions-settings"
+              >
                 <div className="p-6">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Shield className="h-5 w-5 text-primary" />
-                    <h3 className="font-semibold">Permissions</h3>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <Shield className="h-5 w-5 text-primary" />
+                      <h3 className="font-semibold">Permissions</h3>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
                   </div>
                   <p className="text-sm text-muted-foreground mb-4">
                     Manage content access permissions
@@ -368,11 +436,18 @@ export default function CMSSettings() {
                 </div>
               </Card>
 
-              <Card className="hover-elevate">
+              <Card 
+                className="hover-elevate cursor-pointer" 
+                onClick={() => setSchemaDialogOpen(true)}
+                data-testid="card-schema-settings"
+              >
                 <div className="p-6">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Database className="h-5 w-5 text-primary" />
-                    <h3 className="font-semibold">Content Schema</h3>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <Database className="h-5 w-5 text-primary" />
+                      <h3 className="font-semibold">Content Schema</h3>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
                   </div>
                   <p className="text-sm text-muted-foreground mb-4">
                     Manage content types and structures
@@ -383,11 +458,18 @@ export default function CMSSettings() {
                 </div>
               </Card>
 
-              <Card className="hover-elevate">
+              <Card 
+                className="hover-elevate cursor-pointer" 
+                onClick={() => setPublishingDialogOpen(true)}
+                data-testid="card-publishing-settings"
+              >
                 <div className="p-6">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Globe className="h-5 w-5 text-primary" />
-                    <h3 className="font-semibold">Publishing</h3>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <Globe className="h-5 w-5 text-primary" />
+                      <h3 className="font-semibold">Publishing</h3>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
                   </div>
                   <p className="text-sm text-muted-foreground mb-4">
                     Configure publishing settings
@@ -411,21 +493,42 @@ export default function CMSSettings() {
                       <p className="font-medium">Content Versioning</p>
                       <p className="text-sm text-muted-foreground">Automatically version content on publish</p>
                     </div>
-                    <span className="text-sm text-green-600" data-testid="status-versioning">Enabled</span>
+                    <Switch
+                      checked={contentVersioning}
+                      onCheckedChange={(checked) => {
+                        setContentVersioning(checked);
+                        toast({ title: "Setting updated", description: `Content versioning ${checked ? 'enabled' : 'disabled'}` });
+                      }}
+                      data-testid="switch-content-versioning"
+                    />
                   </div>
                   <div className="flex items-center justify-between p-4 border rounded-lg">
                     <div>
                       <p className="font-medium">Workflow Logging</p>
                       <p className="text-sm text-muted-foreground">Track all content state changes</p>
                     </div>
-                    <span className="text-sm text-green-600" data-testid="status-workflow-logging">Enabled</span>
+                    <Switch
+                      checked={workflowLogging}
+                      onCheckedChange={(checked) => {
+                        setWorkflowLogging(checked);
+                        toast({ title: "Setting updated", description: `Workflow logging ${checked ? 'enabled' : 'disabled'}` });
+                      }}
+                      data-testid="switch-workflow-logging"
+                    />
                   </div>
                   <div className="flex items-center justify-between p-4 border rounded-lg">
                     <div>
                       <p className="font-medium">Content Reuse</p>
                       <p className="text-sm text-muted-foreground">Allow modules and units to be reused across products</p>
                     </div>
-                    <span className="text-sm text-green-600" data-testid="status-content-reuse">Enabled</span>
+                    <Switch
+                      checked={contentReuse}
+                      onCheckedChange={(checked) => {
+                        setContentReuse(checked);
+                        toast({ title: "Setting updated", description: `Content reuse ${checked ? 'enabled' : 'disabled'}` });
+                      }}
+                      data-testid="switch-content-reuse"
+                    />
                   </div>
                 </div>
               </div>
@@ -433,6 +536,212 @@ export default function CMSSettings() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Workflow Settings Dialog */}
+      <Dialog open={workflowDialogOpen} onOpenChange={setWorkflowDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Workflow className="h-5 w-5" />
+              Workflow Settings
+            </DialogTitle>
+            <DialogDescription>
+              Configure content approval workflows and automation
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Require Approval</Label>
+                <p className="text-sm text-muted-foreground">Content must be approved before publishing</p>
+              </div>
+              <Switch checked={requireApproval} onCheckedChange={setRequireApproval} data-testid="switch-require-approval" />
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Auto-save Drafts</Label>
+                <p className="text-sm text-muted-foreground">Automatically save drafts while editing</p>
+              </div>
+              <Switch checked={draftAutoSave} onCheckedChange={setDraftAutoSave} data-testid="switch-draft-autosave" />
+            </div>
+            <Separator />
+            <div className="space-y-2">
+              <Label>Auto-archive After (days)</Label>
+              <Select value={autoArchiveDays} onValueChange={setAutoArchiveDays}>
+                <SelectTrigger data-testid="select-auto-archive">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="30">30 days</SelectItem>
+                  <SelectItem value="60">60 days</SelectItem>
+                  <SelectItem value="90">90 days</SelectItem>
+                  <SelectItem value="180">180 days</SelectItem>
+                  <SelectItem value="never">Never</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setWorkflowDialogOpen(false)}>Cancel</Button>
+            <Button onClick={() => { handleSaveSettings("Workflow"); setWorkflowDialogOpen(false); }} data-testid="button-save-workflow">
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Permissions Dialog */}
+      <Dialog open={permissionsDialogOpen} onOpenChange={setPermissionsDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5" />
+              Permissions
+            </DialogTitle>
+            <DialogDescription>
+              Control who can create, edit, review, and publish content
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Authors Can Publish</Label>
+                <p className="text-sm text-muted-foreground">Allow authors to publish their own content</p>
+              </div>
+              <Switch checked={authorCanPublish} onCheckedChange={setAuthorCanPublish} data-testid="switch-author-publish" />
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Reviewers Can Edit</Label>
+                <p className="text-sm text-muted-foreground">Allow reviewers to make edits during review</p>
+              </div>
+              <Switch checked={reviewerCanEdit} onCheckedChange={setReviewerCanEdit} data-testid="switch-reviewer-edit" />
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Admin-only Delete</Label>
+                <p className="text-sm text-muted-foreground">Only admins can delete published content</p>
+              </div>
+              <Switch checked={adminOnlyDelete} onCheckedChange={setAdminOnlyDelete} data-testid="switch-admin-delete" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPermissionsDialogOpen(false)}>Cancel</Button>
+            <Button onClick={() => { handleSaveSettings("Permissions"); setPermissionsDialogOpen(false); }} data-testid="button-save-permissions">
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Content Schema Dialog */}
+      <Dialog open={schemaDialogOpen} onOpenChange={setSchemaDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Database className="h-5 w-5" />
+              Content Schema
+            </DialogTitle>
+            <DialogDescription>
+              Define custom fields and content types for learning materials
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Allow Custom Fields</Label>
+                <p className="text-sm text-muted-foreground">Enable custom metadata fields on content</p>
+              </div>
+              <Switch checked={allowCustomFields} onCheckedChange={setAllowCustomFields} data-testid="switch-custom-fields" />
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Enforce Templates</Label>
+                <p className="text-sm text-muted-foreground">Require content to follow templates</p>
+              </div>
+              <Switch checked={enforceTemplates} onCheckedChange={setEnforceTemplates} data-testid="switch-enforce-templates" />
+            </div>
+            <Separator />
+            <div className="space-y-2">
+              <Label>Default Content Type</Label>
+              <Select value={defaultContentType} onValueChange={setDefaultContentType}>
+                <SelectTrigger data-testid="select-default-content-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="article">Article</SelectItem>
+                  <SelectItem value="video">Video Lesson</SelectItem>
+                  <SelectItem value="interactive">Interactive</SelectItem>
+                  <SelectItem value="assessment">Assessment</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSchemaDialogOpen(false)}>Cancel</Button>
+            <Button onClick={() => { handleSaveSettings("Content Schema"); setSchemaDialogOpen(false); }} data-testid="button-save-schema">
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Publishing Settings Dialog */}
+      <Dialog open={publishingDialogOpen} onOpenChange={setPublishingDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Globe className="h-5 w-5" />
+              Publishing Settings
+            </DialogTitle>
+            <DialogDescription>
+              Configure publishing channels, schedules, and distribution
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Scheduled Publishing</Label>
+                <p className="text-sm text-muted-foreground">Allow content to be scheduled for future publication</p>
+              </div>
+              <Switch checked={scheduleEnabled} onCheckedChange={setScheduleEnabled} data-testid="switch-scheduled-publishing" />
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Require Preview</Label>
+                <p className="text-sm text-muted-foreground">Preview content before publishing</p>
+              </div>
+              <Switch checked={requirePreview} onCheckedChange={setRequirePreview} data-testid="switch-require-preview" />
+            </div>
+            <Separator />
+            <div className="space-y-2">
+              <Label>Default Publish Channel</Label>
+              <Select value={publishChannel} onValueChange={setPublishChannel}>
+                <SelectTrigger data-testid="select-publish-channel">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Channels</SelectItem>
+                  <SelectItem value="web">Web Only</SelectItem>
+                  <SelectItem value="mobile">Mobile Only</SelectItem>
+                  <SelectItem value="api">API Only</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPublishingDialogOpen(false)}>Cancel</Button>
+            <Button onClick={() => { handleSaveSettings("Publishing"); setPublishingDialogOpen(false); }} data-testid="button-save-publishing">
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
