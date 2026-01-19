@@ -1431,3 +1431,100 @@ export interface CourseWithRatings {
   totalReviews: number;
   ratingDistribution: { [key: number]: number }; // { 5: 42, 4: 28, 3: 15, 2: 8, 1: 7 }
 }
+
+// 59) Learner Notes - Personal notes and highlights per lesson
+export const learnerNotes = learnhubSchema.table("learner_notes", {
+  noteId: uuid("note_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  lessonId: uuid("lesson_id").references(() => lessons.id),
+  unitId: uuid("unit_id").references(() => cmsLearningUnits.unitId),
+  noteType: text("note_type").$type<"note" | "highlight" | "bookmark">().default("note"),
+  content: text("content").notNull(),
+  highlightText: text("highlight_text"), // Original text that was highlighted
+  highlightColor: varchar("highlight_color", { length: 50 }).default("yellow"),
+  position: jsonb("position").default({}), // { startOffset, endOffset, blockId }
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertLearnerNoteSchema = createInsertSchema(learnerNotes).omit({ noteId: true });
+export type InsertLearnerNote = z.infer<typeof insertLearnerNoteSchema>;
+export type LearnerNote = typeof learnerNotes.$inferSelect;
+
+// 60) User Points - Gamification points for leaderboard
+export const userPoints = learnhubSchema.table("user_points", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id).unique(),
+  totalPoints: integer("total_points").default(0),
+  level: integer("level").default(1),
+  currentStreak: integer("current_streak").default(0), // Days learning in a row
+  longestStreak: integer("longest_streak").default(0),
+  lastActivityDate: timestamp("last_activity_date", { withTimezone: true }),
+  coursesCompleted: integer("courses_completed").default(0),
+  lessonsCompleted: integer("lessons_completed").default(0),
+  badgesEarned: integer("badges_earned").default(0),
+  totalTimeSpentMins: integer("total_time_spent_mins").default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertUserPointsSchema = createInsertSchema(userPoints).omit({ id: true });
+export type InsertUserPoints = z.infer<typeof insertUserPointsSchema>;
+export type UserPoints = typeof userPoints.$inferSelect;
+
+// 61) Certificate Assets - Store generated PDF certificates
+export const certificateAssets = learnhubSchema.table("certificate_assets", {
+  assetId: uuid("asset_id").primaryKey().default(sql`gen_random_uuid()`),
+  certificateId: uuid("certificate_id").notNull().references(() => certificates.id),
+  fileType: varchar("file_type", { length: 50 }).default("pdf"),
+  filePath: text("file_path").notNull(),
+  fileUrl: text("file_url"), // Public URL for download
+  fileSizeBytes: integer("file_size_bytes"),
+  verificationUrl: text("verification_url"), // URL to verify certificate
+  generatedAt: timestamp("generated_at", { withTimezone: true }).defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+});
+
+export const insertCertificateAssetSchema = createInsertSchema(certificateAssets).omit({ assetId: true });
+export type InsertCertificateAsset = z.infer<typeof insertCertificateAssetSchema>;
+export type CertificateAsset = typeof certificateAssets.$inferSelect;
+
+// 62) Learning Calendar Events - Deadlines and scheduled learning
+export const learningCalendarEvents = learnhubSchema.table("learning_calendar_events", {
+  eventId: uuid("event_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  eventType: text("event_type").$type<"deadline" | "scheduled" | "reminder" | "milestone">().default("deadline"),
+  courseId: uuid("course_id").references(() => courses.id),
+  enrollmentId: uuid("enrollment_id").references(() => enrollments.id),
+  eventDate: timestamp("event_date", { withTimezone: true }).notNull(),
+  isCompleted: boolean("is_completed").default(false),
+  reminderSent: boolean("reminder_sent").default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertLearningCalendarEventSchema = createInsertSchema(learningCalendarEvents).omit({ eventId: true });
+export type InsertLearningCalendarEvent = z.infer<typeof insertLearningCalendarEventSchema>;
+export type LearningCalendarEvent = typeof learningCalendarEvents.$inferSelect;
+
+// Extended types for dashboard
+export interface DashboardStatsExtended extends DashboardStats {
+  totalTimeSpentMins?: number;
+  totalPoints?: number;
+  currentLevel?: number;
+  currentStreak?: number;
+  badgesCount?: number;
+  certificatesCount?: number;
+}
+
+// Leaderboard entry type
+export interface LeaderboardEntry {
+  rank: number;
+  userId: string;
+  name: string;
+  avatarUrl?: string | null;
+  totalPoints: number;
+  level: number;
+  coursesCompleted: number;
+}

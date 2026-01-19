@@ -194,6 +194,12 @@ import {
   courseReviews,
   learningPathSubscriptions,
   coursePrerequisites,
+  learnerNotes,
+  userPoints,
+  certificateAssets,
+  learningCalendarEvents,
+  achievements,
+  userAchievements,
   type UserWishlist,
   type InsertUserWishlist,
   type CourseReview,
@@ -201,6 +207,15 @@ import {
   type LearningPathSubscription,
   type InsertLearningPathSubscription,
   type CourseReviewWithAuthor,
+  type LearnerNote,
+  type InsertLearnerNote,
+  type UserPoints,
+  type InsertUserPoints,
+  type CertificateAsset,
+  type InsertCertificateAsset,
+  type LearningCalendarEvent,
+  type InsertLearningCalendarEvent,
+  type LeaderboardEntry,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -2840,6 +2855,263 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(enrollments.userId, userId), eq(enrollments.courseId, courseId)))
       .limit(1);
     return result[0];
+  }
+
+  // =============================================
+  // Learner Notes Methods
+  // =============================================
+
+  async getLearnerNotes(userId: string, lessonId?: string, unitId?: string): Promise<LearnerNote[]> {
+    const conditions = [eq(learnerNotes.userId, userId)];
+    if (lessonId) conditions.push(eq(learnerNotes.lessonId, lessonId));
+    if (unitId) conditions.push(eq(learnerNotes.unitId, unitId));
+    return await db.select().from(learnerNotes)
+      .where(and(...conditions))
+      .orderBy(desc(learnerNotes.createdAt));
+  }
+
+  async createLearnerNote(data: InsertLearnerNote): Promise<LearnerNote> {
+    const result = await db.insert(learnerNotes).values(data as any).returning();
+    return result[0];
+  }
+
+  async updateLearnerNote(noteId: string, userId: string, data: Partial<InsertLearnerNote>): Promise<LearnerNote> {
+    const result = await db.update(learnerNotes)
+      .set({ ...data, updatedAt: new Date() } as any)
+      .where(and(eq(learnerNotes.noteId, noteId), eq(learnerNotes.userId, userId)))
+      .returning();
+    return result[0];
+  }
+
+  async deleteLearnerNote(noteId: string, userId: string): Promise<void> {
+    await db.delete(learnerNotes)
+      .where(and(eq(learnerNotes.noteId, noteId), eq(learnerNotes.userId, userId)));
+  }
+
+  // =============================================
+  // User Points & Gamification Methods
+  // =============================================
+
+  async getUserPoints(userId: string): Promise<UserPoints | undefined> {
+    const result = await db.select().from(userPoints)
+      .where(eq(userPoints.userId, userId))
+      .limit(1);
+    return result[0];
+  }
+
+  async getLeaderboard(limit: number = 10, period: string = "all"): Promise<LeaderboardEntry[]> {
+    const usersWithPoints = await db.select({
+      id: userPoints.id,
+      userId: userPoints.userId,
+      totalPoints: userPoints.totalPoints,
+      level: userPoints.level,
+      coursesCompleted: userPoints.coursesCompleted,
+    }).from(userPoints)
+      .orderBy(desc(userPoints.totalPoints))
+      .limit(limit);
+    
+    const leaderboard: LeaderboardEntry[] = [];
+    for (let i = 0; i < usersWithPoints.length; i++) {
+      const up = usersWithPoints[i];
+      const user = await this.getUser(up.userId);
+      leaderboard.push({
+        rank: i + 1,
+        userId: up.userId,
+        name: user?.name || "Unknown",
+        avatarUrl: user?.avatarUrl,
+        totalPoints: up.totalPoints || 0,
+        level: up.level || 1,
+        coursesCompleted: up.coursesCompleted || 0,
+      });
+    }
+    return leaderboard;
+  }
+
+  // =============================================
+  // User Badges & Achievements Methods
+  // =============================================
+
+  async getUserBadges(userId: string): Promise<any[]> {
+    const issued = await db.select().from(issuedBadges)
+      .where(eq(issuedBadges.userId, userId))
+      .orderBy(desc(issuedBadges.issuedAt));
+    
+    const badgesWithDetails = await Promise.all(issued.map(async (ib) => {
+      const badge = await db.select().from(cmsBadges)
+        .where(eq(cmsBadges.badgeId, ib.badgeId))
+        .limit(1);
+      return {
+        ...ib,
+        badge: badge[0] || null,
+      };
+    }));
+    return badgesWithDetails;
+  }
+
+  async getUserAchievementsWithDetails(userId: string): Promise<any[]> {
+    const userAchievs = await db.select().from(userAchievements)
+      .where(eq(userAchievements.userId, userId))
+      .orderBy(desc(userAchievements.earnedAt));
+    
+    const achievsWithDetails = await Promise.all(userAchievs.map(async (ua) => {
+      const achiev = await db.select().from(achievements)
+        .where(eq(achievements.id, ua.achievementId))
+        .limit(1);
+      return {
+        ...ua,
+        achievement: achiev[0] || null,
+      };
+    }));
+    return achievsWithDetails;
+  }
+
+  // =============================================
+  // Learning Calendar Methods
+  // =============================================
+
+  async getLearningCalendarEvents(userId: string, startDate?: string, endDate?: string): Promise<LearningCalendarEvent[]> {
+    let query = db.select().from(learningCalendarEvents)
+      .where(eq(learningCalendarEvents.userId, userId));
+    
+    return await query.orderBy(asc(learningCalendarEvents.eventDate));
+  }
+
+  async createCalendarEvent(data: InsertLearningCalendarEvent): Promise<LearningCalendarEvent> {
+    const result = await db.insert(learningCalendarEvents).values(data as any).returning();
+    return result[0];
+  }
+
+  async updateCalendarEvent(eventId: string, userId: string, data: Partial<InsertLearningCalendarEvent>): Promise<LearningCalendarEvent> {
+    const result = await db.update(learningCalendarEvents)
+      .set(data as any)
+      .where(and(eq(learningCalendarEvents.eventId, eventId), eq(learningCalendarEvents.userId, userId)))
+      .returning();
+    return result[0];
+  }
+
+  // =============================================
+  // Certificate Assets Methods
+  // =============================================
+
+  async getUserCertificatesWithAssets(userId: string): Promise<any[]> {
+    const certs = await db.select().from(certificates)
+      .where(eq(certificates.userId, userId))
+      .orderBy(desc(certificates.issuedAt));
+    
+    const certsWithAssets = await Promise.all(certs.map(async (cert) => {
+      const asset = await db.select().from(certificateAssets)
+        .where(eq(certificateAssets.certificateId, cert.id))
+        .limit(1);
+      const course = await this.getCourse(cert.courseId);
+      return {
+        ...cert,
+        asset: asset[0] || null,
+        course,
+      };
+    }));
+    return certsWithAssets;
+  }
+
+  async getCertificateAsset(certificateId: string): Promise<CertificateAsset | undefined> {
+    const result = await db.select().from(certificateAssets)
+      .where(eq(certificateAssets.certificateId, certificateId))
+      .limit(1);
+    return result[0];
+  }
+
+  // =============================================
+  // Extended Dashboard Stats Methods
+  // =============================================
+
+  async getExtendedDashboardStats(userId: string): Promise<any> {
+    const baseStats = await this.getLearnerStats(userId);
+    const points = await this.getUserPoints(userId);
+    
+    // Get badges count - handle missing table gracefully
+    let badgesCount = 0;
+    try {
+      const badges = await this.getUserBadges(userId);
+      badgesCount = badges.length;
+    } catch (e) {
+      // Table may not exist, default to 0
+    }
+    
+    // Get certificates count - handle missing table gracefully
+    let certificatesCount = 0;
+    try {
+      const certs = await this.getUserCertificatesWithAssets(userId);
+      certificatesCount = certs.length;
+    } catch (e) {
+      // Table may not exist, default to 0
+    }
+    
+    // Calculate total time spent from lesson progress
+    const lessonProgressData = await db.select().from(lessonProgress)
+      .where(eq(lessonProgress.userId, userId));
+    const totalTimeSpentMins = Math.floor(
+      lessonProgressData.reduce((sum, lp) => sum + (lp.timeSpentSeconds || 0), 0) / 60
+    );
+    
+    return {
+      ...baseStats,
+      totalTimeSpentMins,
+      totalPoints: points?.totalPoints || 0,
+      currentLevel: points?.level || 1,
+      currentStreak: points?.currentStreak || 0,
+      badgesCount,
+      certificatesCount,
+    };
+  }
+
+  // =============================================
+  // Course Content Breakdown Methods
+  // =============================================
+
+  async getCourseContentBreakdown(courseId: string): Promise<{ video: number; reading: number; quiz: number; interactive: number }> {
+    const courseModules = await db.select().from(modules).where(eq(modules.courseId, courseId));
+    let videoMins = 0, readingMins = 0, quizMins = 0, interactiveMins = 0;
+    
+    for (const mod of courseModules) {
+      const moduleLessons = await db.select().from(lessons).where(eq(lessons.moduleId, mod.id));
+      for (const lesson of moduleLessons) {
+        const duration = lesson.durationMinutes || 5;
+        const type = lesson.contentType?.toLowerCase() || "reading";
+        if (type.includes("video")) videoMins += duration;
+        else if (type.includes("quiz") || type.includes("assessment")) quizMins += duration;
+        else if (type.includes("interactive")) interactiveMins += duration;
+        else readingMins += duration;
+      }
+    }
+    
+    const total = videoMins + readingMins + quizMins + interactiveMins || 1;
+    return {
+      video: Math.round((videoMins / total) * 100),
+      reading: Math.round((readingMins / total) * 100),
+      quiz: Math.round((quizMins / total) * 100),
+      interactive: Math.round((interactiveMins / total) * 100),
+    };
+  }
+
+  // =============================================
+  // Module Time Estimates Methods
+  // =============================================
+
+  async getCourseModuleTimes(courseId: string): Promise<{ moduleId: string; title: string; durationMinutes: number; lessonCount: number }[]> {
+    const courseModules = await db.select().from(modules)
+      .where(eq(modules.courseId, courseId))
+      .orderBy(asc(modules.orderIndex));
+    
+    const moduleTimes = await Promise.all(courseModules.map(async (mod) => {
+      const moduleLessons = await db.select().from(lessons).where(eq(lessons.moduleId, mod.id));
+      const totalDuration = moduleLessons.reduce((sum, l) => sum + (l.durationMinutes || 0), 0);
+      return {
+        moduleId: mod.id,
+        title: mod.title,
+        durationMinutes: totalDuration,
+        lessonCount: moduleLessons.length,
+      };
+    }));
+    return moduleTimes;
   }
 }
 

@@ -4455,5 +4455,272 @@ export async function registerRoutes(
     }
   });
 
+  // =============================================
+  // Learner Notes & Highlights
+  // =============================================
+
+  app.get("/api/learner/notes", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { lessonId, unitId } = req.query;
+      const notes = await storage.getLearnerNotes(userId, lessonId as string, unitId as string);
+      res.json(notes);
+    } catch (error) {
+      console.error("Get learner notes error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/learner/notes", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const noteData = { ...req.body, userId };
+      const note = await storage.createLearnerNote(noteData);
+      res.status(201).json(note);
+    } catch (error) {
+      console.error("Create learner note error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/learner/notes/:noteId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { noteId } = req.params;
+      const note = await storage.updateLearnerNote(noteId, userId, req.body);
+      res.json(note);
+    } catch (error) {
+      console.error("Update learner note error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/learner/notes/:noteId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { noteId } = req.params;
+      await storage.deleteLearnerNote(noteId, userId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Delete learner note error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // User Points & Leaderboard (Gamification)
+  // =============================================
+
+  app.get("/api/learner/points", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const points = await storage.getUserPoints(userId);
+      res.json(points || {
+        totalPoints: 0,
+        level: 1,
+        currentStreak: 0,
+        longestStreak: 0,
+        coursesCompleted: 0,
+        lessonsCompleted: 0,
+        badgesEarned: 0,
+        totalTimeSpentMins: 0,
+      });
+    } catch (error) {
+      console.error("Get user points error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/leaderboard", async (req, res) => {
+    try {
+      const { limit = 10, period = "all" } = req.query;
+      const leaderboard = await storage.getLeaderboard(Number(limit), period as string);
+      res.json(leaderboard);
+    } catch (error) {
+      console.error("Get leaderboard error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // User Badges & Achievements
+  // =============================================
+
+  app.get("/api/learner/badges", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const badges = await storage.getUserBadges(userId);
+      res.json(badges);
+    } catch (error) {
+      console.error("Get user badges error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/learner/achievements", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const achievements = await storage.getUserAchievementsWithDetails(userId);
+      res.json(achievements);
+    } catch (error) {
+      console.error("Get user achievements error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Learning Calendar
+  // =============================================
+
+  app.get("/api/learner/calendar", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { startDate, endDate } = req.query;
+      const events = await storage.getLearningCalendarEvents(
+        userId,
+        startDate as string,
+        endDate as string
+      );
+      res.json(events);
+    } catch (error) {
+      console.error("Get calendar events error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/learner/calendar", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const event = await storage.createCalendarEvent({ ...req.body, userId });
+      res.status(201).json(event);
+    } catch (error) {
+      console.error("Create calendar event error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/learner/calendar/:eventId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { eventId } = req.params;
+      const event = await storage.updateCalendarEvent(eventId, userId, req.body);
+      res.json(event);
+    } catch (error) {
+      console.error("Update calendar event error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Certificates & PDF Downloads
+  // =============================================
+
+  app.get("/api/learner/certificates", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const certificates = await storage.getUserCertificatesWithAssets(userId);
+      res.json(certificates);
+    } catch (error) {
+      console.error("Get certificates error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/certificates/:certificateId/download", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      const { certificateId } = req.params;
+      const asset = await storage.getCertificateAsset(certificateId);
+      if (!asset) {
+        return res.status(404).json({ error: "Certificate asset not found" });
+      }
+      res.json({ downloadUrl: asset.fileUrl || asset.filePath, verificationUrl: asset.verificationUrl });
+    } catch (error) {
+      console.error("Get certificate download error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Extended Dashboard Stats
+  // =============================================
+
+  app.get("/api/learner/extended-stats", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const stats = await storage.getExtendedDashboardStats(userId);
+      res.json(stats);
+    } catch (error) {
+      console.error("Get extended stats error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Course Content Format Breakdown
+  // =============================================
+
+  app.get("/api/courses/:courseId/content-breakdown", async (req, res) => {
+    try {
+      const { courseId } = req.params;
+      const breakdown = await storage.getCourseContentBreakdown(courseId);
+      res.json(breakdown);
+    } catch (error) {
+      console.error("Get content breakdown error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Module Time Estimates
+  // =============================================
+
+  app.get("/api/courses/:courseId/module-times", async (req, res) => {
+    try {
+      const { courseId } = req.params;
+      const moduleTimes = await storage.getCourseModuleTimes(courseId);
+      res.json(moduleTimes);
+    } catch (error) {
+      console.error("Get module times error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   return httpServer;
 }

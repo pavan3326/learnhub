@@ -23,8 +23,10 @@ import {
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import type { Course, CMSProduct } from "@shared/schema";
-import { Search, Clock, BookOpen, GraduationCap, Filter, Check, Sparkles, Tags, X, Heart, Layers, FileText } from "lucide-react";
+import { Search, Clock, BookOpen, GraduationCap, Filter, Check, Sparkles, Tags, X, Heart, Layers, FileText, Zap } from "lucide-react";
 import { WishlistButton } from "@/components/wishlist-button";
+import { SkillTags } from "@/components/skill-tags";
+import { MicrolearningBadge } from "@/components/microlearning-badge";
 import { useState, useMemo } from "react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -52,6 +54,7 @@ interface CatalogItem {
   source: "course" | "cms";
   moduleCount?: number;
   unitCount?: number;
+  tags?: string[];
 }
 
 export default function Catalog() {
@@ -134,6 +137,7 @@ export default function Catalog() {
         thumbnailUrl: c.thumbnailUrl,
         source: "course" as const,
         moduleCount: (c as any).moduleCount,
+        tags: c.tags || [],
       })));
     }
     
@@ -148,6 +152,7 @@ export default function Catalog() {
         thumbnailUrl: null,
         source: "cms" as const,
         unitCount: (p as any).unitCount,
+        tags: (p as any).tags || [],
       })));
     }
     
@@ -456,11 +461,14 @@ export default function Catalog() {
                         )}
                       </div>
                     )}
-                    {item.level && (
-                      <Badge className="absolute top-3 left-3 capitalize">
-                        {item.level}
-                      </Badge>
-                    )}
+                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                      {item.level && (
+                        <Badge className="capitalize">
+                          {item.level}
+                        </Badge>
+                      )}
+                      <MicrolearningBadge durationMinutes={item.duration} />
+                    </div>
                     <div className="absolute top-3 right-3 flex items-center gap-2">
                       {isCMSContent && (
                         <Badge variant="secondary">
@@ -492,6 +500,10 @@ export default function Catalog() {
                       <p className="text-sm text-muted-foreground line-clamp-2">
                         {item.description}
                       </p>
+                    )}
+
+                    {item.tags && item.tags.length > 0 && (
+                      <SkillTags tags={item.tags} maxTags={3} size="sm" />
                     )}
 
                     <div className="flex items-center justify-between gap-4 pt-2">

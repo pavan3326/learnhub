@@ -75,6 +75,19 @@ Preferred communication style: Simple, everyday language.
 - **Mobile Responsiveness**: CSS utilities for responsive design, touch-friendly controls, and safe area insets.
 - **Password Security**: Bcrypt hashing for production-ready password security, including bulk imports.
 
+### Gamification & Learning Experience Features (2026-01)
+- **Badges Section**: Dashboard widget displaying earned badges with visual icons and colors
+- **Leaderboard Widget**: Shows learner rankings with points, levels, and streaks
+- **Learning Calendar**: Displays upcoming deadlines, scheduled events, and milestones
+- **Time Spent Analytics**: Learning statistics including time tracked, streaks, and levels
+- **Certificate Showcase**: Displays earned certificates with download/verification links
+- **Content Format Breakdown**: Shows video/reading/quiz percentage breakdown on course details
+- **Module Time Estimates**: Per-module duration and lesson count breakdowns
+- **Skill Tags**: Displays skill/topic tags on catalog course cards with icons
+- **Microlearning Badges**: Highlights short content (5-10 min) with "quick lesson" badges
+- **Learner Notes & Highlights**: Full CRUD for notes, highlights, and bookmarks per lesson
+- **Video Playback Speed**: Control playback speed from 0.5x to 2x for video content
+
 ## External Dependencies
 
 ### Database

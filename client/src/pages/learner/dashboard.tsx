@@ -9,6 +9,11 @@ import { ProgressBar } from "@/components/progress-bar";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TopBar } from "@/components/top-bar";
+import { BadgesSection } from "@/components/badges-section";
+import { LeaderboardWidget } from "@/components/leaderboard-widget";
+import { LearningCalendar } from "@/components/learning-calendar";
+import { TimeSpentAnalytics } from "@/components/time-spent-analytics";
+import { CertificateShowcase } from "@/components/certificate-showcase";
 import type { CourseWithProgress, DashboardStats } from "@shared/schema";
 import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play } from "lucide-react";
 
@@ -151,6 +156,23 @@ export default function LearnerDashboard() {
             </div>
           </section>
         )}
+
+        <section>
+          <h2 className="text-xl font-semibold text-foreground mb-4">Your Learning Stats</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <TimeSpentAnalytics />
+            <BadgesSection />
+            <CertificateShowcase />
+          </div>
+        </section>
+
+        <section>
+          <h2 className="text-xl font-semibold text-foreground mb-4">Stay on Track</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <LearningCalendar />
+            <LeaderboardWidget />
+          </div>
+        </section>
       </main>
     </div>
   );
