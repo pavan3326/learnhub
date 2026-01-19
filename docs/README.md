@@ -8,7 +8,8 @@ Welcome to the LearnHub Learning Management System documentation. This documenta
 |-------|-------------|----------|
 | [Learner Portal Guide](./learner-portal-guide.md) | Access courses, track progress, earn credentials | Learners, Students |
 | [Instructor Console Guide](./instructor-console-guide.md) | Manage cohorts, grade assessments, view analytics | Instructors, Teachers |
-| [Admin Console Guide](./admin-console-guide.md) | Platform management, content creation, system settings | Administrators |
+| [Admin Console Guide](./admin-console-guide.md) | Platform management, user/course admin, system settings | Administrators |
+| [CMS Console Guide](./cms-console-guide.md) | Content creation, versioning, credentials, taxonomy | Content Creators, Admins |
 
 ---
 

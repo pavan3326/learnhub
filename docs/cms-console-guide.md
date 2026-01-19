@@ -1,0 +1,597 @@
+# LearnHub - CMS Console Guide
+
+## Overview
+The Content Management System (CMS) Console is the heart of content creation in LearnHub. It enables administrators and content creators to build, manage, and publish reusable learning content following enterprise patterns. This guide covers all CMS functionalities in detail.
+
+---
+
+## CMS Philosophy: Reuse-First Design
+
+### Core Principle
+Content in LearnHub CMS is designed to be **reusable**. Instead of creating content directly inside courses, you create independent content pieces that can be linked to multiple products, courses, and learning paths.
+
+### Benefits
+- **Consistency** - Update once, reflect everywhere
+- **Efficiency** - No duplicate content creation
+- **Flexibility** - Mix and match content for different audiences
+- **Scalability** - Enterprise-ready content architecture
+
+---
+
+## CMS Hierarchy
+
+Understanding the content hierarchy is essential:
+
+```
+Products (Top-level containers)
+  └── Modules (Grouped content sections)
+        └── Units (Individual learning pieces)
+              └── Unit Blocks (Content building blocks)
+```
+
+### Products
+- Similar to courses but more flexible
+- Can be sold, licensed, or freely accessed
+- Linked to learning paths
+- Support compliance tracking
+
+### Modules
+- Reusable groupings of related content
+- Can belong to multiple products
+- Independent versioning
+- Support prerequisites
+
+### Units
+- Individual pieces of learning content
+- Various content types supported
+- Assessment integration
+- Taxonomy tagging (skills, topics)
+
+### Unit Blocks
+- Smallest content elements
+- Text, video, image, interactive
+- Drag-and-drop ordering
+- Media library integration
+
+---
+
+## Accessing the CMS
+
+### Navigation
+From the Admin Console sidebar:
+1. Click "CMS" to expand the menu
+2. Choose a section:
+   - Products
+   - Modules
+   - Units
+   - Credentials
+   - Taxonomy
+   - Knowledge Base
+
+---
+
+## Managing Products
+
+### Product List
+View all CMS products with:
+- Title and description
+- Workflow status (Draft, In Review, Published, Archived)
+- Linked modules count
+- Last modified date
+- Actions (Edit, Preview, Publish)
+
+### Creating a Product
+
+1. Click "Create Product"
+2. Enter product details:
+   - **Title** - Product name
+   - **Description** - Full description (supports rich text)
+   - **Category** - Subject classification
+   - **Difficulty Level** - Beginner, Intermediate, Advanced
+   - **Duration** - Estimated completion time
+   - **Thumbnail** - Product image
+   - **Compliance Category** - For regulated content (optional)
+3. Save as draft
+
+### Product Settings
+- **Access Control** - Who can view this product
+- **Pricing** - If applicable (free, paid, licensed)
+- **Certificate** - Link to credential on completion
+- **Prerequisites** - Required products/paths before access
+
+### Linking Modules to Products
+1. Open product editor
+2. Go to "Modules" tab
+3. Click "Add Module"
+4. Search existing modules or create new
+5. Set module order
+6. Save changes
+
+---
+
+## Managing Modules
+
+### Module List
+All CMS modules with:
+- Title
+- Unit count
+- Products using this module
+- Status
+- Last updated
+
+### Creating a Module
+
+1. Click "Create Module"
+2. Enter details:
+   - **Title** - Module name
+   - **Description** - What learners will learn
+   - **Order Index** - Position in parent product
+   - **Duration** - Estimated time
+3. Save module
+
+### Module Features
+- **Reusability** - Link to multiple products
+- **Prerequisites** - Require other modules first
+- **Version Control** - Track changes over time
+- **Review Comments** - Collaborate on content
+
+### Linking Units to Modules
+1. Open module editor
+2. Go to "Units" tab
+3. Click "Add Unit"
+4. Select existing units or create new
+5. Arrange order via drag-and-drop
+6. Save
+
+---
+
+## Managing Units
+
+### Unit List
+All content units with:
+- Title and type
+- Parent module(s)
+- Status
+- Taxonomy tags
+- Last modified
+
+### Creating a Unit
+
+1. Click "Create Unit"
+2. Configure:
+   - **Title** - Unit name
+   - **Type** - Content type (see below)
+   - **Description** - Unit summary
+   - **Duration** - Time to complete
+   - **Skills** - Related skills (taxonomy)
+   - **Topics** - Subject tags (taxonomy)
+3. Add content blocks
+4. Save
+
+### Unit Types
+| Type | Description | Use Case |
+|------|-------------|----------|
+| **Lesson** | Standard learning content | Teaching concepts |
+| **Video** | Video-centric content | Demonstrations, lectures |
+| **Reading** | Text-based content | Articles, documentation |
+| **Quiz** | Assessment unit | Knowledge checks |
+| **Interactive** | Hands-on activities | Simulations, exercises |
+| **Discussion** | Forum-linked unit | Peer learning |
+
+### Unit Prerequisites
+Set requirements before a unit can be accessed:
+1. Open unit settings
+2. Go to "Prerequisites" tab
+3. Add required units
+4. Configure:
+   - Must complete specific unit
+   - Must achieve minimum score
+   - Must spend minimum time
+
+---
+
+## Unit Blocks
+
+### What are Unit Blocks?
+Unit blocks are the building blocks of content. A unit can contain multiple blocks arranged in sequence.
+
+### Block Types
+
+#### Text Block
+- Rich text editor
+- Formatting options (bold, italic, headers)
+- Lists, tables, code blocks
+- Link embedding
+
+#### Video Block
+- Upload video file
+- Embed from URL (YouTube, Vimeo)
+- Transcript support
+- Chapter markers
+- Playback settings
+
+#### Image Block
+- Upload from computer
+- Select from Media Library
+- Alt text for accessibility
+- Caption support
+- Size/alignment options
+
+#### Audio Block
+- Upload audio file
+- Player controls
+- Transcript option
+
+#### Document Block
+- Embed PDF
+- Download option
+- Inline viewer
+
+#### Interactive Block
+- Embed external content (H5P, SCORM)
+- iFrame support
+- Custom HTML
+
+#### Assessment Block
+- Inline quiz questions
+- Immediate feedback
+- Progress gate (must answer to continue)
+
+### Working with Blocks
+
+#### Adding Blocks
+1. Open unit editor
+2. Click "Add Block"
+3. Select block type
+4. Configure content
+5. Save
+
+#### Reordering Blocks
+- Drag and drop blocks
+- Use up/down arrows
+- Changes save automatically
+
+#### Editing Blocks
+- Click on any block to edit
+- Make changes
+- Click outside to save
+
+#### Deleting Blocks
+- Hover over block
+- Click delete icon
+- Confirm deletion
+
+---
+
+## Content Workflow
+
+### Workflow States
+
+| State | Description | Visibility |
+|-------|-------------|------------|
+| **Draft** | Work in progress | Creators only |
+| **In Review** | Awaiting approval | Reviewers |
+| **Published** | Live content | All learners |
+| **Archived** | Retired content | Admins only |
+
+### Moving Through Workflow
+
+#### Draft → In Review
+1. Complete all content
+2. Click "Submit for Review"
+3. Add review notes (optional)
+4. Assign reviewer (optional)
+
+#### In Review → Published
+1. Reviewer examines content
+2. Adds review comments
+3. Approves or requests changes
+4. If approved, click "Publish"
+
+#### Published → Archived
+1. Content is no longer needed
+2. Click "Archive"
+3. Content removed from learner view
+4. Data preserved for records
+
+### Review Comments
+Collaborate during review:
+- Add comments to specific blocks
+- Tag reviewers
+- Request changes
+- Resolve comments
+- Track comment history
+
+---
+
+## Content Versioning
+
+### How Versioning Works
+Every save creates a version snapshot. Major changes (publish, workflow) create major versions.
+
+### Viewing Version History
+1. Open content item
+2. Click "Version History"
+3. See all versions with:
+   - Version number
+   - Timestamp
+   - Author
+   - Change summary
+
+### Comparing Versions
+1. Select two versions
+2. Click "Compare"
+3. View side-by-side diff
+4. See additions, deletions, changes
+
+### Restoring Previous Version
+1. Find desired version
+2. Click "Restore"
+3. Confirm action
+4. Previous version becomes current
+
+---
+
+## Content Scheduling
+
+### Schedule Publishing
+Automatically publish content at a future date:
+1. Complete content in draft
+2. Click "Schedule Publish"
+3. Set date and time
+4. Content publishes automatically
+
+### Schedule Expiration
+Remove content after a date:
+1. Open published content
+2. Click "Schedule Archive"
+3. Set expiration date
+4. Content archives automatically
+
+### Viewing Scheduled Content
+- Dashboard shows upcoming publications
+- Calendar view of content schedule
+- Notifications before events
+
+---
+
+## Credentials in CMS
+
+### Certifications
+
+#### Creating a Certification
+1. Go to CMS > Credentials > Certifications
+2. Click "Create Certification"
+3. Configure:
+   - **Name** - Certificate title
+   - **Description** - What it represents
+   - **Template** - Visual design
+   - **Validity Period** - If expires
+   - **Signature** - Authorized signer
+
+#### Certificate Templates
+- Default templates available
+- Custom branding options
+- Dynamic fields:
+  - {{learner.name}}
+  - {{course.title}}
+  - {{date.issued}}
+  - {{certificate.number}}
+
+#### Issuance Rules
+Define automatic issuance:
+1. Go to "Rules" tab
+2. Add rule:
+   - **Trigger**: Product/path completion
+   - **Condition**: Score threshold (optional)
+   - **Action**: Issue certificate
+3. Save rule
+
+### Badges
+
+#### Creating a Badge
+1. Go to CMS > Credentials > Badges
+2. Click "Create Badge"
+3. Configure:
+   - **Name** - Badge title
+   - **Key** - Unique identifier
+   - **Description** - Achievement description
+   - **Icon** - Badge image
+   - **Color** - Badge color theme
+   - **Criteria** - Earning requirements
+
+#### Badge Criteria Types
+- **Completion** - Finish specific content
+- **Score** - Achieve minimum score
+- **Streak** - Consecutive days learning
+- **Engagement** - Forum participation
+- **Custom** - Rule-based criteria
+
+#### Viewing Issued Badges
+- List of all issued badges
+- Filter by badge type, user, date
+- Revoke if necessary
+
+---
+
+## Taxonomy System
+
+### Skills
+Define learnable skills:
+1. Go to CMS > Taxonomy > Skills
+2. Create skill categories
+3. Add individual skills
+4. Link to units and products
+
+### Topics
+Organize by subject matter:
+1. Go to CMS > Taxonomy > Topics
+2. Create topic hierarchy
+3. Tag content with topics
+4. Enable catalog filtering
+
+### Role Personas
+Target audience definitions:
+1. Go to CMS > Taxonomy > Personas
+2. Create personas (e.g., "Sales Manager")
+3. Link relevant content
+4. Enable personalized recommendations
+
+### Using Taxonomy
+When creating content:
+1. Open unit or product
+2. Go to "Taxonomy" tab
+3. Select relevant skills, topics, personas
+4. Save
+
+Benefits:
+- Better search results
+- Improved recommendations
+- Catalog filtering
+- Skill tracking
+
+---
+
+## Knowledge Base
+
+### FAQs
+
+#### Creating FAQs
+1. Go to CMS > Knowledge Base > FAQs
+2. Click "Add FAQ"
+3. Enter:
+   - Question
+   - Answer (rich text)
+   - Category
+   - Related content links
+4. Save
+
+#### FAQ Categories
+Organize FAQs by topic:
+- Getting Started
+- Technical Support
+- Account Management
+- Content Questions
+
+### Glossary
+
+#### Creating Glossary Terms
+1. Go to CMS > Knowledge Base > Glossary
+2. Click "Add Term"
+3. Enter:
+   - Term
+   - Definition
+   - Related terms
+4. Save
+
+#### Contextual Display
+Glossary terms appear automatically:
+- Hover tooltips in content
+- Highlighted terminology
+- Click to expand definition
+
+---
+
+## Media Library Integration
+
+### Uploading Media
+1. Go to CMS > Media Library
+2. Click "Upload"
+3. Select files
+4. Add metadata (title, tags)
+5. Upload completes to cloud storage
+
+### Using Media in Content
+When adding blocks:
+1. Click "Insert Media"
+2. Browse Media Library
+3. Search by name or tag
+4. Select and insert
+
+### Media Organization
+- Create folders
+- Tag for easy search
+- Filter by type (image, video, document)
+- View usage (where media is used)
+
+---
+
+## Best Practices
+
+### Content Creation
+1. **Plan first** - Outline before building
+2. **Keep it modular** - Small, reusable pieces
+3. **Consistent formatting** - Use templates
+4. **Accessibility** - Alt text, captions, transcripts
+5. **Mobile-friendly** - Test on different devices
+
+### Workflow Management
+1. **Use drafts liberally** - Save often
+2. **Meaningful review comments** - Be specific
+3. **Test before publishing** - Preview as learner
+4. **Version notes** - Document major changes
+
+### Taxonomy Usage
+1. **Be consistent** - Use existing tags before creating new
+2. **Don't over-tag** - 3-5 relevant tags per item
+3. **Review periodically** - Clean up unused tags
+
+### Media Management
+1. **Optimize files** - Compress images and videos
+2. **Descriptive names** - Use clear file names
+3. **Tag everything** - Improve searchability
+4. **Clean up unused** - Remove orphaned files
+
+---
+
+## Troubleshooting
+
+### Content Not Appearing
+- Check workflow status (must be Published)
+- Verify learner permissions
+- Clear browser cache
+
+### Media Upload Failing
+- Check file size limits
+- Verify supported formats
+- Check storage quota
+
+### Version History Missing
+- Versions saved on major actions
+- Check if auto-save is enabled
+
+### Review Comments Not Sending
+- Verify reviewer has access
+- Check notification settings
+
+---
+
+## Keyboard Shortcuts
+
+| Action | Shortcut |
+|--------|----------|
+| Save | Ctrl/Cmd + S |
+| Bold text | Ctrl/Cmd + B |
+| Italic text | Ctrl/Cmd + I |
+| Add link | Ctrl/Cmd + K |
+| Undo | Ctrl/Cmd + Z |
+| Redo | Ctrl/Cmd + Shift + Z |
+
+---
+
+## Glossary of CMS Terms
+
+| Term | Definition |
+|------|------------|
+| **Product** | Top-level content container, like a course |
+| **Module** | Grouping of related units |
+| **Unit** | Individual learning content piece |
+| **Unit Block** | Single content element within a unit |
+| **Workflow** | Content state (draft, review, published, archived) |
+| **Taxonomy** | Classification system (skills, topics, personas) |
+| **Credential** | Certificate or badge earned on completion |
+| **Knowledge Base** | FAQs and glossary terms |
+
+---
+
+*Last Updated: January 2026*
