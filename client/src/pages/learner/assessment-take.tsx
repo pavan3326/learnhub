@@ -1,0 +1,331 @@
+import { useState, useEffect, useCallback } from "react";
+import { useRoute, Link, useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/lib/auth-context";
+import { 
+  ArrowLeft, 
+  ArrowRight, 
+  Clock, 
+  CheckCircle2, 
+  AlertCircle,
+  FileQuestion,
+  Send
+} from "lucide-react";
+
+interface Question {
+  questionId: string;
+  questionType: string;
+  questionText: string;
+  points: number;
+  orderIndex: number;
+  options: Array<{
+    optionId: string;
+    optionText: string;
+    orderIndex: number;
+  }>;
+}
+
+interface Assessment {
+  assessmentId: string;
+  title: string;
+  description?: string;
+  timeLimitMins?: number;
+  maxAttempts?: number;
+  passScorePercent?: number;
+  questions: Question[];
+}
+
+interface Attempt {
+  attemptId: string;
+  assessmentId: string;
+  status: string;
+  answers: Record<string, string>;
+  startedAt: string;
+}
+
+export default function AssessmentTake() {
+  const [, params] = useRoute("/learn/assessments/:id/take");
+  const [, setLocation] = useLocation();
+  const assessmentId = params?.id;
+  const { toast } = useToast();
+  const { user } = useAuth();
+
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [timeLeft, setTimeLeft] = useState<number | null>(null);
+  const [attemptId, setAttemptId] = useState<string | null>(null);
+
+  const { data: assessment, isLoading: loadingAssessment } = useQuery<Assessment>({
+    queryKey: ["/api/learner/assessments", assessmentId],
+    queryFn: async () => {
+      const res = await fetch(`/api/learner/assessments/${assessmentId}`);
+      if (!res.ok) throw new Error("Failed to fetch assessment");
+      return res.json();
+    },
+    enabled: !!assessmentId,
+  });
+
+  const startAttemptMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/learner/assessments/${assessmentId}/start`) as Response;
+      return res.json();
+    },
+    onSuccess: (data: Attempt) => {
+      setAttemptId(data.attemptId);
+      if (data.answers && typeof data.answers === "object") {
+        setAnswers(data.answers);
+      }
+      if (data.startedAt && assessment?.timeLimitMins) {
+        const startTime = new Date(data.startedAt).getTime();
+        const elapsed = Math.floor((Date.now() - startTime) / 1000);
+        const remaining = (assessment.timeLimitMins * 60) - elapsed;
+        setTimeLeft(Math.max(0, remaining));
+      }
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to start assessment",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const saveAnswersMutation = useMutation({
+    mutationFn: async (currentAnswers: Record<string, string>) => {
+      const res = await apiRequest("POST", `/api/learner/attempts/${attemptId}/save`, { answers: currentAnswers }) as Response;
+      return res.json();
+    },
+  });
+
+  const submitMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/learner/attempts/${attemptId}/submit`, { answers }) as Response;
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Assessment Submitted",
+        description: "Your answers have been submitted successfully.",
+      });
+      setLocation(`/learn/assessments/${assessmentId}/results/${attemptId}`);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to submit assessment",
+        variant: "destructive",
+      });
+    },
+  });
+
+  useEffect(() => {
+    if (assessment && !attemptId) {
+      startAttemptMutation.mutate();
+    }
+  }, [assessment]);
+
+  useEffect(() => {
+    if (timeLeft === null || timeLeft <= 0) return;
+
+    const timer = setInterval(() => {
+      setTimeLeft(prev => {
+        if (prev === null || prev <= 1) {
+          clearInterval(timer);
+          if (prev === 1) {
+            submitMutation.mutate();
+          }
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [timeLeft]);
+
+  const handleAnswerChange = useCallback((questionId: string, optionId: string) => {
+    const newAnswers = { ...answers, [questionId]: optionId };
+    setAnswers(newAnswers);
+    
+    if (attemptId) {
+      saveAnswersMutation.mutate(newAnswers);
+    }
+  }, [answers, attemptId]);
+
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  if (loadingAssessment) {
+    return (
+      <div className="p-6 max-w-4xl mx-auto space-y-6">
+        <Skeleton className="h-8 w-1/2" />
+        <Skeleton className="h-[400px] w-full" />
+      </div>
+    );
+  }
+
+  if (!assessment) {
+    return (
+      <div className="p-6 text-center">
+        <FileQuestion className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+        <h2 className="text-xl font-semibold mb-2">Assessment Not Available</h2>
+        <p className="text-muted-foreground mb-4">This assessment is not published or doesn't exist.</p>
+        <Link href="/catalog">
+          <Button data-testid="button-back-catalog">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Catalog
+          </Button>
+        </Link>
+      </div>
+    );
+  }
+
+  const questions = assessment.questions || [];
+  const currentQuestion = questions[currentQuestionIndex];
+  const answeredCount = Object.keys(answers).length;
+  const progress = questions.length > 0 ? (answeredCount / questions.length) * 100 : 0;
+  const isTimeWarning = timeLeft !== null && timeLeft < 60;
+
+  return (
+    <div className="p-6 max-w-4xl mx-auto space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold" data-testid="text-assessment-title">{assessment.title}</h1>
+          <p className="text-muted-foreground">
+            Question {currentQuestionIndex + 1} of {questions.length}
+          </p>
+        </div>
+        
+        {timeLeft !== null && (
+          <Badge 
+            variant={isTimeWarning ? "destructive" : "secondary"}
+            className="text-lg px-4 py-2"
+            data-testid="badge-timer"
+          >
+            <Clock className="h-4 w-4 mr-2" />
+            {formatTime(timeLeft)}
+          </Badge>
+        )}
+      </div>
+
+      <div className="flex items-center gap-4">
+        <Progress value={progress} className="flex-1" data-testid="progress-bar" />
+        <span className="text-sm text-muted-foreground">
+          {answeredCount}/{questions.length} answered
+        </span>
+      </div>
+
+      <div className="flex gap-2 flex-wrap">
+        {questions.map((q, idx) => (
+          <Button
+            key={q.questionId}
+            size="sm"
+            variant={idx === currentQuestionIndex ? "default" : answers[q.questionId] ? "secondary" : "outline"}
+            onClick={() => setCurrentQuestionIndex(idx)}
+            className="w-10 h-10"
+            data-testid={`button-question-nav-${idx}`}
+          >
+            {idx + 1}
+          </Button>
+        ))}
+      </div>
+
+      {currentQuestion && (
+        <Card data-testid="card-question">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <Badge variant="outline">{currentQuestion.points} point{currentQuestion.points !== 1 ? "s" : ""}</Badge>
+              {answers[currentQuestion.questionId] && (
+                <CheckCircle2 className="h-5 w-5 text-green-500" />
+              )}
+            </div>
+            <CardTitle className="text-lg mt-2" data-testid="text-question">
+              {currentQuestion.questionText}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <RadioGroup
+              value={answers[currentQuestion.questionId] || ""}
+              onValueChange={(value) => handleAnswerChange(currentQuestion.questionId, value)}
+            >
+              {currentQuestion.options.map((option, optIdx) => (
+                <div 
+                  key={option.optionId} 
+                  className="flex items-center space-x-3 p-3 rounded-lg border hover:bg-muted/50 transition-colors"
+                >
+                  <RadioGroupItem 
+                    value={option.optionId} 
+                    id={option.optionId}
+                    data-testid={`radio-option-${optIdx}`}
+                  />
+                  <Label 
+                    htmlFor={option.optionId} 
+                    className="flex-1 cursor-pointer"
+                    data-testid={`label-option-${optIdx}`}
+                  >
+                    {option.optionText}
+                  </Label>
+                </div>
+              ))}
+            </RadioGroup>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="flex items-center justify-between pt-4">
+        <Button
+          variant="outline"
+          onClick={() => setCurrentQuestionIndex(prev => Math.max(0, prev - 1))}
+          disabled={currentQuestionIndex === 0}
+          data-testid="button-prev-question"
+        >
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Previous
+        </Button>
+
+        <div className="flex gap-2">
+          {currentQuestionIndex < questions.length - 1 ? (
+            <Button
+              onClick={() => setCurrentQuestionIndex(prev => prev + 1)}
+              data-testid="button-next-question"
+            >
+              Next
+              <ArrowRight className="h-4 w-4 ml-2" />
+            </Button>
+          ) : (
+            <Button
+              onClick={() => submitMutation.mutate()}
+              disabled={submitMutation.isPending}
+              data-testid="button-submit-assessment"
+            >
+              <Send className="h-4 w-4 mr-2" />
+              {submitMutation.isPending ? "Submitting..." : "Submit Assessment"}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {answeredCount < questions.length && currentQuestionIndex === questions.length - 1 && (
+        <div className="flex items-center gap-2 p-4 bg-amber-50 dark:bg-amber-950 rounded-lg border border-amber-200 dark:border-amber-800">
+          <AlertCircle className="h-5 w-5 text-amber-600" />
+          <span className="text-amber-800 dark:text-amber-200">
+            You have {questions.length - answeredCount} unanswered question{questions.length - answeredCount !== 1 ? "s" : ""}.
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}

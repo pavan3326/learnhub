@@ -21,6 +21,8 @@ import LearningHistory from "@/pages/learner/history";
 import Certificates from "@/pages/learner/certificates";
 import CMSProductView from "@/pages/learner/cms-product-view";
 import LearnerUnitViewer from "@/pages/learner/unit-viewer";
+import AssessmentTake from "@/pages/learner/assessment-take";
+import AssessmentResults from "@/pages/learner/assessment-results";
 
 import InstructorDashboard from "@/pages/instructor/dashboard";
 import InstructorCohorts from "@/pages/instructor/cohorts";
@@ -94,6 +96,8 @@ function AuthenticatedRouter() {
             <Route path="/catalog" component={Catalog} />
             <Route path="/cms-product/:id" component={CMSProductView} />
             <Route path="/learn/units/:id" component={LearnerUnitViewer} />
+            <Route path="/learn/assessments/:id/take" component={AssessmentTake} />
+            <Route path="/learn/assessments/:assessmentId/results/:attemptId" component={AssessmentResults} />
             <Route path="/history" component={LearningHistory} />
             <Route path="/certificates" component={Certificates} />
             <Route path="/settings" component={Settings} />
