@@ -173,6 +173,23 @@ import {
   type InsertAuditLog,
   type ActivityEvent,
   type InsertActivityEvent,
+  emailNotifications,
+  cmsContentVersions,
+  discussionForums,
+  discussionThreads,
+  discussionReplies,
+  type EmailNotification,
+  type InsertEmailNotification,
+  type CMSContentVersion,
+  type InsertCMSContentVersion,
+  type DiscussionForum,
+  type InsertDiscussionForum,
+  type DiscussionThread,
+  type InsertDiscussionThread,
+  type DiscussionReply,
+  type InsertDiscussionReply,
+  type DiscussionThreadWithAuthor,
+  type DiscussionReplyWithAuthor,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -2415,6 +2432,192 @@ export class DatabaseStorage implements IStorage {
       totalEvents: Number(countResult.count),
       eventsByType,
       recentEvents
+    };
+  }
+
+  // Email Notification methods
+  async createEmailNotification(data: InsertEmailNotification): Promise<EmailNotification> {
+    const result = await db.insert(emailNotifications).values(data as any).returning();
+    return result[0];
+  }
+
+  async getPendingEmailNotifications(limit: number = 10): Promise<EmailNotification[]> {
+    return await db.select().from(emailNotifications)
+      .where(eq(emailNotifications.status, "pending"))
+      .orderBy(asc(emailNotifications.createdAt))
+      .limit(limit);
+  }
+
+  async markEmailSent(notificationId: string): Promise<void> {
+    await db.update(emailNotifications)
+      .set({ status: "sent", sentAt: new Date() })
+      .where(eq(emailNotifications.notificationId, notificationId));
+  }
+
+  async markEmailFailed(notificationId: string, reason: string): Promise<void> {
+    await db.update(emailNotifications)
+      .set({ 
+        status: "failed", 
+        failedAt: new Date(), 
+        failureReason: reason,
+        retryCount: sql`${emailNotifications.retryCount} + 1`
+      })
+      .where(eq(emailNotifications.notificationId, notificationId));
+  }
+
+  // Content Versioning methods
+  async createContentVersion(data: InsertCMSContentVersion): Promise<CMSContentVersion> {
+    const result = await db.insert(cmsContentVersions).values(data as any).returning();
+    return result[0];
+  }
+
+  async getContentVersions(entityType: string, entityId: string): Promise<CMSContentVersion[]> {
+    return await db.select().from(cmsContentVersions)
+      .where(and(
+        eq(cmsContentVersions.entityType, entityType),
+        eq(cmsContentVersions.entityId, entityId)
+      ))
+      .orderBy(desc(cmsContentVersions.versionNumber));
+  }
+
+  async getLatestVersionNumber(entityType: string, entityId: string): Promise<number> {
+    const result = await db.select({ maxVersion: sql<number>`coalesce(max(${cmsContentVersions.versionNumber}), 0)` })
+      .from(cmsContentVersions)
+      .where(and(
+        eq(cmsContentVersions.entityType, entityType),
+        eq(cmsContentVersions.entityId, entityId)
+      ));
+    return result[0]?.maxVersion || 0;
+  }
+
+  async getContentVersion(versionId: string): Promise<CMSContentVersion | undefined> {
+    const result = await db.select().from(cmsContentVersions)
+      .where(eq(cmsContentVersions.versionId, versionId))
+      .limit(1);
+    return result[0];
+  }
+
+  // Discussion Forum methods
+  async getDiscussionForums(): Promise<DiscussionForum[]> {
+    return await db.select().from(discussionForums)
+      .where(eq(discussionForums.isActive, true))
+      .orderBy(asc(discussionForums.sortOrder));
+  }
+
+  async getDiscussionForum(forumId: string): Promise<DiscussionForum | undefined> {
+    const result = await db.select().from(discussionForums)
+      .where(eq(discussionForums.forumId, forumId))
+      .limit(1);
+    return result[0];
+  }
+
+  async createDiscussionForum(data: InsertDiscussionForum): Promise<DiscussionForum> {
+    const result = await db.insert(discussionForums).values(data as any).returning();
+    return result[0];
+  }
+
+  async getThreadsByForum(forumId: string): Promise<DiscussionThreadWithAuthor[]> {
+    const threads = await db.select().from(discussionThreads)
+      .where(eq(discussionThreads.forumId, forumId))
+      .orderBy(desc(discussionThreads.isPinned), desc(discussionThreads.lastReplyAt));
+    
+    const threadsWithAuthors: DiscussionThreadWithAuthor[] = [];
+    for (const thread of threads) {
+      const author = await this.getUser(thread.authorId);
+      const lastReplyBy = thread.lastReplyById ? await this.getUser(thread.lastReplyById) : null;
+      threadsWithAuthors.push({
+        ...thread,
+        author: { id: author?.id || "", name: author?.name || "Unknown", avatarUrl: author?.avatarUrl },
+        lastReplyBy: lastReplyBy ? { id: lastReplyBy.id, name: lastReplyBy.name } : null,
+      });
+    }
+    return threadsWithAuthors;
+  }
+
+  async getThread(threadId: string): Promise<DiscussionThreadWithAuthor | undefined> {
+    const result = await db.select().from(discussionThreads)
+      .where(eq(discussionThreads.threadId, threadId))
+      .limit(1);
+    const thread = result[0];
+    if (!thread) return undefined;
+
+    const author = await this.getUser(thread.authorId);
+    const lastReplyBy = thread.lastReplyById ? await this.getUser(thread.lastReplyById) : null;
+    
+    await db.update(discussionThreads)
+      .set({ viewCount: sql`${discussionThreads.viewCount} + 1` })
+      .where(eq(discussionThreads.threadId, threadId));
+
+    return {
+      ...thread,
+      author: { id: author?.id || "", name: author?.name || "Unknown", avatarUrl: author?.avatarUrl },
+      lastReplyBy: lastReplyBy ? { id: lastReplyBy.id, name: lastReplyBy.name } : null,
+    };
+  }
+
+  async createThread(data: InsertDiscussionThread): Promise<DiscussionThread> {
+    const result = await db.insert(discussionThreads).values(data as any).returning();
+    return result[0];
+  }
+
+  async getRepliesByThread(threadId: string): Promise<DiscussionReplyWithAuthor[]> {
+    const replies = await db.select().from(discussionReplies)
+      .where(eq(discussionReplies.threadId, threadId))
+      .orderBy(asc(discussionReplies.createdAt));
+    
+    const repliesWithAuthors: DiscussionReplyWithAuthor[] = [];
+    for (const reply of replies) {
+      const author = await this.getUser(reply.authorId);
+      repliesWithAuthors.push({
+        ...reply,
+        author: { id: author?.id || "", name: author?.name || "Unknown", avatarUrl: author?.avatarUrl },
+      });
+    }
+    return repliesWithAuthors;
+  }
+
+  async createReply(data: InsertDiscussionReply): Promise<DiscussionReply> {
+    const result = await db.insert(discussionReplies).values(data as any).returning();
+    const reply = result[0];
+
+    await db.update(discussionThreads)
+      .set({ 
+        replyCount: sql`${discussionThreads.replyCount} + 1`,
+        lastReplyAt: new Date(),
+        lastReplyById: reply.authorId,
+      })
+      .where(eq(discussionThreads.threadId, reply.threadId));
+
+    return reply;
+  }
+
+  // Search methods
+  async searchContent(query: string): Promise<{
+    courses: Course[];
+    products: CMSProduct[];
+    units: CMSLearningUnit[];
+  }> {
+    const searchPattern = `%${query.toLowerCase()}%`;
+    
+    const matchedCourses = await db.select().from(courses)
+      .where(sql`lower(${courses.title}) like ${searchPattern}`)
+      .limit(10);
+
+    const matchedProducts = await db.select().from(cmsProducts)
+      .where(and(
+        eq(cmsProducts.status, "published"),
+        sql`lower(${cmsProducts.title}) like ${searchPattern} or lower(coalesce(${cmsProducts.shortDescription}, '')) like ${searchPattern}`
+      ))
+      .limit(10);
+
+    const matchedUnits = await db.select().from(cmsLearningUnits)
+      .where(sql`lower(${cmsLearningUnits.title}) like ${searchPattern} or lower(coalesce(${cmsLearningUnits.summary}, '')) like ${searchPattern}`)
+      .limit(10);
+
+    return {
+      courses: matchedCourses,
+      products: matchedProducts,
+      units: matchedUnits,
     };
   }
 }

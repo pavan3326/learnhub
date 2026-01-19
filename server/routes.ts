@@ -3907,9 +3907,10 @@ export async function registerRoutes(
             continue;
           }
           
+          const hashedPassword = await bcrypt.hash(userData.password || "changeme123", 10);
           await storage.createUser({
             username: userData.username,
-            passwordHash: userData.password || "changeme123",
+            passwordHash: hashedPassword,
             email: userData.email,
             name: userData.name || `${userData.firstName || ""} ${userData.lastName || ""}`.trim() || userData.username,
             role: userData.role || "learner",
@@ -3924,6 +3925,280 @@ export async function registerRoutes(
       res.json(results);
     } catch (error) {
       console.error("Import users error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Search API
+  app.get("/api/search", async (req, res) => {
+    try {
+      const { q } = req.query;
+      if (!q || typeof q !== "string") {
+        return res.status(400).json({ error: "Search query required" });
+      }
+      const results = await storage.searchContent(q);
+      res.json(results);
+    } catch (error) {
+      console.error("Search error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Discussion Forum routes
+  app.get("/api/forums", async (req, res) => {
+    try {
+      const forums = await storage.getDiscussionForums();
+      res.json(forums);
+    } catch (error) {
+      console.error("Forums error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/forums/:forumId", async (req, res) => {
+    try {
+      const forum = await storage.getDiscussionForum(req.params.forumId);
+      if (!forum) {
+        return res.status(404).json({ error: "Forum not found" });
+      }
+      res.json(forum);
+    } catch (error) {
+      console.error("Forum error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/forums/:forumId/threads", async (req, res) => {
+    try {
+      const threads = await storage.getThreadsByForum(req.params.forumId);
+      res.json(threads);
+    } catch (error) {
+      console.error("Threads error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/forums/:forumId/threads", async (req, res) => {
+    try {
+      const { title, content, authorId } = req.body;
+      if (!title || !content || !authorId) {
+        return res.status(400).json({ error: "Title, content, and authorId required" });
+      }
+      const thread = await storage.createThread({
+        forumId: req.params.forumId,
+        authorId,
+        title,
+        content,
+      });
+      res.status(201).json(thread);
+    } catch (error) {
+      console.error("Create thread error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/threads/:threadId", async (req, res) => {
+    try {
+      const thread = await storage.getThread(req.params.threadId);
+      if (!thread) {
+        return res.status(404).json({ error: "Thread not found" });
+      }
+      res.json(thread);
+    } catch (error) {
+      console.error("Thread error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/threads/:threadId/replies", async (req, res) => {
+    try {
+      const replies = await storage.getRepliesByThread(req.params.threadId);
+      res.json(replies);
+    } catch (error) {
+      console.error("Replies error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/threads/:threadId/replies", async (req, res) => {
+    try {
+      const { content, authorId, parentReplyId } = req.body;
+      if (!content || !authorId) {
+        return res.status(400).json({ error: "Content and authorId required" });
+      }
+      const reply = await storage.createReply({
+        threadId: req.params.threadId,
+        authorId,
+        content,
+        parentReplyId: parentReplyId || null,
+      });
+      res.status(201).json(reply);
+    } catch (error) {
+      console.error("Create reply error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Content Versioning routes
+  app.get("/api/cms/:entityType/:entityId/versions", async (req, res) => {
+    try {
+      const { entityType, entityId } = req.params;
+      const versions = await storage.getContentVersions(entityType, entityId);
+      res.json(versions);
+    } catch (error) {
+      console.error("Versions error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/cms/versions/:versionId", async (req, res) => {
+    try {
+      const version = await storage.getContentVersion(req.params.versionId);
+      if (!version) {
+        return res.status(404).json({ error: "Version not found" });
+      }
+      res.json(version);
+    } catch (error) {
+      console.error("Version error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // PDF Report Generation
+  app.get("/api/reports/user-progress/:userId", async (req, res) => {
+    try {
+      const { format } = req.query;
+      const userId = req.params.userId;
+      
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const enrollments = await storage.getEnrollmentsByUser(userId);
+      const unitProgress = await storage.getUserUnitProgress(userId);
+      const pathProgress = await storage.getUserPathProgress(userId);
+      const certifications = await storage.getIssuedCertifications(userId);
+      const badges = await storage.getIssuedBadges(userId);
+
+      if (format === "pdf") {
+        const PDFDocument = (await import("pdfkit")).default;
+        const doc = new PDFDocument();
+        
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Content-Disposition", `attachment; filename=progress-report-${userId}.pdf`);
+        doc.pipe(res);
+
+        doc.fontSize(20).text("Learning Progress Report", { align: "center" });
+        doc.moveDown();
+        doc.fontSize(14).text(`Learner: ${user.name}`);
+        doc.fontSize(12).text(`Email: ${user.email}`);
+        doc.text(`Generated: ${new Date().toLocaleDateString()}`);
+        doc.moveDown();
+
+        doc.fontSize(16).text("Enrollments", { underline: true });
+        doc.moveDown(0.5);
+        enrollments.forEach(e => {
+          doc.fontSize(10).text(`- Course ID: ${e.courseId}, Status: ${e.status}, Progress: ${e.progress || 0}%`);
+        });
+        doc.moveDown();
+
+        doc.fontSize(16).text("Unit Completions", { underline: true });
+        doc.moveDown(0.5);
+        doc.fontSize(10).text(`Total units in progress/completed: ${unitProgress.length}`);
+        doc.moveDown();
+
+        doc.fontSize(16).text("Path Progress", { underline: true });
+        doc.moveDown(0.5);
+        doc.fontSize(10).text(`Learning paths started: ${pathProgress.length}`);
+        doc.moveDown();
+
+        doc.fontSize(16).text("Credentials Earned", { underline: true });
+        doc.moveDown(0.5);
+        doc.fontSize(10).text(`Certifications: ${certifications.length}`);
+        doc.fontSize(10).text(`Badges: ${badges.length}`);
+
+        doc.end();
+      } else {
+        res.json({
+          user: { id: user.id, name: user.name, email: user.email },
+          enrollments,
+          unitProgress,
+          pathProgress,
+          certifications,
+          badges,
+        });
+      }
+    } catch (error) {
+      console.error("Report error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/reports/analytics", async (req, res) => {
+    try {
+      const { format } = req.query;
+      const stats = await storage.getAdminStats();
+
+      if (format === "pdf") {
+        const PDFDocument = (await import("pdfkit")).default;
+        const doc = new PDFDocument();
+        
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Content-Disposition", "attachment; filename=analytics-report.pdf");
+        doc.pipe(res);
+
+        doc.fontSize(20).text("LearnHub Analytics Report", { align: "center" });
+        doc.moveDown();
+        doc.fontSize(12).text(`Generated: ${new Date().toLocaleDateString()}`);
+        doc.moveDown();
+
+        doc.fontSize(16).text("Overview", { underline: true });
+        doc.moveDown(0.5);
+        doc.fontSize(10).text(`Total Users: ${stats.totalUsers}`);
+        doc.text(`Active Users: ${stats.activeUsers}`);
+        doc.text(`Total Enrollments: ${stats.totalEnrollments}`);
+        doc.text(`Overdue Count: ${stats.overdueCount}`);
+        doc.text(`Completion Rate: ${stats.completionRate}%`);
+
+        doc.end();
+      } else if (format === "csv") {
+        const csv = [
+          "Metric,Value",
+          `Total Users,${stats.totalUsers}`,
+          `Active Users,${stats.activeUsers}`,
+          `Total Enrollments,${stats.totalEnrollments}`,
+          `Overdue Count,${stats.overdueCount}`,
+          `Completion Rate,${stats.completionRate}%`,
+        ].join("\n");
+        res.setHeader("Content-Type", "text/csv");
+        res.setHeader("Content-Disposition", "attachment; filename=analytics-report.csv");
+        res.send(csv);
+      } else {
+        res.json(stats);
+      }
+    } catch (error) {
+      console.error("Analytics report error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Admin Forum Management
+  app.post("/api/admin/forums", async (req, res) => {
+    try {
+      const { title, description, productId, unitId } = req.body;
+      if (!title) {
+        return res.status(400).json({ error: "Title required" });
+      }
+      const forum = await storage.createDiscussionForum({
+        title,
+        description,
+        productId: productId || null,
+        unitId: unitId || null,
+      });
+      res.status(201).json(forum);
+    } catch (error) {
+      console.error("Create forum error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

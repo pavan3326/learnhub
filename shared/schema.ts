@@ -1254,3 +1254,115 @@ export const activityEvents = learnhubSchema.table("activity_events", {
 export const insertActivityEventSchema = createInsertSchema(activityEvents).omit({ eventId: true });
 export type InsertActivityEvent = z.infer<typeof insertActivityEventSchema>;
 export type ActivityEvent = typeof activityEvents.$inferSelect;
+
+// 51) Email Notifications - Queue and track email notifications
+export type EmailNotificationStatus = "pending" | "sent" | "failed" | "cancelled";
+export type EmailNotificationType = "welcome" | "enrollment" | "completion" | "reminder" | "password_reset" | "announcement" | "credential_issued";
+
+export const emailNotifications = learnhubSchema.table("email_notifications", {
+  notificationId: uuid("notification_id").primaryKey().default(sql`gen_random_uuid()`),
+  recipientId: uuid("recipient_id").references(() => users.id),
+  recipientEmail: varchar("recipient_email", { length: 255 }).notNull(),
+  recipientName: varchar("recipient_name", { length: 255 }),
+  notificationType: text("notification_type").$type<EmailNotificationType>().notNull(),
+  subject: varchar("subject", { length: 500 }).notNull(),
+  bodyHtml: text("body_html").notNull(),
+  bodyText: text("body_text"),
+  status: text("status").$type<EmailNotificationStatus>().default("pending"),
+  scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  failedAt: timestamp("failed_at", { withTimezone: true }),
+  failureReason: text("failure_reason"),
+  retryCount: integer("retry_count").default(0),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertEmailNotificationSchema = createInsertSchema(emailNotifications).omit({ notificationId: true });
+export type InsertEmailNotification = z.infer<typeof insertEmailNotificationSchema>;
+export type EmailNotification = typeof emailNotifications.$inferSelect;
+
+// 52) Content Versions - Track historical versions of CMS content
+export const cmsContentVersions = learnhubSchema.table("cms_content_versions", {
+  versionId: uuid("version_id").primaryKey().default(sql`gen_random_uuid()`),
+  entityType: varchar("entity_type", { length: 50 }).notNull(), // product, module, unit
+  entityId: uuid("entity_id").notNull(),
+  versionNumber: integer("version_number").notNull(),
+  title: varchar("title", { length: 500 }).notNull(),
+  description: text("description"),
+  contentSnapshot: jsonb("content_snapshot").notNull(), // Full snapshot of the content at this version
+  changesSummary: text("changes_summary"),
+  authorId: uuid("author_id").references(() => users.id),
+  authorName: varchar("author_name", { length: 255 }),
+  workflowState: varchar("workflow_state", { length: 50 }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSContentVersionSchema = createInsertSchema(cmsContentVersions).omit({ versionId: true });
+export type InsertCMSContentVersion = z.infer<typeof insertCMSContentVersionSchema>;
+export type CMSContentVersion = typeof cmsContentVersions.$inferSelect;
+
+// 53) Discussion Forums - Forum categories/threads for learner collaboration
+export const discussionForums = learnhubSchema.table("discussion_forums", {
+  forumId: uuid("forum_id").primaryKey().default(sql`gen_random_uuid()`),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  productId: uuid("product_id").references(() => cmsProducts.productId), // Optional link to product
+  unitId: uuid("unit_id").references(() => cmsLearningUnits.unitId), // Optional link to unit
+  isActive: boolean("is_active").default(true),
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertDiscussionForumSchema = createInsertSchema(discussionForums).omit({ forumId: true });
+export type InsertDiscussionForum = z.infer<typeof insertDiscussionForumSchema>;
+export type DiscussionForum = typeof discussionForums.$inferSelect;
+
+// 54) Discussion Threads - Individual discussion threads within forums
+export const discussionThreads = learnhubSchema.table("discussion_threads", {
+  threadId: uuid("thread_id").primaryKey().default(sql`gen_random_uuid()`),
+  forumId: uuid("forum_id").notNull().references(() => discussionForums.forumId),
+  authorId: uuid("author_id").notNull().references(() => users.id),
+  title: varchar("title", { length: 500 }).notNull(),
+  content: text("content").notNull(),
+  isPinned: boolean("is_pinned").default(false),
+  isLocked: boolean("is_locked").default(false),
+  viewCount: integer("view_count").default(0),
+  replyCount: integer("reply_count").default(0),
+  lastReplyAt: timestamp("last_reply_at", { withTimezone: true }),
+  lastReplyById: uuid("last_reply_by_id").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertDiscussionThreadSchema = createInsertSchema(discussionThreads).omit({ threadId: true });
+export type InsertDiscussionThread = z.infer<typeof insertDiscussionThreadSchema>;
+export type DiscussionThread = typeof discussionThreads.$inferSelect;
+
+// 55) Discussion Replies - Replies to discussion threads
+export const discussionReplies = learnhubSchema.table("discussion_replies", {
+  replyId: uuid("reply_id").primaryKey().default(sql`gen_random_uuid()`),
+  threadId: uuid("thread_id").notNull().references(() => discussionThreads.threadId),
+  authorId: uuid("author_id").notNull().references(() => users.id),
+  parentReplyId: uuid("parent_reply_id"), // For nested replies
+  content: text("content").notNull(),
+  isAcceptedAnswer: boolean("is_accepted_answer").default(false),
+  upvoteCount: integer("upvote_count").default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertDiscussionReplySchema = createInsertSchema(discussionReplies).omit({ replyId: true });
+export type InsertDiscussionReply = z.infer<typeof insertDiscussionReplySchema>;
+export type DiscussionReply = typeof discussionReplies.$inferSelect;
+
+// Extended types for forums
+export interface DiscussionThreadWithAuthor extends DiscussionThread {
+  author: { id: string; name: string; avatarUrl?: string | null };
+  lastReplyBy?: { id: string; name: string } | null;
+}
+
+export interface DiscussionReplyWithAuthor extends DiscussionReply {
+  author: { id: string; name: string; avatarUrl?: string | null };
+}
