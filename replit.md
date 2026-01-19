@@ -37,7 +37,9 @@ Preferred communication style: Simple, everyday language.
 - **Cohorts**: Groups of learners
 - **Enrollments**: User course assignments and progress
 - **Progress**: Lesson-level completion tracking
-- **CMS Entities**: Products, Modules, Units, Unit Blocks, Learning Paths, Assessments, Certifications, Badges, Taxonomy (Skills, Topics, Personas), Knowledge Base (FAQs, Glossary)
+- **CMS Entities**: Products, Modules, Units, Unit Blocks, Learning Paths, Assessments, Certifications, Badges, Taxonomy (Skills, Topics, Personas), Knowledge Base (FAQs, Glossary), Content Versions
+- **Discussion Forums**: Forums, Threads, Replies (with nested support)
+- **Email Notifications**: Notification queue with template support
 
 ### Project Structure
 - `client/`: React frontend
@@ -45,7 +47,7 @@ Preferred communication style: Simple, everyday language.
 - `shared/`: Shared code (Drizzle schema, types)
 
 ### Role-Based UI
-- **Learner Portal**: Dashboard, Catalog, Course Viewer, Learning Paths, Help Center
+- **Learner Portal**: Dashboard, Catalog, Course Viewer, Learning Paths, Forums, Search, Help Center
 - **Instructor Console**: Dashboard, Cohort Management, Learner Progress, Grading Interface, Analytics
 - **Admin Console**: Dashboard, User/Course/Cohort Management, CMS Content Management, Media Library, Audit Logs, Analytics, Bulk Import/Export
 
@@ -65,7 +67,13 @@ Preferred communication style: Simple, everyday language.
 - **Knowledge Base**: FAQs and Glossary terms integrated with units and a learner help center.
 - **Audit Logging**: Tracks admin and system actions, and learner activities.
 - **Bulk Operations**: Import/Export for users and enrollments.
-- **Security Note**: Passwords are in plaintext for demo; bcrypt/argon2 required for production.
+- **Discussion Forums**: Learner collaboration system with forums, threads, replies, upvoting, and pinned/locked threads.
+- **Full-Text Search**: Search across courses, products, and learning units with tabbed results interface.
+- **Email Notifications**: SendGrid/Resend integration with queue system and templates for welcome, enrollment, completion, and credential notifications.
+- **Content Versioning**: Track changes to CMS content with version history and snapshots.
+- **PDF/CSV Exports**: Generate reports for user progress and analytics in PDF or CSV format.
+- **Mobile Responsiveness**: CSS utilities for responsive design, touch-friendly controls, and safe area insets.
+- **Password Security**: Bcrypt hashing for production-ready password security, including bulk imports.
 
 ## External Dependencies
 
