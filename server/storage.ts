@@ -40,6 +40,7 @@ import {
   cmsTopics,
   cmsFaqs,
   cmsUnitFaqs,
+  cmsUnitPrerequisites,
   cmsGlossaryTerms,
   cmsFeatures,
   cmsPathAssessments,
@@ -1162,6 +1163,29 @@ export class DatabaseStorage implements IStorage {
 
   async removeFaqFromUnit(unitId: string, faqId: string): Promise<boolean> {
     const result = await db.delete(cmsUnitFaqs).where(and(eq(cmsUnitFaqs.unitId, unitId), eq(cmsUnitFaqs.faqId, faqId))).returning();
+    return result.length > 0;
+  }
+
+  // CMS Unit Prerequisites
+  async getUnitPrerequisites(unitId: string): Promise<any[]> {
+    const links = await db.select().from(cmsUnitPrerequisites).where(eq(cmsUnitPrerequisites.unitId, unitId));
+    const result = [];
+    for (const link of links) {
+      const unit = await db.select().from(cmsLearningUnits).where(eq(cmsLearningUnits.unitId, link.prerequisiteUnitId)).limit(1);
+      if (unit[0]) result.push({ ...unit[0], isRequired: link.isRequired, linkId: link.id });
+    }
+    return result;
+  }
+
+  async addPrerequisiteToUnit(unitId: string, prerequisiteUnitId: string, isRequired: boolean = true): Promise<any> {
+    const result = await db.insert(cmsUnitPrerequisites).values({ unitId, prerequisiteUnitId, isRequired } as any).returning();
+    return result[0];
+  }
+
+  async removePrerequisiteFromUnit(unitId: string, prerequisiteUnitId: string): Promise<boolean> {
+    const result = await db.delete(cmsUnitPrerequisites).where(
+      and(eq(cmsUnitPrerequisites.unitId, unitId), eq(cmsUnitPrerequisites.prerequisiteUnitId, prerequisiteUnitId))
+    ).returning();
     return result.length > 0;
   }
 

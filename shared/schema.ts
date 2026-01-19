@@ -863,6 +863,19 @@ export const cmsUnitFaqs = learnhubSchema.table("cms_unit_faqs", {
   orderIndex: integer("order_index").notNull(),
 });
 
+// Unit Prerequisites - tracks prerequisite relationships between units
+export const cmsUnitPrerequisites = learnhubSchema.table("cms_unit_prerequisites", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  prerequisiteUnitId: uuid("prerequisite_unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  isRequired: boolean("is_required").default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSUnitPrerequisiteSchema = createInsertSchema(cmsUnitPrerequisites).omit({ id: true });
+export type InsertCMSUnitPrerequisite = z.infer<typeof insertCMSUnitPrerequisiteSchema>;
+export type CMSUnitPrerequisite = typeof cmsUnitPrerequisites.$inferSelect;
+
 // 33) CMS Glossary Terms
 export const cmsGlossaryTerms = learnhubSchema.table("cms_glossary_terms", {
   termId: uuid("term_id").primaryKey().default(sql`gen_random_uuid()`),

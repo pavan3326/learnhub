@@ -189,6 +189,11 @@ The CMS uses a reuse-first content architecture with link tables for content reu
 - **Added Path Assessment Linking**:
   - `/api/cms/paths/:pathId/assessments` - Link assessments to learning paths
   - Path detail page with assessment linking dialog and order management
+- **Added Unit Prerequisites System**:
+  - New table: `cms_unit_prerequisites` - Tracks prerequisite relationships between units
+  - API: GET/POST/DELETE `/api/cms/units/:unitId/prerequisites`
+  - Unit detail page has Prerequisites card with add/remove dialog
+  - Supports isRequired flag for required vs optional prerequisites
 
 ## MVP Notes
 - Backend has demo fallbacks for unauthenticated requests (allows easy testing)

@@ -1917,6 +1917,41 @@ export async function registerRoutes(
     }
   });
 
+  // CMS Unit Prerequisites
+  app.get("/api/cms/units/:unitId/prerequisites", async (req, res) => {
+    try {
+      const { unitId } = req.params;
+      const prerequisites = await storage.getUnitPrerequisites(unitId);
+      res.json(prerequisites);
+    } catch (error) {
+      console.error("Get unit prerequisites error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/units/:unitId/prerequisites", async (req, res) => {
+    try {
+      const { unitId } = req.params;
+      const { prerequisiteUnitId, isRequired } = req.body;
+      const link = await storage.addPrerequisiteToUnit(unitId, prerequisiteUnitId, isRequired ?? true);
+      res.status(201).json(link);
+    } catch (error) {
+      console.error("Add prerequisite to unit error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/units/:unitId/prerequisites/:prerequisiteUnitId", async (req, res) => {
+    try {
+      const { unitId, prerequisiteUnitId } = req.params;
+      await storage.removePrerequisiteFromUnit(unitId, prerequisiteUnitId);
+      res.json({ message: "Prerequisite removed from unit" });
+    } catch (error) {
+      console.error("Remove prerequisite from unit error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // CMS Knowledge Base - Glossary Terms
   app.get("/api/cms/glossary", async (req, res) => {
     try {

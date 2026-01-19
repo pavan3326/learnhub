@@ -20,7 +20,20 @@ import {
   Plus,
   Trash2,
   CheckCircle,
+  Tag,
+  Lightbulb,
+  BookOpen,
+  X,
+  Link2,
 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 
 interface CMSUnit {
@@ -50,6 +63,32 @@ interface LinkedAssessment extends CMSAssessment {
   linkId: string;
   assessmentPosition: string;
   isRequired: boolean;
+}
+
+interface CMSSkill {
+  skillId: string;
+  skillKey: string;
+  name: string;
+  description: string | null;
+}
+
+interface CMSTopic {
+  topicId: string;
+  topicKey: string;
+  name: string;
+  description: string | null;
+}
+
+interface CMSFAQ {
+  faqId: string;
+  question: string;
+  answer: string;
+  category: string | null;
+}
+
+interface PrerequisiteUnit extends CMSUnit {
+  isRequired: boolean;
+  linkId: string;
 }
 
 
@@ -85,7 +124,16 @@ function getUnitTypeBadge(unitType: string) {
 export default function CMSUnitDetail() {
   const [, params] = useRoute("/cms/units/:id");
   const unitId = params?.id;
+  const { toast } = useToast();
   const [assessmentDialogOpen, setAssessmentDialogOpen] = useState(false);
+  const [showSkillDialog, setShowSkillDialog] = useState(false);
+  const [selectedSkillId, setSelectedSkillId] = useState<string>("");
+  const [showTopicDialog, setShowTopicDialog] = useState(false);
+  const [selectedTopicId, setSelectedTopicId] = useState<string>("");
+  const [showFaqDialog, setShowFaqDialog] = useState(false);
+  const [selectedFaqId, setSelectedFaqId] = useState<string>("");
+  const [showPrerequisiteDialog, setShowPrerequisiteDialog] = useState(false);
+  const [selectedPrerequisiteId, setSelectedPrerequisiteId] = useState<string>("");
 
   const { data: unit, isLoading } = useQuery<CMSUnit>({
     queryKey: ["/api/cms/units", unitId],
@@ -99,6 +147,42 @@ export default function CMSUnitDetail() {
 
   const { data: allAssessments = [] } = useQuery<CMSAssessment[]>({
     queryKey: ["/api/cms/assessments"],
+  });
+
+  const { data: linkedSkills = [] } = useQuery<CMSSkill[]>({
+    queryKey: ["/api/cms/units", unitId, "skills"],
+    enabled: !!unitId,
+  });
+
+  const { data: allSkills = [] } = useQuery<CMSSkill[]>({
+    queryKey: ["/api/cms/skills"],
+  });
+
+  const { data: linkedTopics = [] } = useQuery<CMSTopic[]>({
+    queryKey: ["/api/cms/units", unitId, "topics"],
+    enabled: !!unitId,
+  });
+
+  const { data: allTopics = [] } = useQuery<CMSTopic[]>({
+    queryKey: ["/api/cms/topics"],
+  });
+
+  const { data: linkedFaqs = [] } = useQuery<CMSFAQ[]>({
+    queryKey: ["/api/cms/units", unitId, "faqs"],
+    enabled: !!unitId,
+  });
+
+  const { data: allFaqs = [] } = useQuery<CMSFAQ[]>({
+    queryKey: ["/api/cms/faqs"],
+  });
+
+  const { data: prerequisites = [] } = useQuery<PrerequisiteUnit[]>({
+    queryKey: ["/api/cms/units", unitId, "prerequisites"],
+    enabled: !!unitId,
+  });
+
+  const { data: allUnits = [] } = useQuery<CMSUnit[]>({
+    queryKey: ["/api/cms/units"],
   });
 
   const linkAssessmentMutation = useMutation({
@@ -124,8 +208,137 @@ export default function CMSUnitDetail() {
     },
   });
 
+  const linkSkillMutation = useMutation({
+    mutationFn: async (skillId: string) => {
+      return apiRequest("POST", `/api/cms/units/${unitId}/skills`, { skillId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/units", unitId, "skills"] });
+      setShowSkillDialog(false);
+      setSelectedSkillId("");
+      toast({ title: "Skill added" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to add skill", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const unlinkSkillMutation = useMutation({
+    mutationFn: async (skillId: string) => {
+      return apiRequest("DELETE", `/api/cms/units/${unitId}/skills/${skillId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/units", unitId, "skills"] });
+      toast({ title: "Skill removed" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to remove skill", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const linkTopicMutation = useMutation({
+    mutationFn: async (topicId: string) => {
+      return apiRequest("POST", `/api/cms/units/${unitId}/topics`, { topicId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/units", unitId, "topics"] });
+      setShowTopicDialog(false);
+      setSelectedTopicId("");
+      toast({ title: "Topic added" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to add topic", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const unlinkTopicMutation = useMutation({
+    mutationFn: async (topicId: string) => {
+      return apiRequest("DELETE", `/api/cms/units/${unitId}/topics/${topicId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/units", unitId, "topics"] });
+      toast({ title: "Topic removed" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to remove topic", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const linkFaqMutation = useMutation({
+    mutationFn: async (faqId: string) => {
+      return apiRequest("POST", `/api/cms/units/${unitId}/faqs`, { faqId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/units", unitId, "faqs"] });
+      setShowFaqDialog(false);
+      setSelectedFaqId("");
+      toast({ title: "FAQ linked" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to link FAQ", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const unlinkFaqMutation = useMutation({
+    mutationFn: async (faqId: string) => {
+      return apiRequest("DELETE", `/api/cms/units/${unitId}/faqs/${faqId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/units", unitId, "faqs"] });
+      toast({ title: "FAQ unlinked" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to unlink FAQ", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const linkPrerequisiteMutation = useMutation({
+    mutationFn: async (prerequisiteUnitId: string) => {
+      return apiRequest("POST", `/api/cms/units/${unitId}/prerequisites`, { prerequisiteUnitId, isRequired: true });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/units", unitId, "prerequisites"] });
+      setShowPrerequisiteDialog(false);
+      setSelectedPrerequisiteId("");
+      toast({ title: "Prerequisite added" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to add prerequisite", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const unlinkPrerequisiteMutation = useMutation({
+    mutationFn: async (prerequisiteUnitId: string) => {
+      return apiRequest("DELETE", `/api/cms/units/${unitId}/prerequisites/${prerequisiteUnitId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/units", unitId, "prerequisites"] });
+      toast({ title: "Prerequisite removed" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to remove prerequisite", description: error.message, variant: "destructive" });
+    },
+  });
+
   const linkedAssessmentIds = new Set(linkedAssessments.map(l => l.assessmentId));
   const availableAssessments = allAssessments.filter(a => !linkedAssessmentIds.has(a.assessmentId));
+
+  const availableSkills = allSkills.filter(
+    s => !linkedSkills.some(ls => ls.skillId === s.skillId)
+  );
+
+  const availableTopics = allTopics.filter(
+    t => !linkedTopics.some(lt => lt.topicId === t.topicId)
+  );
+
+  const availableFaqs = allFaqs.filter(
+    f => !linkedFaqs.some(lf => lf.faqId === f.faqId)
+  );
+
+  // Filter available prerequisite units - exclude self and already linked
+  const availablePrerequisites = allUnits.filter(
+    u => u.unitId !== unitId && !prerequisites.some(p => p.unitId === u.unitId)
+  );
 
   if (isLoading) {
     return (
@@ -349,6 +562,225 @@ export default function CMSUnitDetail() {
       </Card>
 
       <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Link2 className="h-5 w-5" />
+              Prerequisites
+            </CardTitle>
+            <CardDescription>Units that must be completed before this unit</CardDescription>
+          </div>
+          <Dialog open={showPrerequisiteDialog} onOpenChange={setShowPrerequisiteDialog}>
+            <DialogTrigger asChild>
+              <Button size="sm" data-testid="button-add-prerequisite">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Prerequisite
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Add Prerequisite Unit</DialogTitle>
+              </DialogHeader>
+              <ScrollArea className="max-h-[400px]">
+                {availablePrerequisites.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    No available units to add as prerequisites
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {availablePrerequisites.map((prereq) => (
+                      <div
+                        key={prereq.unitId}
+                        className="flex items-center justify-between p-3 border rounded-md hover-elevate"
+                        data-testid={`prerequisite-option-${prereq.unitId}`}
+                      >
+                        <div>
+                          <p className="font-medium">{prereq.title}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {prereq.unitKey} • {prereq.unitType}
+                          </p>
+                        </div>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => linkPrerequisiteMutation.mutate(prereq.unitId)}
+                          disabled={linkPrerequisiteMutation.isPending}
+                          data-testid={`button-link-prereq-${prereq.unitId}`}
+                        >
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </ScrollArea>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button variant="outline">Cancel</Button>
+                </DialogClose>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </CardHeader>
+        <CardContent>
+          {prerequisites.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <Link2 className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No prerequisites configured</p>
+              <p className="text-sm">Add prerequisite units that must be completed first</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {prerequisites.map((prereq) => (
+                <div
+                  key={prereq.unitId}
+                  className="flex items-center justify-between p-3 border rounded-md"
+                  data-testid={`linked-prerequisite-${prereq.unitId}`}
+                >
+                  <div className="flex items-center gap-3">
+                    {getUnitTypeIcon(prereq.unitType)}
+                    <div>
+                      <p className="font-medium">{prereq.title}</p>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <span>{prereq.unitKey}</span>
+                        <span>•</span>
+                        <span className="capitalize">{prereq.unitType}</span>
+                        {prereq.isRequired && (
+                          <>
+                            <span>•</span>
+                            <Badge variant="secondary" className="text-xs">
+                              <CheckCircle className="h-3 w-3 mr-1" />
+                              Required
+                            </Badge>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => unlinkPrerequisiteMutation.mutate(prereq.unitId)}
+                    disabled={unlinkPrerequisiteMutation.isPending}
+                    data-testid={`button-unlink-prereq-${prereq.unitId}`}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-6 md:grid-cols-3">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Lightbulb className="h-4 w-4" />
+              Skills ({linkedSkills.length})
+            </CardTitle>
+            <Button size="sm" variant="outline" onClick={() => setShowSkillDialog(true)} data-testid="button-add-skill">
+              <Plus className="h-3 w-3 mr-1" />
+              Add
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {linkedSkills.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No skills assigned</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {linkedSkills.map((skill) => (
+                  <div key={skill.skillId} className="flex items-center gap-1">
+                    <Badge variant="secondary">{skill.name}</Badge>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => unlinkSkillMutation.mutate(skill.skillId)}
+                      disabled={unlinkSkillMutation.isPending}
+                      data-testid={`button-remove-skill-${skill.skillId}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Tag className="h-4 w-4" />
+              Topics ({linkedTopics.length})
+            </CardTitle>
+            <Button size="sm" variant="outline" onClick={() => setShowTopicDialog(true)} data-testid="button-add-topic">
+              <Plus className="h-3 w-3 mr-1" />
+              Add
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {linkedTopics.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No topics assigned</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {linkedTopics.map((topic) => (
+                  <div key={topic.topicId} className="flex items-center gap-1">
+                    <Badge variant="secondary">{topic.name}</Badge>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => unlinkTopicMutation.mutate(topic.topicId)}
+                      disabled={unlinkTopicMutation.isPending}
+                      data-testid={`button-remove-topic-${topic.topicId}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <BookOpen className="h-4 w-4" />
+              FAQs ({linkedFaqs.length})
+            </CardTitle>
+            <Button size="sm" variant="outline" onClick={() => setShowFaqDialog(true)} data-testid="button-add-faq">
+              <Plus className="h-3 w-3 mr-1" />
+              Add
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {linkedFaqs.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No FAQs linked</p>
+            ) : (
+              <div className="space-y-2">
+                {linkedFaqs.map((faq) => (
+                  <div key={faq.faqId} className="flex items-center justify-between p-2 border rounded-md">
+                    <p className="text-sm truncate flex-1">{faq.question}</p>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => unlinkFaqMutation.mutate(faq.faqId)}
+                      disabled={unlinkFaqMutation.isPending}
+                      data-testid={`button-remove-faq-${faq.faqId}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
         <CardHeader>
           <CardTitle>Usage</CardTitle>
           <CardDescription>
@@ -363,6 +795,123 @@ export default function CMSUnitDetail() {
           </div>
         </CardContent>
       </Card>
+
+      <Dialog open={showSkillDialog} onOpenChange={setShowSkillDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Skill</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={selectedSkillId} onValueChange={setSelectedSkillId}>
+              <SelectTrigger data-testid="select-skill">
+                <SelectValue placeholder="Select a skill" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableSkills.map((skill) => (
+                  <SelectItem key={skill.skillId} value={skill.skillId}>
+                    {skill.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {availableSkills.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                All skills are already linked or no skills exist.
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowSkillDialog(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => linkSkillMutation.mutate(selectedSkillId)}
+                disabled={!selectedSkillId || linkSkillMutation.isPending}
+                data-testid="button-confirm-add-skill"
+              >
+                Add Skill
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showTopicDialog} onOpenChange={setShowTopicDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Topic</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={selectedTopicId} onValueChange={setSelectedTopicId}>
+              <SelectTrigger data-testid="select-topic">
+                <SelectValue placeholder="Select a topic" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableTopics.map((topic) => (
+                  <SelectItem key={topic.topicId} value={topic.topicId}>
+                    {topic.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {availableTopics.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                All topics are already linked or no topics exist.
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowTopicDialog(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => linkTopicMutation.mutate(selectedTopicId)}
+                disabled={!selectedTopicId || linkTopicMutation.isPending}
+                data-testid="button-confirm-add-topic"
+              >
+                Add Topic
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showFaqDialog} onOpenChange={setShowFaqDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Link FAQ</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={selectedFaqId} onValueChange={setSelectedFaqId}>
+              <SelectTrigger data-testid="select-faq">
+                <SelectValue placeholder="Select a FAQ" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableFaqs.map((faq) => (
+                  <SelectItem key={faq.faqId} value={faq.faqId}>
+                    {faq.question}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {availableFaqs.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                All FAQs are already linked or no FAQs exist.
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowFaqDialog(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => linkFaqMutation.mutate(selectedFaqId)}
+                disabled={!selectedFaqId || linkFaqMutation.isPending}
+                data-testid="button-confirm-add-faq"
+              >
+                Link FAQ
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
       </div>
     </div>
   );
