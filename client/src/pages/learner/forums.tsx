@@ -56,10 +56,10 @@ export default function Forums() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {forums.map((forum) => (
-            <Link key={forum.forumId} href={`/forums/${forum.forumId}`}>
-              <Card className="hover-elevate cursor-pointer h-full">
+            <Link key={forum.forumId} href={`/forums/${forum.forumId}`} data-testid={`link-forum-${forum.forumId}`}>
+              <Card className="hover-elevate cursor-pointer h-full" data-testid={`card-forum-${forum.forumId}`}>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
+                  <CardTitle className="flex items-center gap-2" data-testid={`text-forum-title-${forum.forumId}`}>
                     <MessageSquare className="h-5 w-5 text-primary" />
                     {forum.title}
                   </CardTitle>

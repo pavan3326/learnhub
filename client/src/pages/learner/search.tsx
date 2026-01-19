@@ -119,11 +119,11 @@ export default function Search() {
                       Courses
                     </h3>
                     {results.courses.map((course) => (
-                      <Link key={course.id} href={`/course/${course.id}`}>
-                        <Card className="hover-elevate cursor-pointer">
+                      <Link key={course.id} href={`/course/${course.id}`} data-testid={`link-course-${course.id}`}>
+                        <Card className="hover-elevate cursor-pointer" data-testid={`card-course-${course.id}`}>
                           <CardHeader className="py-3">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <CardTitle className="text-base">{course.title}</CardTitle>
+                              <CardTitle className="text-base" data-testid={`text-course-title-${course.id}`}>{course.title}</CardTitle>
                               {course.category && (
                                 <Badge variant="secondary">{course.category}</Badge>
                               )}
@@ -145,10 +145,10 @@ export default function Search() {
                       Products
                     </h3>
                     {results.products.map((product) => (
-                      <Link key={product.productId} href={`/product/${product.productId}`}>
-                        <Card className="hover-elevate cursor-pointer">
+                      <Link key={product.productId} href={`/product/${product.productId}`} data-testid={`link-product-${product.productId}`}>
+                        <Card className="hover-elevate cursor-pointer" data-testid={`card-product-${product.productId}`}>
                           <CardHeader className="py-3">
-                            <CardTitle className="text-base">{product.title}</CardTitle>
+                            <CardTitle className="text-base" data-testid={`text-product-title-${product.productId}`}>{product.title}</CardTitle>
                             {product.shortDescription && (
                               <CardDescription className="line-clamp-2">{product.shortDescription}</CardDescription>
                             )}
@@ -166,9 +166,9 @@ export default function Search() {
                       Units
                     </h3>
                     {results.units.map((unit) => (
-                      <Card key={unit.unitId} className="hover-elevate">
+                      <Card key={unit.unitId} className="hover-elevate" data-testid={`card-unit-${unit.unitId}`}>
                         <CardHeader className="py-3">
-                          <CardTitle className="text-base">{unit.title}</CardTitle>
+                          <CardTitle className="text-base" data-testid={`text-unit-title-${unit.unitId}`}>{unit.title}</CardTitle>
                           {unit.summary && (
                             <CardDescription className="line-clamp-2">{unit.summary}</CardDescription>
                           )}
@@ -181,13 +181,13 @@ export default function Search() {
             )}
           </TabsContent>
 
-          <TabsContent value="courses" className="space-y-3 mt-4">
+          <TabsContent value="courses" className="space-y-3 mt-4" data-testid="tab-content-courses">
             {results.courses.length === 0 ? (
               <p className="text-muted-foreground text-center py-8">No courses found</p>
             ) : (
               results.courses.map((course) => (
-                <Link key={course.id} href={`/course/${course.id}`}>
-                  <Card className="hover-elevate cursor-pointer">
+                <Link key={course.id} href={`/course/${course.id}`} data-testid={`tab-link-course-${course.id}`}>
+                  <Card className="hover-elevate cursor-pointer" data-testid={`tab-card-course-${course.id}`}>
                     <CardHeader className="py-3">
                       <div className="flex items-center gap-2 flex-wrap">
                         <CardTitle className="text-base">{course.title}</CardTitle>
@@ -205,13 +205,13 @@ export default function Search() {
             )}
           </TabsContent>
 
-          <TabsContent value="products" className="space-y-3 mt-4">
+          <TabsContent value="products" className="space-y-3 mt-4" data-testid="tab-content-products">
             {results.products.length === 0 ? (
               <p className="text-muted-foreground text-center py-8">No products found</p>
             ) : (
               results.products.map((product) => (
-                <Link key={product.productId} href={`/product/${product.productId}`}>
-                  <Card className="hover-elevate cursor-pointer">
+                <Link key={product.productId} href={`/product/${product.productId}`} data-testid={`tab-link-product-${product.productId}`}>
+                  <Card className="hover-elevate cursor-pointer" data-testid={`tab-card-product-${product.productId}`}>
                     <CardHeader className="py-3">
                       <CardTitle className="text-base">{product.title}</CardTitle>
                       {product.shortDescription && (
@@ -224,12 +224,12 @@ export default function Search() {
             )}
           </TabsContent>
 
-          <TabsContent value="units" className="space-y-3 mt-4">
+          <TabsContent value="units" className="space-y-3 mt-4" data-testid="tab-content-units">
             {results.units.length === 0 ? (
               <p className="text-muted-foreground text-center py-8">No units found</p>
             ) : (
               results.units.map((unit) => (
-                <Card key={unit.unitId} className="hover-elevate">
+                <Card key={unit.unitId} className="hover-elevate" data-testid={`tab-card-unit-${unit.unitId}`}>
                   <CardHeader className="py-3">
                     <CardTitle className="text-base">{unit.title}</CardTitle>
                     {unit.summary && (

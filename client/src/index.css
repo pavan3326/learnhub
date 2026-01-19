@@ -319,13 +319,6 @@
     padding-right: 1rem;
   }
   
-  /* Improve touch targets on mobile */
-  button, 
-  [role="button"],
-  a {
-    min-height: 44px;
-  }
-  
   /* Stack form elements on mobile */
   .form-row {
     flex-direction: column;
@@ -340,6 +333,12 @@
   /* Hide elements that clutter mobile view */
   .hide-mobile {
     display: none !important;
+  }
+  
+  /* Mobile touch target utility - apply deliberately to elements needing larger hit areas */
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
   }
 }
 

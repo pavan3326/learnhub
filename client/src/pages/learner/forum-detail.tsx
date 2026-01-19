@@ -186,8 +186,8 @@ export default function ForumDetail() {
       ) : (
         <div className="space-y-3">
           {threads.map((thread) => (
-            <Link key={thread.threadId} href={`/threads/${thread.threadId}`}>
-              <Card className="hover-elevate cursor-pointer">
+            <Link key={thread.threadId} href={`/threads/${thread.threadId}`} data-testid={`link-thread-${thread.threadId}`}>
+              <Card className="hover-elevate cursor-pointer" data-testid={`card-thread-${thread.threadId}`}>
                 <CardContent className="p-4">
                   <div className="flex items-start gap-4">
                     <Avatar className="h-10 w-10">
@@ -201,7 +201,7 @@ export default function ForumDetail() {
                             Pinned
                           </Badge>
                         )}
-                        <h3 className="font-semibold truncate">{thread.title}</h3>
+                        <h3 className="font-semibold truncate" data-testid={`text-thread-title-${thread.threadId}`}>{thread.title}</h3>
                       </div>
                       <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
                         {thread.content}

@@ -182,7 +182,7 @@ export default function ThreadDetail() {
         ) : (
           <div className="space-y-3">
             {replies.map((reply) => (
-              <Card key={reply.replyId}>
+              <Card key={reply.replyId} data-testid={`card-reply-${reply.replyId}`}>
                 <CardContent className="p-4">
                   <div className="flex items-start gap-4">
                     <Avatar className="h-8 w-8 shrink-0">
@@ -190,7 +190,7 @@ export default function ThreadDetail() {
                     </Avatar>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-sm">{reply.author.name}</span>
+                        <span className="font-medium text-sm" data-testid={`text-reply-author-${reply.replyId}`}>{reply.author.name}</span>
                         {reply.isAcceptedAnswer && (
                           <Badge variant="default" className="gap-1">
                             Accepted Answer
