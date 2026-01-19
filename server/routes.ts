@@ -4203,5 +4203,257 @@ export async function registerRoutes(
     }
   });
 
+  // =============================================
+  // Learner - Wishlist/Bookmarks
+  // =============================================
+
+  app.get("/api/learner/wishlist", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const wishlist = await storage.getUserWishlist(userId);
+      res.json(wishlist);
+    } catch (error) {
+      console.error("Get wishlist error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/learner/wishlist", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { itemType, courseId, productId, pathId } = req.body;
+      if (!itemType) {
+        return res.status(400).json({ error: "Item type required" });
+      }
+      const existing = await storage.checkWishlistItem(userId, itemType, courseId, productId, pathId);
+      if (existing) {
+        return res.status(200).json(existing);
+      }
+      const item = await storage.addToWishlist({
+        userId,
+        itemType,
+        courseId: courseId || null,
+        productId: productId || null,
+        pathId: pathId || null,
+      });
+      res.status(201).json(item);
+    } catch (error) {
+      console.error("Add to wishlist error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/learner/wishlist/:wishlistId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { wishlistId } = req.params;
+      await storage.removeFromWishlist(wishlistId, userId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Remove from wishlist error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/learner/wishlist/item/:itemType/:itemId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { itemType, itemId } = req.params;
+      await storage.removeWishlistByItem(userId, itemType, itemId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Remove from wishlist by item error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Learner - Course Reviews & Ratings
+  // =============================================
+
+  app.get("/api/courses/:courseId/reviews", async (req, res) => {
+    try {
+      const { courseId } = req.params;
+      const reviews = await storage.getCourseReviews(courseId);
+      res.json(reviews);
+    } catch (error) {
+      console.error("Get course reviews error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/courses/:courseId/rating", async (req, res) => {
+    try {
+      const { courseId } = req.params;
+      const rating = await storage.getCourseRating(courseId);
+      res.json(rating);
+    } catch (error) {
+      console.error("Get course rating error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/courses/:courseId/reviews", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { courseId } = req.params;
+      const { rating, title, reviewText } = req.body;
+      if (!rating || rating < 1 || rating > 5) {
+        return res.status(400).json({ error: "Rating must be between 1 and 5" });
+      }
+      const existingReview = await storage.getUserCourseReview(userId, courseId);
+      if (existingReview) {
+        return res.status(400).json({ error: "You have already reviewed this course" });
+      }
+      const enrollment = await storage.getEnrollmentByUserAndCourse(userId, courseId);
+      const isVerified = enrollment?.status === "completed";
+      const review = await storage.createCourseReview({
+        userId,
+        courseId,
+        productId: null,
+        rating,
+        title: title || null,
+        reviewText: reviewText || null,
+        isVerifiedCompletion: isVerified,
+      });
+      res.status(201).json(review);
+    } catch (error) {
+      console.error("Create course review error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/reviews/:reviewId/helpful", async (req, res) => {
+    try {
+      const { reviewId } = req.params;
+      await storage.markReviewHelpful(reviewId);
+      res.status(200).json({ success: true });
+    } catch (error) {
+      console.error("Mark review helpful error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Learner - Learning Path Subscriptions
+  // =============================================
+
+  app.get("/api/learner/path-subscriptions", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const subscriptions = await storage.getUserPathSubscriptions(userId);
+      res.json(subscriptions);
+    } catch (error) {
+      console.error("Get path subscriptions error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/learner/path-subscriptions", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { pathId } = req.body;
+      if (!pathId) {
+        return res.status(400).json({ error: "Path ID required" });
+      }
+      const existing = await storage.getPathSubscription(userId, pathId);
+      if (existing) {
+        return res.status(200).json(existing);
+      }
+      const subscription = await storage.createPathSubscription({
+        userId,
+        pathId,
+        status: "active",
+        progress: 0,
+      });
+      res.status(201).json(subscription);
+    } catch (error) {
+      console.error("Create path subscription error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/learner/path-subscriptions/:pathId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { pathId } = req.params;
+      await storage.deletePathSubscription(userId, pathId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Delete path subscription error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Course Prerequisites
+  // =============================================
+
+  app.get("/api/courses/:courseId/prerequisites", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      const { courseId } = req.params;
+      const prerequisites = await storage.getCoursePrerequisites(courseId);
+      
+      const prereqsWithStatus = await Promise.all(prerequisites.map(async (prereq) => {
+        const course = await storage.getCourse(prereq.prerequisiteCourseId);
+        let userStatus = "not_started";
+        if (userId) {
+          const enrollment = await storage.getEnrollmentByUserAndCourse(userId, prereq.prerequisiteCourseId);
+          userStatus = enrollment?.status || "not_enrolled";
+        }
+        return {
+          ...prereq,
+          course,
+          userStatus,
+        };
+      }));
+      
+      res.json(prereqsWithStatus);
+    } catch (error) {
+      console.error("Get course prerequisites error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Course/Module/Lesson Counts
+  // =============================================
+
+  app.get("/api/courses/:courseId/stats", async (req, res) => {
+    try {
+      const { courseId } = req.params;
+      const stats = await storage.getCourseStats(courseId);
+      res.json(stats);
+    } catch (error) {
+      console.error("Get course stats error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   return httpServer;
 }

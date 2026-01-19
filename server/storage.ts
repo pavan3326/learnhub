@@ -190,6 +190,17 @@ import {
   type InsertDiscussionReply,
   type DiscussionThreadWithAuthor,
   type DiscussionReplyWithAuthor,
+  userWishlists,
+  courseReviews,
+  learningPathSubscriptions,
+  coursePrerequisites,
+  type UserWishlist,
+  type InsertUserWishlist,
+  type CourseReview,
+  type InsertCourseReview,
+  type LearningPathSubscription,
+  type InsertLearningPathSubscription,
+  type CourseReviewWithAuthor,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -268,6 +279,35 @@ export interface IStorage {
   // Taxonomy link bulk queries for filtering
   getAllProductTopicLinks(): Promise<{ productId: string; topicId: string }[]>;
   getAllProductSkillLinks(): Promise<{ productId: string; skillId: string }[]>;
+
+  // Wishlist
+  getUserWishlist(userId: string): Promise<UserWishlist[]>;
+  addToWishlist(data: InsertUserWishlist): Promise<UserWishlist>;
+  removeFromWishlist(wishlistId: string, userId: string): Promise<void>;
+  removeWishlistByItem(userId: string, itemType: string, itemId: string): Promise<void>;
+  checkWishlistItem(userId: string, itemType: string, courseId?: string, productId?: string, pathId?: string): Promise<UserWishlist | undefined>;
+
+  // Course Reviews
+  getCourseReviews(courseId: string): Promise<CourseReviewWithAuthor[]>;
+  getCourseRating(courseId: string): Promise<{ averageRating: number; totalReviews: number; distribution: { [key: number]: number } }>;
+  getUserCourseReview(userId: string, courseId: string): Promise<CourseReview | undefined>;
+  createCourseReview(data: InsertCourseReview): Promise<CourseReview>;
+  markReviewHelpful(reviewId: string): Promise<void>;
+
+  // Learning Path Subscriptions
+  getUserPathSubscriptions(userId: string): Promise<LearningPathSubscription[]>;
+  getPathSubscription(userId: string, pathId: string): Promise<LearningPathSubscription | undefined>;
+  createPathSubscription(data: InsertLearningPathSubscription): Promise<LearningPathSubscription>;
+  deletePathSubscription(userId: string, pathId: string): Promise<void>;
+
+  // Course Prerequisites
+  getCoursePrerequisites(courseId: string): Promise<{ prerequisiteCourseId: string; isMandatory: boolean }[]>;
+
+  // Course Stats (module/lesson counts)
+  getCourseStats(courseId: string): Promise<{ moduleCount: number; lessonCount: number; totalDuration: number }>;
+
+  // Helper
+  getEnrollmentByUserAndCourse(userId: string, courseId: string): Promise<Enrollment | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2619,6 +2659,187 @@ export class DatabaseStorage implements IStorage {
       products: matchedProducts,
       units: matchedUnits,
     };
+  }
+
+  // =============================================
+  // Wishlist Methods
+  // =============================================
+
+  async getUserWishlist(userId: string): Promise<UserWishlist[]> {
+    return await db.select().from(userWishlists)
+      .where(eq(userWishlists.userId, userId))
+      .orderBy(desc(userWishlists.createdAt));
+  }
+
+  async addToWishlist(data: InsertUserWishlist): Promise<UserWishlist> {
+    const result = await db.insert(userWishlists).values(data as any).returning();
+    return result[0];
+  }
+
+  async removeFromWishlist(wishlistId: string, userId: string): Promise<void> {
+    await db.delete(userWishlists)
+      .where(and(eq(userWishlists.wishlistId, wishlistId), eq(userWishlists.userId, userId)));
+  }
+
+  async removeWishlistByItem(userId: string, itemType: string, itemId: string): Promise<void> {
+    if (itemType === "course") {
+      await db.delete(userWishlists)
+        .where(and(eq(userWishlists.userId, userId), eq(userWishlists.courseId, itemId)));
+    } else if (itemType === "cms_product") {
+      await db.delete(userWishlists)
+        .where(and(eq(userWishlists.userId, userId), eq(userWishlists.productId, itemId)));
+    } else if (itemType === "learning_path") {
+      await db.delete(userWishlists)
+        .where(and(eq(userWishlists.userId, userId), eq(userWishlists.pathId, itemId)));
+    }
+  }
+
+  async checkWishlistItem(userId: string, itemType: string, courseId?: string, productId?: string, pathId?: string): Promise<UserWishlist | undefined> {
+    let condition;
+    if (itemType === "course" && courseId) {
+      condition = and(eq(userWishlists.userId, userId), eq(userWishlists.courseId, courseId));
+    } else if (itemType === "cms_product" && productId) {
+      condition = and(eq(userWishlists.userId, userId), eq(userWishlists.productId, productId));
+    } else if (itemType === "learning_path" && pathId) {
+      condition = and(eq(userWishlists.userId, userId), eq(userWishlists.pathId, pathId));
+    } else {
+      return undefined;
+    }
+    const result = await db.select().from(userWishlists).where(condition).limit(1);
+    return result[0];
+  }
+
+  // =============================================
+  // Course Reviews Methods
+  // =============================================
+
+  async getCourseReviews(courseId: string): Promise<CourseReviewWithAuthor[]> {
+    const reviews = await db.select().from(courseReviews)
+      .where(and(eq(courseReviews.courseId, courseId), eq(courseReviews.isApproved, true)))
+      .orderBy(desc(courseReviews.createdAt));
+    
+    const reviewsWithAuthors: CourseReviewWithAuthor[] = [];
+    for (const review of reviews) {
+      const author = await this.getUser(review.userId);
+      reviewsWithAuthors.push({
+        ...review,
+        author: { id: author?.id || "", name: author?.name || "Anonymous", avatarUrl: author?.avatarUrl },
+      });
+    }
+    return reviewsWithAuthors;
+  }
+
+  async getCourseRating(courseId: string): Promise<{ averageRating: number; totalReviews: number; distribution: { [key: number]: number } }> {
+    const reviews = await db.select().from(courseReviews)
+      .where(and(eq(courseReviews.courseId, courseId), eq(courseReviews.isApproved, true)));
+    
+    if (reviews.length === 0) {
+      return { averageRating: 0, totalReviews: 0, distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } };
+    }
+
+    const distribution: { [key: number]: number } = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    let sum = 0;
+    for (const review of reviews) {
+      sum += review.rating;
+      distribution[review.rating] = (distribution[review.rating] || 0) + 1;
+    }
+    
+    return {
+      averageRating: Math.round((sum / reviews.length) * 10) / 10,
+      totalReviews: reviews.length,
+      distribution,
+    };
+  }
+
+  async getUserCourseReview(userId: string, courseId: string): Promise<CourseReview | undefined> {
+    const result = await db.select().from(courseReviews)
+      .where(and(eq(courseReviews.userId, userId), eq(courseReviews.courseId, courseId)))
+      .limit(1);
+    return result[0];
+  }
+
+  async createCourseReview(data: InsertCourseReview): Promise<CourseReview> {
+    const result = await db.insert(courseReviews).values(data as any).returning();
+    return result[0];
+  }
+
+  async markReviewHelpful(reviewId: string): Promise<void> {
+    await db.update(courseReviews)
+      .set({ helpfulCount: sql`${courseReviews.helpfulCount} + 1` })
+      .where(eq(courseReviews.reviewId, reviewId));
+  }
+
+  // =============================================
+  // Learning Path Subscriptions Methods
+  // =============================================
+
+  async getUserPathSubscriptions(userId: string): Promise<LearningPathSubscription[]> {
+    return await db.select().from(learningPathSubscriptions)
+      .where(eq(learningPathSubscriptions.userId, userId))
+      .orderBy(desc(learningPathSubscriptions.createdAt));
+  }
+
+  async getPathSubscription(userId: string, pathId: string): Promise<LearningPathSubscription | undefined> {
+    const result = await db.select().from(learningPathSubscriptions)
+      .where(and(eq(learningPathSubscriptions.userId, userId), eq(learningPathSubscriptions.pathId, pathId)))
+      .limit(1);
+    return result[0];
+  }
+
+  async createPathSubscription(data: InsertLearningPathSubscription): Promise<LearningPathSubscription> {
+    const result = await db.insert(learningPathSubscriptions).values(data as any).returning();
+    return result[0];
+  }
+
+  async deletePathSubscription(userId: string, pathId: string): Promise<void> {
+    await db.delete(learningPathSubscriptions)
+      .where(and(eq(learningPathSubscriptions.userId, userId), eq(learningPathSubscriptions.pathId, pathId)));
+  }
+
+  // =============================================
+  // Course Prerequisites Methods
+  // =============================================
+
+  async getCoursePrerequisites(courseId: string): Promise<{ prerequisiteCourseId: string; isMandatory: boolean }[]> {
+    const result = await db.select({
+      prerequisiteCourseId: coursePrerequisites.prerequisiteCourseId,
+      isMandatory: coursePrerequisites.isMandatory,
+    }).from(coursePrerequisites)
+      .where(eq(coursePrerequisites.courseId, courseId));
+    return result.map(r => ({ prerequisiteCourseId: r.prerequisiteCourseId, isMandatory: r.isMandatory ?? true }));
+  }
+
+  // =============================================
+  // Course Stats Methods
+  // =============================================
+
+  async getCourseStats(courseId: string): Promise<{ moduleCount: number; lessonCount: number; totalDuration: number }> {
+    const courseModules = await db.select().from(modules).where(eq(modules.courseId, courseId));
+    let lessonCount = 0;
+    let totalDuration = 0;
+    
+    for (const mod of courseModules) {
+      const moduleLessons = await db.select().from(lessons).where(eq(lessons.moduleId, mod.id));
+      lessonCount += moduleLessons.length;
+      totalDuration += moduleLessons.reduce((sum, l) => sum + (l.durationMinutes || 0), 0);
+    }
+    
+    return {
+      moduleCount: courseModules.length,
+      lessonCount,
+      totalDuration,
+    };
+  }
+
+  // =============================================
+  // Helper Methods
+  // =============================================
+
+  async getEnrollmentByUserAndCourse(userId: string, courseId: string): Promise<Enrollment | undefined> {
+    const result = await db.select().from(enrollments)
+      .where(and(eq(enrollments.userId, userId), eq(enrollments.courseId, courseId)))
+      .limit(1);
+    return result[0];
   }
 }
 
