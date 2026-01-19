@@ -2349,5 +2349,148 @@ export async function registerRoutes(
     }
   });
 
+  // Learner Assessment Routes
+  app.get("/api/learner/assessments/:id", async (req, res) => {
+    try {
+      const assessment = await storage.getAssessmentWithQuestionsForLearner(req.params.id);
+      if (!assessment) {
+        return res.status(404).json({ error: "Assessment not found" });
+      }
+      res.json(assessment);
+    } catch (error) {
+      console.error("Get assessment for learner error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/learner/assessments/:id/attempts", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const attempts = await storage.getAssessmentAttempts(userId, req.params.id);
+      res.json(attempts);
+    } catch (error) {
+      console.error("Get assessment attempts error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/learner/assessments/:id/start", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+
+      const assessment = await storage.getCMSAssessment(req.params.id);
+      if (!assessment || assessment.status !== "published") {
+        return res.status(404).json({ error: "Assessment not found" });
+      }
+
+      // Check max attempts
+      const existingAttempts = await storage.getAssessmentAttempts(userId, req.params.id);
+      if (assessment.maxAttempts && existingAttempts.length >= assessment.maxAttempts) {
+        return res.status(400).json({ error: "Maximum attempts reached" });
+      }
+
+      // Check for in-progress attempt
+      const inProgress = existingAttempts.find(a => a.status === "in_progress");
+      if (inProgress) {
+        return res.json(inProgress); // Return existing in-progress attempt
+      }
+
+      const attempt = await storage.createAssessmentAttempt({
+        userId,
+        assessmentId: req.params.id,
+      });
+      res.status(201).json(attempt);
+    } catch (error) {
+      console.error("Start assessment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/learner/attempts/:attemptId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      const attempt = await storage.getAssessmentAttempt(req.params.attemptId);
+      if (!attempt || attempt.userId !== userId) {
+        return res.status(404).json({ error: "Attempt not found" });
+      }
+      res.json(attempt);
+    } catch (error) {
+      console.error("Get attempt error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/learner/attempts/:attemptId/save", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      const attempt = await storage.getAssessmentAttempt(req.params.attemptId);
+      if (!attempt || attempt.userId !== userId) {
+        return res.status(404).json({ error: "Attempt not found" });
+      }
+      if (attempt.status !== "in_progress") {
+        return res.status(400).json({ error: "Cannot modify submitted attempt" });
+      }
+
+      const { answers } = req.body;
+      const updated = await storage.updateAssessmentAttempt(req.params.attemptId, { answers });
+      res.json(updated);
+    } catch (error) {
+      console.error("Save answers error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/learner/attempts/:attemptId/submit", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      const attempt = await storage.getAssessmentAttempt(req.params.attemptId);
+      if (!attempt || attempt.userId !== userId) {
+        return res.status(404).json({ error: "Attempt not found" });
+      }
+      if (attempt.status !== "in_progress") {
+        return res.status(400).json({ error: "Attempt already submitted" });
+      }
+
+      const { answers } = req.body;
+      const result = await storage.submitAssessmentAttempt(req.params.attemptId, answers);
+      res.json(result);
+    } catch (error) {
+      console.error("Submit assessment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/learner/attempts/:attemptId/results", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      const attempt = await storage.getAssessmentAttempt(req.params.attemptId);
+      if (!attempt || attempt.userId !== userId) {
+        return res.status(404).json({ error: "Attempt not found" });
+      }
+      if (attempt.status === "in_progress") {
+        return res.status(400).json({ error: "Attempt not yet submitted" });
+      }
+
+      const assessment = await storage.getCMSAssessment(attempt.assessmentId);
+      const questions = await storage.getAssessmentQuestions(attempt.assessmentId);
+
+      // Include correct answers for review
+      res.json({
+        attempt,
+        assessment,
+        questions,
+      });
+    } catch (error) {
+      console.error("Get results error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   return httpServer;
 }
