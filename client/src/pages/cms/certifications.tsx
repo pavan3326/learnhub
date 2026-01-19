@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Medal, MoreHorizontal, Edit, Trash2, Calendar } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Link } from "wouter";
 import type { CMSCertification } from "@shared/schema";
 
 export default function CMSCertifications() {
@@ -23,7 +24,7 @@ export default function CMSCertifications() {
 
   const createMutation = useMutation({
     mutationFn: async (data: { title: string; certKey: string; description?: string; validityDays?: number }) => {
-      return await apiRequest("/api/cms/certifications", { method: "POST", body: JSON.stringify(data) });
+      return await apiRequest("POST", "/api/cms/certifications", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/certifications"] });
@@ -117,44 +118,48 @@ export default function CMSCertifications() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {certifications?.map((cert) => (
-            <Card key={cert.certId} className="hover-elevate" data-testid={`card-certification-${cert.certId}`}>
-              <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
-                <div className="flex-1 min-w-0">
-                  <CardTitle className="text-lg truncate">{cert.title}</CardTitle>
-                  <CardDescription className="text-sm">{cert.certKey}</CardDescription>
-                </div>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon">
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem>
-                      <Edit className="h-4 w-4 mr-2" />
-                      Edit
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="text-destructive">
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Delete
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {cert.description && (
-                    <p className="text-sm text-muted-foreground line-clamp-2">{cert.description}</p>
-                  )}
-                  {cert.validityDays && (
-                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <Calendar className="h-3 w-3" />
-                      Valid for {cert.validityDays} days
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+            <Link key={cert.certId} href={`/cms/certifications/${cert.certId}`}>
+              <Card className="hover-elevate cursor-pointer h-full" data-testid={`card-certification-${cert.certId}`}>
+                <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+                  <div className="flex-1 min-w-0">
+                    <CardTitle className="text-lg truncate">{cert.title}</CardTitle>
+                    <CardDescription className="text-sm">{cert.certKey}</CardDescription>
+                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild onClick={(e) => e.preventDefault()}>
+                      <Button variant="ghost" size="icon">
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem asChild>
+                        <Link href={`/cms/certifications/${cert.certId}`}>
+                          <Edit className="h-4 w-4 mr-2" />
+                          Edit
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem className="text-destructive">
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {cert.description && (
+                      <p className="text-sm text-muted-foreground line-clamp-2">{cert.description}</p>
+                    )}
+                    {cert.validityDays && (
+                      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <Calendar className="h-3 w-3" />
+                        Valid for {cert.validityDays} days
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
           ))}
         </div>
       )}

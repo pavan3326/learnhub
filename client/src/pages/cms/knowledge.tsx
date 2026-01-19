@@ -34,7 +34,7 @@ export default function CMSKnowledge() {
 
   const faqMutation = useMutation({
     mutationFn: async (data: { question: string; answer: string }) => {
-      return await apiRequest("/api/cms/faqs", { method: "POST", body: JSON.stringify(data) });
+      return await apiRequest("POST", "/api/cms/faqs", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/faqs"] });
@@ -45,7 +45,7 @@ export default function CMSKnowledge() {
 
   const glossaryMutation = useMutation({
     mutationFn: async (data: { term: string; termKey: string; definition: string }) => {
-      return await apiRequest("/api/cms/glossary", { method: "POST", body: JSON.stringify(data) });
+      return await apiRequest("POST", "/api/cms/glossary", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/glossary"] });
@@ -56,7 +56,7 @@ export default function CMSKnowledge() {
 
   const featureMutation = useMutation({
     mutationFn: async (data: { title: string; featureKey: string; description?: string }) => {
-      return await apiRequest("/api/cms/features", { method: "POST", body: JSON.stringify(data) });
+      return await apiRequest("POST", "/api/cms/features", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/features"] });

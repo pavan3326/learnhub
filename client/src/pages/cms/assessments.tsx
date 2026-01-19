@@ -33,7 +33,7 @@ export default function CMSAssessments() {
 
   const createMutation = useMutation({
     mutationFn: async (data: { title: string; assessmentKey: string; description?: string; assessmentType?: string; timeLimitMins?: number; passScorePercent?: number }) => {
-      return await apiRequest("/api/cms/assessments", { method: "POST", body: JSON.stringify(data) });
+      return await apiRequest("POST", "/api/cms/assessments", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/assessments"] });
@@ -47,7 +47,7 @@ export default function CMSAssessments() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      return await apiRequest(`/api/cms/assessments/${id}`, { method: "DELETE" });
+      return await apiRequest("DELETE", `/api/cms/assessments/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/assessments"] });

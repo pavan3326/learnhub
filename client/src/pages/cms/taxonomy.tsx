@@ -34,7 +34,7 @@ export default function CMSTaxonomy() {
 
   const topicMutation = useMutation({
     mutationFn: async (data: { name: string; topicKey: string; description?: string }) => {
-      return await apiRequest("/api/cms/topics", { method: "POST", body: JSON.stringify(data) });
+      return await apiRequest("POST", "/api/cms/topics", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/topics"] });
@@ -45,7 +45,7 @@ export default function CMSTaxonomy() {
 
   const skillMutation = useMutation({
     mutationFn: async (data: { name: string; skillKey: string; description?: string }) => {
-      return await apiRequest("/api/cms/skills", { method: "POST", body: JSON.stringify(data) });
+      return await apiRequest("POST", "/api/cms/skills", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/skills"] });
@@ -56,7 +56,7 @@ export default function CMSTaxonomy() {
 
   const personaMutation = useMutation({
     mutationFn: async (data: { name: string; personaKey: string; description?: string }) => {
-      return await apiRequest("/api/cms/personas", { method: "POST", body: JSON.stringify(data) });
+      return await apiRequest("POST", "/api/cms/personas", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/personas"] });

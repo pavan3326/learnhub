@@ -142,6 +142,20 @@ The CMS uses a reuse-first content architecture with link tables for content reu
   - `GET /api/learner/certifications` - Get issued certifications
   - `GET /api/learner/badges` - Get issued badges
   - `GET /api/learner/credentials` - Get all credentials (certifications + badges)
+- **Added Rich Text Editor**: Unit editor has formatting toolbar with bold, italic, underline, headings (H1-H3), bullet/numbered lists, blockquotes, and format selection (markdown, HTML, plain text)
+- **Added Video Embed Enhancement**: Auto-detection for YouTube, Vimeo, and Loom URLs with platform badges and preview functionality
+- **Added Review Comments System**: 4 API endpoints for commenting on products, modules, units, and blocks with severity levels and threaded replies support
+  - `POST /api/cms/comments` - Create new comment
+  - `GET /api/cms/:entityType/:entityId/comments` - Get comments for entity
+  - `PATCH /api/cms/comments/:commentId/resolve` - Resolve/unresolve comment
+  - `GET /api/cms/:entityType/:entityId/comments/count` - Get comment counts
+- **Added Content Scheduling API**: Endpoint for scheduling publish/unpublish dates on products, units, and paths
+  - `PATCH /api/cms/:entityType/:entityId/schedule` - Set scheduledPublishAt and scheduledUnpublishAt
+- **Added Credential Rules Engine**: Comprehensive rule evaluation system with 4 rule types (assessment_pass, unit_complete, path_complete, product_complete), AND logic for multiple rules
+  - 2 new tables: `cms_certification_rules`, `cms_badge_rules` 
+  - 6 API endpoints for CRUD operations on certification and badge rules
+  - Rule evaluation integrated with checkAndIssueCredentials flow
+- **Added Rules Management UI**: Rules panel on certification and badge detail pages with add/delete functionality, rule type selection dialog, and visual icons
 
 ## MVP Notes
 - Backend has demo fallbacks for unauthenticated requests (allows easy testing)

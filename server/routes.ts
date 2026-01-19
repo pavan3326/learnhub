@@ -2146,6 +2146,272 @@ export async function registerRoutes(
   });
 
   // ========================================
+  // CMS REVIEW COMMENTS
+  // ========================================
+
+  // Get comments for an entity
+  app.get("/api/cms/comments/:entityType/:entityId", async (req, res) => {
+    try {
+      const { entityType, entityId } = req.params;
+      const comments = await storage.getCMSReviewComments(entityType, entityId);
+      
+      // Enrich with author information
+      const enrichedComments = await Promise.all(comments.map(async (comment) => {
+        const author = await storage.getUser(comment.authorId);
+        return {
+          ...comment,
+          author: author ? { id: author.id, name: author.name, avatarUrl: author.avatarUrl } : null,
+        };
+      }));
+      
+      res.json(enrichedComments);
+    } catch (error) {
+      console.error("Get comments error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create a comment
+  app.post("/api/cms/comments", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string || "demo-user";
+      const { entityType, entityId, blockId, body, severity, parentCommentId } = req.body;
+      
+      if (!entityType || !entityId || !body) {
+        return res.status(400).json({ error: "Missing required fields: entityType, entityId, body" });
+      }
+      
+      const comment = await storage.createCMSReviewComment({
+        entityType,
+        entityId,
+        blockId,
+        authorId: userId,
+        body,
+        severity: severity || "info",
+        parentCommentId,
+      });
+      
+      const author = await storage.getUser(userId);
+      res.json({
+        ...comment,
+        author: author ? { id: author.id, name: author.name, avatarUrl: author.avatarUrl } : null,
+      });
+    } catch (error) {
+      console.error("Create comment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Resolve a comment
+  app.patch("/api/cms/comments/:commentId/resolve", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string || "demo-user";
+      const resolved = await storage.resolveCMSReviewComment(req.params.commentId, userId);
+      if (!resolved) {
+        return res.status(404).json({ error: "Comment not found" });
+      }
+      res.json(resolved);
+    } catch (error) {
+      console.error("Resolve comment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get unresolved comment count for an entity
+  app.get("/api/cms/comments/:entityType/:entityId/count", async (req, res) => {
+    try {
+      const { entityType, entityId } = req.params;
+      const comments = await storage.getCMSReviewComments(entityType, entityId);
+      const unresolved = comments.filter(c => !c.isResolved).length;
+      const total = comments.length;
+      res.json({ unresolved, total });
+    } catch (error) {
+      console.error("Get comment count error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ========================================
+  // ========================================
+  // CMS CREDENTIAL RULES
+  // ========================================
+
+  // Get certification rules
+  app.get("/api/cms/certifications/:certId/rules", async (req, res) => {
+    try {
+      const rules = await storage.getCertificationRules(req.params.certId);
+      res.json(rules);
+    } catch (error) {
+      console.error("Get certification rules error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create certification rule
+  app.post("/api/cms/certifications/:certId/rules", async (req, res) => {
+    try {
+      const { ruleType, ruleParams } = req.body;
+      const validRuleTypes = ["assessment_pass", "unit_complete", "path_complete", "product_complete"];
+      const ruleTypesRequiringId = ["path_complete", "product_complete"];
+      
+      if (!ruleType) {
+        return res.status(400).json({ error: "ruleType is required" });
+      }
+      if (!validRuleTypes.includes(ruleType)) {
+        return res.status(400).json({ error: `Invalid ruleType. Must be one of: ${validRuleTypes.join(", ")}` });
+      }
+      
+      // Validate ruleParams based on ruleType - some types require entity IDs
+      const normalizedParams: Record<string, any> = {};
+      if (ruleParams) {
+        if (ruleType === "assessment_pass" && ruleParams.assessmentId) {
+          normalizedParams.assessmentId = ruleParams.assessmentId;
+        } else if (ruleType === "unit_complete" && ruleParams.unitId) {
+          normalizedParams.unitId = ruleParams.unitId;
+        } else if (ruleType === "path_complete" && ruleParams.pathId) {
+          normalizedParams.pathId = ruleParams.pathId;
+        } else if (ruleType === "product_complete" && ruleParams.productId) {
+          normalizedParams.productId = ruleParams.productId;
+        }
+      }
+      
+      // Check if rule type requires entity ID
+      if (ruleTypesRequiringId.includes(ruleType) && Object.keys(normalizedParams).length === 0) {
+        return res.status(400).json({ error: `${ruleType} rule requires a specific entity ID` });
+      }
+      
+      const rule = await storage.createCertificationRule({
+        certId: req.params.certId,
+        ruleType,
+        ruleParams: normalizedParams,
+      });
+      res.json(rule);
+    } catch (error) {
+      console.error("Create certification rule error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete certification rule
+  app.delete("/api/cms/certifications/:certId/rules/:ruleId", async (req, res) => {
+    try {
+      await storage.deleteCertificationRule(req.params.ruleId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete certification rule error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get badge rules
+  app.get("/api/cms/badges/:badgeId/rules", async (req, res) => {
+    try {
+      const rules = await storage.getBadgeRules(req.params.badgeId);
+      res.json(rules);
+    } catch (error) {
+      console.error("Get badge rules error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create badge rule
+  app.post("/api/cms/badges/:badgeId/rules", async (req, res) => {
+    try {
+      const { ruleType, ruleParams } = req.body;
+      const validRuleTypes = ["assessment_pass", "unit_complete", "path_complete", "product_complete"];
+      const ruleTypesRequiringId = ["path_complete", "product_complete"];
+      
+      if (!ruleType) {
+        return res.status(400).json({ error: "ruleType is required" });
+      }
+      if (!validRuleTypes.includes(ruleType)) {
+        return res.status(400).json({ error: `Invalid ruleType. Must be one of: ${validRuleTypes.join(", ")}` });
+      }
+      
+      // Validate ruleParams based on ruleType - some types require entity IDs
+      const normalizedParams: Record<string, any> = {};
+      if (ruleParams) {
+        if (ruleType === "assessment_pass" && ruleParams.assessmentId) {
+          normalizedParams.assessmentId = ruleParams.assessmentId;
+        } else if (ruleType === "unit_complete" && ruleParams.unitId) {
+          normalizedParams.unitId = ruleParams.unitId;
+        } else if (ruleType === "path_complete" && ruleParams.pathId) {
+          normalizedParams.pathId = ruleParams.pathId;
+        } else if (ruleType === "product_complete" && ruleParams.productId) {
+          normalizedParams.productId = ruleParams.productId;
+        }
+      }
+      
+      // Check if rule type requires entity ID
+      if (ruleTypesRequiringId.includes(ruleType) && Object.keys(normalizedParams).length === 0) {
+        return res.status(400).json({ error: `${ruleType} rule requires a specific entity ID` });
+      }
+      
+      const rule = await storage.createBadgeRule({
+        badgeId: req.params.badgeId,
+        ruleType,
+        ruleParams: normalizedParams,
+      });
+      res.json(rule);
+    } catch (error) {
+      console.error("Create badge rule error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete badge rule
+  app.delete("/api/cms/badges/:badgeId/rules/:ruleId", async (req, res) => {
+    try {
+      await storage.deleteBadgeRule(req.params.ruleId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete badge rule error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ========================================
+  // CMS CONTENT SCHEDULING
+  // ========================================
+
+  // Schedule content for publishing
+  app.patch("/api/cms/:entityType/:entityId/schedule", async (req, res) => {
+    try {
+      const { entityType, entityId } = req.params;
+      const { scheduledPublishAt, scheduledUnpublishAt } = req.body;
+      
+      let updated;
+      switch (entityType) {
+        case "product":
+          updated = await storage.updateCMSProduct(entityId, { 
+            scheduledPublishAt: scheduledPublishAt ? new Date(scheduledPublishAt) : null,
+            scheduledUnpublishAt: scheduledUnpublishAt ? new Date(scheduledUnpublishAt) : null,
+          } as any);
+          break;
+        case "unit":
+          updated = await storage.updateCMSLearningUnit(entityId, { 
+            scheduledPublishAt: scheduledPublishAt ? new Date(scheduledPublishAt) : null,
+            scheduledUnpublishAt: scheduledUnpublishAt ? new Date(scheduledUnpublishAt) : null,
+          } as any);
+          break;
+        case "path":
+          updated = await storage.updateCMSLearningPath(entityId, { 
+            scheduledPublishAt: scheduledPublishAt ? new Date(scheduledPublishAt) : null,
+            scheduledUnpublishAt: scheduledUnpublishAt ? new Date(scheduledUnpublishAt) : null,
+          } as any);
+          break;
+        default:
+          return res.status(400).json({ error: "Invalid entity type" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Schedule content error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ========================================
   // CMS ASSETS (MEDIA LIBRARY)
   // ========================================
 
@@ -2461,7 +2727,7 @@ export async function registerRoutes(
       const result = await storage.submitAssessmentAttempt(req.params.attemptId, answers);
       
       // If passed, issue any earned credentials
-      let credentials = { certifications: [], badges: [] };
+      let credentials: { certifications: any[]; badges: any[] } = { certifications: [], badges: [] };
       if (result?.passed) {
         credentials = await storage.checkAndIssueCredentials(userId, "assessment_pass", attempt.assessmentId);
       }

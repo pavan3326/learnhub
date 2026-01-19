@@ -33,7 +33,7 @@ export default function CMSProducts() {
 
   const createMutation = useMutation({
     mutationFn: async (data: { title: string; productKey: string; shortDescription?: string; difficulty?: string }) => {
-      return await apiRequest("/api/cms/products", { method: "POST", body: JSON.stringify(data) });
+      return await apiRequest("POST", "/api/cms/products", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/products"] });
@@ -47,7 +47,7 @@ export default function CMSProducts() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      return await apiRequest(`/api/cms/products/${id}`, { method: "DELETE" });
+      return await apiRequest("DELETE", `/api/cms/products/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/products"] });
@@ -57,7 +57,7 @@ export default function CMSProducts() {
 
   const statusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: CMSStatus }) => {
-      return await apiRequest(`/api/cms/products/${id}/status`, { method: "POST", body: JSON.stringify({ status }) });
+      return await apiRequest("POST", `/api/cms/products/${id}/status`, { status });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/products"] });

@@ -1,13 +1,26 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft,
   Medal,
   Edit,
   Calendar,
+  Plus,
+  Trash2,
+  CheckCircle,
+  Target,
+  BookOpen,
+  GraduationCap,
 } from "lucide-react";
 import { StatusWorkflow } from "@/components/cms/status-workflow";
 
@@ -21,14 +34,100 @@ interface CMSBadge {
   updatedAt: string | null;
 }
 
+interface CMSBadgeRule {
+  id: string;
+  badgeId: string;
+  ruleType: string;
+  ruleParams: Record<string, any>;
+}
+
+const ruleTypeLabels: Record<string, { label: string; icon: any; description: string; requiresEntityId: boolean }> = {
+  assessment_pass: { label: "Pass Assessment", icon: CheckCircle, description: "Learner must pass a specific assessment", requiresEntityId: false },
+  unit_complete: { label: "Complete Unit", icon: BookOpen, description: "Learner must complete a specific unit", requiresEntityId: false },
+  path_complete: { label: "Complete Path", icon: Target, description: "Learner must complete an entire learning path", requiresEntityId: true },
+  product_complete: { label: "Complete Product", icon: GraduationCap, description: "Learner must complete all content in a product", requiresEntityId: true },
+};
+
 export default function CMSBadgeDetail() {
   const [, params] = useRoute("/cms/badges/:id");
   const badgeId = params?.id;
+  const { toast } = useToast();
+  const [isAddRuleOpen, setIsAddRuleOpen] = useState(false);
+  const [newRuleType, setNewRuleType] = useState<string>("");
+  const [newRuleEntityId, setNewRuleEntityId] = useState("");
 
   const { data: badge, isLoading } = useQuery<CMSBadge>({
     queryKey: ["/api/cms/badges", badgeId],
     enabled: !!badgeId,
   });
+
+  const { data: rules = [], isLoading: rulesLoading } = useQuery<CMSBadgeRule[]>({
+    queryKey: ["/api/cms/badges", badgeId, "rules"],
+    enabled: !!badgeId,
+  });
+
+  const addRuleMutation = useMutation({
+    mutationFn: async (data: { ruleType: string; ruleParams: Record<string, any> }) => {
+      return apiRequest("POST", `/api/cms/badges/${badgeId}/rules`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/badges", badgeId, "rules"] });
+      setIsAddRuleOpen(false);
+      setNewRuleType("");
+      setNewRuleEntityId("");
+      toast({ title: "Rule added", description: "Badge trigger rule has been added" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to add rule", variant: "destructive" });
+    },
+  });
+
+  const deleteRuleMutation = useMutation({
+    mutationFn: async (ruleId: string) => {
+      return apiRequest("DELETE", `/api/cms/badges/${badgeId}/rules/${ruleId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/badges", badgeId, "rules"] });
+      toast({ title: "Rule removed", description: "Badge trigger rule has been removed" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to remove rule", variant: "destructive" });
+    },
+  });
+
+  const handleAddRule = () => {
+    if (!newRuleType) return;
+    
+    // Check if entity ID is required for this rule type
+    const ruleConfig = ruleTypeLabels[newRuleType];
+    if (ruleConfig?.requiresEntityId && !newRuleEntityId.trim()) {
+      toast({ title: "Entity ID required", description: "This rule type requires a specific entity ID.", variant: "destructive" });
+      return;
+    }
+    
+    const ruleParams: Record<string, any> = {};
+    if (newRuleType === "assessment_pass" && newRuleEntityId) {
+      ruleParams.assessmentId = newRuleEntityId;
+    } else if (newRuleType === "unit_complete" && newRuleEntityId) {
+      ruleParams.unitId = newRuleEntityId;
+    } else if (newRuleType === "path_complete" && newRuleEntityId) {
+      ruleParams.pathId = newRuleEntityId;
+    } else if (newRuleType === "product_complete" && newRuleEntityId) {
+      ruleParams.productId = newRuleEntityId;
+    }
+    
+    addRuleMutation.mutate({ ruleType: newRuleType, ruleParams });
+  };
+
+  const getEntityIdLabel = () => {
+    switch (newRuleType) {
+      case "assessment_pass": return "Assessment ID";
+      case "unit_complete": return "Unit ID";
+      case "path_complete": return "Learning Path ID";
+      case "product_complete": return "Product ID";
+      default: return "Entity ID";
+    }
+  };
 
   if (isLoading) {
     return (
@@ -110,23 +209,144 @@ export default function CMSBadgeDetail() {
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Trigger Rules</CardTitle>
-          <CardDescription>
-            Rules that determine when this badge is awarded to learners.
-          </CardDescription>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <div>
+            <CardTitle>Trigger Rules</CardTitle>
+            <CardDescription>
+              Rules that determine when this badge is awarded. All rules must be met (AND logic).
+            </CardDescription>
+          </div>
+          <Button onClick={() => setIsAddRuleOpen(true)} data-testid="button-add-rule">
+            <Plus className="h-4 w-4 mr-2" />
+            Add Rule
+          </Button>
         </CardHeader>
         <CardContent>
-          <div className="text-center py-8 text-muted-foreground">
-            <Medal className="h-12 w-12 mx-auto mb-4 opacity-50" />
-            <p>No trigger rules configured yet</p>
-            <p className="text-sm">Add rules to define how learners earn this badge</p>
-            <Button variant="outline" className="mt-4">
-              Add Trigger Rule
-            </Button>
-          </div>
+          {rulesLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+            </div>
+          ) : rules.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <Medal className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No trigger rules configured yet</p>
+              <p className="text-sm">Add rules to define how learners earn this badge</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {rules.map((rule) => {
+                const ruleInfo = ruleTypeLabels[rule.ruleType] || { label: rule.ruleType, icon: CheckCircle, description: "" };
+                const Icon = ruleInfo.icon;
+                return (
+                  <div 
+                    key={rule.id} 
+                    className="flex items-center gap-4 p-4 border rounded-lg"
+                    data-testid={`rule-${rule.id}`}
+                  >
+                    <div className="h-10 w-10 rounded-full bg-purple-500/10 flex items-center justify-center">
+                      <Icon className="h-5 w-5 text-purple-500" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-medium">{ruleInfo.label}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {ruleInfo.description}
+                        {Object.keys(rule.ruleParams).length > 0 && (
+                          <span className="ml-2 text-xs">
+                            (ID: {Object.values(rule.ruleParams)[0]})
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button 
+                          variant="ghost" 
+                          size="icon"
+                          disabled={deleteRuleMutation.isPending}
+                          data-testid={`button-delete-rule-${rule.id}`}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete Rule</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Are you sure you want to remove this trigger rule? Learners who haven't yet earned this badge may be affected.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction 
+                            onClick={() => deleteRuleMutation.mutate(rule.id)}
+                            className="bg-destructive text-destructive-foreground"
+                          >
+                            Delete Rule
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </CardContent>
       </Card>
+
+      <Dialog open={isAddRuleOpen} onOpenChange={setIsAddRuleOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Trigger Rule</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div>
+              <label className="text-sm font-medium mb-2 block">Rule Type</label>
+              <Select value={newRuleType} onValueChange={setNewRuleType}>
+                <SelectTrigger data-testid="select-rule-type">
+                  <SelectValue placeholder="Select a rule type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(ruleTypeLabels).map(([key, { label }]) => (
+                    <SelectItem key={key} value={key}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {newRuleType && (
+              <div>
+                <label className="text-sm font-medium mb-2 block">
+                  {getEntityIdLabel()} {ruleTypeLabels[newRuleType]?.requiresEntityId ? "(Required)" : "(Optional)"}
+                </label>
+                <Input 
+                  value={newRuleEntityId}
+                  onChange={(e) => setNewRuleEntityId(e.target.value)}
+                  placeholder={ruleTypeLabels[newRuleType]?.requiresEntityId ? "Enter ID (required)" : "Leave empty to match any"}
+                  data-testid="input-entity-id"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  {ruleTypeLabels[newRuleType]?.requiresEntityId 
+                    ? "This rule type requires a specific entity ID to evaluate completion."
+                    : "Leave empty to trigger on any event of this type, or specify a specific ID to require that exact entity."}
+                </p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button 
+              onClick={handleAddRule}
+              disabled={!newRuleType || addRuleMutation.isPending}
+              data-testid="button-confirm-add-rule"
+            >
+              Add Rule
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

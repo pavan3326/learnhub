@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { useToast } from "@/hooks/use-toast";
 import { Plus, BadgeCheck, MoreHorizontal, Edit, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Link } from "wouter";
 import type { CMSBadge } from "@shared/schema";
 
 export default function CMSBadges() {
@@ -23,7 +24,7 @@ export default function CMSBadges() {
 
   const createMutation = useMutation({
     mutationFn: async (data: { title: string; badgeKey: string; description?: string }) => {
-      return await apiRequest("/api/cms/badges", { method: "POST", body: JSON.stringify(data) });
+      return await apiRequest("POST", "/api/cms/badges", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/badges"] });
@@ -112,36 +113,40 @@ export default function CMSBadges() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {badges?.map((badge) => (
-            <Card key={badge.badgeId} className="hover-elevate" data-testid={`card-badge-${badge.badgeId}`}>
-              <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-2">
-                <div className="flex-1 min-w-0">
-                  <CardTitle className="text-base truncate">{badge.title}</CardTitle>
-                  <CardDescription className="text-xs">{badge.badgeKey}</CardDescription>
-                </div>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8">
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem>
-                      <Edit className="h-4 w-4 mr-2" />
-                      Edit
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="text-destructive">
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Delete
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </CardHeader>
-              <CardContent>
-                {badge.description && (
-                  <p className="text-xs text-muted-foreground line-clamp-2">{badge.description}</p>
-                )}
-              </CardContent>
-            </Card>
+            <Link key={badge.badgeId} href={`/cms/badges/${badge.badgeId}`}>
+              <Card className="hover-elevate cursor-pointer h-full" data-testid={`card-badge-${badge.badgeId}`}>
+                <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-2">
+                  <div className="flex-1 min-w-0">
+                    <CardTitle className="text-base truncate">{badge.title}</CardTitle>
+                    <CardDescription className="text-xs">{badge.badgeKey}</CardDescription>
+                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild onClick={(e) => e.preventDefault()}>
+                      <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem asChild>
+                        <Link href={`/cms/badges/${badge.badgeId}`}>
+                          <Edit className="h-4 w-4 mr-2" />
+                          Edit
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem className="text-destructive">
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </CardHeader>
+                <CardContent>
+                  {badge.description && (
+                    <p className="text-xs text-muted-foreground line-clamp-2">{badge.description}</p>
+                  )}
+                </CardContent>
+              </Card>
+            </Link>
           ))}
         </div>
       )}

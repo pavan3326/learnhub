@@ -25,6 +25,16 @@ import {
   Link as LinkIcon,
   ChevronUp,
   ChevronDown,
+  Bold,
+  Italic,
+  Underline,
+  List,
+  ListOrdered,
+  Heading1,
+  Heading2,
+  Heading3,
+  Quote,
+  Play,
 } from "lucide-react";
 
 interface CMSUnit {
@@ -64,47 +74,287 @@ function BlockTypeIcon({ blockType }: { blockType: string }) {
   return <Icon className="h-5 w-5" />;
 }
 
+function RichTextToolbar({ onFormat }: { onFormat: (format: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1 p-2 border-b bg-muted/30 rounded-t-md">
+      <Button 
+        type="button" 
+        variant="ghost" 
+        size="icon" 
+        className="h-8 w-8"
+        onClick={() => onFormat("bold")}
+        title="Bold"
+        data-testid="button-format-bold"
+      >
+        <Bold className="h-4 w-4" />
+      </Button>
+      <Button 
+        type="button" 
+        variant="ghost" 
+        size="icon" 
+        className="h-8 w-8"
+        onClick={() => onFormat("italic")}
+        title="Italic"
+        data-testid="button-format-italic"
+      >
+        <Italic className="h-4 w-4" />
+      </Button>
+      <Button 
+        type="button" 
+        variant="ghost" 
+        size="icon" 
+        className="h-8 w-8"
+        onClick={() => onFormat("underline")}
+        title="Underline"
+        data-testid="button-format-underline"
+      >
+        <Underline className="h-4 w-4" />
+      </Button>
+      <div className="w-px h-6 bg-border mx-1 self-center" />
+      <Button 
+        type="button" 
+        variant="ghost" 
+        size="icon" 
+        className="h-8 w-8"
+        onClick={() => onFormat("h1")}
+        title="Heading 1"
+        data-testid="button-format-h1"
+      >
+        <Heading1 className="h-4 w-4" />
+      </Button>
+      <Button 
+        type="button" 
+        variant="ghost" 
+        size="icon" 
+        className="h-8 w-8"
+        onClick={() => onFormat("h2")}
+        title="Heading 2"
+        data-testid="button-format-h2"
+      >
+        <Heading2 className="h-4 w-4" />
+      </Button>
+      <Button 
+        type="button" 
+        variant="ghost" 
+        size="icon" 
+        className="h-8 w-8"
+        onClick={() => onFormat("h3")}
+        title="Heading 3"
+        data-testid="button-format-h3"
+      >
+        <Heading3 className="h-4 w-4" />
+      </Button>
+      <div className="w-px h-6 bg-border mx-1 self-center" />
+      <Button 
+        type="button" 
+        variant="ghost" 
+        size="icon" 
+        className="h-8 w-8"
+        onClick={() => onFormat("ul")}
+        title="Bullet List"
+        data-testid="button-format-ul"
+      >
+        <List className="h-4 w-4" />
+      </Button>
+      <Button 
+        type="button" 
+        variant="ghost" 
+        size="icon" 
+        className="h-8 w-8"
+        onClick={() => onFormat("ol")}
+        title="Numbered List"
+        data-testid="button-format-ol"
+      >
+        <ListOrdered className="h-4 w-4" />
+      </Button>
+      <Button 
+        type="button" 
+        variant="ghost" 
+        size="icon" 
+        className="h-8 w-8"
+        onClick={() => onFormat("quote")}
+        title="Blockquote"
+        data-testid="button-format-quote"
+      >
+        <Quote className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+}
+
 function TextBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
   const [content, setContent] = useState(block.contentData.content || "");
+  const [format, setFormat] = useState(block.contentData.format || "markdown");
+  
+  const handleFormat = (formatType: string) => {
+    const textarea = document.querySelector(`[data-block-id="${block.blockId}"]`) as HTMLTextAreaElement;
+    if (!textarea) return;
+    
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selected = content.substring(start, end);
+    
+    let before = content.substring(0, start);
+    let after = content.substring(end);
+    let formatted = selected;
+    
+    switch (formatType) {
+      case "bold":
+        formatted = `**${selected || "bold text"}**`;
+        break;
+      case "italic":
+        formatted = `*${selected || "italic text"}*`;
+        break;
+      case "underline":
+        formatted = `__${selected || "underlined text"}__`;
+        break;
+      case "h1":
+        formatted = `\n# ${selected || "Heading 1"}\n`;
+        break;
+      case "h2":
+        formatted = `\n## ${selected || "Heading 2"}\n`;
+        break;
+      case "h3":
+        formatted = `\n### ${selected || "Heading 3"}\n`;
+        break;
+      case "ul":
+        formatted = selected ? selected.split("\n").map((line: string) => `- ${line}`).join("\n") : "- List item";
+        break;
+      case "ol":
+        formatted = selected ? selected.split("\n").map((line: string, i: number) => `${i+1}. ${line}`).join("\n") : "1. List item";
+        break;
+      case "quote":
+        formatted = selected ? selected.split("\n").map((line: string) => `> ${line}`).join("\n") : "> Blockquote";
+        break;
+    }
+    
+    const newContent = before + formatted + after;
+    setContent(newContent);
+    onUpdate({ content: newContent, format });
+  };
   
   return (
-    <div className="space-y-2">
+    <div className="space-y-0 border rounded-md">
+      <RichTextToolbar onFormat={handleFormat} />
       <Textarea
         value={content}
         onChange={(e) => {
           setContent(e.target.value);
-          onUpdate({ content: e.target.value });
+          onUpdate({ content: e.target.value, format });
         }}
-        placeholder="Enter text content..."
-        className="min-h-[150px]"
+        placeholder="Enter text content using Markdown formatting..."
+        className="min-h-[200px] border-0 rounded-t-none focus-visible:ring-0 focus-visible:ring-offset-0"
         data-testid="input-text-content"
+        data-block-id={block.blockId}
       />
+      <div className="flex items-center gap-2 p-2 border-t bg-muted/30 text-xs text-muted-foreground">
+        <span>Format:</span>
+        <Select value={format} onValueChange={(v) => { setFormat(v); onUpdate({ content, format: v }); }}>
+          <SelectTrigger className="h-6 w-28 text-xs" data-testid="select-format">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="markdown">Markdown</SelectItem>
+            <SelectItem value="html">HTML</SelectItem>
+            <SelectItem value="plain">Plain Text</SelectItem>
+          </SelectContent>
+        </Select>
+        <span className="ml-auto">Supports **bold**, *italic*, # headings, - lists</span>
+      </div>
     </div>
   );
+}
+
+function getVideoEmbedUrl(url: string): { embedUrl: string; platform: string } | null {
+  if (!url) return null;
+  
+  // YouTube patterns
+  const youtubeMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  if (youtubeMatch) {
+    return { embedUrl: `https://www.youtube.com/embed/${youtubeMatch[1]}`, platform: "YouTube" };
+  }
+  
+  // Vimeo patterns
+  const vimeoMatch = url.match(/(?:vimeo\.com\/(?:video\/)?|player\.vimeo\.com\/video\/)(\d+)/);
+  if (vimeoMatch) {
+    return { embedUrl: `https://player.vimeo.com/video/${vimeoMatch[1]}`, platform: "Vimeo" };
+  }
+  
+  // Loom patterns
+  const loomMatch = url.match(/loom\.com\/(?:share|embed)\/([a-zA-Z0-9]+)/);
+  if (loomMatch) {
+    return { embedUrl: `https://www.loom.com/embed/${loomMatch[1]}`, platform: "Loom" };
+  }
+  
+  return null;
 }
 
 function VideoBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
   const [url, setUrl] = useState(block.contentData.url || "");
   const [title, setTitle] = useState(block.contentData.title || "");
+  const [showPreview, setShowPreview] = useState(false);
+  
+  const videoInfo = getVideoEmbedUrl(url);
   
   return (
     <div className="space-y-3">
-      <Input
-        value={url}
-        onChange={(e) => {
-          setUrl(e.target.value);
-          onUpdate({ ...block.contentData, url: e.target.value });
-        }}
-        placeholder="Video URL (YouTube, Vimeo, etc.)"
-        data-testid="input-video-url"
-      />
+      <div className="flex gap-2">
+        <Input
+          value={url}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            onUpdate({ ...block.contentData, url: e.target.value });
+          }}
+          placeholder="Video URL (YouTube, Vimeo, Loom)"
+          className="flex-1"
+          data-testid="input-video-url"
+        />
+        {videoInfo && (
+          <Button 
+            type="button" 
+            variant="outline" 
+            size="sm"
+            onClick={() => setShowPreview(!showPreview)}
+            data-testid="button-toggle-preview"
+          >
+            <Play className="h-4 w-4 mr-1" />
+            {showPreview ? "Hide" : "Preview"}
+          </Button>
+        )}
+      </div>
+      
+      {videoInfo && (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Badge variant="secondary" className="text-xs">{videoInfo.platform}</Badge>
+          <span>Video detected and ready to embed</span>
+        </div>
+      )}
+      
+      {!videoInfo && url && (
+        <div className="text-sm text-amber-600 dark:text-amber-400">
+          Could not detect video platform. Supported: YouTube, Vimeo, Loom
+        </div>
+      )}
+      
+      {showPreview && videoInfo && (
+        <div className="aspect-video rounded-md overflow-hidden border bg-black">
+          <iframe
+            src={videoInfo.embedUrl}
+            className="w-full h-full"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            title={title || "Video preview"}
+          />
+        </div>
+      )}
+      
       <Input
         value={title}
         onChange={(e) => {
           setTitle(e.target.value);
           onUpdate({ ...block.contentData, title: e.target.value });
         }}
-        placeholder="Video title"
+        placeholder="Video title (for accessibility)"
         data-testid="input-video-title"
       />
     </div>

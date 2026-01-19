@@ -31,7 +31,9 @@ import {
   cmsAssessmentQuestions,
   cmsUnitAssessments,
   cmsCertifications,
+  cmsCertificationRules,
   cmsBadges,
+  cmsBadgeRules,
   cmsRolePersonas,
   cmsSkillCategories,
   cmsSkills,
@@ -105,8 +107,12 @@ import {
   type InsertCMSUnitAssessment,
   type CMSCertification,
   type InsertCMSCertification,
+  type CMSCertificationRule,
+  type InsertCMSCertificationRule,
   type CMSBadge,
   type InsertCMSBadge,
+  type CMSBadgeRule,
+  type InsertCMSBadgeRule,
   type CMSRolePersona,
   type InsertCMSRolePersona,
   type CMSSkillCategory,
@@ -1857,6 +1863,110 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
+  // Certification Rules CRUD
+  async getCertificationRules(certId: string): Promise<CMSCertificationRule[]> {
+    return await db.select().from(cmsCertificationRules)
+      .where(eq(cmsCertificationRules.certId, certId));
+  }
+
+  async createCertificationRule(rule: InsertCMSCertificationRule): Promise<CMSCertificationRule> {
+    const [created] = await db.insert(cmsCertificationRules).values(rule as any).returning();
+    return created;
+  }
+
+  async deleteCertificationRule(ruleId: string): Promise<void> {
+    await db.delete(cmsCertificationRules).where(eq(cmsCertificationRules.id, ruleId));
+  }
+
+  // Badge Rules CRUD
+  async getBadgeRules(badgeId: string): Promise<CMSBadgeRule[]> {
+    return await db.select().from(cmsBadgeRules)
+      .where(eq(cmsBadgeRules.badgeId, badgeId));
+  }
+
+  async createBadgeRule(rule: InsertCMSBadgeRule): Promise<CMSBadgeRule> {
+    const [created] = await db.insert(cmsBadgeRules).values(rule as any).returning();
+    return created;
+  }
+
+  async deleteBadgeRule(ruleId: string): Promise<void> {
+    await db.delete(cmsBadgeRules).where(eq(cmsBadgeRules.id, ruleId));
+  }
+
+  // Evaluate a single rule against user progress
+  private async evaluateRule(userId: string, ruleType: string, ruleParams: Record<string, any>, triggerType: string, triggerEntityId: string): Promise<boolean> {
+    switch (ruleType) {
+      case "assessment_pass": {
+        // Check if user passed the specified assessment
+        const requiredAssessmentId = ruleParams.assessmentId;
+        if (!requiredAssessmentId) return triggerType === "assessment_pass";
+        
+        if (triggerType === "assessment_pass" && triggerEntityId === requiredAssessmentId) {
+          return true;
+        }
+        // Also check if they have a passing attempt on record
+        const attempts = await db.select().from(assessmentAttempts)
+          .where(and(
+            eq(assessmentAttempts.userId, userId),
+            eq(assessmentAttempts.assessmentId, requiredAssessmentId),
+            eq(assessmentAttempts.passed, true)
+          ))
+          .limit(1);
+        return attempts.length > 0;
+      }
+      
+      case "unit_complete": {
+        // Check if user completed the specified unit
+        const requiredUnitId = ruleParams.unitId;
+        if (!requiredUnitId) return triggerType === "unit_complete";
+        
+        if (triggerType === "unit_complete" && triggerEntityId === requiredUnitId) {
+          return true;
+        }
+        const progress = await this.getCMSUnitProgress(userId, requiredUnitId);
+        return progress?.status === "completed";
+      }
+      
+      case "path_complete": {
+        // Check if user completed the specified learning path
+        const requiredPathId = ruleParams.pathId;
+        if (!requiredPathId) return false;
+        
+        const pathProgress = await this.getCMSPathProgress(userId, requiredPathId);
+        return pathProgress?.status === "completed";
+      }
+      
+      case "product_complete": {
+        // Check if user completed all modules in the product
+        const requiredProductId = ruleParams.productId;
+        if (!requiredProductId) return false;
+        
+        // Get all modules linked to this product
+        const productModules = await db.select().from(cmsProductModules)
+          .where(eq(cmsProductModules.productId, requiredProductId));
+        
+        if (productModules.length === 0) return false;
+        
+        // For each module, check if all linked units are completed
+        for (const pm of productModules) {
+          const moduleUnits = await db.select().from(cmsModuleUnits)
+            .where(eq(cmsModuleUnits.moduleId, pm.moduleId));
+          
+          for (const mu of moduleUnits) {
+            const unitProgress = await this.getCMSUnitProgress(userId, mu.unitId);
+            if (unitProgress?.status !== "completed") {
+              return false;
+            }
+          }
+        }
+        return true;
+      }
+      
+      default:
+        return false;
+    }
+  }
+
   // Check and issue credentials based on certification/badge rules
   async checkAndIssueCredentials(userId: string, triggerType: string, triggerEntityId: string): Promise<{
     certifications: IssuedCertification[];
@@ -1874,9 +1984,34 @@ export class DatabaseStorage implements IStorage {
       const hasIt = await this.hasUserCertification(userId, cert.certId);
       if (hasIt) continue;
 
-      // TODO: Check certification rules from cms_certification_rules
-      // For now, issue certification if assessment passed and assessment is linked
-      if (triggerType === "assessment_pass") {
+      // Get rules for this certification
+      const rules = await this.getCertificationRules(cert.certId);
+      
+      // If no rules defined, use default behavior (any assessment pass)
+      if (rules.length === 0) {
+        if (triggerType === "assessment_pass") {
+          const issued = await this.issueCertification({
+            userId,
+            certId: cert.certId,
+            triggerType,
+            triggerEntityId,
+          });
+          issuedCerts.push(issued);
+        }
+        continue;
+      }
+      
+      // All rules must pass (AND logic)
+      let allRulesPassed = true;
+      for (const rule of rules) {
+        const passed = await this.evaluateRule(userId, rule.ruleType, rule.ruleParams as Record<string, any>, triggerType, triggerEntityId);
+        if (!passed) {
+          allRulesPassed = false;
+          break;
+        }
+      }
+      
+      if (allRulesPassed) {
         const issued = await this.issueCertification({
           userId,
           certId: cert.certId,
@@ -1896,9 +2031,34 @@ export class DatabaseStorage implements IStorage {
       const hasIt = await this.hasUserBadge(userId, badge.badgeId);
       if (hasIt) continue;
 
-      // TODO: Check badge rules from cms_badge_rules
-      // For now, issue badge if assessment passed
-      if (triggerType === "assessment_pass" || triggerType === "unit_complete") {
+      // Get rules for this badge
+      const rules = await this.getBadgeRules(badge.badgeId);
+      
+      // If no rules defined, use default behavior (any completion trigger)
+      if (rules.length === 0) {
+        if (triggerType === "assessment_pass" || triggerType === "unit_complete") {
+          const issued = await this.issueBadge({
+            userId,
+            badgeId: badge.badgeId,
+            triggerType,
+            triggerEntityId,
+          });
+          issuedBadgesResult.push(issued);
+        }
+        continue;
+      }
+      
+      // All rules must pass (AND logic)
+      let allRulesPassed = true;
+      for (const rule of rules) {
+        const passed = await this.evaluateRule(userId, rule.ruleType, rule.ruleParams as Record<string, any>, triggerType, triggerEntityId);
+        if (!passed) {
+          allRulesPassed = false;
+          break;
+        }
+      }
+      
+      if (allRulesPassed) {
         const issued = await this.issueBadge({
           userId,
           badgeId: badge.badgeId,

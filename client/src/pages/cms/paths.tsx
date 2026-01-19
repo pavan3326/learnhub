@@ -32,7 +32,7 @@ export default function CMSPaths() {
 
   const createMutation = useMutation({
     mutationFn: async (data: { title: string; pathKey: string; description?: string; objective?: string }) => {
-      return await apiRequest("/api/cms/paths", { method: "POST", body: JSON.stringify(data) });
+      return await apiRequest("POST", "/api/cms/paths", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/paths"] });
@@ -46,7 +46,7 @@ export default function CMSPaths() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      return await apiRequest(`/api/cms/paths/${id}`, { method: "DELETE" });
+      return await apiRequest("DELETE", `/api/cms/paths/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/paths"] });
@@ -56,7 +56,7 @@ export default function CMSPaths() {
 
   const statusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: CMSStatus }) => {
-      return await apiRequest(`/api/cms/paths/${id}/status`, { method: "POST", body: JSON.stringify({ status }) });
+      return await apiRequest("POST", `/api/cms/paths/${id}/status`, { status });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/paths"] });
