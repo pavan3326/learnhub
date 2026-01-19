@@ -125,6 +125,23 @@ The CMS uses a reuse-first content architecture with link tables for content reu
   - `GET /api/cms/products/:productId/modules` - Get modules linked to product
   - `GET /api/cms/modules/:moduleId/units` - Get units linked to module
 - Fixed schema for link tables (`cms_product_modules`, `cms_module_units`) - uses composite primary keys
+- **Added Assessment Experience**: Full quiz/exam taking with timer, question navigation, auto-save, scoring, and detailed results review
+- **Added Progress Tracking System** (4 new tables):
+  - `cms_unit_progress` - Tracks learner progress through individual units (status, time spent, completion)
+  - `cms_path_progress` - Tracks progress through learning paths (auto-calculated from unit completions)
+  - `issued_certifications` - Records certifications earned by learners with certificate numbers and expiry dates
+  - `issued_badges` - Records badges earned by learners
+- **Added Credential Issuance**: Automatic certification and badge issuance upon assessment pass or unit completion
+- **Added Learner Progress API Endpoints**:
+  - `GET /api/learner/unit-progress` - Get all unit progress for current user
+  - `GET /api/learner/unit-progress/:unitId` - Get progress for specific unit
+  - `POST /api/learner/unit-progress/:unitId` - Update unit progress
+  - `POST /api/learner/units/:unitId/complete` - Mark unit as complete (triggers path updates + credential checks)
+  - `GET /api/learner/path-progress` - Get all path progress for current user
+  - `GET /api/learner/path-progress/:pathId` - Get progress for specific path
+  - `GET /api/learner/certifications` - Get issued certifications
+  - `GET /api/learner/badges` - Get issued badges
+  - `GET /api/learner/credentials` - Get all credentials (certifications + badges)
 
 ## MVP Notes
 - Backend has demo fallbacks for unauthenticated requests (allows easy testing)
