@@ -178,6 +178,17 @@ The CMS uses a reuse-first content architecture with link tables for content reu
   - KPI cards (users, courses, enrollments, avg progress)
   - PieChart for enrollment distribution, LineChart for user growth, BarChart for course performance
   - Quick export buttons for users and enrollments
+- **Added Taxonomy System** with Skills, Topics, and Role Personas:
+  - API: CRUD for `/api/cms/skills`, `/api/cms/topics`, `/api/cms/personas`
+  - Linking endpoints for products/units: `POST/DELETE /api/cms/products/:productId/topics|personas`
+  - Linking endpoints for units: `POST/DELETE /api/cms/units/:unitId/skills|topics`
+  - Product detail page has Topics and Target Audience sections with badge-based add/remove UI
+- **Added Knowledge Base System** with FAQs and Glossary Terms:
+  - API: CRUD for `/api/cms/faqs`, `/api/cms/glossary-terms`
+  - Linking endpoints for units: `POST/DELETE /api/cms/units/:unitId/faqs`
+- **Added Path Assessment Linking**:
+  - `/api/cms/paths/:pathId/assessments` - Link assessments to learning paths
+  - Path detail page with assessment linking dialog and order management
 
 ## MVP Notes
 - Backend has demo fallbacks for unauthenticated requests (allows easy testing)

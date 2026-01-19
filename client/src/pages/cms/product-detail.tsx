@@ -32,6 +32,9 @@ import {
   Eye,
   ChevronUp,
   ChevronDown,
+  Tag,
+  Users,
+  X,
 } from "lucide-react";
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 import { CommentsPanel } from "@/components/cms/comments-panel";
@@ -66,6 +69,19 @@ interface LinkedModule extends CMSModule {
   isRequired: boolean;
 }
 
+interface CMSTopic {
+  topicId: string;
+  topicKey: string;
+  name: string;
+  description: string | null;
+}
+
+interface CMSRolePersona {
+  personaId: string;
+  personaKey: string;
+  name: string;
+  description: string | null;
+}
 
 export default function CMSProductDetail() {
   const [, params] = useRoute("/cms/products/:id");
@@ -73,6 +89,10 @@ export default function CMSProductDetail() {
   const { toast } = useToast();
   const [showLinkDialog, setShowLinkDialog] = useState(false);
   const [selectedModuleId, setSelectedModuleId] = useState<string>("");
+  const [showTopicDialog, setShowTopicDialog] = useState(false);
+  const [selectedTopicId, setSelectedTopicId] = useState<string>("");
+  const [showPersonaDialog, setShowPersonaDialog] = useState(false);
+  const [selectedPersonaId, setSelectedPersonaId] = useState<string>("");
 
   const { data: product, isLoading: loadingProduct } = useQuery<CMSProduct>({
     queryKey: ["/api/cms/products", productId],
@@ -90,6 +110,24 @@ export default function CMSProductDetail() {
 
   const { data: allModules } = useQuery<CMSModule[]>({
     queryKey: ["/api/cms/modules"],
+  });
+
+  const { data: linkedTopics = [] } = useQuery<CMSTopic[]>({
+    queryKey: ["/api/cms/products", productId, "topics"],
+    enabled: !!productId,
+  });
+
+  const { data: allTopics = [] } = useQuery<CMSTopic[]>({
+    queryKey: ["/api/cms/topics"],
+  });
+
+  const { data: linkedPersonas = [] } = useQuery<CMSRolePersona[]>({
+    queryKey: ["/api/cms/products", productId, "personas"],
+    enabled: !!productId,
+  });
+
+  const { data: allPersonas = [] } = useQuery<CMSRolePersona[]>({
+    queryKey: ["/api/cms/personas"],
   });
 
   const linkModuleMutation = useMutation({
@@ -125,6 +163,62 @@ export default function CMSProductDetail() {
     },
   });
 
+  const linkTopicMutation = useMutation({
+    mutationFn: async (topicId: string) => {
+      return apiRequest("POST", `/api/cms/products/${productId}/topics`, { topicId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "topics"] });
+      setShowTopicDialog(false);
+      setSelectedTopicId("");
+      toast({ title: "Topic added" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to add topic", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const unlinkTopicMutation = useMutation({
+    mutationFn: async (topicId: string) => {
+      return apiRequest("DELETE", `/api/cms/products/${productId}/topics/${topicId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "topics"] });
+      toast({ title: "Topic removed" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to remove topic", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const linkPersonaMutation = useMutation({
+    mutationFn: async (personaId: string) => {
+      return apiRequest("POST", `/api/cms/products/${productId}/personas`, { personaId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "personas"] });
+      setShowPersonaDialog(false);
+      setSelectedPersonaId("");
+      toast({ title: "Target audience added" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to add target audience", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const unlinkPersonaMutation = useMutation({
+    mutationFn: async (personaId: string) => {
+      return apiRequest("DELETE", `/api/cms/products/${productId}/personas/${personaId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "personas"] });
+      toast({ title: "Target audience removed" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to remove target audience", description: error.message, variant: "destructive" });
+    },
+  });
+
   const reorderModulesMutation = useMutation({
     mutationFn: async (moduleIds: string[]) => {
       return apiRequest("PUT", `/api/cms/products/${productId}/modules/reorder`, { moduleIds });
@@ -149,6 +243,14 @@ export default function CMSProductDetail() {
 
   const availableModules = allModules?.filter(
     m => !linkedModules?.some(lm => lm.moduleId === m.moduleId)
+  );
+
+  const availableTopics = allTopics.filter(
+    t => !linkedTopics.some(lt => lt.topicId === t.topicId)
+  );
+
+  const availablePersonas = allPersonas.filter(
+    p => !linkedPersonas.some(lp => lp.personaId === p.personaId)
   );
 
   if (loadingProduct) {
@@ -331,6 +433,78 @@ export default function CMSProductDetail() {
       </Card>
 
       <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Tag className="h-4 w-4" />
+              Topics ({linkedTopics.length})
+            </CardTitle>
+            <Button size="sm" variant="outline" onClick={() => setShowTopicDialog(true)} data-testid="button-add-topic">
+              <Plus className="h-3 w-3 mr-1" />
+              Add
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {linkedTopics.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No topics assigned</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {linkedTopics.map((topic) => (
+                  <div key={topic.topicId} className="flex items-center gap-1">
+                    <Badge variant="secondary">{topic.name}</Badge>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => unlinkTopicMutation.mutate(topic.topicId)}
+                      disabled={unlinkTopicMutation.isPending}
+                      data-testid={`button-remove-topic-${topic.topicId}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Users className="h-4 w-4" />
+              Target Audience ({linkedPersonas.length})
+            </CardTitle>
+            <Button size="sm" variant="outline" onClick={() => setShowPersonaDialog(true)} data-testid="button-add-persona">
+              <Plus className="h-3 w-3 mr-1" />
+              Add
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {linkedPersonas.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No target audience defined</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {linkedPersonas.map((persona) => (
+                  <div key={persona.personaId} className="flex items-center gap-1">
+                    <Badge variant="secondary">{persona.name}</Badge>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => unlinkPersonaMutation.mutate(persona.personaId)}
+                      disabled={unlinkPersonaMutation.isPending}
+                      data-testid={`button-remove-persona-${persona.personaId}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2">
         <SchedulePanel
           entityType="product"
           entityId={productId!}
@@ -383,6 +557,90 @@ export default function CMSProductDetail() {
                 data-testid="button-confirm-link"
               >
                 Link Module
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showTopicDialog} onOpenChange={setShowTopicDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Topic</DialogTitle>
+            <DialogDescription>
+              Select a topic to associate with this product.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={selectedTopicId} onValueChange={setSelectedTopicId}>
+              <SelectTrigger data-testid="select-topic">
+                <SelectValue placeholder="Select a topic" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableTopics.map((topic) => (
+                  <SelectItem key={topic.topicId} value={topic.topicId}>
+                    {topic.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {availableTopics.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                All topics are already linked or no topics exist.
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowTopicDialog(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => linkTopicMutation.mutate(selectedTopicId)}
+                disabled={!selectedTopicId || linkTopicMutation.isPending}
+                data-testid="button-confirm-add-topic"
+              >
+                Add Topic
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showPersonaDialog} onOpenChange={setShowPersonaDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Target Audience</DialogTitle>
+            <DialogDescription>
+              Select a role persona to target with this product.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={selectedPersonaId} onValueChange={setSelectedPersonaId}>
+              <SelectTrigger data-testid="select-persona">
+                <SelectValue placeholder="Select a role persona" />
+              </SelectTrigger>
+              <SelectContent>
+                {availablePersonas.map((persona) => (
+                  <SelectItem key={persona.personaId} value={persona.personaId}>
+                    {persona.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {availablePersonas.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                All personas are already linked or no personas exist.
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowPersonaDialog(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => linkPersonaMutation.mutate(selectedPersonaId)}
+                disabled={!selectedPersonaId || linkPersonaMutation.isPending}
+                data-testid="button-confirm-add-persona"
+              >
+                Add Audience
               </Button>
             </div>
           </div>

@@ -39,8 +39,14 @@ import {
   cmsSkills,
   cmsTopics,
   cmsFaqs,
+  cmsUnitFaqs,
   cmsGlossaryTerms,
   cmsFeatures,
+  cmsPathAssessments,
+  cmsProductTopics,
+  cmsProductPersonas,
+  cmsUnitSkills,
+  cmsUnitTopics,
   cmsWorkflowEvents,
   cmsRoles,
   cmsRolePermissions,
@@ -127,6 +133,8 @@ import {
   type InsertCMSFaq,
   type CMSGlossaryTerm,
   type InsertCMSGlossaryTerm,
+  type CMSPathAssessment,
+  type InsertCMSPathAssessment,
   type CMSFeature,
   type InsertCMSFeature,
   type CMSWorkflowEvent,
@@ -1019,6 +1027,141 @@ export class DatabaseStorage implements IStorage {
 
   async removeAssessmentFromUnit(unitId: string, assessmentId: string): Promise<boolean> {
     const result = await db.delete(cmsUnitAssessments).where(and(eq(cmsUnitAssessments.unitId, unitId), eq(cmsUnitAssessments.assessmentId, assessmentId))).returning();
+    return result.length > 0;
+  }
+
+  // CMS Path-Assessment Links
+  async getPathAssessments(pathId: string): Promise<any[]> {
+    const links = await db.select().from(cmsPathAssessments)
+      .where(eq(cmsPathAssessments.pathId, pathId))
+      .orderBy(asc(cmsPathAssessments.orderIndex));
+    
+    const result = [];
+    for (const link of links) {
+      const assessment = await db.select().from(cmsAssessments).where(eq(cmsAssessments.assessmentId, link.assessmentId)).limit(1);
+      if (assessment[0]) {
+        result.push({
+          ...assessment[0],
+          linkId: link.id,
+          mode: link.mode,
+          requiredPass: link.requiredPass,
+          orderIndex: link.orderIndex,
+        });
+      }
+    }
+    return result;
+  }
+
+  async addAssessmentToPath(data: InsertCMSPathAssessment): Promise<CMSPathAssessment> {
+    const result = await db.insert(cmsPathAssessments).values(data as any).returning();
+    return result[0];
+  }
+
+  async removeAssessmentFromPath(pathId: string, assessmentId: string): Promise<boolean> {
+    const result = await db.delete(cmsPathAssessments).where(and(eq(cmsPathAssessments.pathId, pathId), eq(cmsPathAssessments.assessmentId, assessmentId))).returning();
+    return result.length > 0;
+  }
+
+  // CMS Product Taxonomy Links
+  async getProductTopics(productId: string): Promise<CMSTopic[]> {
+    const links = await db.select().from(cmsProductTopics).where(eq(cmsProductTopics.productId, productId));
+    const result = [];
+    for (const link of links) {
+      const topic = await db.select().from(cmsTopics).where(eq(cmsTopics.topicId, link.topicId)).limit(1);
+      if (topic[0]) result.push(topic[0]);
+    }
+    return result;
+  }
+
+  async addTopicToProduct(productId: string, topicId: string): Promise<any> {
+    const result = await db.insert(cmsProductTopics).values({ productId, topicId } as any).returning();
+    return result[0];
+  }
+
+  async removeTopicFromProduct(productId: string, topicId: string): Promise<boolean> {
+    const result = await db.delete(cmsProductTopics).where(and(eq(cmsProductTopics.productId, productId), eq(cmsProductTopics.topicId, topicId))).returning();
+    return result.length > 0;
+  }
+
+  async getProductPersonas(productId: string): Promise<CMSRolePersona[]> {
+    const links = await db.select().from(cmsProductPersonas).where(eq(cmsProductPersonas.productId, productId));
+    const result = [];
+    for (const link of links) {
+      const persona = await db.select().from(cmsRolePersonas).where(eq(cmsRolePersonas.personaId, link.personaId)).limit(1);
+      if (persona[0]) result.push(persona[0]);
+    }
+    return result;
+  }
+
+  async addPersonaToProduct(productId: string, personaId: string): Promise<any> {
+    const result = await db.insert(cmsProductPersonas).values({ productId, personaId } as any).returning();
+    return result[0];
+  }
+
+  async removePersonaFromProduct(productId: string, personaId: string): Promise<boolean> {
+    const result = await db.delete(cmsProductPersonas).where(and(eq(cmsProductPersonas.productId, productId), eq(cmsProductPersonas.personaId, personaId))).returning();
+    return result.length > 0;
+  }
+
+  // CMS Unit Taxonomy Links
+  async getUnitSkills(unitId: string): Promise<any[]> {
+    const links = await db.select().from(cmsUnitSkills).where(eq(cmsUnitSkills.unitId, unitId));
+    const result = [];
+    for (const link of links) {
+      const skill = await db.select().from(cmsSkills).where(eq(cmsSkills.skillId, link.skillId)).limit(1);
+      if (skill[0]) result.push({ ...skill[0], proficiencyLevel: link.proficiencyLevel });
+    }
+    return result;
+  }
+
+  async addSkillToUnit(unitId: string, skillId: string, proficiencyLevel?: string): Promise<any> {
+    const result = await db.insert(cmsUnitSkills).values({ unitId, skillId, proficiencyLevel } as any).returning();
+    return result[0];
+  }
+
+  async removeSkillFromUnit(unitId: string, skillId: string): Promise<boolean> {
+    const result = await db.delete(cmsUnitSkills).where(and(eq(cmsUnitSkills.unitId, unitId), eq(cmsUnitSkills.skillId, skillId))).returning();
+    return result.length > 0;
+  }
+
+  async getUnitTopics(unitId: string): Promise<CMSTopic[]> {
+    const links = await db.select().from(cmsUnitTopics).where(eq(cmsUnitTopics.unitId, unitId));
+    const result = [];
+    for (const link of links) {
+      const topic = await db.select().from(cmsTopics).where(eq(cmsTopics.topicId, link.topicId)).limit(1);
+      if (topic[0]) result.push(topic[0]);
+    }
+    return result;
+  }
+
+  async addTopicToUnit(unitId: string, topicId: string): Promise<any> {
+    const result = await db.insert(cmsUnitTopics).values({ unitId, topicId } as any).returning();
+    return result[0];
+  }
+
+  async removeTopicFromUnit(unitId: string, topicId: string): Promise<boolean> {
+    const result = await db.delete(cmsUnitTopics).where(and(eq(cmsUnitTopics.unitId, unitId), eq(cmsUnitTopics.topicId, topicId))).returning();
+    return result.length > 0;
+  }
+
+  // CMS Knowledge Base - Unit FAQs Links
+  async getUnitFaqs(unitId: string): Promise<any[]> {
+    const links = await db.select().from(cmsUnitFaqs).where(eq(cmsUnitFaqs.unitId, unitId)).orderBy(asc(cmsUnitFaqs.orderIndex));
+    const result = [];
+    for (const link of links) {
+      const faq = await db.select().from(cmsFaqs).where(eq(cmsFaqs.faqId, link.faqId)).limit(1);
+      if (faq[0]) result.push({ ...faq[0], orderIndex: link.orderIndex });
+    }
+    return result;
+  }
+
+  async addFaqToUnit(unitId: string, faqId: string, orderIndex: number): Promise<any> {
+    const result = await db.insert(cmsUnitFaqs).values({ unitId, faqId, orderIndex } as any).returning();
+    return result[0];
+  }
+
+  async removeFaqFromUnit(unitId: string, faqId: string): Promise<boolean> {
+    const result = await db.delete(cmsUnitFaqs).where(and(eq(cmsUnitFaqs.unitId, unitId), eq(cmsUnitFaqs.faqId, faqId))).returning();
     return result.length > 0;
   }
 
