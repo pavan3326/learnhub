@@ -76,8 +76,7 @@ export default function AssessmentTake() {
 
   const startAttemptMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", `/api/learner/assessments/${assessmentId}/start`) as Response;
-      return res.json();
+      return await apiRequest("POST", `/api/learner/assessments/${assessmentId}/start`) as Attempt;
     },
     onSuccess: (data: Attempt) => {
       setAttemptId(data.attemptId);
@@ -102,15 +101,13 @@ export default function AssessmentTake() {
 
   const saveAnswersMutation = useMutation({
     mutationFn: async (currentAnswers: Record<string, string>) => {
-      const res = await apiRequest("POST", `/api/learner/attempts/${attemptId}/save`, { answers: currentAnswers }) as Response;
-      return res.json();
+      return await apiRequest("POST", `/api/learner/attempts/${attemptId}/save`, { answers: currentAnswers });
     },
   });
 
   const submitMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", `/api/learner/attempts/${attemptId}/submit`, { answers }) as Response;
-      return res.json();
+      return await apiRequest("POST", `/api/learner/attempts/${attemptId}/submit`, { answers });
     },
     onSuccess: () => {
       toast({
