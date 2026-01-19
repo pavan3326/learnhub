@@ -34,6 +34,8 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
+import { CommentsPanel } from "@/components/cms/comments-panel";
+import { SchedulePanel } from "@/components/cms/schedule-panel";
 
 interface CMSProduct {
   productId: string;
@@ -46,6 +48,8 @@ interface CMSProduct {
   version: number;
   createdAt: string;
   updatedAt: string | null;
+  scheduledPublishAt: string | null;
+  scheduledUnpublishAt: string | null;
 }
 
 interface CMSModule {
@@ -324,6 +328,22 @@ export default function CMSProductDetail() {
           )}
         </CardContent>
       </Card>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <SchedulePanel
+          entityType="product"
+          entityId={productId!}
+          currentStatus={product.status}
+          scheduledPublishAt={product.scheduledPublishAt}
+          scheduledUnpublishAt={product.scheduledUnpublishAt}
+          onUpdate={() => queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId] })}
+        />
+        <CommentsPanel
+          entityType="product"
+          entityId={productId!}
+          title="Review Comments"
+        />
+      </div>
 
       <Dialog open={showLinkDialog} onOpenChange={setShowLinkDialog}>
         <DialogContent>

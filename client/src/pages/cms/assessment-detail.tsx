@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
+import { CommentsPanel } from "@/components/cms/comments-panel";
 
 interface CMSAssessment {
   assessmentId: string;
@@ -461,6 +462,12 @@ export default function CMSAssessmentDetail() {
           )}
         </CardContent>
       </Card>
+
+      <CommentsPanel
+        entityType="assessment"
+        entityId={assessmentId!}
+        title="Review Comments"
+      />
     </div>
   );
 }

@@ -75,6 +75,7 @@ const instructorMenu: MenuItem[] = [
   { title: "Dashboard", icon: LayoutDashboard, url: "/instructor" },
   { title: "My Cohorts", icon: Users, url: "/instructor/cohorts" },
   { title: "Learner Progress", icon: BarChart3, url: "/instructor/progress" },
+  { title: "Grading", icon: ClipboardCheck, url: "/instructor/grading" },
   { title: "Course Insights", icon: BookOpen, url: "/instructor/insights" },
   { title: "Announcements", icon: MessageSquare, url: "/instructor/announcements" },
   { title: "Settings", icon: Settings, url: "/instructor/settings" },

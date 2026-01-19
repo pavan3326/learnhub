@@ -21,149 +21,115 @@ import {
   Users,
   Shield,
   Search,
+  AlertTriangle,
+  Info,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { formatDistanceToNow, format } from "date-fns";
+import { formatDistanceToNow, format, subDays } from "date-fns";
+import type { AuditLog } from "@shared/schema";
 
-interface AuditLogEntry {
-  id: string;
-  action: string;
-  category: "user" | "course" | "cohort" | "enrollment" | "system" | "auth";
-  actor: string;
-  actorRole: string;
-  target?: string;
-  details: string;
-  ipAddress: string;
-  timestamp: Date;
-}
+type AuditLogWithId = AuditLog & { id: string };
 
-const auditLogs: AuditLogEntry[] = [
-  {
-    id: "1",
-    action: "User Created",
-    category: "user",
-    actor: "Admin User",
-    actorRole: "admin",
-    target: "john.smith@example.com",
-    details: "Created new user account with learner role",
-    ipAddress: "192.168.1.100",
-    timestamp: new Date(Date.now() - 1000 * 60 * 15),
-  },
-  {
-    id: "2",
-    action: "Course Enrollment",
-    category: "enrollment",
-    actor: "Admin User",
-    actorRole: "admin",
-    target: "Leadership Fundamentals",
-    details: "Enrolled 25 learners from Sales Team cohort",
-    ipAddress: "192.168.1.100",
-    timestamp: new Date(Date.now() - 1000 * 60 * 45),
-  },
-  {
-    id: "3",
-    action: "Login Success",
-    category: "auth",
-    actor: "Jane Instructor",
-    actorRole: "instructor",
-    details: "Successful login from Chrome on Windows",
-    ipAddress: "10.0.0.55",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60),
-  },
-  {
-    id: "4",
-    action: "Course Settings Updated",
-    category: "course",
-    actor: "Admin User",
-    actorRole: "admin",
-    target: "Sales Training Q1",
-    details: "Changed enrollment mode from open to assigned",
-    ipAddress: "192.168.1.100",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2),
-  },
-  {
-    id: "5",
-    action: "Cohort Created",
-    category: "cohort",
-    actor: "Admin User",
-    actorRole: "admin",
-    target: "Engineering Team Q1",
-    details: "Created new cohort with 30 initial members",
-    ipAddress: "192.168.1.100",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 3),
-  },
-  {
-    id: "6",
-    action: "Password Reset",
-    category: "auth",
-    actor: "Admin User",
-    actorRole: "admin",
-    target: "demo_learner",
-    details: "Admin initiated password reset for user",
-    ipAddress: "192.168.1.100",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 5),
-  },
-  {
-    id: "7",
-    action: "User Deactivated",
-    category: "user",
-    actor: "Admin User",
-    actorRole: "admin",
-    target: "former.employee@example.com",
-    details: "User account deactivated",
-    ipAddress: "192.168.1.100",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 24),
-  },
-  {
-    id: "8",
-    action: "System Settings Changed",
-    category: "system",
-    actor: "Admin User",
-    actorRole: "admin",
-    details: "Updated notification settings for due date reminders",
-    ipAddress: "192.168.1.100",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 48),
-  },
-];
-
-export default function AuditLog() {
+export default function AuditLogPage() {
   const { toast } = useToast();
   const [dateRange, setDateRange] = useState("7days");
-  const [category, setCategory] = useState("all");
+  const [entityType, setEntityType] = useState("all");
+  const [severity, setSeverity] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const pageSize = 25;
 
-  const handleExport = () => {
-    const headers = ["Timestamp", "Action", "Category", "Actor", "Target", "Details", "IP Address"];
-    const rows = auditLogs.map((log) => [
-      format(log.timestamp, "yyyy-MM-dd HH:mm:ss"),
-      log.action,
-      log.category,
-      log.actor,
-      log.target || "-",
-      log.details,
-      log.ipAddress,
-    ]);
-
-    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `audit-log-${format(new Date(), "yyyy-MM-dd")}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-
-    toast({
-      title: "Export complete",
-      description: "Audit log has been downloaded as CSV.",
-    });
+  const getDateRangeFilter = () => {
+    const now = new Date();
+    switch (dateRange) {
+      case "24hours":
+        return subDays(now, 1);
+      case "7days":
+        return subDays(now, 7);
+      case "30days":
+        return subDays(now, 30);
+      case "90days":
+        return subDays(now, 90);
+      default:
+        return subDays(now, 7);
+    }
   };
 
-  const categoryIcons = {
+  const buildQueryParams = () => {
+    const params = new URLSearchParams();
+    params.append("limit", String(pageSize));
+    params.append("offset", String(page * pageSize));
+    params.append("fromDate", getDateRangeFilter().toISOString());
+    
+    if (entityType !== "all") {
+      params.append("entityType", entityType);
+    }
+    if (severity !== "all") {
+      params.append("severity", severity);
+    }
+    return params.toString();
+  };
+
+  const { data, isLoading, refetch } = useQuery<{ logs: AuditLog[]; total: number }>({
+    queryKey: ["/api/admin/audit-logs", dateRange, entityType, severity, page],
+    queryFn: async () => {
+      const response = await fetch(`/api/admin/audit-logs?${buildQueryParams()}`);
+      if (!response.ok) throw new Error("Failed to fetch audit logs");
+      return response.json();
+    },
+  });
+
+  const handleExport = async () => {
+    try {
+      const response = await fetch(`/api/admin/audit-logs?limit=1000&fromDate=${getDateRangeFilter().toISOString()}`);
+      const result = await response.json();
+      const logs = result.logs as AuditLog[];
+      
+      const headers = ["Timestamp", "Action", "Entity Type", "Actor", "Entity Name", "Details", "Severity", "IP Address"];
+      const rows = logs.map((log) => [
+        log.createdAt ? format(new Date(log.createdAt), "yyyy-MM-dd HH:mm:ss") : "",
+        log.action,
+        log.entityType || "",
+        log.actorName || "",
+        log.entityName || "",
+        JSON.stringify(log.details || {}),
+        log.severity || "info",
+        log.ipAddress || "",
+      ]);
+
+      const csv = [headers.join(","), ...rows.map((r) => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))].join("\n");
+      const blob = new Blob([csv], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `audit-log-${format(new Date(), "yyyy-MM-dd")}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      toast({
+        title: "Export complete",
+        description: "Audit log has been downloaded as CSV.",
+      });
+    } catch (error) {
+      toast({
+        title: "Export failed",
+        description: "Could not export audit logs.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const entityTypeIcons: Record<string, typeof User> = {
     user: User,
+    product: BookOpen,
+    module: BookOpen,
+    unit: BookOpen,
     course: BookOpen,
     cohort: Users,
     enrollment: BookOpen,
@@ -171,8 +137,11 @@ export default function AuditLog() {
     auth: Shield,
   };
 
-  const categoryColors = {
+  const entityTypeColors: Record<string, string> = {
     user: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300",
+    product: "bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300",
+    module: "bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300",
+    unit: "bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300",
     course: "bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300",
     cohort: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300",
     enrollment: "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300",
@@ -180,32 +149,50 @@ export default function AuditLog() {
     auth: "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300",
   };
 
-  const filteredLogs = auditLogs.filter((log) => {
-    if (category !== "all" && log.category !== category) return false;
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      return (
-        log.action.toLowerCase().includes(query) ||
-        log.actor.toLowerCase().includes(query) ||
-        log.target?.toLowerCase().includes(query) ||
-        log.details.toLowerCase().includes(query)
-      );
-    }
-    return true;
+  const severityIcons: Record<string, typeof Info> = {
+    info: Info,
+    warning: AlertTriangle,
+    error: AlertCircle,
+    critical: AlertCircle,
+  };
+
+  const severityColors: Record<string, string> = {
+    info: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300",
+    warning: "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300",
+    error: "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300",
+    critical: "bg-red-200 dark:bg-red-900/50 text-red-800 dark:text-red-200",
+  };
+
+  const rawLogs = data?.logs || [];
+  const total = data?.total || 0;
+  const totalPages = Math.ceil(total / pageSize);
+
+  // Add id property for DataTable compatibility
+  const logs = rawLogs.map(log => ({ ...log, id: log.logId }));
+
+  const filteredLogs = logs.filter((log) => {
+    if (!searchQuery) return true;
+    const query = searchQuery.toLowerCase();
+    return (
+      log.action?.toLowerCase().includes(query) ||
+      log.actorName?.toLowerCase().includes(query) ||
+      log.entityName?.toLowerCase().includes(query) ||
+      JSON.stringify(log.details || {}).toLowerCase().includes(query)
+    );
   });
 
   const columns = [
     {
-      key: "timestamp",
+      key: "createdAt",
       header: "Time",
       sortable: true,
-      render: (log: AuditLogEntry) => (
+      render: (log: AuditLogWithId) => (
         <div>
-          <p className="text-sm font-medium">
-            {formatDistanceToNow(log.timestamp, { addSuffix: true })}
+          <p className="text-sm font-medium" data-testid={`text-timestamp-${log.logId}`}>
+            {log.createdAt ? formatDistanceToNow(new Date(log.createdAt), { addSuffix: true }) : "-"}
           </p>
           <p className="text-xs text-muted-foreground">
-            {format(log.timestamp, "MMM d, yyyy HH:mm")}
+            {log.createdAt ? format(new Date(log.createdAt), "MMM d, yyyy HH:mm") : ""}
           </p>
         </div>
       ),
@@ -214,14 +201,15 @@ export default function AuditLog() {
       key: "action",
       header: "Action",
       sortable: true,
-      render: (log: AuditLogEntry) => {
-        const Icon = categoryIcons[log.category];
+      render: (log: AuditLogWithId) => {
+        const Icon = entityTypeIcons[log.entityType || "system"] || Settings;
+        const colorClass = entityTypeColors[log.entityType || "system"] || entityTypeColors.system;
         return (
           <div className="flex items-center gap-2">
-            <div className={`p-1.5 rounded ${categoryColors[log.category]}`}>
+            <div className={`p-1.5 rounded ${colorClass}`}>
               <Icon className="h-3.5 w-3.5" />
             </div>
-            <span className="font-medium">{log.action}</span>
+            <span className="font-medium" data-testid={`text-action-${log.logId}`}>{log.action}</span>
           </div>
         );
       },
@@ -229,37 +217,42 @@ export default function AuditLog() {
     {
       key: "actor",
       header: "Actor",
-      render: (log: AuditLogEntry) => (
+      render: (log: AuditLogWithId) => (
         <div>
-          <p className="text-sm">{log.actor}</p>
-          <Badge variant="secondary" className="text-xs mt-1">
-            {log.actorRole}
-          </Badge>
+          <p className="text-sm" data-testid={`text-actor-${log.logId}`}>{log.actorName || "System"}</p>
         </div>
       ),
     },
     {
-      key: "target",
+      key: "entityName",
       header: "Target",
-      render: (log: AuditLogEntry) => (
-        <span className="text-sm text-muted-foreground">{log.target || "-"}</span>
+      render: (log: AuditLogWithId) => (
+        <span className="text-sm text-muted-foreground" data-testid={`text-target-${log.logId}`}>
+          {log.entityName || "-"}
+        </span>
       ),
     },
     {
-      key: "details",
-      header: "Details",
-      render: (log: AuditLogEntry) => (
-        <p className="text-sm text-muted-foreground max-w-xs truncate">
-          {log.details}
-        </p>
-      ),
+      key: "severity",
+      header: "Severity",
+      render: (log: AuditLogWithId) => {
+        const sev = log.severity || "info";
+        const SevIcon = severityIcons[sev] || Info;
+        const colorClass = severityColors[sev] || severityColors.info;
+        return (
+          <Badge className={`gap-1 ${colorClass}`} data-testid={`badge-severity-${log.logId}`}>
+            <SevIcon className="h-3 w-3" />
+            {sev}
+          </Badge>
+        );
+      },
     },
     {
       key: "ipAddress",
       header: "IP Address",
-      render: (log: AuditLogEntry) => (
-        <code className="text-xs bg-muted px-1.5 py-0.5 rounded">
-          {log.ipAddress}
+      render: (log: AuditLogWithId) => (
+        <code className="text-xs bg-muted px-1.5 py-0.5 rounded" data-testid={`text-ip-${log.logId}`}>
+          {log.ipAddress || "-"}
         </code>
       ),
     },
@@ -272,7 +265,7 @@ export default function AuditLog() {
       <main className="flex-1 overflow-auto p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="text-muted-foreground">
-            Track all system activities and changes
+            Track all system activities and changes ({total} total entries)
           </p>
           <Button variant="outline" className="gap-2" onClick={handleExport} data-testid="button-export">
             <Download className="h-4 w-4" />
@@ -292,7 +285,7 @@ export default function AuditLog() {
                 data-testid="input-search"
               />
             </div>
-            <Select value={dateRange} onValueChange={setDateRange}>
+            <Select value={dateRange} onValueChange={(v) => { setDateRange(v); setPage(0); }}>
               <SelectTrigger className="w-[180px]" data-testid="select-date-range">
                 <Calendar className="h-4 w-4 mr-2" />
                 <SelectValue placeholder="Date range" />
@@ -304,14 +297,17 @@ export default function AuditLog() {
                 <SelectItem value="90days">Last 90 days</SelectItem>
               </SelectContent>
             </Select>
-            <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger className="w-[180px]" data-testid="select-category">
+            <Select value={entityType} onValueChange={(v) => { setEntityType(v); setPage(0); }}>
+              <SelectTrigger className="w-[180px]" data-testid="select-entity-type">
                 <FileText className="h-4 w-4 mr-2" />
-                <SelectValue placeholder="Category" />
+                <SelectValue placeholder="Entity Type" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="all">All Types</SelectItem>
                 <SelectItem value="user">User</SelectItem>
+                <SelectItem value="product">Product</SelectItem>
+                <SelectItem value="module">Module</SelectItem>
+                <SelectItem value="unit">Unit</SelectItem>
                 <SelectItem value="course">Course</SelectItem>
                 <SelectItem value="cohort">Cohort</SelectItem>
                 <SelectItem value="enrollment">Enrollment</SelectItem>
@@ -319,16 +315,73 @@ export default function AuditLog() {
                 <SelectItem value="system">System</SelectItem>
               </SelectContent>
             </Select>
+            <Select value={severity} onValueChange={(v) => { setSeverity(v); setPage(0); }}>
+              <SelectTrigger className="w-[150px]" data-testid="select-severity">
+                <AlertTriangle className="h-4 w-4 mr-2" />
+                <SelectValue placeholder="Severity" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Severities</SelectItem>
+                <SelectItem value="info">Info</SelectItem>
+                <SelectItem value="warning">Warning</SelectItem>
+                <SelectItem value="error">Error</SelectItem>
+                <SelectItem value="critical">Critical</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </Card>
 
-        <DataTable
-          data={filteredLogs}
-          columns={columns}
-          isLoading={false}
-          searchPlaceholder=""
-          testIdPrefix="audit-log"
-        />
+        {isLoading ? (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : filteredLogs.length === 0 ? (
+          <Card className="p-12 text-center">
+            <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+            <h3 className="text-lg font-medium mb-2">No audit logs found</h3>
+            <p className="text-muted-foreground">
+              {searchQuery ? "Try adjusting your search or filters." : "System activity will appear here as actions are performed."}
+            </p>
+          </Card>
+        ) : (
+          <>
+            <DataTable
+              data={filteredLogs}
+              columns={columns}
+              isLoading={false}
+              searchPlaceholder=""
+              testIdPrefix="audit-log"
+            />
+            
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-muted-foreground">
+                  Showing {page * pageSize + 1}-{Math.min((page + 1) * pageSize, total)} of {total} entries
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage(p => Math.max(0, p - 1))}
+                    disabled={page === 0}
+                    data-testid="button-prev-page"
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
+                    disabled={page >= totalPages - 1}
+                    data-testid="button-next-page"
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
       </main>
     </div>
   );

@@ -1203,3 +1203,41 @@ export interface IssuedCertificationWithDetails extends IssuedCertification {
 export interface IssuedBadgeWithDetails extends IssuedBadge {
   badge: CMSBadge;
 }
+
+// 49) Audit Logs - Track all system activities
+export const auditLogs = learnhubSchema.table("audit_logs", {
+  logId: uuid("log_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  actorId: uuid("actor_id").references(() => users.id),
+  actorName: varchar("actor_name", { length: 255 }),
+  action: varchar("action", { length: 100 }).notNull(), // create, update, delete, login, logout, export, import, etc.
+  entityType: varchar("entity_type", { length: 100 }), // user, product, module, unit, enrollment, etc.
+  entityId: uuid("entity_id"),
+  entityName: varchar("entity_name", { length: 500 }),
+  details: jsonb("details"), // Additional context like old/new values
+  ipAddress: varchar("ip_address", { length: 50 }),
+  userAgent: text("user_agent"),
+  severity: varchar("severity", { length: 20 }).default("info"), // info, warning, error, critical
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ logId: true });
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+export type AuditLog = typeof auditLogs.$inferSelect;
+
+// 50) Activity Events - Track learner activity for reports
+export const activityEvents = learnhubSchema.table("activity_events", {
+  eventId: uuid("event_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  eventType: varchar("event_type", { length: 100 }).notNull(), // login, view_unit, complete_unit, start_assessment, etc.
+  entityType: varchar("entity_type", { length: 100 }), // unit, path, assessment, product
+  entityId: uuid("entity_id"),
+  entityName: varchar("entity_name", { length: 500 }),
+  metadata: jsonb("metadata"), // Additional context like duration, score, etc.
+  sessionId: varchar("session_id", { length: 100 }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertActivityEventSchema = createInsertSchema(activityEvents).omit({ eventId: true });
+export type InsertActivityEvent = z.infer<typeof insertActivityEventSchema>;
+export type ActivityEvent = typeof activityEvents.$inferSelect;

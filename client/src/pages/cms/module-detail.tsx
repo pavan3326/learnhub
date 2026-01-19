@@ -34,6 +34,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
+import { CommentsPanel } from "@/components/cms/comments-panel";
 
 interface CMSModule {
   moduleId: string;
@@ -340,6 +341,12 @@ export default function CMSModuleDetail() {
           )}
         </CardContent>
       </Card>
+
+      <CommentsPanel
+        entityType="module"
+        entityId={moduleId!}
+        title="Review Comments"
+      />
 
       <Dialog open={showLinkDialog} onOpenChange={setShowLinkDialog}>
         <DialogContent>

@@ -52,6 +52,8 @@ import {
   cmsPathProgress,
   issuedCertifications,
   issuedBadges,
+  auditLogs,
+  activityEvents,
   type User,
   type InsertUser,
   type Course,
@@ -158,6 +160,10 @@ import {
   type InsertIssuedCertification,
   type IssuedBadge,
   type InsertIssuedBadge,
+  type AuditLog,
+  type InsertAuditLog,
+  type ActivityEvent,
+  type InsertActivityEvent,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -2070,6 +2076,155 @@ export class DatabaseStorage implements IStorage {
     }
 
     return { certifications: issuedCerts, badges: issuedBadgesResult };
+  }
+
+  // Audit Log methods
+  async createAuditLog(log: InsertAuditLog): Promise<AuditLog> {
+    const [created] = await db.insert(auditLogs).values(log).returning();
+    return created;
+  }
+
+  async getAuditLogs(filters: {
+    actorId?: string;
+    entityType?: string;
+    action?: string;
+    severity?: string;
+    fromDate?: Date;
+    toDate?: Date;
+    limit?: number;
+    offset?: number;
+  } = {}): Promise<{ logs: AuditLog[]; total: number }> {
+    const conditions = [];
+    
+    if (filters.actorId) {
+      conditions.push(eq(auditLogs.actorId, filters.actorId));
+    }
+    if (filters.entityType) {
+      conditions.push(eq(auditLogs.entityType, filters.entityType));
+    }
+    if (filters.action) {
+      conditions.push(eq(auditLogs.action, filters.action));
+    }
+    if (filters.severity) {
+      conditions.push(eq(auditLogs.severity, filters.severity));
+    }
+    if (filters.fromDate) {
+      conditions.push(sql`${auditLogs.createdAt} >= ${filters.fromDate}`);
+    }
+    if (filters.toDate) {
+      conditions.push(sql`${auditLogs.createdAt} <= ${filters.toDate}`);
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    
+    const [countResult] = await db.select({ count: sql<number>`count(*)` })
+      .from(auditLogs)
+      .where(whereClause);
+    
+    const logs = await db.select().from(auditLogs)
+      .where(whereClause)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(filters.limit || 50)
+      .offset(filters.offset || 0);
+
+    return { logs, total: Number(countResult.count) };
+  }
+
+  async getAuditLogById(logId: string): Promise<AuditLog | undefined> {
+    const [log] = await db.select().from(auditLogs).where(eq(auditLogs.logId, logId));
+    return log;
+  }
+
+  // Activity Event methods
+  async createActivityEvent(event: InsertActivityEvent): Promise<ActivityEvent> {
+    const [created] = await db.insert(activityEvents).values(event).returning();
+    return created;
+  }
+
+  async getActivityEvents(filters: {
+    userId?: string;
+    eventType?: string;
+    entityType?: string;
+    fromDate?: Date;
+    toDate?: Date;
+    limit?: number;
+    offset?: number;
+  } = {}): Promise<{ events: ActivityEvent[]; total: number }> {
+    const conditions = [];
+    
+    if (filters.userId) {
+      conditions.push(eq(activityEvents.userId, filters.userId));
+    }
+    if (filters.eventType) {
+      conditions.push(eq(activityEvents.eventType, filters.eventType));
+    }
+    if (filters.entityType) {
+      conditions.push(eq(activityEvents.entityType, filters.entityType));
+    }
+    if (filters.fromDate) {
+      conditions.push(sql`${activityEvents.createdAt} >= ${filters.fromDate}`);
+    }
+    if (filters.toDate) {
+      conditions.push(sql`${activityEvents.createdAt} <= ${filters.toDate}`);
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    
+    const [countResult] = await db.select({ count: sql<number>`count(*)` })
+      .from(activityEvents)
+      .where(whereClause);
+    
+    const events = await db.select().from(activityEvents)
+      .where(whereClause)
+      .orderBy(desc(activityEvents.createdAt))
+      .limit(filters.limit || 50)
+      .offset(filters.offset || 0);
+
+    return { events, total: Number(countResult.count) };
+  }
+
+  async getUserActivitySummary(userId: string, fromDate?: Date, toDate?: Date): Promise<{
+    totalEvents: number;
+    eventsByType: Record<string, number>;
+    recentEvents: ActivityEvent[];
+  }> {
+    const conditions = [eq(activityEvents.userId, userId)];
+    if (fromDate) {
+      conditions.push(sql`${activityEvents.createdAt} >= ${fromDate}`);
+    }
+    if (toDate) {
+      conditions.push(sql`${activityEvents.createdAt} <= ${toDate}`);
+    }
+
+    const whereClause = and(...conditions);
+
+    const [countResult] = await db.select({ count: sql<number>`count(*)` })
+      .from(activityEvents)
+      .where(whereClause);
+
+    const eventTypeCounts = await db.select({
+      eventType: activityEvents.eventType,
+      count: sql<number>`count(*)`
+    })
+      .from(activityEvents)
+      .where(whereClause)
+      .groupBy(activityEvents.eventType);
+
+    const recentEvents = await db.select().from(activityEvents)
+      .where(whereClause)
+      .orderBy(desc(activityEvents.createdAt))
+      .limit(10);
+
+    const eventsByType: Record<string, number> = {};
+    eventTypeCounts.forEach(row => {
+      eventsByType[row.eventType] = Number(row.count);
+    });
+
+    return {
+      totalEvents: Number(countResult.count),
+      eventsByType,
+      recentEvents
+    };
   }
 }
 

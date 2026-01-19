@@ -35,6 +35,8 @@ import {
   Target,
 } from "lucide-react";
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
+import { CommentsPanel } from "@/components/cms/comments-panel";
+import { SchedulePanel } from "@/components/cms/schedule-panel";
 
 interface CMSPath {
   pathId: string;
@@ -46,6 +48,8 @@ interface CMSPath {
   versionNo: number;
   createdAt: string;
   updatedAt: string | null;
+  scheduledPublishAt: string | null;
+  scheduledUnpublishAt: string | null;
 }
 
 interface CMSUnit {
@@ -295,6 +299,22 @@ export default function CMSPathDetail() {
           )}
         </CardContent>
       </Card>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <SchedulePanel
+          entityType="path"
+          entityId={pathId!}
+          currentStatus={path.status}
+          scheduledPublishAt={path.scheduledPublishAt}
+          scheduledUnpublishAt={path.scheduledUnpublishAt}
+          onUpdate={() => queryClient.invalidateQueries({ queryKey: ["/api/cms/paths", pathId] })}
+        />
+        <CommentsPanel
+          entityType="path"
+          entityId={pathId!}
+          title="Review Comments"
+        />
+      </div>
 
       <Dialog open={showLinkDialog} onOpenChange={setShowLinkDialog}>
         <DialogContent>

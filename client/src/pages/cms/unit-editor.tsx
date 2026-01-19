@@ -36,6 +36,8 @@ import {
   Quote,
   Play,
 } from "lucide-react";
+import { CommentsPanel } from "@/components/cms/comments-panel";
+import { SchedulePanel } from "@/components/cms/schedule-panel";
 
 interface CMSUnit {
   unitId: string;
@@ -46,6 +48,8 @@ interface CMSUnit {
   estimatedDurationMins: number | null;
   status: string;
   versionNo: number;
+  scheduledPublishAt: string | null;
+  scheduledUnpublishAt: string | null;
 }
 
 interface CMSUnitBlock {
@@ -801,6 +805,22 @@ export default function CMSUnitEditor() {
             </Dialog>
           </>
         )}
+
+        <div className="grid gap-6 md:grid-cols-2 mt-6">
+          <SchedulePanel
+            entityType="unit"
+            entityId={unitId!}
+            currentStatus={unit?.status || "draft"}
+            scheduledPublishAt={unit?.scheduledPublishAt}
+            scheduledUnpublishAt={unit?.scheduledUnpublishAt}
+            onUpdate={() => queryClient.invalidateQueries({ queryKey: ["/api/cms/units", unitId] })}
+          />
+          <CommentsPanel
+            entityType="unit"
+            entityId={unitId!}
+            title="Review Comments"
+          />
+        </div>
       </div>
     </div>
   );
