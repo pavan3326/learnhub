@@ -28,6 +28,9 @@ import {
   Play,
   Settings,
   ChevronRight,
+  Paperclip,
+  Download,
+  ExternalLink,
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
@@ -66,6 +69,7 @@ const blockTypes = [
   { value: "text", label: "Text Block", icon: FileText, description: "Rich text content" },
   { value: "video", label: "Video", icon: Video, description: "Embedded video" },
   { value: "image", label: "Image", icon: Image, description: "Image with caption" },
+  { value: "file", label: "File", icon: Paperclip, description: "Downloadable attachment" },
   { value: "quiz", label: "Quiz", icon: HelpCircle, description: "Interactive quiz question" },
   { value: "code", label: "Code", icon: Code, description: "Code snippet with syntax highlighting" },
   { value: "embed", label: "Embed", icon: LinkIcon, description: "External content embed" },
@@ -426,6 +430,129 @@ function CodeBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (
   );
 }
 
+function FileBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
+  const [url, setUrl] = useState(block.contentData.url || "");
+  const [title, setTitle] = useState(block.contentData.title || "");
+  const [description, setDescription] = useState(block.contentData.description || "");
+  const [sourceType, setSourceType] = useState<"url" | "upload">(block.contentData.sourceType || "upload");
+  
+  const handleMediaSelect = (value: { url: string; assetId?: string; type: "url" | "asset" }) => {
+    setUrl(value.url);
+    onUpdate({ 
+      ...block.contentData, 
+      url: value.url, 
+      assetId: value.assetId,
+      sourceType: "upload"
+    });
+  };
+  
+  const getFileIcon = (url: string) => {
+    const ext = url.split('.').pop()?.toLowerCase();
+    if (['pdf'].includes(ext || '')) return FileText;
+    if (['doc', 'docx'].includes(ext || '')) return FileText;
+    if (['xls', 'xlsx', 'csv'].includes(ext || '')) return FileText;
+    if (['ppt', 'pptx'].includes(ext || '')) return FileText;
+    if (['zip', 'rar', '7z'].includes(ext || '')) return Paperclip;
+    return Paperclip;
+  };
+  
+  const getFileName = (url: string) => {
+    return url.split('/').pop() || 'Untitled file';
+  };
+  
+  const FileIcon = url ? getFileIcon(url) : Paperclip;
+  
+  return (
+    <div className="space-y-3">
+      <Tabs value={sourceType} onValueChange={(v) => setSourceType(v as "url" | "upload")}>
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="upload" data-testid="tab-file-upload">
+            <Upload className="h-4 w-4 mr-2" />
+            Upload / Library
+          </TabsTrigger>
+          <TabsTrigger value="url" data-testid="tab-file-url">
+            <Link2 className="h-4 w-4 mr-2" />
+            External URL
+          </TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="upload" className="space-y-3">
+          <MediaPicker
+            value={url ? { url, type: block.contentData.assetId ? "asset" : "url" } : undefined}
+            onChange={handleMediaSelect}
+            accept={["document"]}
+            title="Select File"
+            placeholder="Select or upload a file"
+          />
+        </TabsContent>
+        
+        <TabsContent value="url" className="space-y-3">
+          <Input
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              onUpdate({ ...block.contentData, url: e.target.value, sourceType: "url" });
+            }}
+            placeholder="File URL (https://example.com/document.pdf)"
+            data-testid="input-file-url"
+          />
+        </TabsContent>
+      </Tabs>
+      
+      {url && (
+        <div className="flex items-center gap-3 p-3 border rounded-md bg-muted/50">
+          <FileIcon className="h-8 w-8 text-muted-foreground shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="font-medium text-sm truncate">{title || getFileName(url)}</p>
+            <p className="text-xs text-muted-foreground truncate">{url}</p>
+          </div>
+          <div className="flex gap-1">
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              asChild
+              data-testid="button-download-file"
+            >
+              <a href={url} download target="_blank" rel="noopener noreferrer">
+                <Download className="h-4 w-4" />
+              </a>
+            </Button>
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              asChild
+              data-testid="button-open-file"
+            >
+              <a href={url} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-4 w-4" />
+              </a>
+            </Button>
+          </div>
+        </div>
+      )}
+      
+      <Input
+        value={title}
+        onChange={(e) => {
+          setTitle(e.target.value);
+          onUpdate({ ...block.contentData, title: e.target.value });
+        }}
+        placeholder="Display title (e.g., Course Syllabus)"
+        data-testid="input-file-title"
+      />
+      <Input
+        value={description}
+        onChange={(e) => {
+          setDescription(e.target.value);
+          onUpdate({ ...block.contentData, description: e.target.value });
+        }}
+        placeholder="Description (optional)"
+        data-testid="input-file-description"
+      />
+    </div>
+  );
+}
+
 function EmbedBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
   const [url, setUrl] = useState(block.contentData.url || "");
   const [title, setTitle] = useState(block.contentData.title || "");
@@ -462,6 +589,8 @@ function BlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data
       return <VideoBlockEditor block={block} onUpdate={onUpdate} />;
     case "image":
       return <ImageBlockEditor block={block} onUpdate={onUpdate} />;
+    case "file":
+      return <FileBlockEditor block={block} onUpdate={onUpdate} />;
     case "quiz":
       return <QuizBlockEditor block={block} onUpdate={onUpdate} />;
     case "code":
