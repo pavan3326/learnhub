@@ -1091,3 +1091,33 @@ export interface CMSReviewCommentWithAuthor extends CMSReviewComment {
   author: { id: string; name: string; avatarUrl?: string | null };
   replies?: CMSReviewCommentWithAuthor[];
 }
+
+// Assessment Attempt Status
+export type AssessmentAttemptStatus = "in_progress" | "submitted" | "graded";
+
+// 44) Assessment Attempts - Track learner assessment submissions
+export const assessmentAttempts = learnhubSchema.table("assessment_attempts", {
+  attemptId: uuid("attempt_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  assessmentId: uuid("assessment_id").notNull().references(() => cmsAssessments.assessmentId),
+  attemptNumber: integer("attempt_number").notNull().default(1),
+  status: text("status").$type<AssessmentAttemptStatus>().default("in_progress"),
+  answers: jsonb("answers").default({}), // { questionId: selectedOptionId | answer }
+  score: integer("score"), // points earned
+  maxScore: integer("max_score"), // total possible points
+  percentScore: integer("percent_score"), // calculated percentage
+  passed: boolean("passed"),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow(),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  timeSpentSecs: integer("time_spent_secs"),
+});
+
+export const insertAssessmentAttemptSchema = createInsertSchema(assessmentAttempts).omit({ attemptId: true });
+export type InsertAssessmentAttempt = z.infer<typeof insertAssessmentAttemptSchema>;
+export type AssessmentAttempt = typeof assessmentAttempts.$inferSelect;
+
+// Extended type for attempt with questions
+export interface AssessmentAttemptWithDetails extends AssessmentAttempt {
+  assessment: CMSAssessment;
+  questionsWithOptions: Array<CMSQuestion & { options: CMSQuestionOption[] }>;
+}
