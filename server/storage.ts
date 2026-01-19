@@ -199,6 +199,33 @@ export interface IStorage {
   getLearnerStats(userId: string): Promise<DashboardStats>;
   getInstructorStats(instructorId: string): Promise<InstructorStats>;
   getAdminStats(): Promise<AdminStats>;
+
+  // CMS Unit Progress
+  getCMSUnitProgress(userId: string, unitId: string): Promise<CMSUnitProgress | undefined>;
+  getUserUnitProgress(userId: string): Promise<CMSUnitProgress[]>;
+  upsertCMSUnitProgress(data: InsertCMSUnitProgress): Promise<CMSUnitProgress>;
+  markUnitComplete(userId: string, unitId: string): Promise<CMSUnitProgress>;
+
+  // CMS Path Progress
+  getCMSPathProgress(userId: string, pathId: string): Promise<CMSPathProgress | undefined>;
+  getUserPathProgress(userId: string): Promise<CMSPathProgress[]>;
+  upsertCMSPathProgress(data: InsertCMSPathProgress): Promise<CMSPathProgress>;
+  updatePathProgressFromUnitCompletion(userId: string, unitId: string): Promise<void>;
+
+  // Issued Certifications
+  getIssuedCertifications(userId: string): Promise<IssuedCertification[]>;
+  getIssuedCertification(issuedId: string): Promise<IssuedCertification | undefined>;
+  hasUserCertification(userId: string, certId: string): Promise<boolean>;
+  issueCertification(data: InsertIssuedCertification): Promise<IssuedCertification>;
+
+  // Issued Badges
+  getIssuedBadges(userId: string): Promise<IssuedBadge[]>;
+  getIssuedBadge(issuedId: string): Promise<IssuedBadge | undefined>;
+  hasUserBadge(userId: string, badgeId: string): Promise<boolean>;
+  issueBadge(data: InsertIssuedBadge): Promise<IssuedBadge>;
+
+  // Credential checking
+  checkAndIssueCredentials(userId: string, triggerType: string, triggerEntityId: string): Promise<{ certifications: IssuedCertification[]; badges: IssuedBadge[] }>;
 }
 
 export class DatabaseStorage implements IStorage {
