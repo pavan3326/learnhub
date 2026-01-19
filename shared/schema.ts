@@ -1366,3 +1366,68 @@ export interface DiscussionThreadWithAuthor extends DiscussionThread {
 export interface DiscussionReplyWithAuthor extends DiscussionReply {
   author: { id: string; name: string; avatarUrl?: string | null };
 }
+
+// 56) User Wishlists - Bookmarked courses and learning paths
+export const userWishlists = learnhubSchema.table("user_wishlists", {
+  wishlistId: uuid("wishlist_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  itemType: varchar("item_type", { length: 50 }).notNull(), // course, cms_product, learning_path
+  courseId: uuid("course_id").references(() => courses.id),
+  productId: uuid("product_id").references(() => cmsProducts.productId),
+  pathId: uuid("path_id").references(() => cmsLearningPaths.pathId),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertUserWishlistSchema = createInsertSchema(userWishlists).omit({ wishlistId: true });
+export type InsertUserWishlist = z.infer<typeof insertUserWishlistSchema>;
+export type UserWishlist = typeof userWishlists.$inferSelect;
+
+// 57) Course Ratings & Reviews - Learner feedback on courses
+export const courseReviews = learnhubSchema.table("course_reviews", {
+  reviewId: uuid("review_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  courseId: uuid("course_id").references(() => courses.id),
+  productId: uuid("product_id").references(() => cmsProducts.productId),
+  rating: integer("rating").notNull(), // 1-5 stars
+  title: varchar("title", { length: 255 }),
+  reviewText: text("review_text"),
+  isVerifiedCompletion: boolean("is_verified_completion").default(false), // Learner completed the course
+  helpfulCount: integer("helpful_count").default(0),
+  isApproved: boolean("is_approved").default(true), // For moderation
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCourseReviewSchema = createInsertSchema(courseReviews).omit({ reviewId: true });
+export type InsertCourseReview = z.infer<typeof insertCourseReviewSchema>;
+export type CourseReview = typeof courseReviews.$inferSelect;
+
+// 58) Learning Path Subscriptions - Learner self-enrollment in learning paths
+export const learningPathSubscriptions = learnhubSchema.table("learning_path_subscriptions", {
+  subscriptionId: uuid("subscription_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  pathId: uuid("path_id").notNull().references(() => cmsLearningPaths.pathId),
+  status: text("status").$type<"active" | "completed" | "paused" | "dropped">().default("active"),
+  progress: integer("progress").default(0), // Percentage complete
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  lastAccessedAt: timestamp("last_accessed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertLearningPathSubscriptionSchema = createInsertSchema(learningPathSubscriptions).omit({ subscriptionId: true });
+export type InsertLearningPathSubscription = z.infer<typeof insertLearningPathSubscriptionSchema>;
+export type LearningPathSubscription = typeof learningPathSubscriptions.$inferSelect;
+
+// Extended types for reviews
+export interface CourseReviewWithAuthor extends CourseReview {
+  author: { id: string; name: string; avatarUrl?: string | null };
+}
+
+// Course stats with aggregated ratings
+export interface CourseWithRatings {
+  averageRating: number;
+  totalReviews: number;
+  ratingDistribution: { [key: number]: number }; // { 5: 42, 4: 28, 3: 15, 2: 8, 1: 7 }
+}
