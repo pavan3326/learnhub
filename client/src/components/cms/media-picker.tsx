@@ -204,9 +204,12 @@ export function MediaPicker({
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-3xl" aria-describedby="media-picker-description">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
+          <p id="media-picker-description" className="text-sm text-muted-foreground">
+            Choose from the media library, upload a new file, or enter an external URL.
+          </p>
         </DialogHeader>
         
         <Tabs defaultValue="library" className="w-full">
@@ -254,13 +257,15 @@ export function MediaPicker({
                     const Icon = getCategoryIcon(asset.category);
                     const isSelected = selectedAsset?.assetId === asset.assetId;
                     return (
-                      <button
+                      <Button
                         key={asset.assetId}
+                        variant="ghost"
                         onClick={() => handleSelectAsset(asset)}
-                        className={`relative group p-2 border rounded-md hover-elevate text-left ${
+                        className={`relative h-auto flex-col items-stretch p-2 ${
                           isSelected ? "ring-2 ring-primary border-primary" : ""
                         }`}
-                        data-testid={`asset-${asset.assetId}`}
+                        data-testid={`button-asset-${asset.assetId}`}
+                        aria-label={`Select ${asset.name || asset.originalFilename || 'asset'}`}
                       >
                         {asset.category === "image" && asset.url ? (
                           <div className="aspect-square rounded overflow-hidden bg-muted mb-2">
@@ -284,8 +289,8 @@ export function MediaPicker({
                             <Icon className="h-8 w-8 text-muted-foreground" />
                           </div>
                         )}
-                        <p className="text-xs font-medium truncate">{asset.name || asset.originalFilename}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs font-medium truncate text-left">{asset.name || asset.originalFilename}</p>
+                        <p className="text-xs text-muted-foreground text-left">
                           {asset.sizeBytes ? formatFileSize(asset.sizeBytes) : ""}
                         </p>
                         {isSelected && (
@@ -293,7 +298,7 @@ export function MediaPicker({
                             <Check className="h-3 w-3" />
                           </div>
                         )}
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>

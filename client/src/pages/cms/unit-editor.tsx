@@ -171,6 +171,7 @@ function VideoBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: 
                 size="icon"
                 onClick={() => setShowPreview(!showPreview)}
                 data-testid="button-toggle-preview"
+                aria-label={showPreview ? "Hide video preview" : "Show video preview"}
               >
                 <Play className="h-4 w-4" />
               </Button>
@@ -512,6 +513,7 @@ function FileBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (
               size="icon" 
               asChild
               data-testid="button-download-file"
+              aria-label="Download file"
             >
               <a href={url} download target="_blank" rel="noopener noreferrer">
                 <Download className="h-4 w-4" />
@@ -522,6 +524,7 @@ function FileBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (
               size="icon" 
               asChild
               data-testid="button-open-file"
+              aria-label="Open file in new tab"
             >
               <a href={url} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="h-4 w-4" />

@@ -194,6 +194,12 @@ The CMS uses a reuse-first content architecture with link tables for content reu
   - API: GET/POST/DELETE `/api/cms/units/:unitId/prerequisites`
   - Unit detail page has Prerequisites card with add/remove dialog
   - Supports isRequired flag for required vs optional prerequisites
+- **Enhanced Media Content Blocks** (matching Canvas, Moodle, Teachable capabilities):
+  - New `MediaPicker` component (`client/src/components/cms/media-picker.tsx`) for unified media selection
+  - **Video blocks** now support: Embed mode (YouTube/Vimeo/Loom URLs) OR Upload/Library mode (select from media library or upload video files)
+  - **Image blocks** now support: External URL mode OR Upload/Library mode (select from media library or upload images)
+  - **New File block type** for document attachments (PDFs, Word docs, spreadsheets, etc.) with upload/URL support, display title, and description fields
+  - All block editors integrate with Object Storage for file uploads
 
 ## MVP Notes
 - Backend has demo fallbacks for unauthenticated requests (allows easy testing)
