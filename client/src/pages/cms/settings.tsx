@@ -30,7 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { User, Bell, Shield, Settings, Database, Workflow, Globe, Camera, ChevronRight } from "lucide-react";
+import { User, Bell, Shield, Settings, Database, Workflow, Globe, Camera, ChevronRight, FileCheck, Award, Image, MessageSquare } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -69,6 +69,10 @@ export default function CMSSettings() {
   const [permissionsDialogOpen, setPermissionsDialogOpen] = useState(false);
   const [schemaDialogOpen, setSchemaDialogOpen] = useState(false);
   const [publishingDialogOpen, setPublishingDialogOpen] = useState(false);
+  const [assessmentDialogOpen, setAssessmentDialogOpen] = useState(false);
+  const [credentialDialogOpen, setCredentialDialogOpen] = useState(false);
+  const [mediaDialogOpen, setMediaDialogOpen] = useState(false);
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
 
   // Workflow settings state
   const [requireApproval, setRequireApproval] = useState(true);
@@ -94,6 +98,33 @@ export default function CMSSettings() {
   const [contentVersioning, setContentVersioning] = useState(true);
   const [workflowLogging, setWorkflowLogging] = useState(true);
   const [contentReuse, setContentReuse] = useState(true);
+
+  // Assessment settings state
+  const [defaultTimeLimit, setDefaultTimeLimit] = useState("30");
+  const [defaultMaxAttempts, setDefaultMaxAttempts] = useState("3");
+  const [defaultPassScore, setDefaultPassScore] = useState("70");
+  const [shuffleQuestions, setShuffleQuestions] = useState(true);
+  const [shuffleOptions, setShuffleOptions] = useState(true);
+  const [showResultsMode, setShowResultsMode] = useState("after_submit");
+
+  // Credential settings state
+  const [autoIssueCertificates, setAutoIssueCertificates] = useState(true);
+  const [autoIssueBadges, setAutoIssueBadges] = useState(true);
+  const [certExpiryEnabled, setCertExpiryEnabled] = useState(false);
+  const [defaultValidityDays, setDefaultValidityDays] = useState("365");
+
+  // Media library settings state
+  const [maxFileSizeMB, setMaxFileSizeMB] = useState("50");
+  const [allowedImageTypes, setAllowedImageTypes] = useState(true);
+  const [allowedVideoTypes, setAllowedVideoTypes] = useState(true);
+  const [allowedDocumentTypes, setAllowedDocumentTypes] = useState(true);
+  const [requireAltText, setRequireAltText] = useState(true);
+
+  // Review settings state
+  const [requireResolvedComments, setRequireResolvedComments] = useState(true);
+  const [autoAssignReviewers, setAutoAssignReviewers] = useState(false);
+  const [defaultReviewPriority, setDefaultReviewPriority] = useState("normal");
+  const [blockersPreventsPublish, setBlockersPreventsPublish] = useState(true);
 
   const profileForm = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
@@ -479,6 +510,94 @@ export default function CMSSettings() {
                   </p>
                 </div>
               </Card>
+
+              <Card 
+                className="hover-elevate cursor-pointer" 
+                onClick={() => setAssessmentDialogOpen(true)}
+                data-testid="card-assessment-settings"
+              >
+                <div className="p-6">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <FileCheck className="h-5 w-5 text-primary" />
+                      <h3 className="font-semibold">Assessments</h3>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Configure assessment defaults
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Set time limits, passing scores, and question behavior.
+                  </p>
+                </div>
+              </Card>
+
+              <Card 
+                className="hover-elevate cursor-pointer" 
+                onClick={() => setCredentialDialogOpen(true)}
+                data-testid="card-credential-settings"
+              >
+                <div className="p-6">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <Award className="h-5 w-5 text-primary" />
+                      <h3 className="font-semibold">Credentials</h3>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Manage certificates and badges
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Configure automatic issuance and expiration rules.
+                  </p>
+                </div>
+              </Card>
+
+              <Card 
+                className="hover-elevate cursor-pointer" 
+                onClick={() => setMediaDialogOpen(true)}
+                data-testid="card-media-settings"
+              >
+                <div className="p-6">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <Image className="h-5 w-5 text-primary" />
+                      <h3 className="font-semibold">Media Library</h3>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Configure asset uploads
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Set file size limits and allowed media types.
+                  </p>
+                </div>
+              </Card>
+
+              <Card 
+                className="hover-elevate cursor-pointer" 
+                onClick={() => setReviewDialogOpen(true)}
+                data-testid="card-review-settings"
+              >
+                <div className="p-6">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <MessageSquare className="h-5 w-5 text-primary" />
+                      <h3 className="font-semibold">Review Process</h3>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Configure review comments
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Set comment resolution rules and reviewer assignment.
+                  </p>
+                </div>
+              </Card>
             </div>
 
             <Card>
@@ -737,6 +856,295 @@ export default function CMSSettings() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setPublishingDialogOpen(false)}>Cancel</Button>
             <Button onClick={() => { handleSaveSettings("Publishing"); setPublishingDialogOpen(false); }} data-testid="button-save-publishing">
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Assessment Settings Dialog */}
+      <Dialog open={assessmentDialogOpen} onOpenChange={setAssessmentDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileCheck className="h-5 w-5" />
+              Assessment Settings
+            </DialogTitle>
+            <DialogDescription>
+              Configure default settings for quizzes and exams
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Default Time Limit (mins)</Label>
+                <Select value={defaultTimeLimit} onValueChange={setDefaultTimeLimit}>
+                  <SelectTrigger data-testid="select-time-limit">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="15">15 minutes</SelectItem>
+                    <SelectItem value="30">30 minutes</SelectItem>
+                    <SelectItem value="45">45 minutes</SelectItem>
+                    <SelectItem value="60">60 minutes</SelectItem>
+                    <SelectItem value="unlimited">Unlimited</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Max Attempts</Label>
+                <Select value={defaultMaxAttempts} onValueChange={setDefaultMaxAttempts}>
+                  <SelectTrigger data-testid="select-max-attempts">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">1 attempt</SelectItem>
+                    <SelectItem value="2">2 attempts</SelectItem>
+                    <SelectItem value="3">3 attempts</SelectItem>
+                    <SelectItem value="5">5 attempts</SelectItem>
+                    <SelectItem value="unlimited">Unlimited</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Default Passing Score (%)</Label>
+              <Select value={defaultPassScore} onValueChange={setDefaultPassScore}>
+                <SelectTrigger data-testid="select-pass-score">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="50">50%</SelectItem>
+                  <SelectItem value="60">60%</SelectItem>
+                  <SelectItem value="70">70%</SelectItem>
+                  <SelectItem value="80">80%</SelectItem>
+                  <SelectItem value="90">90%</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Shuffle Questions</Label>
+                <p className="text-sm text-muted-foreground">Randomize question order</p>
+              </div>
+              <Switch checked={shuffleQuestions} onCheckedChange={setShuffleQuestions} data-testid="switch-shuffle-questions" />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Shuffle Options</Label>
+                <p className="text-sm text-muted-foreground">Randomize answer options</p>
+              </div>
+              <Switch checked={shuffleOptions} onCheckedChange={setShuffleOptions} data-testid="switch-shuffle-options" />
+            </div>
+            <Separator />
+            <div className="space-y-2">
+              <Label>Show Results</Label>
+              <Select value={showResultsMode} onValueChange={setShowResultsMode}>
+                <SelectTrigger data-testid="select-show-results">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="immediate">Immediately after each question</SelectItem>
+                  <SelectItem value="after_submit">After submission</SelectItem>
+                  <SelectItem value="after_review">After instructor review</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAssessmentDialogOpen(false)}>Cancel</Button>
+            <Button onClick={() => { handleSaveSettings("Assessment"); setAssessmentDialogOpen(false); }} data-testid="button-save-assessment">
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Credential Settings Dialog */}
+      <Dialog open={credentialDialogOpen} onOpenChange={setCredentialDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Award className="h-5 w-5" />
+              Credential Settings
+            </DialogTitle>
+            <DialogDescription>
+              Configure certificate and badge issuance rules
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Auto-issue Certificates</Label>
+                <p className="text-sm text-muted-foreground">Automatically issue when requirements are met</p>
+              </div>
+              <Switch checked={autoIssueCertificates} onCheckedChange={setAutoIssueCertificates} data-testid="switch-auto-issue-certs" />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Auto-issue Badges</Label>
+                <p className="text-sm text-muted-foreground">Automatically issue badges on achievement</p>
+              </div>
+              <Switch checked={autoIssueBadges} onCheckedChange={setAutoIssueBadges} data-testid="switch-auto-issue-badges" />
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Certificate Expiry</Label>
+                <p className="text-sm text-muted-foreground">Enable expiration dates on certificates</p>
+              </div>
+              <Switch checked={certExpiryEnabled} onCheckedChange={setCertExpiryEnabled} data-testid="switch-cert-expiry" />
+            </div>
+            {certExpiryEnabled && (
+              <div className="space-y-2">
+                <Label>Default Validity Period</Label>
+                <Select value={defaultValidityDays} onValueChange={setDefaultValidityDays}>
+                  <SelectTrigger data-testid="select-validity-days">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="90">90 days</SelectItem>
+                    <SelectItem value="180">180 days</SelectItem>
+                    <SelectItem value="365">1 year</SelectItem>
+                    <SelectItem value="730">2 years</SelectItem>
+                    <SelectItem value="1095">3 years</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCredentialDialogOpen(false)}>Cancel</Button>
+            <Button onClick={() => { handleSaveSettings("Credential"); setCredentialDialogOpen(false); }} data-testid="button-save-credential">
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Media Library Settings Dialog */}
+      <Dialog open={mediaDialogOpen} onOpenChange={setMediaDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Image className="h-5 w-5" />
+              Media Library Settings
+            </DialogTitle>
+            <DialogDescription>
+              Configure file upload limits and allowed types
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Maximum File Size</Label>
+              <Select value={maxFileSizeMB} onValueChange={setMaxFileSizeMB}>
+                <SelectTrigger data-testid="select-max-file-size">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="10">10 MB</SelectItem>
+                  <SelectItem value="25">25 MB</SelectItem>
+                  <SelectItem value="50">50 MB</SelectItem>
+                  <SelectItem value="100">100 MB</SelectItem>
+                  <SelectItem value="250">250 MB</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Separator />
+            <p className="text-sm font-medium">Allowed File Types</p>
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Images</Label>
+                <p className="text-sm text-muted-foreground">JPG, PNG, GIF, WebP</p>
+              </div>
+              <Switch checked={allowedImageTypes} onCheckedChange={setAllowedImageTypes} data-testid="switch-allow-images" />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Videos</Label>
+                <p className="text-sm text-muted-foreground">MP4, WebM, MOV</p>
+              </div>
+              <Switch checked={allowedVideoTypes} onCheckedChange={setAllowedVideoTypes} data-testid="switch-allow-videos" />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Documents</Label>
+                <p className="text-sm text-muted-foreground">PDF, DOCX, PPTX, XLSX</p>
+              </div>
+              <Switch checked={allowedDocumentTypes} onCheckedChange={setAllowedDocumentTypes} data-testid="switch-allow-documents" />
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Require Alt Text</Label>
+                <p className="text-sm text-muted-foreground">Require alt text for accessibility</p>
+              </div>
+              <Switch checked={requireAltText} onCheckedChange={setRequireAltText} data-testid="switch-require-alt-text" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMediaDialogOpen(false)}>Cancel</Button>
+            <Button onClick={() => { handleSaveSettings("Media Library"); setMediaDialogOpen(false); }} data-testid="button-save-media">
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Review Process Settings Dialog */}
+      <Dialog open={reviewDialogOpen} onOpenChange={setReviewDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <MessageSquare className="h-5 w-5" />
+              Review Process Settings
+            </DialogTitle>
+            <DialogDescription>
+              Configure review comments and approval process
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Require Resolved Comments</Label>
+                <p className="text-sm text-muted-foreground">All comments must be resolved before publishing</p>
+              </div>
+              <Switch checked={requireResolvedComments} onCheckedChange={setRequireResolvedComments} data-testid="switch-require-resolved" />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Blockers Prevent Publish</Label>
+                <p className="text-sm text-muted-foreground">Blocker-level comments prevent publishing</p>
+              </div>
+              <Switch checked={blockersPreventsPublish} onCheckedChange={setBlockersPreventsPublish} data-testid="switch-blockers-prevent" />
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between">
+              <div>
+                <Label>Auto-assign Reviewers</Label>
+                <p className="text-sm text-muted-foreground">Automatically assign reviewers based on content type</p>
+              </div>
+              <Switch checked={autoAssignReviewers} onCheckedChange={setAutoAssignReviewers} data-testid="switch-auto-assign" />
+            </div>
+            <div className="space-y-2">
+              <Label>Default Review Priority</Label>
+              <Select value={defaultReviewPriority} onValueChange={setDefaultReviewPriority}>
+                <SelectTrigger data-testid="select-review-priority">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="normal">Normal</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                  <SelectItem value="urgent">Urgent</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReviewDialogOpen(false)}>Cancel</Button>
+            <Button onClick={() => { handleSaveSettings("Review Process"); setReviewDialogOpen(false); }} data-testid="button-save-review">
               Save Changes
             </Button>
           </DialogFooter>
