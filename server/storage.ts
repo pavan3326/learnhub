@@ -45,6 +45,7 @@ import {
   cmsUserRoles,
   cmsContentAssignments,
   cmsReviewComments,
+  assessmentAttempts,
   type User,
   type InsertUser,
   type Course,
@@ -137,6 +138,8 @@ import {
   type CMSPermission,
   type CMSRoleWithPermissions,
   type CMSUserWithRoles,
+  type AssessmentAttempt,
+  type InsertAssessmentAttempt,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -1047,6 +1050,115 @@ export class DatabaseStorage implements IStorage {
       and(eq(cmsAssessmentQuestions.assessmentId, assessmentId), eq(cmsAssessmentQuestions.questionId, questionId))
     ).returning();
     return result.length > 0;
+  }
+
+  // Assessment Attempts (Learner)
+  async getAssessmentAttempts(userId: string, assessmentId: string): Promise<AssessmentAttempt[]> {
+    return await db.select().from(assessmentAttempts)
+      .where(and(eq(assessmentAttempts.userId, userId), eq(assessmentAttempts.assessmentId, assessmentId)))
+      .orderBy(desc(assessmentAttempts.startedAt));
+  }
+
+  async getAssessmentAttempt(attemptId: string): Promise<AssessmentAttempt | undefined> {
+    const result = await db.select().from(assessmentAttempts).where(eq(assessmentAttempts.attemptId, attemptId)).limit(1);
+    return result[0];
+  }
+
+  async createAssessmentAttempt(attempt: InsertAssessmentAttempt): Promise<AssessmentAttempt> {
+    // Get attempt count for this user/assessment
+    const existing = await this.getAssessmentAttempts(attempt.userId, attempt.assessmentId);
+    const attemptNumber = existing.length + 1;
+    
+    const result = await db.insert(assessmentAttempts).values({
+      ...attempt,
+      attemptNumber,
+    } as any).returning();
+    return result[0];
+  }
+
+  async updateAssessmentAttempt(attemptId: string, data: Partial<AssessmentAttempt>): Promise<AssessmentAttempt | undefined> {
+    const result = await db.update(assessmentAttempts).set(data).where(eq(assessmentAttempts.attemptId, attemptId)).returning();
+    return result[0];
+  }
+
+  async submitAssessmentAttempt(attemptId: string, answers: Record<string, string>): Promise<AssessmentAttempt | undefined> {
+    const attempt = await this.getAssessmentAttempt(attemptId);
+    if (!attempt) return undefined;
+
+    const assessment = await this.getCMSAssessment(attempt.assessmentId);
+    if (!assessment) return undefined;
+
+    // Get questions with options to calculate score
+    const questions = await this.getAssessmentQuestions(attempt.assessmentId);
+    
+    let score = 0;
+    let maxScore = 0;
+    
+    for (const question of questions) {
+      const points = question.points || 1;
+      maxScore += points;
+      
+      const selectedOptionId = answers[question.questionId];
+      if (selectedOptionId) {
+        const correctOption = question.options.find((opt: any) => opt.isCorrect);
+        if (correctOption && correctOption.optionId === selectedOptionId) {
+          score += points;
+        }
+      }
+    }
+
+    const percentScore = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
+    const passed = assessment.passScorePercent ? percentScore >= assessment.passScorePercent : true;
+    const startedAt = attempt.startedAt ? new Date(attempt.startedAt) : new Date();
+    const timeSpentSecs = Math.round((new Date().getTime() - startedAt.getTime()) / 1000);
+
+    return await this.updateAssessmentAttempt(attemptId, {
+      status: "submitted",
+      answers,
+      score,
+      maxScore,
+      percentScore,
+      passed,
+      submittedAt: new Date(),
+      timeSpentSecs,
+    });
+  }
+
+  async getAssessmentWithQuestionsForLearner(assessmentId: string): Promise<any> {
+    const assessment = await this.getCMSAssessment(assessmentId);
+    if (!assessment || assessment.status !== "published") return undefined;
+
+    const questions = await this.getAssessmentQuestions(assessmentId);
+    
+    // Remove correct answers for learner view
+    const questionsForLearner = questions.map((q: any) => ({
+      questionId: q.questionId,
+      questionType: q.questionType,
+      questionText: q.questionText,
+      points: q.points,
+      orderIndex: q.orderIndex,
+      options: q.options.map((opt: any) => ({
+        optionId: opt.optionId,
+        optionText: opt.optionText,
+        orderIndex: opt.orderIndex,
+        // Don't include isCorrect for learner
+      })),
+    }));
+
+    // Shuffle if configured
+    if (assessment.shuffleQuestions) {
+      questionsForLearner.sort(() => Math.random() - 0.5);
+    }
+    if (assessment.shuffleOptions) {
+      questionsForLearner.forEach((q: any) => {
+        q.options.sort(() => Math.random() - 0.5);
+      });
+    }
+
+    return {
+      ...assessment,
+      questions: questionsForLearner,
+    };
   }
 
   // CMS Certifications
