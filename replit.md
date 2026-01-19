@@ -88,6 +88,11 @@ Preferred communication style: Simple, everyday language.
 - **Learner Notes & Highlights**: Full CRUD for notes, highlights, and bookmarks per lesson
 - **Video Playback Speed**: Control playback speed from 0.5x to 2x for video content
 
+### Catalog & Discovery Features (2026-01)
+- **Most Popular Section**: Trending courses with enrollment counts, displayed at top of catalog
+- **Recently Added Filter**: Sort courses by newest first
+- **Popular Sort**: Sort courses by most enrollments
+
 ## External Dependencies
 
 ### Database

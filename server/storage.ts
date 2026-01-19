@@ -228,6 +228,7 @@ export interface IStorage {
   getCourse(id: string): Promise<Course | undefined>;
   getCourses(): Promise<Course[]>;
   getPublishedCourses(): Promise<Course[]>;
+  getTrendingCourses(limit?: number): Promise<any[]>;
   createCourse(course: InsertCourse): Promise<Course>;
   updateCourse(id: string, data: Partial<Course>): Promise<Course | undefined>;
 
@@ -361,6 +362,30 @@ export class DatabaseStorage implements IStorage {
 
   async getPublishedCourses(): Promise<Course[]> {
     return await db.select().from(courses).where(eq(courses.isPublished, true)).orderBy(desc(courses.createdAt));
+  }
+
+  async getTrendingCourses(limit: number = 8): Promise<any[]> {
+    try {
+      const result = await db
+        .select({
+          id: courses.id,
+          title: courses.title,
+          description: courses.description,
+          category: courses.category,
+          thumbnailUrl: courses.thumbnailUrl,
+          difficultyLevel: courses.difficultyLevel,
+          durationMinutes: courses.durationMinutes,
+          enrollmentCount: sql<number>`COALESCE((SELECT COUNT(*) FROM ${enrollments} WHERE ${enrollments.courseId} = ${courses.id}), 0)::int`,
+        })
+        .from(courses)
+        .where(eq(courses.isPublished, true))
+        .orderBy(sql`(SELECT COUNT(*) FROM ${enrollments} WHERE ${enrollments.courseId} = ${courses.id}) DESC`)
+        .limit(limit);
+      return result;
+    } catch (error) {
+      console.error("getTrendingCourses error:", error);
+      return [];
+    }
   }
 
   async createCourse(course: InsertCourse): Promise<Course> {

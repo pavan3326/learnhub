@@ -23,7 +23,7 @@ import {
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import type { Course, CMSProduct } from "@shared/schema";
-import { Search, Clock, BookOpen, GraduationCap, Filter, Check, Sparkles, Tags, X, Heart, Layers, FileText, Zap } from "lucide-react";
+import { Search, Clock, BookOpen, GraduationCap, Filter, Check, Sparkles, Tags, X, Heart, Layers, FileText, Zap, TrendingUp, Users, ArrowUpDown, CalendarPlus } from "lucide-react";
 import { WishlistButton } from "@/components/wishlist-button";
 import { SkillTags } from "@/components/skill-tags";
 import { MicrolearningBadge } from "@/components/microlearning-badge";
@@ -55,6 +55,19 @@ interface CatalogItem {
   moduleCount?: number;
   unitCount?: number;
   tags?: string[];
+  enrollmentCount?: number;
+  createdAt?: string | null;
+}
+
+interface TrendingCourse {
+  id: string;
+  title: string;
+  description: string | null;
+  category: string | null;
+  thumbnailUrl: string | null;
+  enrollmentCount: number;
+  difficultyLevel: string | null;
+  durationMinutes: number | null;
 }
 
 export default function Catalog() {
@@ -65,6 +78,7 @@ export default function Catalog() {
   const [contentType, setContentType] = useState<"all" | "courses" | "cms">("all");
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [sortBy, setSortBy] = useState<"default" | "newest" | "popular">("default");
   const { toast } = useToast();
 
   const { data: courses, isLoading: coursesLoading } = useQuery<Course[]>({
@@ -91,6 +105,10 @@ export default function Catalog() {
   const { data: productSkillLinks } = useQuery<{ productId: string; skillId: string }[]>({
     queryKey: ["/api/cms/product-skill-links"],
     enabled: selectedSkills.length > 0,
+  });
+
+  const { data: trendingCourses, isLoading: trendingLoading } = useQuery<TrendingCourse[]>({
+    queryKey: ["/api/catalog/trending"],
   });
 
   const isLoading = coursesLoading || cmsLoading;
@@ -138,6 +156,8 @@ export default function Catalog() {
         source: "course" as const,
         moduleCount: (c as any).moduleCount,
         tags: c.tags || [],
+        enrollmentCount: (c as any).enrollmentCount || 0,
+        createdAt: (c as any).createdAt || null,
       })));
     }
     
@@ -153,6 +173,8 @@ export default function Catalog() {
         source: "cms" as const,
         unitCount: (p as any).unitCount,
         tags: (p as any).tags || [],
+        enrollmentCount: (p as any).enrollmentCount || 0,
+        createdAt: p.createdAt ? String(p.createdAt) : null,
       })));
     }
     
@@ -217,6 +239,20 @@ export default function Catalog() {
       return matchesSearch && matchesCategory && matchesLevel && matchesType && matchesTopic && matchesSkill;
     });
   }, [allCatalogItems, search, category, level, contentType, selectedTopics, selectedSkills, productTopicMap, productSkillMap]);
+
+  const sortedCourses = useMemo(() => {
+    const sorted = [...filteredCourses];
+    if (sortBy === "newest") {
+      sorted.sort((a, b) => {
+        const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return dateB - dateA;
+      });
+    } else if (sortBy === "popular") {
+      sorted.sort((a, b) => (b.enrollmentCount || 0) - (a.enrollmentCount || 0));
+    }
+    return sorted;
+  }, [filteredCourses, sortBy]);
 
   const isEnrolled = (courseId: string) => {
     return enrolledCourses?.some((c) => c.id === courseId) ?? false;
@@ -398,16 +434,91 @@ export default function Catalog() {
           </div>
         )}
 
-        <Tabs value={contentType} onValueChange={(v) => setContentType(v as typeof contentType)} className="mb-4">
-          <TabsList>
-            <TabsTrigger value="all" data-testid="tab-all-content">All</TabsTrigger>
-            <TabsTrigger value="courses" data-testid="tab-courses">Courses</TabsTrigger>
-            <TabsTrigger value="cms" data-testid="tab-cms">
-              <Sparkles className="h-3.5 w-3.5 mr-1" />
-              CMS Content
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        {trendingCourses && trendingCourses.length > 0 && !search && category === "all" && level === "all" && (
+          <section className="mb-8" data-testid="most-popular-section">
+            <div className="flex items-center gap-2 mb-4">
+              <TrendingUp className="h-5 w-5 text-primary" />
+              <h2 className="text-xl font-semibold">Most Popular</h2>
+              <Badge variant="secondary" className="ml-2">Trending</Badge>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {trendingCourses.slice(0, 4).map((course) => {
+                const enrolled = isEnrolled(course.id);
+                return (
+                  <Card
+                    key={course.id}
+                    className="overflow-hidden hover-elevate cursor-pointer group"
+                    onClick={() => navigate(enrolled ? `/course/${course.id}` : `/course/${course.id}`)}
+                    data-testid={`trending-course-${course.id}`}
+                  >
+                    <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
+                      {course.thumbnailUrl ? (
+                        <img src={course.thumbnailUrl} alt={course.title} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <BookOpen className="h-10 w-10 text-primary/40" />
+                        </div>
+                      )}
+                      <div className="absolute top-2 right-2">
+                        <Badge variant="default" className="gap-1" data-testid={`badge-enrollment-${course.id}`}>
+                          <Users className="h-3 w-3" />
+                          <span data-testid={`text-enrollment-count-${course.id}`}>{course.enrollmentCount.toLocaleString()}</span>
+                        </Badge>
+                      </div>
+                    </div>
+                    <div className="p-3">
+                      <h3 className="font-medium text-sm line-clamp-2 group-hover:text-primary transition-colors" data-testid={`text-trending-title-${course.id}`}>
+                        {course.title}
+                      </h3>
+                      <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+                        <Clock className="h-3 w-3" />
+                        <span data-testid={`text-trending-duration-${course.id}`}>{formatDuration(course.durationMinutes)}</span>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        <div className="flex items-center justify-between gap-4 mb-4">
+          <Tabs value={contentType} onValueChange={(v) => setContentType(v as typeof contentType)}>
+            <TabsList>
+              <TabsTrigger value="all" data-testid="tab-all-content">All</TabsTrigger>
+              <TabsTrigger value="courses" data-testid="tab-courses">Courses</TabsTrigger>
+              <TabsTrigger value="cms" data-testid="tab-cms">
+                <Sparkles className="h-3.5 w-3.5 mr-1" />
+                CMS Content
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground hidden sm:inline">Sort by:</span>
+            <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
+              <SelectTrigger className="w-36" data-testid="select-sort">
+                <ArrowUpDown className="h-4 w-4 mr-2" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="default" data-testid="sort-default">Default</SelectItem>
+                <SelectItem value="newest" data-testid="sort-newest">
+                  <span className="flex items-center gap-1">
+                    <CalendarPlus className="h-3.5 w-3.5" />
+                    Recently Added
+                  </span>
+                </SelectItem>
+                <SelectItem value="popular" data-testid="sort-popular">
+                  <span className="flex items-center gap-1">
+                    <TrendingUp className="h-3.5 w-3.5" />
+                    Most Popular
+                  </span>
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
 
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -415,7 +526,7 @@ export default function Catalog() {
               <Skeleton key={i} className="h-72" />
             ))}
           </div>
-        ) : filteredCourses.length === 0 ? (
+        ) : sortedCourses.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16">
             <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mb-4">
               <Filter className="h-10 w-10 text-muted-foreground" />
@@ -427,7 +538,7 @@ export default function Catalog() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredCourses.map((item) => {
+            {sortedCourses.map((item) => {
               const isCMSContent = item.source === "cms";
               const enrolled = !isCMSContent && isEnrolled(item.id);
               const handleClick = () => {

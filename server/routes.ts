@@ -178,6 +178,16 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/catalog/trending", async (req, res) => {
+    try {
+      const trendingCourses = await storage.getTrendingCourses(8);
+      res.json(trendingCourses);
+    } catch (error) {
+      console.error("Trending courses error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   app.post("/api/enrollments", async (req, res) => {
     try {
       const { courseId } = req.body;
