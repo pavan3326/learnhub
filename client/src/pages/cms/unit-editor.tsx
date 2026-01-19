@@ -34,6 +34,9 @@ import { Label } from "@/components/ui/label";
 import { CommentsPanel } from "@/components/cms/comments-panel";
 import { SchedulePanel } from "@/components/cms/schedule-panel";
 import { RichTextEditor } from "@/components/cms/rich-text-editor";
+import { MediaPicker } from "@/components/cms/media-picker";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Upload, Link2 } from "lucide-react";
 
 interface CMSUnit {
   unitId: string;
@@ -117,60 +120,112 @@ function VideoBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: 
   const [url, setUrl] = useState(block.contentData.url || "");
   const [title, setTitle] = useState(block.contentData.title || "");
   const [showPreview, setShowPreview] = useState(false);
+  const [sourceType, setSourceType] = useState<"embed" | "upload">(block.contentData.sourceType || "embed");
   
   const videoInfo = getVideoEmbedUrl(url);
   
+  const handleMediaSelect = (value: { url: string; assetId?: string; type: "url" | "asset" }) => {
+    setUrl(value.url);
+    onUpdate({ 
+      ...block.contentData, 
+      url: value.url, 
+      assetId: value.assetId,
+      sourceType: "upload"
+    });
+  };
+  
   return (
     <div className="space-y-3">
-      <div className="flex gap-2">
-        <Input
-          value={url}
-          onChange={(e) => {
-            setUrl(e.target.value);
-            onUpdate({ ...block.contentData, url: e.target.value });
-          }}
-          placeholder="Video URL (YouTube, Vimeo, Loom)"
-          className="flex-1"
-          data-testid="input-video-url"
-        />
-        {videoInfo && (
-          <Button 
-            type="button" 
-            variant="outline" 
-            size="sm"
-            onClick={() => setShowPreview(!showPreview)}
-            data-testid="button-toggle-preview"
-          >
-            <Play className="h-4 w-4 mr-1" />
-            {showPreview ? "Hide" : "Preview"}
-          </Button>
-        )}
-      </div>
-      
-      {videoInfo && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Badge variant="secondary" className="text-xs">{videoInfo.platform}</Badge>
-          <span>Video detected and ready to embed</span>
-        </div>
-      )}
-      
-      {!videoInfo && url && (
-        <div className="text-sm text-amber-600 dark:text-amber-400">
-          Could not detect video platform. Supported: YouTube, Vimeo, Loom
-        </div>
-      )}
-      
-      {showPreview && videoInfo && (
-        <div className="aspect-video rounded-md overflow-hidden border bg-black">
-          <iframe
-            src={videoInfo.embedUrl}
-            className="w-full h-full"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            title={title || "Video preview"}
+      <Tabs value={sourceType} onValueChange={(v) => setSourceType(v as "embed" | "upload")}>
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="embed" data-testid="tab-video-embed">
+            <Link2 className="h-4 w-4 mr-2" />
+            Embed (URL)
+          </TabsTrigger>
+          <TabsTrigger value="upload" data-testid="tab-video-upload">
+            <Upload className="h-4 w-4 mr-2" />
+            Upload / Library
+          </TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="embed" className="space-y-3">
+          <div className="flex gap-2">
+            <Input
+              value={url}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                onUpdate({ ...block.contentData, url: e.target.value, sourceType: "embed" });
+              }}
+              placeholder="Video URL (YouTube, Vimeo, Loom)"
+              className="flex-1"
+              data-testid="input-video-url"
+            />
+            {videoInfo && (
+              <Button 
+                type="button" 
+                variant="outline" 
+                size="icon"
+                onClick={() => setShowPreview(!showPreview)}
+                data-testid="button-toggle-preview"
+              >
+                <Play className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+          
+          {videoInfo && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Badge variant="secondary" className="text-xs">{videoInfo.platform}</Badge>
+              <span>Video detected and ready to embed</span>
+            </div>
+          )}
+          
+          {!videoInfo && url && sourceType === "embed" && (
+            <div className="text-sm text-amber-600 dark:text-amber-400">
+              Could not detect video platform. Supported: YouTube, Vimeo, Loom
+            </div>
+          )}
+          
+          {showPreview && videoInfo && (
+            <div className="aspect-video rounded-md overflow-hidden border bg-black">
+              <iframe
+                src={videoInfo.embedUrl}
+                className="w-full h-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                title={title || "Video preview"}
+              />
+            </div>
+          )}
+        </TabsContent>
+        
+        <TabsContent value="upload" className="space-y-3">
+          <MediaPicker
+            value={url ? { url, type: block.contentData.assetId ? "asset" : "url" } : undefined}
+            onChange={handleMediaSelect}
+            accept={["video"]}
+            title="Select Video"
+            placeholder="Select or upload a video file"
           />
-        </div>
-      )}
+          
+          {url && sourceType === "upload" && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Video className="h-4 w-4" />
+                <span className="truncate flex-1">{url.split("/").pop()}</span>
+              </div>
+              <div className="aspect-video rounded-md overflow-hidden border bg-black">
+                <video
+                  src={url}
+                  controls
+                  className="w-full h-full"
+                  title={title || "Video preview"}
+                />
+              </div>
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
       
       <Input
         value={title}
@@ -189,25 +244,84 @@ function ImageBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: 
   const [url, setUrl] = useState(block.contentData.url || "");
   const [alt, setAlt] = useState(block.contentData.alt || "");
   const [caption, setCaption] = useState(block.contentData.caption || "");
+  const [sourceType, setSourceType] = useState<"url" | "upload">(block.contentData.sourceType || "url");
+  
+  const handleMediaSelect = (value: { url: string; assetId?: string; type: "url" | "asset" }) => {
+    setUrl(value.url);
+    onUpdate({ 
+      ...block.contentData, 
+      url: value.url, 
+      assetId: value.assetId,
+      sourceType: "upload"
+    });
+  };
   
   return (
     <div className="space-y-3">
-      <Input
-        value={url}
-        onChange={(e) => {
-          setUrl(e.target.value);
-          onUpdate({ ...block.contentData, url: e.target.value });
-        }}
-        placeholder="Image URL"
-        data-testid="input-image-url"
-      />
+      <Tabs value={sourceType} onValueChange={(v) => setSourceType(v as "url" | "upload")}>
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="url" data-testid="tab-image-url">
+            <Link2 className="h-4 w-4 mr-2" />
+            External URL
+          </TabsTrigger>
+          <TabsTrigger value="upload" data-testid="tab-image-upload">
+            <Upload className="h-4 w-4 mr-2" />
+            Upload / Library
+          </TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="url" className="space-y-3">
+          <Input
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              onUpdate({ ...block.contentData, url: e.target.value, sourceType: "url" });
+            }}
+            placeholder="Image URL (https://example.com/image.jpg)"
+            data-testid="input-image-url"
+          />
+          {url && sourceType === "url" && (
+            <div className="max-h-48 overflow-hidden rounded-md border">
+              <img 
+                src={url} 
+                alt={alt || "Image preview"} 
+                className="w-full h-full object-contain"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = 'none';
+                }}
+              />
+            </div>
+          )}
+        </TabsContent>
+        
+        <TabsContent value="upload" className="space-y-3">
+          <MediaPicker
+            value={url ? { url, type: block.contentData.assetId ? "asset" : "url" } : undefined}
+            onChange={handleMediaSelect}
+            accept={["image"]}
+            title="Select Image"
+            placeholder="Select or upload an image"
+          />
+          
+          {url && sourceType === "upload" && (
+            <div className="max-h-48 overflow-hidden rounded-md border">
+              <img 
+                src={url} 
+                alt={alt || "Image preview"} 
+                className="w-full h-full object-contain"
+              />
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+      
       <Input
         value={alt}
         onChange={(e) => {
           setAlt(e.target.value);
           onUpdate({ ...block.contentData, alt: e.target.value });
         }}
-        placeholder="Alt text"
+        placeholder="Alt text (for accessibility)"
         data-testid="input-image-alt"
       />
       <Input
