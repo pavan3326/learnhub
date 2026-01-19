@@ -660,7 +660,8 @@ export default function CMSUnitEditor() {
   const hasChanges = Object.keys(pendingChanges).length > 0;
 
   return (
-    <div className="p-6 space-y-6" data-testid="cms-unit-editor">
+    <div className="flex flex-col h-full" data-testid="cms-unit-editor">
+      <div className="flex-1 overflow-auto p-6 space-y-6">
       <div className="flex items-center gap-4">
         <Link href={`/cms/units/${unitId}`}>
           <Button variant="ghost" size="icon" data-testid="button-back">
@@ -821,6 +822,7 @@ export default function CMSUnitEditor() {
             title="Review Comments"
           />
         </div>
+      </div>
       </div>
     </div>
   );

@@ -162,7 +162,8 @@ export default function CMSPathDetail() {
   }
 
   return (
-    <div className="p-6 space-y-6" data-testid="cms-path-detail">
+    <div className="flex flex-col h-full" data-testid="cms-path-detail">
+      <div className="flex-1 overflow-auto p-6 space-y-6">
       <div className="flex items-center gap-4">
         <Link href="/cms/paths">
           <Button variant="ghost" size="icon" data-testid="button-back">
@@ -352,6 +353,7 @@ export default function CMSPathDetail() {
           </div>
         </DialogContent>
       </Dialog>
+      </div>
     </div>
   );
 }

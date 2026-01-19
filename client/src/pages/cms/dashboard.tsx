@@ -80,7 +80,8 @@ export default function CMSDashboard() {
   ];
 
   return (
-    <div className="p-6 space-y-6" data-testid="cms-dashboard">
+    <div className="flex flex-col h-full" data-testid="cms-dashboard">
+      <div className="flex-1 overflow-auto p-6 space-y-6">
       <div>
         <h1 className="text-2xl font-semibold" data-testid="text-page-title">CMS Dashboard</h1>
         <p className="text-muted-foreground">Manage your learning content and products</p>
@@ -166,6 +167,7 @@ export default function CMSDashboard() {
             </div>
           </CardContent>
         </Card>
+      </div>
       </div>
     </div>
   );

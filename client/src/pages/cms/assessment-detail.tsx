@@ -363,7 +363,8 @@ export default function CMSAssessmentDetail() {
   const totalPoints = questions.reduce((sum, q) => sum + (q.points || 1), 0);
 
   return (
-    <div className="p-6 space-y-6" data-testid="cms-assessment-detail">
+    <div className="flex flex-col h-full" data-testid="cms-assessment-detail">
+      <div className="flex-1 overflow-auto p-6 space-y-6">
       <div className="flex items-center gap-4">
         <Link href="/cms/assessments">
           <Button variant="ghost" size="icon" data-testid="button-back">
@@ -467,6 +468,7 @@ export default function CMSAssessmentDetail() {
         entityId={assessmentId!}
         title="Review Comments"
       />
+      </div>
     </div>
   );
 }

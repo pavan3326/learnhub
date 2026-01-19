@@ -91,7 +91,8 @@ export default function CMSModules() {
   }
 
   return (
-    <div className="p-6 space-y-6" data-testid="cms-modules">
+    <div className="flex flex-col h-full" data-testid="cms-modules">
+      <div className="flex-1 overflow-auto p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold" data-testid="text-page-title">Modules</h1>
@@ -209,6 +210,7 @@ export default function CMSModules() {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }

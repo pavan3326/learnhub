@@ -3,7 +3,8 @@ import { Settings, Database, Workflow, Shield, Globe } from "lucide-react";
 
 export default function CMSSettings() {
   return (
-    <div className="p-6 space-y-6" data-testid="cms-settings">
+    <div className="flex flex-col h-full" data-testid="cms-settings">
+      <div className="flex-1 overflow-auto p-6 space-y-6">
       <div>
         <h1 className="text-2xl font-semibold" data-testid="text-page-title">CMS Settings</h1>
         <p className="text-muted-foreground">Configure content management settings</p>
@@ -102,6 +103,7 @@ export default function CMSSettings() {
           </div>
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

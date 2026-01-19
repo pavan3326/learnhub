@@ -47,7 +47,8 @@ export default function CMSWorkflow() {
   };
 
   return (
-    <div className="p-6 space-y-6" data-testid="cms-workflow">
+    <div className="flex flex-col h-full" data-testid="cms-workflow">
+      <div className="flex-1 overflow-auto p-6 space-y-6">
       <div>
         <h1 className="text-2xl font-semibold" data-testid="text-page-title">Workflow Log</h1>
         <p className="text-muted-foreground">Track content workflow changes and approvals</p>
@@ -112,6 +113,7 @@ export default function CMSWorkflow() {
           </CardContent>
         </Card>
       )}
+      </div>
     </div>
   );
 }

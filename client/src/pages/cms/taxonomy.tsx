@@ -107,7 +107,8 @@ export default function CMSTaxonomy() {
   }
 
   return (
-    <div className="p-6 space-y-6" data-testid="cms-taxonomy">
+    <div className="flex flex-col h-full" data-testid="cms-taxonomy">
+      <div className="flex-1 overflow-auto p-6 space-y-6">
       <div>
         <h1 className="text-2xl font-semibold" data-testid="text-page-title">Taxonomy</h1>
         <p className="text-muted-foreground">Manage topics, skills, and role personas</p>
@@ -290,6 +291,7 @@ export default function CMSTaxonomy() {
           </Card>
         </TabsContent>
       </Tabs>
+      </div>
     </div>
   );
 }
