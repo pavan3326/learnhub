@@ -18,6 +18,9 @@ import {
   CheckCircle,
   ChevronLeft,
   ChevronRight,
+  Paperclip,
+  Download,
+  ExternalLink,
 } from "lucide-react";
 
 interface CMSUnitBlock {
@@ -47,6 +50,8 @@ function BlockTypeIcon({ type }: { type: string }) {
       return <Video className="h-5 w-5" />;
     case "image":
       return <Image className="h-5 w-5" />;
+    case "file":
+      return <Paperclip className="h-5 w-5" />;
     case "quiz":
       return <HelpCircle className="h-5 w-5" />;
     case "code":
@@ -181,6 +186,54 @@ function EmbedBlock({ data }: { data: any }) {
   );
 }
 
+function FileBlock({ data }: { data: any }) {
+  const url = data?.url || "";
+  const title = data?.title || url.split("/").pop() || "Attachment";
+  const description = data?.description || "";
+  
+  return (
+    <Card className="border">
+      <CardContent className="p-4">
+        <div className="flex items-center gap-4">
+          <div className="p-3 bg-muted rounded-lg">
+            <Paperclip className="h-6 w-6 text-muted-foreground" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-medium truncate">{title}</p>
+            {description && (
+              <p className="text-sm text-muted-foreground">{description}</p>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              asChild
+              data-testid="button-download-attachment"
+            >
+              <a href={url} download target="_blank" rel="noopener noreferrer">
+                <Download className="h-4 w-4 mr-2" />
+                Download
+              </a>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              asChild
+              aria-label="Open file in new tab"
+              data-testid="button-open-attachment"
+            >
+              <a href={url} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-4 w-4" />
+              </a>
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function ContentBlock({ block }: { block: CMSUnitBlock }) {
   const data = block.contentData;
 
@@ -191,6 +244,8 @@ function ContentBlock({ block }: { block: CMSUnitBlock }) {
       return <VideoBlock data={data} />;
     case "image":
       return <ImageBlock data={data} />;
+    case "file":
+      return <FileBlock data={data} />;
     case "quiz":
       return <QuizBlock data={data} />;
     case "code":
