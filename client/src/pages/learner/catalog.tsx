@@ -14,11 +14,31 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuCheckboxItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+} from "@/components/ui/dropdown-menu";
 import type { Course, CMSProduct } from "@shared/schema";
-import { Search, Clock, BookOpen, GraduationCap, Filter, Check, Sparkles } from "lucide-react";
+import { Search, Clock, BookOpen, GraduationCap, Filter, Check, Sparkles, Tags, X } from "lucide-react";
 import { useState, useMemo } from "react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+
+interface Topic {
+  topicId: string;
+  name: string;
+  description: string | null;
+}
+
+interface Skill {
+  skillId: string;
+  name: string;
+  description: string | null;
+}
 
 interface CatalogItem {
   id: string;
@@ -37,6 +57,8 @@ export default function Catalog() {
   const [category, setCategory] = useState<string>("all");
   const [level, setLevel] = useState<string>("all");
   const [contentType, setContentType] = useState<"all" | "courses" | "cms">("all");
+  const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const { toast } = useToast();
 
   const { data: courses, isLoading: coursesLoading } = useQuery<Course[]>({
@@ -45,6 +67,24 @@ export default function Catalog() {
 
   const { data: cmsProducts, isLoading: cmsLoading } = useQuery<CMSProduct[]>({
     queryKey: ["/api/learner/cms-products"],
+  });
+
+  const { data: topics } = useQuery<Topic[]>({
+    queryKey: ["/api/cms/topics"],
+  });
+
+  const { data: skills } = useQuery<Skill[]>({
+    queryKey: ["/api/cms/skills"],
+  });
+
+  const { data: productTopicLinks } = useQuery<{ productId: string; topicId: string }[]>({
+    queryKey: ["/api/cms/product-topic-links"],
+    enabled: selectedTopics.length > 0,
+  });
+
+  const { data: productSkillLinks } = useQuery<{ productId: string; skillId: string }[]>({
+    queryKey: ["/api/cms/product-skill-links"],
+    enabled: selectedSkills.length > 0,
   });
 
   const isLoading = coursesLoading || cmsLoading;
@@ -114,6 +154,24 @@ export default function Catalog() {
     return Array.from(cats) as string[];
   }, [allCatalogItems]);
 
+  const productTopicMap = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    (productTopicLinks || []).forEach((link) => {
+      if (!map.has(link.productId)) map.set(link.productId, new Set());
+      map.get(link.productId)!.add(link.topicId);
+    });
+    return map;
+  }, [productTopicLinks]);
+
+  const productSkillMap = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    (productSkillLinks || []).forEach((link) => {
+      if (!map.has(link.productId)) map.set(link.productId, new Set());
+      map.get(link.productId)!.add(link.skillId);
+    });
+    return map;
+  }, [productSkillLinks]);
+
   const filteredCourses = useMemo(() => {
     return allCatalogItems.filter((item) => {
       const matchesSearch =
@@ -125,9 +183,30 @@ export default function Catalog() {
       const matchesType = contentType === "all" || 
         (contentType === "courses" && item.source === "course") ||
         (contentType === "cms" && item.source === "cms");
-      return matchesSearch && matchesCategory && matchesLevel && matchesType;
+      
+      let matchesTopic = true;
+      if (selectedTopics.length > 0) {
+        if (item.source === "cms") {
+          const productTopics = productTopicMap.get(item.id);
+          matchesTopic = productTopics ? selectedTopics.some((t) => productTopics.has(t)) : false;
+        } else {
+          matchesTopic = false;
+        }
+      }
+      
+      let matchesSkill = true;
+      if (selectedSkills.length > 0) {
+        if (item.source === "cms") {
+          const productSkills = productSkillMap.get(item.id);
+          matchesSkill = productSkills ? selectedSkills.some((s) => productSkills.has(s)) : false;
+        } else {
+          matchesSkill = false;
+        }
+      }
+      
+      return matchesSearch && matchesCategory && matchesLevel && matchesType && matchesTopic && matchesSkill;
     });
-  }, [allCatalogItems, search, category, level, contentType]);
+  }, [allCatalogItems, search, category, level, contentType, selectedTopics, selectedSkills, productTopicMap, productSkillMap]);
 
   const isEnrolled = (courseId: string) => {
     return enrolledCourses?.some((c) => c.id === courseId) ?? false;
@@ -162,7 +241,7 @@ export default function Catalog() {
               data-testid="input-search-catalog"
             />
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <Select value={category} onValueChange={setCategory}>
               <SelectTrigger className="w-40" data-testid="select-category">
                 <SelectValue placeholder="Category" />
@@ -187,8 +266,127 @@ export default function Catalog() {
                 <SelectItem value="advanced">Advanced</SelectItem>
               </SelectContent>
             </Select>
+            
+            {topics && topics.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className="gap-2" data-testid="button-filter-topics">
+                    <Tags className="h-4 w-4" />
+                    Topics
+                    {selectedTopics.length > 0 && (
+                      <Badge variant="secondary" className="ml-1">
+                        {selectedTopics.length}
+                      </Badge>
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuLabel>Filter by Topics</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {topics.map((topic) => (
+                    <DropdownMenuCheckboxItem
+                      key={topic.topicId}
+                      checked={selectedTopics.includes(topic.topicId)}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          setSelectedTopics([...selectedTopics, topic.topicId]);
+                        } else {
+                          setSelectedTopics(selectedTopics.filter((t) => t !== topic.topicId));
+                        }
+                      }}
+                    >
+                      {topic.name}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            
+            {skills && skills.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className="gap-2" data-testid="button-filter-skills">
+                    <Filter className="h-4 w-4" />
+                    Skills
+                    {selectedSkills.length > 0 && (
+                      <Badge variant="secondary" className="ml-1">
+                        {selectedSkills.length}
+                      </Badge>
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuLabel>Filter by Skills</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {skills.map((skill) => (
+                    <DropdownMenuCheckboxItem
+                      key={skill.skillId}
+                      checked={selectedSkills.includes(skill.skillId)}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          setSelectedSkills([...selectedSkills, skill.skillId]);
+                        } else {
+                          setSelectedSkills(selectedSkills.filter((s) => s !== skill.skillId));
+                        }
+                      }}
+                    >
+                      {skill.name}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         </div>
+        
+        {(selectedTopics.length > 0 || selectedSkills.length > 0) && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">Active filters:</span>
+            {selectedTopics.map((topicId) => {
+              const topic = topics?.find((t) => t.topicId === topicId);
+              return (
+                <Badge key={topicId} variant="secondary" className="gap-1">
+                  {topic?.name || topicId}
+                  <button
+                    onClick={() => setSelectedTopics(selectedTopics.filter((t) => t !== topicId))}
+                    className="ml-1 hover:text-destructive"
+                    aria-label={`Remove ${topic?.name} filter`}
+                    data-testid={`button-remove-topic-${topicId}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              );
+            })}
+            {selectedSkills.map((skillId) => {
+              const skill = skills?.find((s) => s.skillId === skillId);
+              return (
+                <Badge key={skillId} variant="outline" className="gap-1">
+                  {skill?.name || skillId}
+                  <button
+                    onClick={() => setSelectedSkills(selectedSkills.filter((s) => s !== skillId))}
+                    className="ml-1 hover:text-destructive"
+                    aria-label={`Remove ${skill?.name} filter`}
+                    data-testid={`button-remove-skill-${skillId}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              );
+            })}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSelectedTopics([]);
+                setSelectedSkills([]);
+              }}
+              data-testid="button-clear-filters"
+            >
+              Clear all
+            </Button>
+          </div>
+        )}
 
         <Tabs value={contentType} onValueChange={(v) => setContentType(v as typeof contentType)} className="mb-4">
           <TabsList>

@@ -247,6 +247,10 @@ export interface IStorage {
 
   // Credential checking
   checkAndIssueCredentials(userId: string, triggerType: string, triggerEntityId: string): Promise<{ certifications: IssuedCertification[]; badges: IssuedBadge[] }>;
+
+  // Taxonomy link bulk queries for filtering
+  getAllProductTopicLinks(): Promise<{ productId: string; topicId: string }[]>;
+  getAllProductSkillLinks(): Promise<{ productId: string; skillId: string }[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1071,6 +1075,26 @@ export class DatabaseStorage implements IStorage {
       const topic = await db.select().from(cmsTopics).where(eq(cmsTopics.topicId, link.topicId)).limit(1);
       if (topic[0]) result.push(topic[0]);
     }
+    return result;
+  }
+
+  async getAllProductTopicLinks(): Promise<{ productId: string; topicId: string }[]> {
+    const links = await db.select({
+      productId: cmsProductTopics.productId,
+      topicId: cmsProductTopics.topicId,
+    }).from(cmsProductTopics);
+    return links;
+  }
+
+  async getAllProductSkillLinks(): Promise<{ productId: string; skillId: string }[]> {
+    const result = await db.selectDistinct({
+      productId: cmsProductModules.productId,
+      skillId: cmsUnitSkills.skillId,
+    })
+    .from(cmsProductModules)
+    .innerJoin(cmsModuleUnits, eq(cmsProductModules.moduleId, cmsModuleUnits.moduleId))
+    .innerJoin(cmsUnitSkills, eq(cmsModuleUnits.unitId, cmsUnitSkills.unitId));
+    
     return result;
   }
 

@@ -66,8 +66,10 @@ const learnerMenu: MenuItem[] = [
   { title: "Dashboard", icon: LayoutDashboard, url: "/" },
   { title: "My Learning", icon: BookOpen, url: "/my-learning" },
   { title: "Catalog", icon: GraduationCap, url: "/catalog" },
+  { title: "Learning Paths", icon: Route, url: "/paths" },
   { title: "Learning History", icon: History, url: "/history" },
   { title: "Certificates", icon: Award, url: "/certificates" },
+  { title: "Help", icon: HelpCircle, url: "/help" },
   { title: "Settings", icon: Settings, url: "/settings" },
 ];
 

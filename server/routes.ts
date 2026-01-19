@@ -1722,6 +1722,27 @@ export async function registerRoutes(
     }
   });
 
+  // CMS Product Taxonomy Links - Bulk fetch for filtering
+  app.get("/api/cms/product-topic-links", async (req, res) => {
+    try {
+      const links = await storage.getAllProductTopicLinks();
+      res.json(links);
+    } catch (error) {
+      console.error("Get all product topic links error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/cms/product-skill-links", async (req, res) => {
+    try {
+      const links = await storage.getAllProductSkillLinks();
+      res.json(links);
+    } catch (error) {
+      console.error("Get all product skill links error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // CMS Product Taxonomy Links
   app.get("/api/cms/products/:productId/topics", async (req, res) => {
     try {
