@@ -156,6 +156,7 @@ The CMS uses a reuse-first content architecture with link tables for content reu
   - 6 API endpoints for CRUD operations on certification and badge rules
   - Rule evaluation integrated with checkAndIssueCredentials flow
 - **Added Rules Management UI**: Rules panel on certification and badge detail pages with add/delete functionality, rule type selection dialog, and visual icons
+- **Fixed CMS Navigation**: Certification and badge list cards now navigate to detail pages on click
 
 ## MVP Notes
 - Backend has demo fallbacks for unauthenticated requests (allows easy testing)
