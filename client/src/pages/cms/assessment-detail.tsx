@@ -147,14 +147,13 @@ function CreateQuestionDialog({
   const createMutation = useMutation({
     mutationFn: async () => {
       const questionKey = `Q-${Date.now()}`;
-      const questionRes = await apiRequest("POST", "/api/cms/questions", {
+      const question = await apiRequest("POST", "/api/cms/questions", {
         questionText,
         questionKey,
         questionType,
         explanation: explanation || null,
         points,
-      }) as Response;
-      const question = await questionRes.json();
+      }) as { questionId: string };
       
       for (let i = 0; i < options.length; i++) {
         if (options[i].text.trim()) {
