@@ -1121,3 +1121,85 @@ export interface AssessmentAttemptWithDetails extends AssessmentAttempt {
   assessment: CMSAssessment;
   questionsWithOptions: Array<CMSQuestion & { options: CMSQuestionOption[] }>;
 }
+
+// 45) CMS Unit Progress - Track learner completion of CMS units
+export type UnitProgressStatus = "not_started" | "in_progress" | "completed";
+
+export const cmsUnitProgress = learnhubSchema.table("cms_unit_progress", {
+  progressId: uuid("progress_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  status: text("status").$type<UnitProgressStatus>().default("not_started"),
+  progressPercent: integer("progress_percent").default(0),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  lastAccessedAt: timestamp("last_accessed_at", { withTimezone: true }).defaultNow(),
+  timeSpentSecs: integer("time_spent_secs").default(0),
+});
+
+export const insertCMSUnitProgressSchema = createInsertSchema(cmsUnitProgress).omit({ progressId: true });
+export type InsertCMSUnitProgress = z.infer<typeof insertCMSUnitProgressSchema>;
+export type CMSUnitProgress = typeof cmsUnitProgress.$inferSelect;
+
+// 46) CMS Path Progress - Track learner progress through learning paths
+export type PathProgressStatus = "not_started" | "in_progress" | "completed";
+
+export const cmsPathProgress = learnhubSchema.table("cms_path_progress", {
+  progressId: uuid("progress_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  pathId: uuid("path_id").notNull().references(() => cmsLearningPaths.pathId),
+  status: text("status").$type<PathProgressStatus>().default("not_started"),
+  unitsCompleted: integer("units_completed").default(0),
+  totalUnits: integer("total_units").default(0),
+  progressPercent: integer("progress_percent").default(0),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  lastAccessedAt: timestamp("last_accessed_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSPathProgressSchema = createInsertSchema(cmsPathProgress).omit({ progressId: true });
+export type InsertCMSPathProgress = z.infer<typeof insertCMSPathProgressSchema>;
+export type CMSPathProgress = typeof cmsPathProgress.$inferSelect;
+
+// 47) Issued Certifications - Track certifications earned by learners
+export const issuedCertifications = learnhubSchema.table("issued_certifications", {
+  issuedId: uuid("issued_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  certId: uuid("cert_id").notNull().references(() => cmsCertifications.certId),
+  issuedAt: timestamp("issued_at", { withTimezone: true }).defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  certificateNumber: varchar("certificate_number", { length: 100 }),
+  triggerType: text("trigger_type"), // assessment_pass, path_complete, manual
+  triggerEntityId: uuid("trigger_entity_id"), // assessmentId or pathId that triggered issuance
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  revokedReason: text("revoked_reason"),
+});
+
+export const insertIssuedCertificationSchema = createInsertSchema(issuedCertifications).omit({ issuedId: true });
+export type InsertIssuedCertification = z.infer<typeof insertIssuedCertificationSchema>;
+export type IssuedCertification = typeof issuedCertifications.$inferSelect;
+
+// 48) Issued Badges - Track badges earned by learners
+export const issuedBadges = learnhubSchema.table("issued_badges", {
+  issuedId: uuid("issued_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  badgeId: uuid("badge_id").notNull().references(() => cmsBadges.badgeId),
+  issuedAt: timestamp("issued_at", { withTimezone: true }).defaultNow(),
+  triggerType: text("trigger_type"), // assessment_pass, unit_complete, path_complete, manual
+  triggerEntityId: uuid("trigger_entity_id"),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  revokedReason: text("revoked_reason"),
+});
+
+export const insertIssuedBadgeSchema = createInsertSchema(issuedBadges).omit({ issuedId: true });
+export type InsertIssuedBadge = z.infer<typeof insertIssuedBadgeSchema>;
+export type IssuedBadge = typeof issuedBadges.$inferSelect;
+
+// Extended types for issued credentials with details
+export interface IssuedCertificationWithDetails extends IssuedCertification {
+  certification: CMSCertification;
+}
+
+export interface IssuedBadgeWithDetails extends IssuedBadge {
+  badge: CMSBadge;
+}

@@ -46,6 +46,10 @@ import {
   cmsContentAssignments,
   cmsReviewComments,
   assessmentAttempts,
+  cmsUnitProgress,
+  cmsPathProgress,
+  issuedCertifications,
+  issuedBadges,
   type User,
   type InsertUser,
   type Course,
@@ -140,6 +144,14 @@ import {
   type CMSUserWithRoles,
   type AssessmentAttempt,
   type InsertAssessmentAttempt,
+  type CMSUnitProgress,
+  type InsertCMSUnitProgress,
+  type CMSPathProgress,
+  type InsertCMSPathProgress,
+  type IssuedCertification,
+  type InsertIssuedCertification,
+  type IssuedBadge,
+  type InsertIssuedBadge,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -1633,6 +1645,244 @@ export class DatabaseStorage implements IStorage {
       const perms = permissionMatrix[roleData.roleKey] || [];
       await this.setCMSRolePermissions(role.roleId, perms);
     }
+  }
+
+  // CMS Unit Progress
+  async getCMSUnitProgress(userId: string, unitId: string): Promise<CMSUnitProgress | undefined> {
+    const result = await db.select().from(cmsUnitProgress)
+      .where(and(eq(cmsUnitProgress.userId, userId), eq(cmsUnitProgress.unitId, unitId)))
+      .limit(1);
+    return result[0];
+  }
+
+  async getUserUnitProgress(userId: string): Promise<CMSUnitProgress[]> {
+    return await db.select().from(cmsUnitProgress)
+      .where(eq(cmsUnitProgress.userId, userId))
+      .orderBy(desc(cmsUnitProgress.lastAccessedAt));
+  }
+
+  async upsertCMSUnitProgress(data: InsertCMSUnitProgress): Promise<CMSUnitProgress> {
+    const existing = await this.getCMSUnitProgress(data.userId, data.unitId);
+    if (existing) {
+      const [updated] = await db.update(cmsUnitProgress)
+        .set({ ...data, lastAccessedAt: new Date() } as any)
+        .where(eq(cmsUnitProgress.progressId, existing.progressId))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(cmsUnitProgress)
+      .values({ ...data, startedAt: new Date(), lastAccessedAt: new Date() } as any)
+      .returning();
+    return created;
+  }
+
+  async markUnitComplete(userId: string, unitId: string): Promise<CMSUnitProgress> {
+    return await this.upsertCMSUnitProgress({
+      userId,
+      unitId,
+      status: "completed",
+      progressPercent: 100,
+      completedAt: new Date(),
+    } as any);
+  }
+
+  // CMS Path Progress
+  async getCMSPathProgress(userId: string, pathId: string): Promise<CMSPathProgress | undefined> {
+    const result = await db.select().from(cmsPathProgress)
+      .where(and(eq(cmsPathProgress.userId, userId), eq(cmsPathProgress.pathId, pathId)))
+      .limit(1);
+    return result[0];
+  }
+
+  async getUserPathProgress(userId: string): Promise<CMSPathProgress[]> {
+    return await db.select().from(cmsPathProgress)
+      .where(eq(cmsPathProgress.userId, userId))
+      .orderBy(desc(cmsPathProgress.lastAccessedAt));
+  }
+
+  async upsertCMSPathProgress(data: InsertCMSPathProgress): Promise<CMSPathProgress> {
+    const existing = await this.getCMSPathProgress(data.userId, data.pathId);
+    if (existing) {
+      const [updated] = await db.update(cmsPathProgress)
+        .set({ ...data, lastAccessedAt: new Date() } as any)
+        .where(eq(cmsPathProgress.progressId, existing.progressId))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(cmsPathProgress)
+      .values({ ...data, startedAt: new Date(), lastAccessedAt: new Date() } as any)
+      .returning();
+    return created;
+  }
+
+  async updatePathProgressFromUnitCompletion(userId: string, unitId: string): Promise<void> {
+    // Find all paths containing this unit
+    const pathLinks = await db.select().from(cmsLearningPathUnits)
+      .where(eq(cmsLearningPathUnits.unitId, unitId));
+
+    for (const link of pathLinks) {
+      // Get all units in this path
+      const pathUnits = await db.select().from(cmsLearningPathUnits)
+        .where(eq(cmsLearningPathUnits.pathId, link.pathId));
+      
+      const totalUnits = pathUnits.length;
+      
+      // Count completed units
+      let completedCount = 0;
+      for (const pu of pathUnits) {
+        const progress = await this.getCMSUnitProgress(userId, pu.unitId);
+        if (progress?.status === "completed") {
+          completedCount++;
+        }
+      }
+
+      const progressPercent = totalUnits > 0 ? Math.round((completedCount / totalUnits) * 100) : 0;
+      const status = completedCount === 0 ? "not_started" : completedCount === totalUnits ? "completed" : "in_progress";
+
+      await this.upsertCMSPathProgress({
+        userId,
+        pathId: link.pathId,
+        status,
+        unitsCompleted: completedCount,
+        totalUnits,
+        progressPercent,
+        completedAt: status === "completed" ? new Date() : undefined,
+      } as any);
+    }
+  }
+
+  // Issued Certifications
+  async getIssuedCertifications(userId: string): Promise<IssuedCertification[]> {
+    return await db.select().from(issuedCertifications)
+      .where(eq(issuedCertifications.userId, userId))
+      .orderBy(desc(issuedCertifications.issuedAt));
+  }
+
+  async getIssuedCertification(issuedId: string): Promise<IssuedCertification | undefined> {
+    const result = await db.select().from(issuedCertifications)
+      .where(eq(issuedCertifications.issuedId, issuedId))
+      .limit(1);
+    return result[0];
+  }
+
+  async hasUserCertification(userId: string, certId: string): Promise<boolean> {
+    const result = await db.select().from(issuedCertifications)
+      .where(and(
+        eq(issuedCertifications.userId, userId),
+        eq(issuedCertifications.certId, certId),
+        sql`${issuedCertifications.revokedAt} IS NULL`
+      ))
+      .limit(1);
+    return result.length > 0;
+  }
+
+  async issueCertification(data: InsertIssuedCertification): Promise<IssuedCertification> {
+    // Generate certificate number
+    const certNumber = `CERT-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    
+    // Get certification for expiry calculation
+    const cert = await this.getCMSCertification(data.certId);
+    let expiresAt: Date | undefined;
+    if (cert?.validityDays) {
+      expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + cert.validityDays);
+    }
+
+    const [created] = await db.insert(issuedCertifications)
+      .values({
+        ...data,
+        certificateNumber: certNumber,
+        expiresAt,
+      } as any)
+      .returning();
+    return created;
+  }
+
+  // Issued Badges
+  async getIssuedBadges(userId: string): Promise<IssuedBadge[]> {
+    return await db.select().from(issuedBadges)
+      .where(eq(issuedBadges.userId, userId))
+      .orderBy(desc(issuedBadges.issuedAt));
+  }
+
+  async getIssuedBadge(issuedId: string): Promise<IssuedBadge | undefined> {
+    const result = await db.select().from(issuedBadges)
+      .where(eq(issuedBadges.issuedId, issuedId))
+      .limit(1);
+    return result[0];
+  }
+
+  async hasUserBadge(userId: string, badgeId: string): Promise<boolean> {
+    const result = await db.select().from(issuedBadges)
+      .where(and(
+        eq(issuedBadges.userId, userId),
+        eq(issuedBadges.badgeId, badgeId),
+        sql`${issuedBadges.revokedAt} IS NULL`
+      ))
+      .limit(1);
+    return result.length > 0;
+  }
+
+  async issueBadge(data: InsertIssuedBadge): Promise<IssuedBadge> {
+    const [created] = await db.insert(issuedBadges)
+      .values(data as any)
+      .returning();
+    return created;
+  }
+
+  // Check and issue credentials based on certification/badge rules
+  async checkAndIssueCredentials(userId: string, triggerType: string, triggerEntityId: string): Promise<{
+    certifications: IssuedCertification[];
+    badges: IssuedBadge[];
+  }> {
+    const issuedCerts: IssuedCertification[] = [];
+    const issuedBadgesResult: IssuedBadge[] = [];
+
+    // Get all published certifications and check rules
+    const allCerts = await db.select().from(cmsCertifications)
+      .where(eq(cmsCertifications.status, "published"));
+    
+    for (const cert of allCerts) {
+      // Check if user already has this certification
+      const hasIt = await this.hasUserCertification(userId, cert.certId);
+      if (hasIt) continue;
+
+      // TODO: Check certification rules from cms_certification_rules
+      // For now, issue certification if assessment passed and assessment is linked
+      if (triggerType === "assessment_pass") {
+        const issued = await this.issueCertification({
+          userId,
+          certId: cert.certId,
+          triggerType,
+          triggerEntityId,
+        });
+        issuedCerts.push(issued);
+      }
+    }
+
+    // Get all published badges and check rules
+    const allBadges = await db.select().from(cmsBadges)
+      .where(eq(cmsBadges.status, "published"));
+
+    for (const badge of allBadges) {
+      // Check if user already has this badge
+      const hasIt = await this.hasUserBadge(userId, badge.badgeId);
+      if (hasIt) continue;
+
+      // TODO: Check badge rules from cms_badge_rules
+      // For now, issue badge if assessment passed
+      if (triggerType === "assessment_pass" || triggerType === "unit_complete") {
+        const issued = await this.issueBadge({
+          userId,
+          badgeId: badge.badgeId,
+          triggerType,
+          triggerEntityId,
+        });
+        issuedBadgesResult.push(issued);
+      }
+    }
+
+    return { certifications: issuedCerts, badges: issuedBadgesResult };
   }
 }
 

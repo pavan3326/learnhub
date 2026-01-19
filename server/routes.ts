@@ -2459,7 +2459,14 @@ export async function registerRoutes(
 
       const { answers } = req.body;
       const result = await storage.submitAssessmentAttempt(req.params.attemptId, answers);
-      res.json(result);
+      
+      // If passed, issue any earned credentials
+      let credentials = { certifications: [], badges: [] };
+      if (result?.passed) {
+        credentials = await storage.checkAndIssueCredentials(userId, "assessment_pass", attempt.assessmentId);
+      }
+      
+      res.json({ ...result, credentials });
     } catch (error) {
       console.error("Submit assessment error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -2488,6 +2495,182 @@ export async function registerRoutes(
       });
     } catch (error) {
       console.error("Get results error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Unit Progress Routes
+  app.get("/api/learner/unit-progress", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const progress = await storage.getUserUnitProgress(userId);
+      res.json(progress);
+    } catch (error) {
+      console.error("Get unit progress error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/learner/unit-progress/:unitId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const progress = await storage.getCMSUnitProgress(userId, req.params.unitId);
+      res.json(progress || { status: "not_started", progressPercent: 0 });
+    } catch (error) {
+      console.error("Get unit progress error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/learner/unit-progress/:unitId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { status, progressPercent } = req.body;
+      const progress = await storage.upsertCMSUnitProgress({
+        userId,
+        unitId: req.params.unitId,
+        status: status || "in_progress",
+        progressPercent: progressPercent || 0,
+      } as any);
+      res.json(progress);
+    } catch (error) {
+      console.error("Update unit progress error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/learner/units/:unitId/complete", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      
+      // Mark unit complete
+      const progress = await storage.markUnitComplete(userId, req.params.unitId);
+      
+      // Update path progress for any paths containing this unit
+      await storage.updatePathProgressFromUnitCompletion(userId, req.params.unitId);
+      
+      // Check and issue any earned credentials
+      const credentials = await storage.checkAndIssueCredentials(userId, "unit_complete", req.params.unitId);
+      
+      res.json({ progress, credentials });
+    } catch (error) {
+      console.error("Complete unit error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Path Progress Routes
+  app.get("/api/learner/path-progress", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const progress = await storage.getUserPathProgress(userId);
+      res.json(progress);
+    } catch (error) {
+      console.error("Get path progress error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/learner/path-progress/:pathId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const progress = await storage.getCMSPathProgress(userId, req.params.pathId);
+      res.json(progress || { status: "not_started", progressPercent: 0, unitsCompleted: 0, totalUnits: 0 });
+    } catch (error) {
+      console.error("Get path progress error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Issued Certifications Routes
+  app.get("/api/learner/certifications", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const certifications = await storage.getIssuedCertifications(userId);
+      
+      // Enrich with certification details
+      const enriched = await Promise.all(certifications.map(async (ic) => {
+        const cert = await storage.getCMSCertification(ic.certId);
+        return { ...ic, certification: cert };
+      }));
+      
+      res.json(enriched);
+    } catch (error) {
+      console.error("Get certifications error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Issued Badges Routes
+  app.get("/api/learner/badges", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const badges = await storage.getIssuedBadges(userId);
+      
+      // Enrich with badge details
+      const enriched = await Promise.all(badges.map(async (ib) => {
+        const badge = await storage.getCMSBadge(ib.badgeId);
+        return { ...ib, badge };
+      }));
+      
+      res.json(enriched);
+    } catch (error) {
+      console.error("Get badges error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Combined credentials endpoint
+  app.get("/api/learner/credentials", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      
+      const [certifications, badges] = await Promise.all([
+        storage.getIssuedCertifications(userId),
+        storage.getIssuedBadges(userId),
+      ]);
+      
+      // Enrich with details
+      const enrichedCerts = await Promise.all(certifications.map(async (ic) => {
+        const cert = await storage.getCMSCertification(ic.certId);
+        return { ...ic, certification: cert };
+      }));
+      
+      const enrichedBadges = await Promise.all(badges.map(async (ib) => {
+        const badge = await storage.getCMSBadge(ib.badgeId);
+        return { ...ib, badge };
+      }));
+      
+      res.json({ certifications: enrichedCerts, badges: enrichedBadges });
+    } catch (error) {
+      console.error("Get credentials error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
