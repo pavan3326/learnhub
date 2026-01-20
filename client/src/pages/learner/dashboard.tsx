@@ -3,7 +3,6 @@ import { useLocation } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { KPICard } from "@/components/kpi-card";
-import { CourseCard } from "@/components/course-card";
 import { StatusChip } from "@/components/status-chip";
 import { ProgressBar } from "@/components/progress-bar";
 import { EmptyState } from "@/components/empty-state";
@@ -14,47 +13,66 @@ import { LeaderboardWidget } from "@/components/leaderboard-widget";
 import { LearningCalendar } from "@/components/learning-calendar";
 import { TimeSpentAnalytics } from "@/components/time-spent-analytics";
 import { CertificateShowcase } from "@/components/certificate-showcase";
-import type { CourseWithProgress, DashboardStats } from "@shared/schema";
-import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import type { CMSProductWithProgress } from "@shared/schema";
+import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play, Sparkles } from "lucide-react";
+
+interface DashboardStats {
+  totalProducts: number;
+  inProgress: number;
+  completed: number;
+  overdue: number;
+}
 
 export default function LearnerDashboard() {
   const [, navigate] = useLocation();
 
-  const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
-    queryKey: ["/api/learner/stats"],
+  const { data: enrolledProducts, isLoading: productsLoading } = useQuery<CMSProductWithProgress[]>({
+    queryKey: ["/api/learner/product-enrollments"],
   });
 
-  const { data: courses, isLoading: coursesLoading } = useQuery<CourseWithProgress[]>({
-    queryKey: ["/api/learner/courses"],
-  });
+  const stats: DashboardStats = {
+    totalProducts: enrolledProducts?.length ?? 0,
+    inProgress: enrolledProducts?.filter((p) => p.enrollmentStatus === "in_progress").length ?? 0,
+    completed: enrolledProducts?.filter((p) => p.enrollmentStatus === "completed").length ?? 0,
+    overdue: 0,
+  };
 
-  const { data: lastAccessed } = useQuery<CourseWithProgress | null>({
-    queryKey: ["/api/learner/last-accessed"],
-  });
+  const inProgressProducts = enrolledProducts?.filter((p) => p.enrollmentStatus === "in_progress") || [];
+  const notStartedProducts = enrolledProducts?.filter((p) => p.enrollmentStatus === "not_started").slice(0, 3) || [];
+  
+  const lastAccessedProduct = enrolledProducts
+    ?.filter((p) => p.lastAccessedAt)
+    .sort((a, b) => new Date(b.lastAccessedAt!).getTime() - new Date(a.lastAccessedAt!).getTime())[0];
 
-  const inProgressCourses = courses?.filter((c) => c.status === "in_progress") || [];
-  const upcomingCourses = courses?.filter((c) => c.status === "not_started").slice(0, 3) || [];
+  const formatDuration = (minutes?: number | null) => {
+    if (!minutes) return null;
+    if (minutes < 60) return `${minutes}m`;
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  };
 
   return (
     <div className="flex flex-col h-full">
       <TopBar title="Dashboard" />
       
       <main className="flex-1 overflow-auto p-6 space-y-8">
-        {lastAccessed && (
+        {lastAccessedProduct && (
           <Card className="p-6 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent border-primary/20" data-testid="continue-learning-card">
             <div className="flex flex-col md:flex-row md:items-center gap-6">
               <div className="flex-1 space-y-3">
                 <p className="text-sm font-medium text-primary uppercase tracking-wide">Continue Learning</p>
-                <h2 className="text-2xl font-bold text-foreground">{lastAccessed.title}</h2>
+                <h2 className="text-2xl font-bold text-foreground">{lastAccessedProduct.title}</h2>
                 <div className="flex items-center gap-4">
-                  <ProgressBar value={lastAccessed.progress} showLabel className="max-w-xs" />
-                  <StatusChip status={lastAccessed.status} size="sm" />
+                  <ProgressBar value={lastAccessedProduct.progress} showLabel className="max-w-xs" />
+                  <StatusChip status={lastAccessedProduct.enrollmentStatus === "completed" ? "completed" : lastAccessedProduct.enrollmentStatus === "in_progress" ? "in_progress" : "not_started"} size="sm" />
                 </div>
               </div>
               <Button 
                 size="lg" 
                 className="gap-2 shrink-0"
-                onClick={() => navigate(`/course/${lastAccessed.id}`)}
+                onClick={() => navigate(`/cms-product/${lastAccessedProduct.productId}`)}
                 data-testid="button-resume-learning"
               >
                 <Play className="h-5 w-5" />
@@ -65,35 +83,35 @@ export default function LearnerDashboard() {
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {statsLoading ? (
+          {productsLoading ? (
             Array.from({ length: 4 }).map((_, i) => (
               <Skeleton key={i} className="h-32" />
             ))
           ) : (
             <>
               <KPICard
-                title="Total Courses"
-                value={stats?.totalCourses ?? 0}
+                title="Total Products"
+                value={stats.totalProducts}
                 icon={BookOpen}
-                subtitle="Assigned to you"
+                subtitle="Enrolled products"
               />
               <KPICard
                 title="In Progress"
-                value={stats?.inProgress ?? 0}
+                value={stats.inProgress}
                 icon={Clock}
                 trend={{ value: 12, isPositive: true }}
               />
               <KPICard
                 title="Completed"
-                value={stats?.completed ?? 0}
+                value={stats.completed}
                 icon={CheckCircle2}
                 trend={{ value: 8, isPositive: true }}
               />
               <KPICard
                 title="Overdue"
-                value={stats?.overdue ?? 0}
+                value={stats.overdue}
                 icon={AlertTriangle}
-                subtitle={stats?.overdue ? "Needs attention" : "All caught up!"}
+                subtitle={stats.overdue ? "Needs attention" : "All caught up!"}
               />
             </>
           )}
@@ -106,52 +124,109 @@ export default function LearnerDashboard() {
               variant="ghost" 
               className="gap-1"
               onClick={() => navigate("/my-learning")}
-              data-testid="button-view-all-courses"
+              data-testid="button-view-all-products"
             >
               View All
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
 
-          {coursesLoading ? (
+          {productsLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: 3 }).map((_, i) => (
                 <Skeleton key={i} className="h-80" />
               ))}
             </div>
-          ) : inProgressCourses.length === 0 ? (
+          ) : inProgressProducts.length === 0 ? (
             <EmptyState
               variant="courses"
-              title="No courses in progress"
-              description="Start a new course from your assigned courses or browse the catalog."
+              title="No products in progress"
+              description="Start a new product from your enrolled products or browse the catalog."
               actionLabel="Browse Catalog"
               onAction={() => navigate("/catalog")}
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {inProgressCourses.slice(0, 3).map((course) => (
-                <CourseCard
-                  key={course.id}
-                  course={course}
-                  onContinue={(id) => navigate(`/course/${id}/learn`)}
-                  onOpen={(id) => navigate(`/course/${id}`)}
-                />
+              {inProgressProducts.slice(0, 3).map((product) => (
+                <Card
+                  key={product.productId}
+                  className="overflow-hidden hover-elevate cursor-pointer group"
+                  onClick={() => navigate(`/cms-product/${product.productId}`)}
+                  data-testid={`product-card-${product.productId}`}
+                >
+                  <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <Sparkles className="h-12 w-12 text-primary/40" />
+                    </div>
+                    <div className="absolute top-2 right-2">
+                      <Badge variant="secondary" className="capitalize">
+                        {product.difficulty || "All Levels"}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="p-4 space-y-3">
+                    <h3 className="font-medium line-clamp-2 group-hover:text-primary transition-colors">
+                      {product.title}
+                    </h3>
+                    <p className="text-sm text-muted-foreground line-clamp-2">
+                      {product.shortDescription || "No description available"}
+                    </p>
+                    <ProgressBar value={product.progress} showLabel />
+                    <div className="flex items-center justify-between text-sm text-muted-foreground">
+                      {product.estimatedDurationMins && (
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-4 w-4" />
+                          {formatDuration(product.estimatedDurationMins)}
+                        </span>
+                      )}
+                      <StatusChip status="in_progress" size="sm" />
+                    </div>
+                  </div>
+                </Card>
               ))}
             </div>
           )}
         </section>
 
-        {upcomingCourses.length > 0 && (
+        {notStartedProducts.length > 0 && (
           <section>
             <h2 className="text-xl font-semibold text-foreground mb-4">Not Started</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {upcomingCourses.map((course) => (
-                <CourseCard
-                  key={course.id}
-                  course={course}
-                  onContinue={(id) => navigate(`/course/${id}/learn`)}
-                  onOpen={(id) => navigate(`/course/${id}`)}
-                />
+              {notStartedProducts.map((product) => (
+                <Card
+                  key={product.productId}
+                  className="overflow-hidden hover-elevate cursor-pointer group"
+                  onClick={() => navigate(`/cms-product/${product.productId}`)}
+                  data-testid={`product-card-${product.productId}`}
+                >
+                  <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <Sparkles className="h-12 w-12 text-primary/40" />
+                    </div>
+                    <div className="absolute top-2 right-2">
+                      <Badge variant="secondary" className="capitalize">
+                        {product.difficulty || "All Levels"}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="p-4 space-y-3">
+                    <h3 className="font-medium line-clamp-2 group-hover:text-primary transition-colors">
+                      {product.title}
+                    </h3>
+                    <p className="text-sm text-muted-foreground line-clamp-2">
+                      {product.shortDescription || "No description available"}
+                    </p>
+                    <div className="flex items-center justify-between text-sm text-muted-foreground">
+                      {product.estimatedDurationMins && (
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-4 w-4" />
+                          {formatDuration(product.estimatedDurationMins)}
+                        </span>
+                      )}
+                      <StatusChip status="not_started" size="sm" />
+                    </div>
+                  </div>
+                </Card>
               ))}
             </div>
           </section>

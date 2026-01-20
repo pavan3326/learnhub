@@ -3640,7 +3640,7 @@ export class DatabaseStorage implements IStorage {
     const enrollment = await this.createCMSProductEnrollment({
       userId,
       productId,
-      status: "enrolled",
+      status: "not_started",
       progress: 0,
       enrolledAt: new Date(),
       assignedBy: assignedBy || null,
