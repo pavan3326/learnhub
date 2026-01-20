@@ -1,0 +1,815 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useToast } from "@/hooks/use-toast";
+import { 
+  Plus, 
+  Edit, 
+  Trash2, 
+  Play, 
+  Settings, 
+  Image as ImageIcon, 
+  MousePointer, 
+  Move, 
+  Target,
+  Layers,
+  Save,
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  CheckCircle,
+  XCircle,
+  HelpCircle,
+  GripVertical,
+  Copy,
+  MoreVertical
+} from "lucide-react";
+import type { Simulation, SimulationStep, SimulationHotspot } from "@shared/schema";
+
+type SimulationWithSteps = Simulation & {
+  steps: (SimulationStep & { hotspots: SimulationHotspot[] })[];
+  totalSteps: number;
+};
+
+export default function SimStudioPage() {
+  const { toast } = useToast();
+  const [selectedSimulation, setSelectedSimulation] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [newSimTitle, setNewSimTitle] = useState("");
+  const [newSimDescription, setNewSimDescription] = useState("");
+
+  const { data: simulations = [], isLoading } = useQuery<Simulation[]>({
+    queryKey: ["/api/simulations"],
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: { title: string; description?: string }) => {
+      return await apiRequest("POST", "/api/simulations", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/simulations"] });
+      setIsCreating(false);
+      setNewSimTitle("");
+      setNewSimDescription("");
+      toast({ title: "Success", description: "Simulation created successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create simulation", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/simulations/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/simulations"] });
+      toast({ title: "Deleted", description: "Simulation deleted" });
+    },
+  });
+
+  if (selectedSimulation) {
+    return (
+      <SimulationEditor
+        simulationId={selectedSimulation}
+        onBack={() => setSelectedSimulation(null)}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">SimStudio</h1>
+          <p className="text-muted-foreground">Create interactive click-through training simulations</p>
+        </div>
+        <Dialog open={isCreating} onOpenChange={setIsCreating}>
+          <DialogTrigger asChild>
+            <Button data-testid="button-create-simulation">
+              <Plus className="h-4 w-4 mr-2" />
+              New Simulation
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Create New Simulation</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="sim-title">Title</Label>
+                <Input
+                  id="sim-title"
+                  value={newSimTitle}
+                  onChange={(e) => setNewSimTitle(e.target.value)}
+                  placeholder="Enter simulation title"
+                  data-testid="input-simulation-title"
+                />
+              </div>
+              <div>
+                <Label htmlFor="sim-desc">Description</Label>
+                <Textarea
+                  id="sim-desc"
+                  value={newSimDescription}
+                  onChange={(e) => setNewSimDescription(e.target.value)}
+                  placeholder="Describe what learners will practice..."
+                  data-testid="input-simulation-description"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsCreating(false)}>Cancel</Button>
+              <Button
+                onClick={() => createMutation.mutate({ title: newSimTitle, description: newSimDescription })}
+                disabled={!newSimTitle.trim() || createMutation.isPending}
+                data-testid="button-confirm-create-simulation"
+              >
+                Create
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {isLoading ? (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <Card key={i} className="animate-pulse">
+              <CardHeader>
+                <div className="h-5 bg-muted rounded w-3/4" />
+                <div className="h-4 bg-muted rounded w-1/2 mt-2" />
+              </CardHeader>
+              <CardContent>
+                <div className="h-32 bg-muted rounded" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : simulations.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-16">
+            <Target className="h-16 w-16 text-muted-foreground mb-4" />
+            <h3 className="text-xl font-semibold mb-2">No Simulations Yet</h3>
+            <p className="text-muted-foreground mb-4">Create your first interactive training simulation</p>
+            <Button onClick={() => setIsCreating(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Create Simulation
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {simulations.map((sim) => (
+            <Card key={sim.simulationId} className="hover-elevate cursor-pointer" data-testid={`card-simulation-${sim.simulationId}`}>
+              <CardHeader className="pb-2">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <CardTitle className="text-lg">{sim.title}</CardTitle>
+                    {sim.category && (
+                      <Badge variant="secondary" className="mt-1">{sim.category}</Badge>
+                    )}
+                  </div>
+                  <Badge variant={sim.status === "published" ? "default" : "outline"}>
+                    {sim.status || "draft"}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground line-clamp-2 mb-4">
+                  {sim.description || "No description provided"}
+                </p>
+                <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                  <span className="flex items-center gap-1">
+                    <Layers className="h-4 w-4" />
+                    {(sim as any).totalSteps || 0} steps
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Target className="h-4 w-4" />
+                    {sim.passingScore || 80}% to pass
+                  </span>
+                </div>
+              </CardContent>
+              <CardFooter className="gap-2">
+                <Button 
+                  variant="outline" 
+                  className="flex-1" 
+                  onClick={() => setSelectedSimulation(sim.simulationId)}
+                  data-testid={`button-edit-simulation-${sim.simulationId}`}
+                >
+                  <Edit className="h-4 w-4 mr-2" />
+                  Edit
+                </Button>
+                <Button variant="ghost" size="icon" onClick={() => deleteMutation.mutate(sim.simulationId)}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </CardFooter>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBack: () => void }) {
+  const { toast } = useToast();
+  const [selectedStepIndex, setSelectedStepIndex] = useState(0);
+  const [isAddingStep, setIsAddingStep] = useState(false);
+  const [editingSettings, setEditingSettings] = useState(false);
+  const [hotspotMode, setHotspotMode] = useState<"select" | "add">("select");
+  const [selectedHotspot, setSelectedHotspot] = useState<string | null>(null);
+
+  const { data: simulation, isLoading } = useQuery<SimulationWithSteps>({
+    queryKey: ["/api/simulations", simulationId, "full"],
+    queryFn: async () => {
+      const res = await fetch(`/api/simulations/${simulationId}/full`);
+      if (!res.ok) throw new Error("Failed to fetch simulation");
+      return res.json();
+    },
+  });
+
+  const updateSimMutation = useMutation({
+    mutationFn: async (data: Partial<Simulation>) => {
+      return await apiRequest("PUT", `/api/simulations/${simulationId}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/simulations", simulationId, "full"] });
+      toast({ title: "Saved", description: "Simulation updated" });
+    },
+  });
+
+  const createStepMutation = useMutation({
+    mutationFn: async (data: { title: string; instructions?: string; screenshotUrl?: string }) => {
+      const orderIndex = simulation?.steps?.length || 0;
+      return await apiRequest("POST", `/api/simulations/${simulationId}/steps`, { ...data, orderIndex });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/simulations", simulationId, "full"] });
+      setIsAddingStep(false);
+      toast({ title: "Success", description: "Step added" });
+    },
+  });
+
+  const updateStepMutation = useMutation({
+    mutationFn: async ({ stepId, data }: { stepId: string; data: Partial<SimulationStep> }) => {
+      return await apiRequest("PUT", `/api/simulation-steps/${stepId}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/simulations", simulationId, "full"] });
+    },
+  });
+
+  const deleteStepMutation = useMutation({
+    mutationFn: async (stepId: string) => {
+      return await apiRequest("DELETE", `/api/simulation-steps/${stepId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/simulations", simulationId, "full"] });
+      setSelectedStepIndex(0);
+    },
+  });
+
+  const createHotspotMutation = useMutation({
+    mutationFn: async ({ stepId, data }: { stepId: string; data: Partial<SimulationHotspot> }) => {
+      return await apiRequest("POST", `/api/simulation-steps/${stepId}/hotspots`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/simulations", simulationId, "full"] });
+      setHotspotMode("select");
+    },
+  });
+
+  const updateHotspotMutation = useMutation({
+    mutationFn: async ({ hotspotId, data }: { hotspotId: string; data: Partial<SimulationHotspot> }) => {
+      return await apiRequest("PUT", `/api/simulation-hotspots/${hotspotId}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/simulations", simulationId, "full"] });
+    },
+  });
+
+  const deleteHotspotMutation = useMutation({
+    mutationFn: async (hotspotId: string) => {
+      return await apiRequest("DELETE", `/api/simulation-hotspots/${hotspotId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/simulations", simulationId, "full"] });
+      setSelectedHotspot(null);
+    },
+  });
+
+  const publishMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("PUT", `/api/simulations/${simulationId}`, { status: "published" });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/simulations", simulationId, "full"] });
+      toast({ title: "Published!", description: "Simulation is now live for learners" });
+    },
+  });
+
+  if (isLoading || !simulation) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="text-center">
+          <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4" />
+          <p className="text-muted-foreground">Loading simulation...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const currentStep = simulation.steps[selectedStepIndex];
+
+  const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (hotspotMode !== "add" || !currentStep) return;
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const xPercent = ((e.clientX - rect.left) / rect.width) * 100;
+    const yPercent = ((e.clientY - rect.top) / rect.height) * 100;
+
+    createHotspotMutation.mutate({
+      stepId: currentStep.stepId,
+      data: {
+        xPercent: Math.round(xPercent),
+        yPercent: Math.round(yPercent),
+        widthPercent: 10,
+        heightPercent: 8,
+        hotspotType: "click",
+        isCorrect: true,
+        isRequired: true,
+      },
+    });
+  };
+
+  return (
+    <div className="h-[calc(100vh-8rem)] flex flex-col">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-4">
+          <Button variant="ghost" onClick={onBack}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back
+          </Button>
+          <div>
+            <h1 className="text-2xl font-bold">{simulation.title}</h1>
+            <p className="text-sm text-muted-foreground">
+              {simulation.steps.length} steps | {simulation.status || "draft"}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => setEditingSettings(true)}>
+            <Settings className="h-4 w-4 mr-2" />
+            Settings
+          </Button>
+          <Button 
+            onClick={() => publishMutation.mutate()}
+            disabled={simulation.status === "published" || simulation.steps.length === 0}
+            data-testid="button-publish-simulation"
+          >
+            <Play className="h-4 w-4 mr-2" />
+            {simulation.status === "published" ? "Published" : "Publish"}
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex-1 flex gap-4 min-h-0">
+        <div className="w-64 flex flex-col bg-muted/30 rounded-lg p-3">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-semibold">Steps</h3>
+            <Button size="sm" variant="ghost" onClick={() => setIsAddingStep(true)}>
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
+          <ScrollArea className="flex-1">
+            <div className="space-y-2">
+              {simulation.steps.map((step, index) => (
+                <div
+                  key={step.stepId}
+                  className={`p-3 rounded-md cursor-pointer transition-colors ${
+                    index === selectedStepIndex
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-background hover-elevate"
+                  }`}
+                  onClick={() => setSelectedStepIndex(index)}
+                  data-testid={`step-item-${index}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <GripVertical className="h-4 w-4 opacity-50" />
+                    <span className="text-sm font-medium">Step {index + 1}</span>
+                    {step.hotspots?.length > 0 && (
+                      <Badge variant="secondary" className="ml-auto text-xs">
+                        {step.hotspots.length}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs mt-1 opacity-80 truncate">{step.title || "Untitled"}</p>
+                </div>
+              ))}
+            </div>
+          </ScrollArea>
+        </div>
+
+        <div className="flex-1 flex flex-col min-h-0">
+          {currentStep ? (
+            <>
+              <div className="flex items-center gap-2 mb-3">
+                <Input
+                  value={currentStep.title || ""}
+                  onChange={(e) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { title: e.target.value } })}
+                  placeholder="Step title"
+                  className="flex-1"
+                  data-testid="input-step-title"
+                />
+                <Button
+                  variant={hotspotMode === "add" ? "default" : "outline"}
+                  onClick={() => setHotspotMode(hotspotMode === "add" ? "select" : "add")}
+                  data-testid="button-toggle-hotspot-mode"
+                >
+                  <Target className="h-4 w-4 mr-2" />
+                  {hotspotMode === "add" ? "Adding Hotspot" : "Add Hotspot"}
+                </Button>
+                <Button variant="ghost" size="icon" onClick={() => deleteStepMutation.mutate(currentStep.stepId)}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+
+              <Textarea
+                value={currentStep.instructions || ""}
+                onChange={(e) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { instructions: e.target.value } })}
+                placeholder="Enter instructions for this step (e.g., 'Click on the Submit button')"
+                className="mb-3"
+                data-testid="input-step-instruction"
+              />
+
+              <Card className="flex-1 overflow-hidden">
+                <div 
+                  className="relative w-full h-full bg-muted/50"
+                  style={{ cursor: hotspotMode === "add" ? "crosshair" : "default" }}
+                  onClick={handleCanvasClick}
+                  data-testid="canvas-hotspot-editor"
+                >
+                  {currentStep.screenshotUrl ? (
+                    <img
+                      src={currentStep.screenshotUrl}
+                      alt="Step screenshot"
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center h-full">
+                      <div className="text-center">
+                        <ImageIcon className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+                        <p className="text-muted-foreground mb-2">No screenshot uploaded</p>
+                        <Input
+                          type="text"
+                          placeholder="Paste screenshot URL"
+                          className="max-w-md mx-auto"
+                          onBlur={(e) => {
+                            if (e.target.value) {
+                              updateStepMutation.mutate({ stepId: currentStep.stepId, data: { screenshotUrl: e.target.value } });
+                            }
+                          }}
+                          data-testid="input-screenshot-url"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {currentStep.hotspots?.map((hotspot) => (
+                    <div
+                      key={hotspot.hotspotId}
+                      className={`absolute border-2 rounded transition-colors cursor-pointer ${
+                        selectedHotspot === hotspot.hotspotId
+                          ? "border-blue-500 bg-blue-500/20"
+                          : hotspot.isCorrect
+                          ? "border-green-500 bg-green-500/20 hover:bg-green-500/30"
+                          : "border-red-500 bg-red-500/20 hover:bg-red-500/30"
+                      }`}
+                      style={{
+                        left: `${hotspot.xPercent}%`,
+                        top: `${hotspot.yPercent}%`,
+                        width: `${hotspot.widthPercent || 10}%`,
+                        height: `${hotspot.heightPercent || 8}%`,
+                        transform: "translate(-50%, -50%)",
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedHotspot(hotspot.hotspotId);
+                      }}
+                      data-testid={`hotspot-${hotspot.hotspotId}`}
+                    >
+                      <div className="absolute -top-6 left-1/2 -translate-x-1/2 text-xs font-medium whitespace-nowrap bg-background px-1 rounded">
+                        {hotspot.label || (hotspot.isCorrect ? "Correct" : "Incorrect")}
+                      </div>
+                    </div>
+                  ))}
+
+                  {hotspotMode === "add" && (
+                    <div className="absolute inset-0 bg-primary/5 pointer-events-none flex items-center justify-center">
+                      <Badge className="pointer-events-none">Click anywhere to add a hotspot</Badge>
+                    </div>
+                  )}
+                </div>
+              </Card>
+            </>
+          ) : (
+            <Card className="flex-1 flex items-center justify-center">
+              <div className="text-center">
+                <Layers className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+                <h3 className="text-xl font-semibold mb-2">No Steps Yet</h3>
+                <p className="text-muted-foreground mb-4">Add your first step to begin building the simulation</p>
+                <Button onClick={() => setIsAddingStep(true)}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add First Step
+                </Button>
+              </div>
+            </Card>
+          )}
+        </div>
+
+        {selectedHotspot && currentStep && (
+          <HotspotPropertiesPanel
+            hotspot={currentStep.hotspots.find((h) => h.hotspotId === selectedHotspot)!}
+            onUpdate={(data) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data })}
+            onDelete={() => deleteHotspotMutation.mutate(selectedHotspot)}
+            onClose={() => setSelectedHotspot(null)}
+          />
+        )}
+      </div>
+
+      <Dialog open={isAddingStep} onOpenChange={setIsAddingStep}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add New Step</DialogTitle>
+          </DialogHeader>
+          <AddStepForm
+            onSubmit={(data) => createStepMutation.mutate(data)}
+            isPending={createStepMutation.isPending}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={editingSettings} onOpenChange={setEditingSettings}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Simulation Settings</DialogTitle>
+          </DialogHeader>
+          <SimulationSettingsForm
+            simulation={simulation}
+            onSave={(data) => {
+              updateSimMutation.mutate(data);
+              setEditingSettings(false);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function AddStepForm({ onSubmit, isPending }: { onSubmit: (data: { title: string; instructions?: string; screenshotUrl?: string }) => void; isPending: boolean }) {
+  const [title, setTitle] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [screenshotUrl, setScreenshotUrl] = useState("");
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <Label htmlFor="step-title">Step Title</Label>
+        <Input
+          id="step-title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="e.g., Click the Submit button"
+          data-testid="input-new-step-title"
+        />
+      </div>
+      <div>
+        <Label htmlFor="step-instructions">Instructions</Label>
+        <Textarea
+          id="step-instructions"
+          value={instructions}
+          onChange={(e) => setInstructions(e.target.value)}
+          placeholder="Detailed instructions for the learner..."
+        />
+      </div>
+      <div>
+        <Label htmlFor="step-screenshot">Screenshot URL (optional)</Label>
+        <Input
+          id="step-screenshot"
+          value={screenshotUrl}
+          onChange={(e) => setScreenshotUrl(e.target.value)}
+          placeholder="https://..."
+        />
+      </div>
+      <DialogFooter>
+        <Button
+          onClick={() => onSubmit({ title, instructions, screenshotUrl })}
+          disabled={!title.trim() || isPending}
+          data-testid="button-confirm-add-step"
+        >
+          Add Step
+        </Button>
+      </DialogFooter>
+    </div>
+  );
+}
+
+function HotspotPropertiesPanel({
+  hotspot,
+  onUpdate,
+  onDelete,
+  onClose,
+}: {
+  hotspot: SimulationHotspot;
+  onUpdate: (data: Partial<SimulationHotspot>) => void;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Card className="w-72">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-sm">Hotspot Properties</CardTitle>
+          <Button variant="ghost" size="icon" onClick={onClose}>
+            <XCircle className="h-4 w-4" />
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div>
+          <Label htmlFor="hotspot-label">Label</Label>
+          <Input
+            id="hotspot-label"
+            value={hotspot.label || ""}
+            onChange={(e) => onUpdate({ label: e.target.value })}
+            placeholder="e.g., Submit Button"
+            data-testid="input-hotspot-label"
+          />
+        </div>
+
+        <div>
+          <Label htmlFor="hotspot-type">Hotspot Type</Label>
+          <Select
+            value={hotspot.hotspotType || "click"}
+            onValueChange={(value) => onUpdate({ hotspotType: value as any })}
+          >
+            <SelectTrigger data-testid="select-hotspot-type">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="click">Click</SelectItem>
+              <SelectItem value="type">Type Text</SelectItem>
+              <SelectItem value="select">Select Option</SelectItem>
+              <SelectItem value="drag">Drag & Drop</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {hotspot.hotspotType === "type" && (
+          <div>
+            <Label htmlFor="expected-input">Expected Input</Label>
+            <Input
+              id="expected-input"
+              value={hotspot.expectedValue || ""}
+              onChange={(e) => onUpdate({ expectedValue: e.target.value })}
+              placeholder="Expected text..."
+            />
+          </div>
+        )}
+
+        <div className="flex items-center justify-between">
+          <Label htmlFor="is-correct">Correct Answer</Label>
+          <Switch
+            id="is-correct"
+            checked={hotspot.isCorrect || false}
+            onCheckedChange={(checked) => onUpdate({ isCorrect: checked })}
+            data-testid="switch-hotspot-correct"
+          />
+        </div>
+
+        <div className="flex items-center justify-between">
+          <Label htmlFor="is-required">Required</Label>
+          <Switch
+            id="is-required"
+            checked={hotspot.isRequired || false}
+            onCheckedChange={(checked) => onUpdate({ isRequired: checked })}
+          />
+        </div>
+
+        <Separator />
+
+        <div>
+          <Label htmlFor="feedback-correct">Feedback (Correct)</Label>
+          <Textarea
+            id="feedback-correct"
+            value={hotspot.feedbackCorrect || ""}
+            onChange={(e) => onUpdate({ feedbackCorrect: e.target.value })}
+            placeholder="Great job! You clicked the right spot."
+          />
+        </div>
+
+        <div>
+          <Label htmlFor="feedback-incorrect">Feedback (Incorrect)</Label>
+          <Textarea
+            id="feedback-incorrect"
+            value={hotspot.feedbackIncorrect || ""}
+            onChange={(e) => onUpdate({ feedbackIncorrect: e.target.value })}
+            placeholder="Try again. Look for..."
+          />
+        </div>
+
+        <Button variant="destructive" className="w-full" onClick={onDelete} data-testid="button-delete-hotspot">
+          <Trash2 className="h-4 w-4 mr-2" />
+          Delete Hotspot
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SimulationSettingsForm({
+  simulation,
+  onSave,
+}: {
+  simulation: Simulation;
+  onSave: (data: Partial<Simulation>) => void;
+}) {
+  const [title, setTitle] = useState(simulation.title);
+  const [description, setDescription] = useState(simulation.description || "");
+  const [category, setCategory] = useState(simulation.category || "");
+  const [passingScore, setPassingScore] = useState(simulation.passingScore || 80);
+  const [pointsReward, setPointsReward] = useState(simulation.pointsReward || 100);
+  const [maxAttempts, setMaxAttempts] = useState(simulation.maxAttempts || 0);
+  const [showHints, setShowHints] = useState(simulation.showHints ?? true);
+  const [showFeedback, setShowFeedback] = useState(simulation.showFeedback ?? true);
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <Label htmlFor="settings-title">Title</Label>
+        <Input id="settings-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </div>
+
+      <div>
+        <Label htmlFor="settings-description">Description</Label>
+        <Textarea id="settings-description" value={description} onChange={(e) => setDescription(e.target.value)} />
+      </div>
+
+      <div>
+        <Label htmlFor="settings-category">Category</Label>
+        <Input id="settings-category" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="e.g., Software Training" />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <Label htmlFor="settings-passing">Passing Score (%)</Label>
+          <Input id="settings-passing" type="number" min={0} max={100} value={passingScore} onChange={(e) => setPassingScore(parseInt(e.target.value))} />
+        </div>
+        <div>
+          <Label htmlFor="settings-points">Points Reward</Label>
+          <Input id="settings-points" type="number" min={0} value={pointsReward} onChange={(e) => setPointsReward(parseInt(e.target.value))} />
+        </div>
+      </div>
+
+      <div>
+        <Label htmlFor="settings-attempts">Max Attempts (0 = unlimited)</Label>
+        <Input id="settings-attempts" type="number" min={0} value={maxAttempts} onChange={(e) => setMaxAttempts(parseInt(e.target.value))} />
+      </div>
+
+      <div className="flex items-center justify-between">
+        <Label htmlFor="settings-hints">Show Hints</Label>
+        <Switch id="settings-hints" checked={showHints} onCheckedChange={setShowHints} />
+      </div>
+
+      <div className="flex items-center justify-between">
+        <Label htmlFor="settings-feedback">Show Feedback</Label>
+        <Switch id="settings-feedback" checked={showFeedback} onCheckedChange={setShowFeedback} />
+      </div>
+
+      <DialogFooter>
+        <Button
+          onClick={() => onSave({ title, description, category, passingScore, pointsReward, maxAttempts, showHints, showFeedback })}
+          data-testid="button-save-simulation-settings"
+        >
+          Save Settings
+        </Button>
+      </DialogFooter>
+    </div>
+  );
+}

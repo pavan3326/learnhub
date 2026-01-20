@@ -31,6 +31,7 @@ import LearnerForumDetail from "@/pages/learner/forum-detail";
 import LearnerThreadDetail from "@/pages/learner/thread-detail";
 import LearnerSearch from "@/pages/learner/search";
 import SavedItems from "@/pages/learner/saved";
+import SimulationPlayer from "@/pages/learner/simulation-player";
 
 import InstructorDashboard from "@/pages/instructor/dashboard";
 import InstructorCohorts from "@/pages/instructor/cohorts";
@@ -39,6 +40,7 @@ import InstructorInsights from "@/pages/instructor/insights";
 import LearnerProgressPage from "@/pages/instructor/progress";
 import InstructorAnnouncements from "@/pages/instructor/announcements";
 import InstructorGrading from "@/pages/instructor/grading";
+import SimulationAnalytics from "@/pages/instructor/simulation-analytics";
 
 import AdminDashboard from "@/pages/admin/dashboard";
 import UserManagement from "@/pages/admin/users";
@@ -52,6 +54,7 @@ import AdminReports from "@/pages/admin/reports";
 import AdminNotifications from "@/pages/admin/notifications";
 import AdminIntegrations from "@/pages/admin/integrations";
 import AuditLog from "@/pages/admin/audit";
+import SimStudio from "@/pages/admin/simstudio";
 
 import CMSDashboard from "@/pages/cms/dashboard";
 import CMSProducts from "@/pages/cms/products";
@@ -115,6 +118,7 @@ function AuthenticatedRouter() {
             <Route path="/learn/units/:id" component={LearnerUnitViewer} />
             <Route path="/learn/assessments/:id/take" component={AssessmentTake} />
             <Route path="/learn/assessments/:assessmentId/results/:attemptId" component={AssessmentResults} />
+            <Route path="/learn/simulations/:id" component={SimulationPlayer} />
             <Route path="/history" component={LearningHistory} />
             <Route path="/certificates" component={Certificates} />
             <Route path="/settings" component={Settings} />
@@ -130,6 +134,7 @@ function AuthenticatedRouter() {
             <Route path="/instructor/insights" component={InstructorInsights} />
             <Route path="/instructor/grading" component={InstructorGrading} />
             <Route path="/instructor/announcements" component={InstructorAnnouncements} />
+            <Route path="/instructor/simulations/:id" component={SimulationAnalytics} />
             <Route path="/instructor/settings" component={Settings} />
             <Route path="/instructor/learners/:id" component={CohortDetail} />
 
@@ -146,6 +151,7 @@ function AuthenticatedRouter() {
             <Route path="/admin/notifications" component={AdminNotifications} />
             <Route path="/admin/integrations" component={AdminIntegrations} />
             <Route path="/admin/audit" component={AuditLog} />
+            <Route path="/admin/simstudio" component={SimStudio} />
             <Route path="/admin/settings" component={Settings} />
 
             {/* CMS Routes */}

@@ -55,6 +55,7 @@ import {
   ImageIcon,
   Search,
   Heart,
+  Target,
 } from "lucide-react";
 import type { UserRole } from "@shared/schema";
 
@@ -99,6 +100,7 @@ const adminMenu: MenuItem[] = [
   { title: "Notifications", icon: Bell, url: "/admin/notifications" },
   { title: "Integrations", icon: Link2, url: "/admin/integrations" },
   { title: "Audit Logs", icon: FileText, url: "/admin/audit" },
+  { title: "SimStudio", icon: Target, url: "/admin/simstudio" },
   { title: "Settings", icon: Settings, url: "/admin/settings" },
 ];
 

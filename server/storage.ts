@@ -1,4 +1,4 @@
-import { eq, and, desc, sql, asc, inArray } from "drizzle-orm";
+import { eq, and, desc, sql, asc, inArray, count } from "drizzle-orm";
 import { db } from "./db";
 import {
   users,
@@ -61,6 +61,12 @@ import {
   issuedBadges,
   auditLogs,
   activityEvents,
+  simulations,
+  simulationSteps,
+  simulationHotspots,
+  simulationAttempts,
+  simulationStepResults,
+  simulationUnitLinks,
   type User,
   type InsertUser,
   type Course,
@@ -216,6 +222,20 @@ import {
   type LearningCalendarEvent,
   type InsertLearningCalendarEvent,
   type LeaderboardEntry,
+  type Simulation,
+  type InsertSimulation,
+  type SimulationStep,
+  type InsertSimulationStep,
+  type SimulationHotspot,
+  type InsertSimulationHotspot,
+  type SimulationAttempt,
+  type InsertSimulationAttempt,
+  type SimulationStepResult,
+  type InsertSimulationStepResult,
+  type SimulationUnitLink,
+  type InsertSimulationUnitLink,
+  type SimulationWithSteps,
+  type SimulationStepWithHotspots,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -2924,6 +2944,14 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
+  async updateUserPoints(userId: string, data: Partial<UserPoints>): Promise<UserPoints | undefined> {
+    const result = await db.update(userPoints)
+      .set({ ...data, updatedAt: new Date() } as any)
+      .where(eq(userPoints.userId, userId))
+      .returning();
+    return result[0];
+  }
+
   async getLeaderboard(limit: number = 10, period: string = "all"): Promise<LeaderboardEntry[]> {
     const usersWithPoints = await db.select({
       id: userPoints.id,
@@ -3137,6 +3165,266 @@ export class DatabaseStorage implements IStorage {
       };
     }));
     return moduleTimes;
+  }
+
+  // =============================================
+  // INTERACTIVE SIMULATIONS (SimStudio)
+  // =============================================
+
+  // Simulation CRUD
+  async getSimulations(): Promise<Simulation[]> {
+    return await db.select().from(simulations).orderBy(desc(simulations.createdAt));
+  }
+
+  async getPublishedSimulations(): Promise<Simulation[]> {
+    return await db.select().from(simulations)
+      .where(eq(simulations.status, "published"))
+      .orderBy(desc(simulations.createdAt));
+  }
+
+  async getSimulation(simulationId: string): Promise<Simulation | undefined> {
+    const result = await db.select().from(simulations)
+      .where(eq(simulations.simulationId, simulationId))
+      .limit(1);
+    return result[0];
+  }
+
+  async getSimulationWithSteps(simulationId: string): Promise<SimulationWithSteps | undefined> {
+    const simulation = await this.getSimulation(simulationId);
+    if (!simulation) return undefined;
+
+    const steps = await this.getSimulationSteps(simulationId);
+    const stepsWithHotspots: SimulationStepWithHotspots[] = await Promise.all(
+      steps.map(async (step) => {
+        const hotspots = await this.getStepHotspots(step.stepId);
+        return { ...step, hotspots };
+      })
+    );
+
+    return {
+      ...simulation,
+      steps: stepsWithHotspots,
+      totalSteps: steps.length,
+    };
+  }
+
+  async createSimulation(data: InsertSimulation): Promise<Simulation> {
+    const result = await db.insert(simulations).values(data as any).returning();
+    return result[0];
+  }
+
+  async updateSimulation(simulationId: string, data: Partial<Simulation>): Promise<Simulation | undefined> {
+    const result = await db.update(simulations)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(simulations.simulationId, simulationId))
+      .returning();
+    return result[0];
+  }
+
+  async deleteSimulation(simulationId: string): Promise<boolean> {
+    const result = await db.delete(simulations)
+      .where(eq(simulations.simulationId, simulationId));
+    return true;
+  }
+
+  // Simulation Steps CRUD
+  async getSimulationSteps(simulationId: string): Promise<SimulationStep[]> {
+    return await db.select().from(simulationSteps)
+      .where(eq(simulationSteps.simulationId, simulationId))
+      .orderBy(asc(simulationSteps.orderIndex));
+  }
+
+  async getSimulationStep(stepId: string): Promise<SimulationStep | undefined> {
+    const result = await db.select().from(simulationSteps)
+      .where(eq(simulationSteps.stepId, stepId))
+      .limit(1);
+    return result[0];
+  }
+
+  async createSimulationStep(data: InsertSimulationStep): Promise<SimulationStep> {
+    const result = await db.insert(simulationSteps).values(data as any).returning();
+    return result[0];
+  }
+
+  async updateSimulationStep(stepId: string, data: Partial<SimulationStep>): Promise<SimulationStep | undefined> {
+    const result = await db.update(simulationSteps)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(simulationSteps.stepId, stepId))
+      .returning();
+    return result[0];
+  }
+
+  async deleteSimulationStep(stepId: string): Promise<boolean> {
+    await db.delete(simulationSteps).where(eq(simulationSteps.stepId, stepId));
+    return true;
+  }
+
+  async reorderSimulationSteps(simulationId: string, stepIds: string[]): Promise<void> {
+    for (let i = 0; i < stepIds.length; i++) {
+      await db.update(simulationSteps)
+        .set({ orderIndex: i })
+        .where(eq(simulationSteps.stepId, stepIds[i]));
+    }
+  }
+
+  // Hotspots CRUD
+  async getStepHotspots(stepId: string): Promise<SimulationHotspot[]> {
+    return await db.select().from(simulationHotspots)
+      .where(eq(simulationHotspots.stepId, stepId))
+      .orderBy(asc(simulationHotspots.orderIndex));
+  }
+
+  async getHotspot(hotspotId: string): Promise<SimulationHotspot | undefined> {
+    const result = await db.select().from(simulationHotspots)
+      .where(eq(simulationHotspots.hotspotId, hotspotId))
+      .limit(1);
+    return result[0];
+  }
+
+  async createHotspot(data: InsertSimulationHotspot): Promise<SimulationHotspot> {
+    const result = await db.insert(simulationHotspots).values(data as any).returning();
+    return result[0];
+  }
+
+  async updateHotspot(hotspotId: string, data: Partial<SimulationHotspot>): Promise<SimulationHotspot | undefined> {
+    const result = await db.update(simulationHotspots)
+      .set(data)
+      .where(eq(simulationHotspots.hotspotId, hotspotId))
+      .returning();
+    return result[0];
+  }
+
+  async deleteHotspot(hotspotId: string): Promise<boolean> {
+    await db.delete(simulationHotspots).where(eq(simulationHotspots.hotspotId, hotspotId));
+    return true;
+  }
+
+  // Simulation Attempts
+  async getUserSimulationAttempts(userId: string, simulationId?: string): Promise<SimulationAttempt[]> {
+    if (simulationId) {
+      return await db.select().from(simulationAttempts)
+        .where(and(
+          eq(simulationAttempts.userId, userId),
+          eq(simulationAttempts.simulationId, simulationId)
+        ))
+        .orderBy(desc(simulationAttempts.startedAt));
+    }
+    return await db.select().from(simulationAttempts)
+      .where(eq(simulationAttempts.userId, userId))
+      .orderBy(desc(simulationAttempts.startedAt));
+  }
+
+  async getSimulationAttempt(attemptId: string): Promise<SimulationAttempt | undefined> {
+    const result = await db.select().from(simulationAttempts)
+      .where(eq(simulationAttempts.attemptId, attemptId))
+      .limit(1);
+    return result[0];
+  }
+
+  async createSimulationAttempt(data: InsertSimulationAttempt): Promise<SimulationAttempt> {
+    const result = await db.insert(simulationAttempts).values(data as any).returning();
+    return result[0];
+  }
+
+  async updateSimulationAttempt(attemptId: string, data: Partial<SimulationAttempt>): Promise<SimulationAttempt | undefined> {
+    const result = await db.update(simulationAttempts)
+      .set({ ...data, lastActivityAt: new Date() })
+      .where(eq(simulationAttempts.attemptId, attemptId))
+      .returning();
+    return result[0];
+  }
+
+  // Step Results
+  async getAttemptStepResults(attemptId: string): Promise<SimulationStepResult[]> {
+    return await db.select().from(simulationStepResults)
+      .where(eq(simulationStepResults.attemptId, attemptId))
+      .orderBy(asc(simulationStepResults.completedAt));
+  }
+
+  async createStepResult(data: InsertSimulationStepResult): Promise<SimulationStepResult> {
+    const result = await db.insert(simulationStepResults).values(data as any).returning();
+    return result[0];
+  }
+
+  // Simulation Analytics
+  async getSimulationAnalytics(simulationId: string): Promise<{
+    totalAttempts: number;
+    uniqueLearners: number;
+    averageScore: number;
+    passRate: number;
+    averageTimeSeconds: number;
+  }> {
+    const attempts = await db.select().from(simulationAttempts)
+      .where(eq(simulationAttempts.simulationId, simulationId));
+    
+    const completedAttempts = attempts.filter(a => a.status === "completed");
+    const uniqueUsers = new Set(attempts.map(a => a.userId)).size;
+    const avgScore = completedAttempts.length > 0
+      ? completedAttempts.reduce((sum, a) => sum + (a.percentageScore || 0), 0) / completedAttempts.length
+      : 0;
+    const passRate = completedAttempts.length > 0
+      ? (completedAttempts.filter(a => a.passed).length / completedAttempts.length) * 100
+      : 0;
+    const avgTime = completedAttempts.length > 0
+      ? completedAttempts.reduce((sum, a) => sum + (a.totalTimeSeconds || 0), 0) / completedAttempts.length
+      : 0;
+
+    return {
+      totalAttempts: attempts.length,
+      uniqueLearners: uniqueUsers,
+      averageScore: Math.round(avgScore),
+      passRate: Math.round(passRate),
+      averageTimeSeconds: Math.round(avgTime),
+    };
+  }
+
+  async getStepClickHeatmap(stepId: string): Promise<{ x: number; y: number; count: number }[]> {
+    const results = await db.select().from(simulationStepResults)
+      .where(eq(simulationStepResults.stepId, stepId));
+    
+    // Aggregate click positions
+    const heatmapData: { [key: string]: { x: number; y: number; count: number } } = {};
+    for (const result of results) {
+      if (result.clickX !== null && result.clickY !== null) {
+        // Round to nearest 5% for grouping
+        const roundedX = Math.round((result.clickX || 0) / 5) * 5;
+        const roundedY = Math.round((result.clickY || 0) / 5) * 5;
+        const key = `${roundedX}-${roundedY}`;
+        if (!heatmapData[key]) {
+          heatmapData[key] = { x: roundedX, y: roundedY, count: 0 };
+        }
+        heatmapData[key].count++;
+      }
+    }
+    return Object.values(heatmapData);
+  }
+
+  // Simulation Unit Links
+  async linkSimulationToUnit(data: InsertSimulationUnitLink): Promise<SimulationUnitLink> {
+    const result = await db.insert(simulationUnitLinks).values(data as any).returning();
+    return result[0];
+  }
+
+  async getUnitSimulations(unitId: string): Promise<Simulation[]> {
+    const links = await db.select().from(simulationUnitLinks)
+      .where(eq(simulationUnitLinks.unitId, unitId));
+    
+    if (links.length === 0) return [];
+    
+    const simulationIds = links.map(l => l.simulationId);
+    return await db.select().from(simulations)
+      .where(inArray(simulations.simulationId, simulationIds));
+  }
+
+  async getLessonSimulations(lessonId: string): Promise<Simulation[]> {
+    const links = await db.select().from(simulationUnitLinks)
+      .where(eq(simulationUnitLinks.lessonId, lessonId));
+    
+    if (links.length === 0) return [];
+    
+    const simulationIds = links.map(l => l.simulationId);
+    return await db.select().from(simulations)
+      .where(inArray(simulations.simulationId, simulationIds));
   }
 }
 

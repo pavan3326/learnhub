@@ -93,6 +93,17 @@ Preferred communication style: Simple, everyday language.
 - **Recently Added Filter**: Sort courses by newest first
 - **Popular Sort**: Sort courses by most enrollments
 
+### Interactive Simulation Suite - SimStudio (2026-01)
+- **SimStudio Editor**: Visual editor for creating click-through training simulations in Admin Console
+- **Multi-Step Scenarios**: Step sequencing with branching logic and customizable feedback
+- **Hotspot System**: Visual hotspot placement on uploaded screenshots with multiple interaction types
+- **Multi-Modal Inputs**: Support for click, type, select, and drag-drop interactions
+- **Simulation Player**: Interactive learner experience with real-time validation and hints
+- **Progress & Scoring**: Points-based scoring, passing thresholds, and attempt tracking
+- **Analytics Dashboard**: Instructor view with click heatmaps, completion rates, and time tracking
+- **Gamification Integration**: Points and badge rewards for simulation completion
+- **Database Tables**: simulations, simulation_steps, simulation_hotspots, simulation_attempts, simulation_step_results, simulation_unit_links
+
 ## External Dependencies
 
 ### Database
