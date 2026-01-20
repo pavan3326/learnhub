@@ -1934,6 +1934,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/products/:productId/topics", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { productId } = req.params;
       const { topicId } = req.body;
       const link = await storage.addTopicToProduct(productId, topicId);
@@ -1946,6 +1950,10 @@ export async function registerRoutes(
 
   app.delete("/api/cms/products/:productId/topics/:topicId", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { productId, topicId } = req.params;
       await storage.removeTopicFromProduct(productId, topicId);
       res.json({ message: "Topic removed from product" });
@@ -1968,6 +1976,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/products/:productId/personas", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { productId } = req.params;
       const { personaId } = req.body;
       const link = await storage.addPersonaToProduct(productId, personaId);
@@ -1980,6 +1992,10 @@ export async function registerRoutes(
 
   app.delete("/api/cms/products/:productId/personas/:personaId", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { productId, personaId } = req.params;
       await storage.removePersonaFromProduct(productId, personaId);
       res.json({ message: "Persona removed from product" });
@@ -2003,6 +2019,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/units/:unitId/skills", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { unitId } = req.params;
       const { skillId, proficiencyLevel } = req.body;
       const link = await storage.addSkillToUnit(unitId, skillId, proficiencyLevel);
@@ -2015,6 +2035,10 @@ export async function registerRoutes(
 
   app.delete("/api/cms/units/:unitId/skills/:skillId", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { unitId, skillId } = req.params;
       await storage.removeSkillFromUnit(unitId, skillId);
       res.json({ message: "Skill removed from unit" });
@@ -2037,6 +2061,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/units/:unitId/topics", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { unitId } = req.params;
       const { topicId } = req.body;
       const link = await storage.addTopicToUnit(unitId, topicId);
@@ -2049,6 +2077,10 @@ export async function registerRoutes(
 
   app.delete("/api/cms/units/:unitId/topics/:topicId", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { unitId, topicId } = req.params;
       await storage.removeTopicFromUnit(unitId, topicId);
       res.json({ message: "Topic removed from unit" });
@@ -2094,6 +2126,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/units/:unitId/faqs", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { unitId } = req.params;
       const { faqId, orderIndex } = req.body;
       const link = await storage.addFaqToUnit(unitId, faqId, orderIndex || 0);
@@ -2106,6 +2142,10 @@ export async function registerRoutes(
 
   app.delete("/api/cms/units/:unitId/faqs/:faqId", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { unitId, faqId } = req.params;
       await storage.removeFaqFromUnit(unitId, faqId);
       res.json({ message: "FAQ removed from unit" });
@@ -2129,6 +2169,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/units/:unitId/prerequisites", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { unitId } = req.params;
       const { prerequisiteUnitId, isRequired } = req.body;
       const link = await storage.addPrerequisiteToUnit(unitId, prerequisiteUnitId, isRequired ?? true);
@@ -2141,6 +2185,10 @@ export async function registerRoutes(
 
   app.delete("/api/cms/units/:unitId/prerequisites/:prerequisiteUnitId", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { unitId, prerequisiteUnitId } = req.params;
       await storage.removePrerequisiteFromUnit(unitId, prerequisiteUnitId);
       res.json({ message: "Prerequisite removed from unit" });
@@ -2515,6 +2563,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/questions", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { questionText, questionKey, questionType, explanation, points, metadata } = req.body;
 
       if (!questionText || !questionKey || !questionType) {
@@ -2563,6 +2615,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/questions/:id/options", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { id } = req.params;
       const { optionText, isCorrect, orderIndex } = req.body;
       const option = await storage.createCMSQuestionOption({
@@ -2580,6 +2636,10 @@ export async function registerRoutes(
 
   app.delete("/api/cms/questions/:questionId/options/:optionId", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { optionId } = req.params;
       await storage.deleteCMSQuestionOption(optionId);
       res.json({ message: "Option deleted" });
@@ -2603,6 +2663,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/assessments/:assessmentId/questions", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { assessmentId } = req.params;
       const { questionId, orderIndex } = req.body;
       const link = await storage.addQuestionToAssessment({
@@ -2619,6 +2683,10 @@ export async function registerRoutes(
 
   app.delete("/api/cms/assessments/:assessmentId/questions/:questionId", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { assessmentId, questionId } = req.params;
       await storage.removeQuestionFromAssessment(assessmentId, questionId);
       res.json({ message: "Question removed from assessment" });
@@ -2641,6 +2709,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/certifications", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { title, certKey, description, validityDays } = req.body;
 
       if (!title || !certKey) {
@@ -2675,6 +2747,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/certifications/:id/status", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { id } = req.params;
       const { status } = req.body;
       const cert = await storage.updateCMSCertification(id, { status });
@@ -2701,6 +2777,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/badges", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { title, badgeKey, description } = req.body;
 
       if (!title || !badgeKey) {
@@ -2734,6 +2814,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/badges/:id/status", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { id } = req.params;
       const { status } = req.body;
       const badge = await storage.updateCMSBadge(id, { status });
@@ -2760,6 +2844,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/topics", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { name, topicKey, description } = req.body;
 
       if (!name || !topicKey) {
@@ -2786,6 +2874,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/skills", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { name, skillKey, description, categoryId } = req.body;
 
       if (!name || !skillKey) {
@@ -2812,6 +2904,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/personas", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { name, personaKey, description } = req.body;
 
       if (!name || !personaKey) {
@@ -2839,6 +2935,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/faqs", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { question, answer } = req.body;
 
       if (!question || !answer) {
@@ -2865,6 +2965,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/glossary", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { term, termKey, definition, examples } = req.body;
 
       if (!term || !termKey || !definition) {
@@ -2891,6 +2995,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/features", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { title, featureKey, description } = req.body;
 
       if (!title || !featureKey) {
@@ -2935,6 +3043,10 @@ export async function registerRoutes(
   // Seed default CMS roles (admin only)
   app.post("/api/cms/roles/seed", async (req, res) => {
     try {
+      // Require admin role
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+      
       await storage.seedCMSRoles();
       const roles = await storage.getCMSRolesWithPermissions();
       res.json({ message: "CMS roles seeded successfully", roles });
@@ -3249,6 +3361,10 @@ export async function registerRoutes(
   // Create certification rule
   app.post("/api/cms/certifications/:certId/rules", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { ruleType, ruleParams } = req.body;
       const validRuleTypes = ["assessment_pass", "unit_complete", "path_complete", "product_complete"];
       const ruleTypesRequiringId = ["path_complete", "product_complete"];
@@ -3294,6 +3410,10 @@ export async function registerRoutes(
   // Delete certification rule
   app.delete("/api/cms/certifications/:certId/rules/:ruleId", async (req, res) => {
     try {
+      // Require admin role for deletion
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+      
       await storage.deleteCertificationRule(req.params.ruleId);
       res.json({ success: true });
     } catch (error) {
@@ -3316,6 +3436,10 @@ export async function registerRoutes(
   // Create badge rule
   app.post("/api/cms/badges/:badgeId/rules", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { ruleType, ruleParams } = req.body;
       const validRuleTypes = ["assessment_pass", "unit_complete", "path_complete", "product_complete"];
       const ruleTypesRequiringId = ["path_complete", "product_complete"];
@@ -3361,6 +3485,10 @@ export async function registerRoutes(
   // Delete badge rule
   app.delete("/api/cms/badges/:badgeId/rules/:ruleId", async (req, res) => {
     try {
+      // Require admin role for deletion
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+      
       await storage.deleteBadgeRule(req.params.ruleId);
       res.json({ success: true });
     } catch (error) {
