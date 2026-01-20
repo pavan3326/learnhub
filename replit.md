@@ -88,10 +88,20 @@ Preferred communication style: Simple, everyday language.
 - **Learner Notes & Highlights**: Full CRUD for notes, highlights, and bookmarks per lesson
 - **Video Playback Speed**: Control playback speed from 0.5x to 2x for video content
 
+### CMS-Based Learner Portal (2026-01)
+- **CRITICAL**: CMS Console is the ONLY source of truth for ALL learning content
+- **Dashboard**: Shows enrolled CMS Products with progress, KPIs, and learning stats
+- **Catalog**: Displays ONLY published CMS Products with Topics taxonomy filtering
+- **My Learning**: Shows enrolled products with status filters (All, In Progress, Not Started, Completed)
+- **Product View**: Full product details with modules/units, enrollment button, and progress tracking
+- **CMS Product Enrollments**: Database table (cms_product_enrollments) tracks learner-to-product enrollment and progress
+- **Enrollment Status**: not_started | in_progress | completed | overdue
+- **Types**: CMSProductWithProgress (for enrolled products), CMSProductWithFullContent (for product detail view)
+
 ### Catalog & Discovery Features (2026-01)
-- **Most Popular Section**: Trending courses with enrollment counts, displayed at top of catalog
-- **Recently Added Filter**: Sort courses by newest first
-- **Popular Sort**: Sort courses by most enrollments
+- **Most Popular Section**: Trending products with enrollment counts, displayed at top of catalog
+- **Topics Filter**: Filter products by taxonomy topics
+- **Recently Added Filter**: Sort products by newest first
 
 ### Interactive Simulation Suite - SimStudio (2026-01)
 - **CMS Integration**: SimStudio is part of the CMS Console, allowing simulations to be linked to Learning Units
