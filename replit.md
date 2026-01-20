@@ -98,14 +98,16 @@ Preferred communication style: Simple, everyday language.
 - **SimStudio Editor**: Visual editor for creating click-through training simulations (path: /cms/simstudio)
 - **Multi-Step Scenarios**: Step sequencing with branching logic and customizable feedback
 - **Hotspot System**: Visual hotspot placement on uploaded screenshots with multiple interaction types
-- **Multi-Modal Inputs**: Support for click, type, select, and drag-drop interactions (select/drag-drop planned)
-- **Simulation Player**: Interactive learner experience with real-time validation and hints (path: /learn/simulations/:id)
+- **Multi-Modal Inputs**: Full support for click, type, and drag-drop interactions
+- **Drag-Drop Interactions**: Learners drag source hotspots (purple dashed border) to drop target hotspots (orange border) with visual feedback
+- **MediaPicker Integration**: Screenshot uploads via object storage, media library selection, or external URLs
+- **Simulation Player**: Interactive learner experience with real-time validation, hints, and touch/mouse drag support (path: /learn/simulations/:id)
 - **Progress & Scoring**: Points-based scoring, passing thresholds, and attempt tracking
 - **Analytics Dashboard**: Instructor view with click heatmaps, completion rates, and time tracking (path: /instructor/simulations/:id)
 - **Gamification Integration**: Points and badge rewards for simulation completion
 - **Unit Linking**: Simulations can be linked to CMS Units as either Practice Content or Graded Assessments
 - **Completion Tracking**: Mandatory simulations must be passed before marking unit complete
-- **Database Tables**: simulations, simulation_steps, simulation_hotspots, simulation_attempts, simulation_step_results, simulation_unit_links
+- **Database Tables**: simulations, simulation_steps, simulation_hotspots (with drop_target_id), simulation_attempts, simulation_step_results, simulation_unit_links
 
 ## External Dependencies
 
