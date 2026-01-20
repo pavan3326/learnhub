@@ -3649,6 +3649,172 @@ export class DatabaseStorage implements IStorage {
 
     return enrollment;
   }
+
+  // ========================================
+  // USER ACCESS CONTEXT METHODS
+  // ========================================
+
+  async getUserSystemRoles(userId: string): Promise<string[]> {
+    const result = await db.execute(sql`
+      SELECT system_role FROM learnhub.user_system_roles WHERE user_id = ${userId}
+    `);
+    return (result.rows as any[]).map(r => r.system_role);
+  }
+
+  async getUserOrgAssignment(userId: string): Promise<any | null> {
+    const result = await db.execute(sql`
+      SELECT 
+        uoa.org_id,
+        o.name as org_name,
+        uoa.business_unit_id,
+        bu.name as bu_name,
+        uoa.product_id,
+        p.title as product_name,
+        uoa.job_role,
+        uoa.job_title
+      FROM learnhub.user_org_assignments uoa
+      LEFT JOIN learnhub.organizations o ON uoa.org_id = o.org_id
+      LEFT JOIN learnhub.business_units bu ON uoa.business_unit_id = bu.bu_id
+      LEFT JOIN learnhub.cms_products p ON uoa.product_id = p.product_id
+      WHERE uoa.user_id = ${userId} AND uoa.is_primary = true
+      LIMIT 1
+    `);
+    if (result.rows.length === 0) return null;
+    const row = result.rows[0] as any;
+    return {
+      orgId: row.org_id,
+      orgName: row.org_name,
+      businessUnitId: row.business_unit_id,
+      businessUnitName: row.bu_name,
+      productId: row.product_id,
+      productName: row.product_name,
+      jobRole: row.job_role,
+      jobTitle: row.job_title,
+    };
+  }
+
+  async getUserContentRoles(userId: string): Promise<any[]> {
+    const result = await db.execute(sql`
+      SELECT 
+        pcr.product_id,
+        p.title as product_name,
+        array_agg(pcr.content_role) as roles
+      FROM learnhub.product_content_roles pcr
+      JOIN learnhub.cms_products p ON pcr.product_id = p.product_id
+      WHERE pcr.user_id = ${userId}
+      GROUP BY pcr.product_id, p.title
+    `);
+    return (result.rows as any[]).map(r => ({
+      productId: r.product_id,
+      productName: r.product_name,
+      roles: r.roles,
+    }));
+  }
+
+  async getUserClientInfo(userId: string): Promise<any | null> {
+    const result = await db.execute(sql`
+      SELECT 
+        cu.client_id,
+        co.name as client_name,
+        cu.client_role,
+        array_agg(cpl.product_id) as licensed_products
+      FROM learnhub.client_users cu
+      JOIN learnhub.client_organizations co ON cu.client_id = co.client_id
+      LEFT JOIN learnhub.client_product_licenses cpl ON cu.client_id = cpl.client_id AND cpl.is_active = true
+      WHERE cu.user_id = ${userId} AND cu.is_active = true
+      GROUP BY cu.client_id, co.name, cu.client_role
+      LIMIT 1
+    `);
+    if (result.rows.length === 0) return null;
+    const row = result.rows[0] as any;
+    return {
+      clientId: row.client_id,
+      clientName: row.client_name,
+      clientRole: row.client_role,
+      licensedProducts: row.licensed_products?.filter((p: any) => p !== null) || [],
+    };
+  }
+
+  async getUserAccessContext(userId: string): Promise<any> {
+    const user = await this.getUser(userId);
+    if (!user) {
+      throw new Error("User not found");
+    }
+
+    const [systemRoles, orgAssignment, contentRoles, clientInfo] = await Promise.all([
+      this.getUserSystemRoles(userId),
+      this.getUserOrgAssignment(userId),
+      this.getUserContentRoles(userId),
+      this.getUserClientInfo(userId),
+    ]);
+
+    // Determine console access based on system roles
+    const consoleAccess = {
+      learnerPortal: true, // Everyone can access learner portal
+      cmsConsole: systemRoles.includes("author") || systemRoles.includes("admin"),
+      instructorConsole: systemRoles.includes("instructor") || systemRoles.includes("admin"),
+      adminConsole: systemRoles.includes("admin"),
+      clientDashboard: systemRoles.includes("client_admin"),
+    };
+
+    return {
+      userId: user.id,
+      username: user.username,
+      name: user.name,
+      email: user.email,
+      avatarUrl: user.avatarUrl,
+      systemRoles,
+      orgAssignment,
+      contentRoles,
+      clientInfo,
+      consoleAccess,
+    };
+  }
+
+  async getProductsUserCanAuthor(userId: string): Promise<any[]> {
+    // Get user's system roles
+    const systemRoles = await this.getUserSystemRoles(userId);
+    
+    // If admin, return all products
+    if (systemRoles.includes("admin")) {
+      const allProducts = await db.select().from(cmsProducts);
+      return allProducts;
+    }
+
+    // Get products where user has content roles
+    const contentRoles = await this.getUserContentRoles(userId);
+    const productIds = contentRoles.map(cr => cr.productId);
+    
+    if (productIds.length === 0) {
+      // Check if user is at BU level - can author all BU products
+      const orgAssignment = await this.getUserOrgAssignment(userId);
+      if (orgAssignment?.businessUnitId) {
+        const buProducts = await db.execute(sql`
+          SELECT * FROM learnhub.cms_products 
+          WHERE business_unit_id = ${orgAssignment.businessUnitId}
+        `);
+        return buProducts.rows as any[];
+      }
+      
+      // Check if user is at Org level - can author all org products
+      if (orgAssignment?.orgId) {
+        const orgProducts = await db.execute(sql`
+          SELECT p.* FROM learnhub.cms_products p
+          JOIN learnhub.business_units bu ON p.business_unit_id = bu.bu_id
+          WHERE bu.org_id = ${orgAssignment.orgId}
+        `);
+        return orgProducts.rows as any[];
+      }
+      
+      return [];
+    }
+
+    // Return products where user has explicit content roles
+    const products = await db.execute(sql`
+      SELECT * FROM learnhub.cms_products WHERE product_id = ANY(${productIds}::uuid[])
+    `);
+    return products.rows as any[];
+  }
 }
 
 export const storage = new DatabaseStorage();

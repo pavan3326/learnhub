@@ -1,19 +1,62 @@
 import { createContext, useContext, useState, useCallback, useEffect } from "react";
-import type { User, UserRole } from "@shared/schema";
+import type { User, UserRole, SystemRole } from "@shared/schema";
 import { apiRequest } from "./queryClient";
 
+export interface ConsoleAccess {
+  learnerPortal: boolean;
+  cmsConsole: boolean;
+  instructorConsole: boolean;
+  adminConsole: boolean;
+  clientDashboard: boolean;
+}
+
+export interface OrgAssignment {
+  orgId: string | null;
+  orgName: string | null;
+  businessUnitId: string | null;
+  businessUnitName: string | null;
+  productId: string | null;
+  productName: string | null;
+  jobRole: string | null;
+  jobTitle: string | null;
+}
+
+export interface ContentRoleInfo {
+  productId: string;
+  productName: string;
+  roles: string[];
+}
+
+export interface ClientInfo {
+  clientId: string;
+  clientName: string;
+  clientRole: string;
+  licensedProducts: string[];
+}
+
+export interface UserWithAccess extends User {
+  systemRoles?: SystemRole[];
+  orgAssignment?: OrgAssignment | null;
+  contentRoles?: ContentRoleInfo[];
+  clientInfo?: ClientInfo | null;
+  consoleAccess?: ConsoleAccess;
+}
+
 interface AuthContextType {
-  user: User | null;
+  user: UserWithAccess | null;
   isLoading: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
   switchRole: (role: UserRole) => void;
+  hasConsoleAccess: (console: keyof ConsoleAccess) => boolean;
+  hasSystemRole: (role: SystemRole) => boolean;
+  canAuthorProduct: (productId: string) => boolean;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<UserWithAccess | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -32,7 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(true);
     try {
       const response = await apiRequest("POST", "/api/auth/login", { username, password });
-      const loggedInUser = response as User;
+      const loggedInUser = response as UserWithAccess;
       setUser(loggedInUser);
       localStorage.setItem("lms_user", JSON.stringify(loggedInUser));
     } finally {
@@ -53,8 +96,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user]);
 
+  const hasConsoleAccess = useCallback((console: keyof ConsoleAccess): boolean => {
+    if (!user?.consoleAccess) return false;
+    return user.consoleAccess[console] ?? false;
+  }, [user]);
+
+  const hasSystemRole = useCallback((role: SystemRole): boolean => {
+    if (!user?.systemRoles) return false;
+    return user.systemRoles.includes(role);
+  }, [user]);
+
+  const canAuthorProduct = useCallback((productId: string): boolean => {
+    if (!user) return false;
+    if (user.systemRoles?.includes("admin")) return true;
+    return user.contentRoles?.some(cr => cr.productId === productId) ?? false;
+  }, [user]);
+
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout, switchRole }}>
+    <AuthContext.Provider value={{ 
+      user, 
+      isLoading, 
+      login, 
+      logout, 
+      switchRole,
+      hasConsoleAccess,
+      hasSystemRole,
+      canAuthorProduct
+    }}>
       {children}
     </AuthContext.Provider>
   );

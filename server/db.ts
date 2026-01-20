@@ -12,6 +12,7 @@ console.log(`Connecting to external database: ${process.env.DATABASE_HOST}:${pro
 
 const pool = new Pool({
   connectionString,
+  options: `-c search_path=learnhub,public`,
 });
 
 pool.on("error", (err) => {

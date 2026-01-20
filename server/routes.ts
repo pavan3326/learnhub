@@ -1,8 +1,73 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+
+// Authorization middleware types
+type SystemRole = 'admin' | 'author' | 'instructor' | 'learner' | 'client_admin' | 'client_learner';
+
+// Helper to require user authentication
+async function requireAuth(req: Request, res: Response): Promise<string | null> {
+  const userId = req.headers["x-user-id"] as string;
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required" });
+    return null;
+  }
+  return userId;
+}
+
+// Helper to check if user has required system role(s)
+async function requireSystemRole(
+  req: Request, 
+  res: Response, 
+  requiredRoles: SystemRole[]
+): Promise<{ userId: string; accessContext: any } | null> {
+  const userId = await requireAuth(req, res);
+  if (!userId) return null;
+  
+  const accessContext = await storage.getUserAccessContext(userId);
+  
+  // Admin always has access
+  if (accessContext.systemRoles.includes('admin')) {
+    return { userId, accessContext };
+  }
+  
+  // Check if user has any of the required roles
+  const hasRole = requiredRoles.some(role => accessContext.systemRoles.includes(role));
+  if (!hasRole) {
+    res.status(403).json({ error: "Insufficient permissions" });
+    return null;
+  }
+  
+  return { userId, accessContext };
+}
+
+// Helper to check if user can author content for a specific product
+async function requireProductAuthorization(
+  req: Request, 
+  res: Response, 
+  productId: string
+): Promise<{ userId: string; accessContext: any } | null> {
+  const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+  if (!authResult) return null;
+  
+  // Admin has access to all products
+  if (authResult.accessContext.systemRoles.includes('admin')) {
+    return authResult;
+  }
+  
+  // Check if user has content role for this product
+  const authorableProducts = await storage.getProductsUserCanAuthor(authResult.userId);
+  const hasAccess = authorableProducts.some(p => p.id === productId);
+  
+  if (!hasAccess) {
+    res.status(403).json({ error: "No access to this product" });
+    return null;
+  }
+  
+  return authResult;
+}
 
 export async function registerRoutes(
   httpServer: Server,
@@ -35,9 +100,45 @@ export async function registerRoutes(
       await storage.updateUser(user.id, { lastLoginAt: new Date() });
 
       const { passwordHash: _, ...userWithoutPassword } = user;
-      res.json(userWithoutPassword);
+      
+      // Get user's access context
+      const accessContext = await storage.getUserAccessContext(user.id);
+      
+      res.json({ ...userWithoutPassword, ...accessContext });
     } catch (error) {
       console.error("Login error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get user access context (system roles, org assignment, content roles, client info)
+  app.get("/api/auth/access-context", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User ID required" });
+      }
+
+      const accessContext = await storage.getUserAccessContext(userId);
+      res.json(accessContext);
+    } catch (error) {
+      console.error("Access context error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get products the user can author in CMS Console
+  app.get("/api/auth/authorable-products", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User ID required" });
+      }
+
+      const products = await storage.getProductsUserCanAuthor(userId);
+      res.json(products);
+    } catch (error) {
+      console.error("Authorable products error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
@@ -1214,8 +1315,11 @@ export async function registerRoutes(
 
   app.post("/api/cms/products", async (req, res) => {
     try {
+      // Only admins can create new products
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+      
       const { title, productKey, shortDescription, longDescription, difficulty, estimatedDurationMins } = req.body;
-      const userId = req.headers["x-user-id"] as string;
 
       if (!title || !productKey) {
         return res.status(400).json({ error: "Title and product key are required" });
@@ -1233,8 +1337,8 @@ export async function registerRoutes(
         longDescription,
         difficulty,
         estimatedDurationMins,
-        createdBy: userId,
-        updatedBy: userId,
+        createdBy: authResult.userId,
+        updatedBy: authResult.userId,
       });
       res.status(201).json(product);
     } catch (error) {
@@ -1246,8 +1350,11 @@ export async function registerRoutes(
   app.put("/api/cms/products/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const userId = req.headers["x-user-id"] as string;
-      const product = await storage.updateCMSProduct(id, { ...req.body, updatedBy: userId });
+      // Require product-level authorization (admin or author with access to this product)
+      const authResult = await requireProductAuthorization(req, res, id);
+      if (!authResult) return;
+      
+      const product = await storage.updateCMSProduct(id, { ...req.body, updatedBy: authResult.userId });
       if (!product) {
         return res.status(404).json({ error: "Product not found" });
       }
@@ -1261,6 +1368,10 @@ export async function registerRoutes(
   app.delete("/api/cms/products/:id", async (req, res) => {
     try {
       const { id } = req.params;
+      // Only admins can delete products
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+      
       const deleted = await storage.deleteCMSProduct(id);
       if (!deleted) {
         return res.status(404).json({ error: "Product not found" });
@@ -1276,8 +1387,11 @@ export async function registerRoutes(
     try {
       const { id } = req.params;
       const { status, notes } = req.body;
-      const userId = req.headers["x-user-id"] as string;
-      await storage.updateCMSEntityStatus("product", id, status, userId, notes);
+      // Require product-level authorization
+      const authResult = await requireProductAuthorization(req, res, id);
+      if (!authResult) return;
+      
+      await storage.updateCMSEntityStatus("product", id, status, authResult.userId, notes);
       const product = await storage.getCMSProduct(id);
       res.json(product);
     } catch (error) {
@@ -1301,6 +1415,10 @@ export async function registerRoutes(
   app.post("/api/cms/products/:productId/modules", async (req, res) => {
     try {
       const { productId } = req.params;
+      // Require product-level authorization
+      const authResult = await requireProductAuthorization(req, res, productId);
+      if (!authResult) return;
+      
       const { moduleId, orderIndex } = req.body;
       const link = await storage.addModuleToProduct({ productId, moduleId, orderIndex: orderIndex || 0 });
       res.status(201).json(link);
@@ -1313,6 +1431,10 @@ export async function registerRoutes(
   app.delete("/api/cms/products/:productId/modules/:moduleId", async (req, res) => {
     try {
       const { productId, moduleId } = req.params;
+      // Require product-level authorization
+      const authResult = await requireProductAuthorization(req, res, productId);
+      if (!authResult) return;
+      
       await storage.removeModuleFromProduct(productId, moduleId);
       res.json({ message: "Module removed from product" });
     } catch (error) {
@@ -1324,6 +1446,10 @@ export async function registerRoutes(
   app.put("/api/cms/products/:productId/modules/reorder", async (req, res) => {
     try {
       const { productId } = req.params;
+      // Require product-level authorization
+      const authResult = await requireProductAuthorization(req, res, productId);
+      if (!authResult) return;
+      
       const { moduleIds, orders } = req.body;
       const moduleOrders = orders || moduleIds?.map((id: string, idx: number) => ({ moduleId: id, orderIndex: idx }));
       await storage.reorderProductModules(productId, moduleOrders);
@@ -1361,8 +1487,11 @@ export async function registerRoutes(
 
   app.post("/api/cms/modules", async (req, res) => {
     try {
+      // Require author or admin role to create modules
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { title, moduleKey, shortDescription, longDescription, estimatedDurationMins } = req.body;
-      const userId = req.headers["x-user-id"] as string;
 
       if (!title || !moduleKey) {
         return res.status(400).json({ error: "Title and module key are required" });
@@ -1374,8 +1503,8 @@ export async function registerRoutes(
         shortDescription,
         longDescription,
         estimatedDurationMins,
-        createdBy: userId,
-        updatedBy: userId,
+        createdBy: authResult.userId,
+        updatedBy: authResult.userId,
       });
       res.status(201).json(module);
     } catch (error) {
@@ -1387,8 +1516,11 @@ export async function registerRoutes(
   app.put("/api/cms/modules/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const userId = req.headers["x-user-id"] as string;
-      const module = await storage.updateCMSModule(id, { ...req.body, updatedBy: userId });
+      // Require author or admin role to update modules
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      const module = await storage.updateCMSModule(id, { ...req.body, updatedBy: authResult.userId });
       if (!module) {
         return res.status(404).json({ error: "Module not found" });
       }
@@ -1402,6 +1534,10 @@ export async function registerRoutes(
   app.delete("/api/cms/modules/:id", async (req, res) => {
     try {
       const { id } = req.params;
+      // Only admins can delete modules
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+      
       const deleted = await storage.deleteCMSModule(id);
       if (!deleted) {
         return res.status(404).json({ error: "Module not found" });
@@ -1417,8 +1553,11 @@ export async function registerRoutes(
     try {
       const { id } = req.params;
       const { status, notes } = req.body;
-      const userId = req.headers["x-user-id"] as string;
-      await storage.updateCMSEntityStatus("module", id, status, userId, notes);
+      // Require author or admin role to change status
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      await storage.updateCMSEntityStatus("module", id, status, authResult.userId, notes);
       const module = await storage.getCMSModule(id);
       res.json(module);
     } catch (error) {
@@ -1441,6 +1580,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/modules/:moduleId/units", async (req, res) => {
     try {
+      // Require author or admin role to link units
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { moduleId } = req.params;
       const { unitId, orderIndex } = req.body;
       const link = await storage.addUnitToModule({ moduleId, unitId, orderIndex: orderIndex || 0 });
@@ -1453,6 +1596,10 @@ export async function registerRoutes(
 
   app.delete("/api/cms/modules/:moduleId/units/:unitId", async (req, res) => {
     try {
+      // Require author or admin role to unlink units
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { moduleId, unitId } = req.params;
       await storage.removeUnitFromModule(moduleId, unitId);
       res.json({ message: "Unit removed from module" });
@@ -1464,6 +1611,10 @@ export async function registerRoutes(
 
   app.put("/api/cms/modules/:moduleId/units/reorder", async (req, res) => {
     try {
+      // Require author or admin role to reorder units
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { moduleId } = req.params;
       const { unitIds, orders } = req.body;
       const unitOrders = orders || unitIds?.map((id: string, idx: number) => ({ unitId: id, orderIndex: idx }));
@@ -1503,8 +1654,11 @@ export async function registerRoutes(
 
   app.post("/api/cms/units", async (req, res) => {
     try {
+      // Require author or admin role to create units
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { title, contentKey, summary, unitType, difficulty, estimatedDurationMins } = req.body;
-      const userId = req.headers["x-user-id"] as string;
 
       if (!title || !contentKey) {
         return res.status(400).json({ error: "Title and content key are required" });
@@ -1517,8 +1671,8 @@ export async function registerRoutes(
         unitType,
         difficulty,
         estimatedDurationMins,
-        createdBy: userId,
-        updatedBy: userId,
+        createdBy: authResult.userId,
+        updatedBy: authResult.userId,
       });
       res.status(201).json(unit);
     } catch (error) {
@@ -1530,8 +1684,11 @@ export async function registerRoutes(
   app.put("/api/cms/units/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const userId = req.headers["x-user-id"] as string;
-      const unit = await storage.updateCMSLearningUnit(id, { ...req.body, updatedBy: userId });
+      // Require author or admin role to update units
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      const unit = await storage.updateCMSLearningUnit(id, { ...req.body, updatedBy: authResult.userId });
       if (!unit) {
         return res.status(404).json({ error: "Unit not found" });
       }
@@ -1545,8 +1702,11 @@ export async function registerRoutes(
   app.patch("/api/cms/units/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const userId = req.headers["x-user-id"] as string;
-      const unit = await storage.updateCMSLearningUnit(id, { ...req.body, updatedBy: userId });
+      // Require author or admin role to update units
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      const unit = await storage.updateCMSLearningUnit(id, { ...req.body, updatedBy: authResult.userId });
       if (!unit) {
         return res.status(404).json({ error: "Unit not found" });
       }
@@ -1560,6 +1720,10 @@ export async function registerRoutes(
   app.delete("/api/cms/units/:id", async (req, res) => {
     try {
       const { id } = req.params;
+      // Only admins can delete units
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+      
       const deleted = await storage.deleteCMSLearningUnit(id);
       if (!deleted) {
         return res.status(404).json({ error: "Unit not found" });
@@ -1575,8 +1739,11 @@ export async function registerRoutes(
     try {
       const { id } = req.params;
       const { status, notes } = req.body;
-      const userId = req.headers["x-user-id"] as string;
-      await storage.updateCMSEntityStatus("unit", id, status, userId, notes);
+      // Require author or admin role to change status
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      await storage.updateCMSEntityStatus("unit", id, status, authResult.userId, notes);
       const unit = await storage.getCMSLearningUnit(id);
       res.json(unit);
     } catch (error) {
@@ -2019,6 +2186,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/units/:unitId/blocks", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { unitId } = req.params;
       const { blockType, orderIndex, contentData, assetId } = req.body;
       const block = await storage.createCMSUnitBlock({ 
@@ -2038,6 +2209,10 @@ export async function registerRoutes(
   app.put("/api/cms/blocks/:id", async (req, res) => {
     try {
       const { id } = req.params;
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const block = await storage.updateCMSUnitBlock(id, req.body);
       if (!block) {
         return res.status(404).json({ error: "Block not found" });
@@ -2052,6 +2227,10 @@ export async function registerRoutes(
   app.delete("/api/cms/blocks/:id", async (req, res) => {
     try {
       const { id } = req.params;
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const deleted = await storage.deleteCMSUnitBlock(id);
       if (!deleted) {
         return res.status(404).json({ error: "Block not found" });
@@ -2090,8 +2269,11 @@ export async function registerRoutes(
 
   app.post("/api/cms/paths", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { title, pathKey, description, objective } = req.body;
-      const userId = req.headers["x-user-id"] as string;
 
       if (!title || !pathKey) {
         return res.status(400).json({ error: "Title and path key are required" });
@@ -2102,8 +2284,8 @@ export async function registerRoutes(
         pathKey,
         description,
         objective,
-        createdBy: userId,
-        updatedBy: userId,
+        createdBy: authResult.userId,
+        updatedBy: authResult.userId,
       });
       res.status(201).json(path);
     } catch (error) {
@@ -2115,8 +2297,11 @@ export async function registerRoutes(
   app.put("/api/cms/paths/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const userId = req.headers["x-user-id"] as string;
-      const path = await storage.updateCMSLearningPath(id, { ...req.body, updatedBy: userId });
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      const path = await storage.updateCMSLearningPath(id, { ...req.body, updatedBy: authResult.userId });
       if (!path) {
         return res.status(404).json({ error: "Path not found" });
       }
@@ -2130,6 +2315,10 @@ export async function registerRoutes(
   app.delete("/api/cms/paths/:id", async (req, res) => {
     try {
       const { id } = req.params;
+      // Require admin role to delete paths
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+      
       const deleted = await storage.deleteCMSLearningPath(id);
       if (!deleted) {
         return res.status(404).json({ error: "Path not found" });
@@ -2145,8 +2334,11 @@ export async function registerRoutes(
     try {
       const { id } = req.params;
       const { status, notes } = req.body;
-      const userId = req.headers["x-user-id"] as string;
-      await storage.updateCMSEntityStatus("path", id, status, userId, notes);
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      await storage.updateCMSEntityStatus("path", id, status, authResult.userId, notes);
       const path = await storage.getCMSLearningPath(id);
       res.json(path);
     } catch (error) {
@@ -2168,6 +2360,10 @@ export async function registerRoutes(
 
   app.post("/api/cms/paths/:pathId/units", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { pathId } = req.params;
       const { unitId, orderIndex, isRequired } = req.body;
       const link = await storage.addUnitToPath({ pathId, unitId, orderIndex: orderIndex || 0, isRequired: isRequired !== false });
@@ -2180,6 +2376,10 @@ export async function registerRoutes(
 
   app.delete("/api/cms/paths/:pathId/units/:unitId", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { pathId, unitId } = req.params;
       const removed = await storage.removeUnitFromPath(pathId, unitId);
       if (!removed) {
@@ -2219,8 +2419,11 @@ export async function registerRoutes(
 
   app.post("/api/cms/assessments", async (req, res) => {
     try {
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
       const { title, assessmentKey, description, assessmentType, timeLimitMins, maxAttempts, passScorePercent } = req.body;
-      const userId = req.headers["x-user-id"] as string;
 
       if (!title || !assessmentKey) {
         return res.status(400).json({ error: "Title and assessment key are required" });
@@ -2234,8 +2437,8 @@ export async function registerRoutes(
         timeLimitMins,
         maxAttempts,
         passScorePercent,
-        createdBy: userId,
-        updatedBy: userId,
+        createdBy: authResult.userId,
+        updatedBy: authResult.userId,
       });
       res.status(201).json(assessment);
     } catch (error) {
@@ -2247,8 +2450,11 @@ export async function registerRoutes(
   app.put("/api/cms/assessments/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const userId = req.headers["x-user-id"] as string;
-      const assessment = await storage.updateCMSAssessment(id, { ...req.body, updatedBy: userId });
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      const assessment = await storage.updateCMSAssessment(id, { ...req.body, updatedBy: authResult.userId });
       if (!assessment) {
         return res.status(404).json({ error: "Assessment not found" });
       }
@@ -2262,6 +2468,10 @@ export async function registerRoutes(
   app.delete("/api/cms/assessments/:id", async (req, res) => {
     try {
       const { id } = req.params;
+      // Require admin role to delete
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+      
       const deleted = await storage.deleteCMSAssessment(id);
       if (!deleted) {
         return res.status(404).json({ error: "Assessment not found" });
@@ -2277,8 +2487,11 @@ export async function registerRoutes(
     try {
       const { id } = req.params;
       const { status } = req.body;
-      const userId = req.headers["x-user-id"] as string;
-      const assessment = await storage.updateCMSAssessment(id, { status, updatedBy: userId });
+      // Require author or admin role
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      const assessment = await storage.updateCMSAssessment(id, { status, updatedBy: authResult.userId });
       if (!assessment) {
         return res.status(404).json({ error: "Assessment not found" });
       }

@@ -29,6 +29,13 @@
       "when": 1768897789841,
       "tag": "0003_omniscient_agent_brand",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1768903284836,
+      "tag": "0004_org_hierarchy",
+      "breakpoints": true
     }
   ]
 }

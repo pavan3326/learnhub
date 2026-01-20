@@ -51,6 +51,61 @@ Preferred communication style: Simple, everyday language.
 - **Instructor Console**: Dashboard, Cohort Management, Learner Progress, Grading Interface, Analytics
 - **Admin Console**: Dashboard, User/Course/Cohort Management, CMS Content Management, Media Library, Audit Logs, Analytics, Bulk Import/Export
 
+### Multi-Role Access Control System (2026-01)
+The platform implements sophisticated role-based access control where users can have multiple concurrent roles:
+
+**Organizational Hierarchy**:
+- Organizations → Business Units → Products (CMS Products as source of truth)
+- Users assigned to products via `user_org_assignments` table
+- Job roles: developer, product_manager, trainer, learner, business_user
+
+**System Roles** (stored in `user_system_roles` table):
+- `admin`: Full system access, L&D administrators
+- `author`: CMS content authoring for assigned products
+- `instructor`: Teaching, grading, cohort management
+- `learner`: Learner portal access (default for all users)
+- `client_admin`: Client organization administrator
+- `client_learner`: Client organization learner
+
+**Product Content Roles** (stored in `product_content_roles` table):
+- `owner`: Full edit access to product content
+- `editor`: Edit existing content
+- `reviewer`: Review and comment on content
+- `viewer`: Read-only access
+
+**Console Access Rules** (computed via `getUserAccessContext`):
+- Learner Portal: All active users
+- CMS Console: Users with `author` system role + assigned products
+- Instructor Console: Users with `instructor` system role
+- Admin Console: Users with `admin` system role
+- Client Dashboard: Users in client organizations
+
+**Key API Endpoints**:
+- `GET /api/auth/access-context`: Returns full user access context with roles, org assignment, and console access
+- `GET /api/auth/authorable-products`: Returns list of products user can author content for
+
+**Frontend Integration**:
+- `AuthContext` provides `consoleAccess` object for conditional UI rendering
+- `AppSidebar` dynamically shows only consoles user has permission to access
+- CMS Products page filters by authorable products for non-admin users
+
+**Backend Authorization** (enforced in `server/routes.ts`):
+- `requireAuth`: Validates user is authenticated via x-user-id header
+- `requireSystemRole`: Checks user has required system role(s) via getUserAccessContext
+- `requireProductAuthorization`: Checks user can author content for specific product
+- CMS mutation routes (POST/PUT/DELETE) require 'admin' or 'author' system role
+- Delete operations require 'admin' role only
+- Product content mutations require product-level authorization
+
+**Database Tables**:
+- `organizations`: Parent company entities
+- `business_units`: Divisions within organizations
+- `user_org_assignments`: Links users to org/BU/product with job roles
+- `user_system_roles`: System-wide role assignments
+- `product_content_roles`: Product-specific content authoring roles
+- `client_organizations`: External client tenants
+- `client_users`: Client organization membership
+
 ### CMS Architecture (Reuse-First Design)
 - **Principle**: Content modules and units are reusable and linked to products/paths via link tables.
 - **Workflow States**: `draft`, `in_review`, `published`, `archived`

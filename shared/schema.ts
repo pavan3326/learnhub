@@ -1770,3 +1770,185 @@ export interface CMSProductWithProgress {
   unitCount?: number;
   completedUnits?: number;
 }
+
+// ========================================
+// ORGANIZATIONAL HIERARCHY & ROLE-BASED ACCESS CONTROL
+// ========================================
+
+// System roles for console access
+export type SystemRole = "learner" | "author" | "instructor" | "admin" | "client_admin" | "client_learner";
+
+// Content roles for CMS access
+export type ContentRole = "author" | "reviewer" | "editor" | "publisher" | "viewer";
+
+// Client user roles
+export type ClientRole = "learner" | "manager" | "admin";
+
+// 70) Organizations - Top-level organization
+export const organizations = learnhubSchema.table("organizations", {
+  orgId: uuid("org_id").primaryKey().default(sql`gen_random_uuid()`),
+  orgKey: varchar("org_key", { length: 100 }).notNull().unique(),
+  name: varchar("name", { length: 255 }).notNull(),
+  logoUrl: text("logo_url"),
+  settings: jsonb("settings").default({}),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertOrganizationSchema = createInsertSchema(organizations).omit({ orgId: true });
+export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
+export type Organization = typeof organizations.$inferSelect;
+
+// 71) Business Units - Divisions within an organization
+export const businessUnits = learnhubSchema.table("business_units", {
+  buId: uuid("bu_id").primaryKey().default(sql`gen_random_uuid()`),
+  orgId: uuid("org_id").notNull().references(() => organizations.orgId),
+  buKey: varchar("bu_key", { length: 100 }).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  parentBuId: uuid("parent_bu_id"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertBusinessUnitSchema = createInsertSchema(businessUnits).omit({ buId: true });
+export type InsertBusinessUnit = z.infer<typeof insertBusinessUnitSchema>;
+export type BusinessUnit = typeof businessUnits.$inferSelect;
+
+// 72) User Organizational Assignments - Which org/BU/product a user belongs to
+export const userOrgAssignments = learnhubSchema.table("user_org_assignments", {
+  assignmentId: uuid("assignment_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  orgId: uuid("org_id").references(() => organizations.orgId),
+  businessUnitId: uuid("business_unit_id").references(() => businessUnits.buId),
+  productId: uuid("product_id").references(() => cmsProducts.productId),
+  jobRole: varchar("job_role", { length: 100 }),
+  jobTitle: varchar("job_title", { length: 255 }),
+  isPrimary: boolean("is_primary").default(false),
+  assignedAt: timestamp("assigned_at", { withTimezone: true }).defaultNow(),
+  assignedBy: uuid("assigned_by").references(() => users.id),
+});
+
+export const insertUserOrgAssignmentSchema = createInsertSchema(userOrgAssignments).omit({ assignmentId: true });
+export type InsertUserOrgAssignment = z.infer<typeof insertUserOrgAssignmentSchema>;
+export type UserOrgAssignment = typeof userOrgAssignments.$inferSelect;
+
+// 73) User System Roles - Console access rights
+export const userSystemRoles = learnhubSchema.table("user_system_roles", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  systemRole: varchar("system_role", { length: 50 }).notNull().$type<SystemRole>(),
+  grantedAt: timestamp("granted_at", { withTimezone: true }).defaultNow(),
+  grantedBy: uuid("granted_by").references(() => users.id),
+});
+
+export const insertUserSystemRoleSchema = createInsertSchema(userSystemRoles).omit({ id: true });
+export type InsertUserSystemRole = z.infer<typeof insertUserSystemRoleSchema>;
+export type UserSystemRole = typeof userSystemRoles.$inferSelect;
+
+// 74) Product Content Roles - Per-product content permissions
+export const productContentRoles = learnhubSchema.table("product_content_roles", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  productId: uuid("product_id").notNull().references(() => cmsProducts.productId),
+  contentRole: varchar("content_role", { length: 50 }).notNull().$type<ContentRole>(),
+  assignedAt: timestamp("assigned_at", { withTimezone: true }).defaultNow(),
+  assignedBy: uuid("assigned_by").references(() => users.id),
+});
+
+export const insertProductContentRoleSchema = createInsertSchema(productContentRoles).omit({ id: true });
+export type InsertProductContentRole = z.infer<typeof insertProductContentRoleSchema>;
+export type ProductContentRole = typeof productContentRoles.$inferSelect;
+
+// 75) Client Organizations - External clients (banks, wealth managers, etc.)
+export const clientOrganizations = learnhubSchema.table("client_organizations", {
+  clientId: uuid("client_id").primaryKey().default(sql`gen_random_uuid()`),
+  clientKey: varchar("client_key", { length: 100 }).notNull().unique(),
+  name: varchar("name", { length: 255 }).notNull(),
+  industry: varchar("industry", { length: 100 }),
+  logoUrl: text("logo_url"),
+  contactEmail: varchar("contact_email", { length: 255 }),
+  contactPhone: varchar("contact_phone", { length: 50 }),
+  address: text("address"),
+  settings: jsonb("settings").default({}),
+  isActive: boolean("is_active").default(true),
+  contractStartDate: date("contract_start_date"),
+  contractEndDate: date("contract_end_date"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertClientOrganizationSchema = createInsertSchema(clientOrganizations).omit({ clientId: true });
+export type InsertClientOrganization = z.infer<typeof insertClientOrganizationSchema>;
+export type ClientOrganization = typeof clientOrganizations.$inferSelect;
+
+// 76) Client Product Licenses - Which products each client has access to
+export const clientProductLicenses = learnhubSchema.table("client_product_licenses", {
+  licenseId: uuid("license_id").primaryKey().default(sql`gen_random_uuid()`),
+  clientId: uuid("client_id").notNull().references(() => clientOrganizations.clientId),
+  productId: uuid("product_id").notNull().references(() => cmsProducts.productId),
+  licenseType: varchar("license_type", { length: 50 }).default("standard"),
+  maxUsers: integer("max_users"),
+  startDate: date("start_date"),
+  endDate: date("end_date"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertClientProductLicenseSchema = createInsertSchema(clientProductLicenses).omit({ licenseId: true });
+export type InsertClientProductLicense = z.infer<typeof insertClientProductLicenseSchema>;
+export type ClientProductLicense = typeof clientProductLicenses.$inferSelect;
+
+// 77) Client Users - External users belonging to client organizations
+export const clientUsers = learnhubSchema.table("client_users", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  clientId: uuid("client_id").notNull().references(() => clientOrganizations.clientId),
+  clientRole: varchar("client_role", { length: 50 }).default("learner").$type<ClientRole>(),
+  department: varchar("department", { length: 100 }),
+  employeeId: varchar("employee_id", { length: 100 }),
+  isActive: boolean("is_active").default(true),
+  joinedAt: timestamp("joined_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertClientUserSchema = createInsertSchema(clientUsers).omit({ id: true });
+export type InsertClientUser = z.infer<typeof insertClientUserSchema>;
+export type ClientUser = typeof clientUsers.$inferSelect;
+
+// Extended types for user access context
+export interface UserAccessContext {
+  userId: string;
+  username: string;
+  name: string;
+  systemRoles: SystemRole[];
+  orgAssignment: {
+    orgId: string | null;
+    orgName: string | null;
+    businessUnitId: string | null;
+    businessUnitName: string | null;
+    productId: string | null;
+    productName: string | null;
+    jobRole: string | null;
+    jobTitle: string | null;
+  } | null;
+  contentRoles: {
+    productId: string;
+    productName: string;
+    roles: ContentRole[];
+  }[];
+  clientInfo: {
+    clientId: string;
+    clientName: string;
+    clientRole: ClientRole;
+    licensedProducts: string[];
+  } | null;
+  consoleAccess: {
+    learnerPortal: boolean;
+    cmsConsole: boolean;
+    instructorConsole: boolean;
+    adminConsole: boolean;
+    clientDashboard: boolean;
+  };
+}

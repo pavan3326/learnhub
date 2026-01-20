@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -11,10 +11,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Package, MoreHorizontal, Edit, Trash2, Eye, Send } from "lucide-react";
+import { Plus, Package, MoreHorizontal, Edit, Trash2, Eye, Send, AlertCircle, Building2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { CMSProduct, CMSStatus } from "@shared/schema";
 import { Link, useLocation } from "wouter";
+import { useAuth } from "@/lib/auth-context";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 const statusColors: Record<CMSStatus, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -23,14 +25,42 @@ const statusColors: Record<CMSStatus, string> = {
   archived: "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400",
 };
 
+interface AuthorableProduct {
+  cmsProductId: string;
+  businessUnitId: number | null;
+  productTitle: string;
+  contentRole: string;
+  accessLevel: string;
+}
+
 export default function CMSProducts() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const { toast } = useToast();
   const [, navigate] = useLocation();
+  const { user } = useAuth();
 
-  const { data: products, isLoading } = useQuery<CMSProduct[]>({
+  const { data: allProducts, isLoading: isLoadingProducts } = useQuery<CMSProduct[]>({
     queryKey: ["/api/cms/products"],
   });
+
+  const { data: authorableProducts, isLoading: isLoadingAuthorable } = useQuery<AuthorableProduct[]>({
+    queryKey: ["/api/auth/authorable-products"],
+    enabled: !!user,
+  });
+
+  const isLoading = isLoadingProducts || isLoadingAuthorable;
+
+  const products = useMemo(() => {
+    if (!allProducts || !authorableProducts) return [];
+    
+    const isAdmin = user?.consoleAccess?.adminConsole === true;
+    if (isAdmin) return allProducts;
+    
+    const authorableIds = new Set(authorableProducts.map(p => p.cmsProductId));
+    return allProducts.filter(p => authorableIds.has(p.productId));
+  }, [allProducts, authorableProducts, user?.consoleAccess?.adminConsole]);
+
+  const canCreateProducts = user?.consoleAccess?.adminConsole === true;
 
   const createMutation = useMutation({
     mutationFn: async (data: { title: string; productKey: string; shortDescription?: string; difficulty?: string }) => {
@@ -97,18 +127,32 @@ export default function CMSProducts() {
   return (
     <div className="flex flex-col h-full" data-testid="cms-products">
       <div className="flex-1 overflow-auto p-6 space-y-6">
+      {authorableProducts && authorableProducts.length > 0 && !user?.consoleAccess?.adminConsole && (
+        <Alert className="border-blue-200 dark:border-blue-800">
+          <Building2 className="h-4 w-4" />
+          <AlertTitle>Your Products</AlertTitle>
+          <AlertDescription>
+            You have content authoring access to {authorableProducts.length} product{authorableProducts.length !== 1 ? 's' : ''}.
+          </AlertDescription>
+        </Alert>
+      )}
+
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold" data-testid="text-page-title">Products</h1>
-          <p className="text-muted-foreground">Manage learning products</p>
+          <p className="text-muted-foreground">
+            {canCreateProducts ? "Manage learning products" : "View and edit your assigned products"}
+          </p>
         </div>
         <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-create-product">
-              <Plus className="h-4 w-4 mr-2" />
-              Create Product
-            </Button>
-          </DialogTrigger>
+          {canCreateProducts && (
+            <DialogTrigger asChild>
+              <Button data-testid="button-create-product">
+                <Plus className="h-4 w-4 mr-2" />
+                Create Product
+              </Button>
+            </DialogTrigger>
+          )}
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Create New Product</DialogTitle>
@@ -155,8 +199,14 @@ export default function CMSProducts() {
       {products?.length === 0 ? (
         <Card className="p-12 text-center">
           <Package className="h-12 w-12 mx-auto text-muted-foreground" />
-          <h3 className="mt-4 text-lg font-medium">No products yet</h3>
-          <p className="text-muted-foreground mt-1">Create your first learning product to get started.</p>
+          <h3 className="mt-4 text-lg font-medium">
+            {canCreateProducts ? "No products yet" : "No products assigned"}
+          </h3>
+          <p className="text-muted-foreground mt-1">
+            {canCreateProducts 
+              ? "Create your first learning product to get started."
+              : "You don't have authoring access to any products. Contact your administrator for access."}
+          </p>
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

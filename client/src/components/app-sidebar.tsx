@@ -1,5 +1,5 @@
 import { useLocation, Link } from "wouter";
-import { useAuth } from "@/lib/auth-context";
+import { useAuth, type ConsoleAccess } from "@/lib/auth-context";
 import {
   Sidebar,
   SidebarContent,
@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   LayoutDashboard,
   BookOpen,
@@ -56,6 +57,8 @@ import {
   Search,
   Heart,
   Target,
+  Building2,
+  Briefcase,
 } from "lucide-react";
 import type { UserRole } from "@shared/schema";
 
@@ -144,7 +147,7 @@ const dashboardPaths: Record<ExtendedRole, string> = {
 };
 
 export function AppSidebar() {
-  const { user, logout, switchRole } = useAuth();
+  const { user, logout, switchRole, hasConsoleAccess } = useAuth();
   const [location, setLocation] = useLocation();
 
   const handleSwitchRole = (role: ExtendedRole) => {
@@ -217,6 +220,22 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border p-4">
+        {user.orgAssignment && (
+          <div className="mb-3 px-2">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Building2 className="h-3 w-3" />
+              <span className="truncate">
+                {user.orgAssignment.productName || user.orgAssignment.businessUnitName || user.orgAssignment.orgName || "Intellect"}
+              </span>
+            </div>
+            {user.orgAssignment.jobTitle && (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                <Briefcase className="h-3 w-3" />
+                <span className="truncate">{user.orgAssignment.jobTitle}</span>
+              </div>
+            )}
+          </div>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button 
@@ -232,36 +251,64 @@ export function AppSidebar() {
               </Avatar>
               <div className="flex flex-col items-start flex-1 min-w-0">
                 <span className="text-sm font-medium truncate w-full text-left">{user.name}</span>
-                <span className="text-xs text-muted-foreground capitalize">{user.role}</span>
+                <div className="flex items-center gap-1">
+                  <span className="text-xs text-muted-foreground capitalize">{user.role}</span>
+                  {user.systemRoles && user.systemRoles.length > 1 && (
+                    <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">
+                      +{user.systemRoles.length - 1}
+                    </Badge>
+                  )}
+                </div>
               </div>
               <ChevronDown className="h-4 w-4 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuItem
-              onClick={() => handleSwitchRole("learner")}
-              data-testid="switch-role-learner"
-            >
-              Switch to Learner Portal
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => handleSwitchRole("instructor")}
-              data-testid="switch-role-instructor"
-            >
-              Switch to Instructor Console
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => handleSwitchRole("admin")}
-              data-testid="switch-role-admin"
-            >
-              Switch to Admin Console
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => handleSwitchRole("cms")}
-              data-testid="switch-role-cms"
-            >
-              Switch to CMS Console
-            </DropdownMenuItem>
+            {hasConsoleAccess("learnerPortal") && (
+              <DropdownMenuItem
+                onClick={() => handleSwitchRole("learner")}
+                data-testid="switch-role-learner"
+              >
+                <GraduationCap className="h-4 w-4 mr-2" />
+                Learner Portal
+              </DropdownMenuItem>
+            )}
+            {hasConsoleAccess("instructorConsole") && (
+              <DropdownMenuItem
+                onClick={() => handleSwitchRole("instructor")}
+                data-testid="switch-role-instructor"
+              >
+                <Users className="h-4 w-4 mr-2" />
+                Instructor Console
+              </DropdownMenuItem>
+            )}
+            {hasConsoleAccess("cmsConsole") && (
+              <DropdownMenuItem
+                onClick={() => handleSwitchRole("cms")}
+                data-testid="switch-role-cms"
+              >
+                <Blocks className="h-4 w-4 mr-2" />
+                CMS Console
+              </DropdownMenuItem>
+            )}
+            {hasConsoleAccess("adminConsole") && (
+              <DropdownMenuItem
+                onClick={() => handleSwitchRole("admin")}
+                data-testid="switch-role-admin"
+              >
+                <Shield className="h-4 w-4 mr-2" />
+                Admin Console
+              </DropdownMenuItem>
+            )}
+            {hasConsoleAccess("clientDashboard") && (
+              <DropdownMenuItem
+                onClick={() => handleSwitchRole("learner")}
+                data-testid="switch-role-client"
+              >
+                <Building2 className="h-4 w-4 mr-2" />
+                Client Dashboard
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={logout}
