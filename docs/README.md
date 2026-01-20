@@ -4,12 +4,18 @@ Welcome to the LearnHub Learning Management System documentation. This documenta
 
 ## Quick Links
 
+### User Guides
 | Guide | Description | Audience |
 |-------|-------------|----------|
 | [Learner Portal Guide](./learner-portal-guide.md) | Access courses, track progress, earn credentials | Learners, Students |
 | [Instructor Console Guide](./instructor-console-guide.md) | Manage cohorts, grade assessments, view analytics | Instructors, Teachers |
 | [Admin Console Guide](./admin-console-guide.md) | Platform management, user/course admin, system settings | Administrators |
 | [CMS Console Guide](./cms-console-guide.md) | Content creation, versioning, credentials, taxonomy | Content Creators, Admins |
+
+### Analysis
+| Document | Description |
+|----------|-------------|
+| [Trailhead Comparison](./trailhead-comparison.md) | Feature comparison with Salesforce Trailhead |
 
 ---
 
