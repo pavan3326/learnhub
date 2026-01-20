@@ -28,6 +28,62 @@ LearnHub serves as a training platform for:
 4. Usage tracking for compliance and billing purposes
 5. Clear separation of data between client organizations
 
+### 2.3 Content Source of Truth
+
+**CRITICAL ARCHITECTURAL PRINCIPLE:**
+
+> **CMS Content is the Source of Truth for all learning content.**
+
+The CMS Console is where all training content is created and managed:
+- **CMS Products** → The licensed software products (e.g., "Trading Platform", "Risk Dashboard")
+- **CMS Modules** → Reusable learning modules that can be linked to products
+- **CMS Learning Units** → Individual lessons (readings, videos, quizzes, simulations)
+- **CMS Learning Paths** → Curated sequences of products/modules for structured learning
+
+The legacy `courses` table exists for backward compatibility but is **not** the source of truth for client-accessible content.
+
+### 2.4 Learner Portal Content Display
+
+The Learner Portal displays content in two classifications:
+
+| Tab/Section | Source | Description | Client Access |
+|-------------|--------|-------------|---------------|
+| **Products** | CMS Products | Official product training (source of truth) | Licensed products only |
+| **Courses** | Legacy courses table | Supplementary/internal courses | Internal users only |
+
+**Content Hierarchy for Clients:**
+```
+Learner Portal (Client View)
+│
+├── My Learning (Dashboard)
+│   └── Shows enrolled CMS Products and progress
+│
+├── Catalog
+│   └── Shows only CMS Products their org has licensed
+│
+├── Learning Paths
+│   └── Shows paths where ALL products are licensed
+│
+└── Simulations
+    └── Shows simulations linked to licensed products
+```
+
+**Content Hierarchy for Internal Users:**
+```
+Learner Portal (Internal View)
+│
+├── Products Tab
+│   └── All CMS Products (source of truth)
+│
+├── Courses Tab
+│   └── Legacy courses (supplementary)
+│
+├── Learning Paths
+│   └── All learning paths
+│
+└── Full catalog access
+```
+
 ---
 
 ## 3. Current State Analysis
