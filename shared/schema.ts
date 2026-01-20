@@ -1713,3 +1713,52 @@ export interface StepAnalytics {
   errorRate: number; // Percentage of learners who got it wrong at least once
   clickHeatmap: { x: number; y: number; count: number }[]; // Aggregated click positions
 }
+
+// 69) CMS Product Enrollments - Learner enrollment in CMS Products (source of truth for learning)
+export type ProductEnrollmentStatus = "not_started" | "in_progress" | "completed" | "overdue";
+
+export const cmsProductEnrollments = learnhubSchema.table("cms_product_enrollments", {
+  enrollmentId: uuid("enrollment_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  productId: uuid("product_id").notNull().references(() => cmsProducts.productId),
+  status: text("status").$type<ProductEnrollmentStatus>().default("not_started"),
+  progress: integer("progress").default(0),
+  enrolledAt: timestamp("enrolled_at", { withTimezone: true }).defaultNow(),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  dueDate: date("due_date"),
+  lastAccessedAt: timestamp("last_accessed_at", { withTimezone: true }),
+  score: integer("score"),
+  assignedBy: uuid("assigned_by").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCMSProductEnrollmentSchema = createInsertSchema(cmsProductEnrollments).omit({ enrollmentId: true });
+export type InsertCMSProductEnrollment = z.infer<typeof insertCMSProductEnrollmentSchema>;
+export type CMSProductEnrollment = typeof cmsProductEnrollments.$inferSelect;
+
+// Extended type for CMS Product with enrollment and progress
+export interface CMSProductWithProgress {
+  productId: string;
+  productKey: string;
+  title: string;
+  shortDescription: string | null;
+  longDescription: string | null;
+  difficulty: DifficultyLevel | null;
+  estimatedDurationMins: number | null;
+  thumbnailAssetId: string | null;
+  thumbnailUrl?: string | null;
+  enrollmentId: string;
+  enrollmentStatus: ProductEnrollmentStatus;
+  progress: number;
+  enrolledAt: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  dueDate: string | null;
+  lastAccessedAt: string | null;
+  score: number | null;
+  moduleCount?: number;
+  unitCount?: number;
+  completedUnits?: number;
+}
