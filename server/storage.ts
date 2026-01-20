@@ -375,6 +375,7 @@ export interface IStorage {
   updateCMSProductEnrollment(enrollmentId: string, data: Partial<CMSProductEnrollment>): Promise<CMSProductEnrollment | undefined>;
   getUserProductsWithProgress(userId: string): Promise<CMSProductWithProgress[]>;
   enrollUserInProduct(userId: string, productId: string, assignedBy?: string): Promise<CMSProductEnrollment>;
+  getProductEnrollmentStats(): Promise<{ productId: string; enrollmentCount: number }[]>;
 
   // Organization Management
   getOrganizations(): Promise<Organization[]>;
@@ -3711,6 +3712,18 @@ export class DatabaseStorage implements IStorage {
     });
 
     return enrollment;
+  }
+
+  async getProductEnrollmentStats(): Promise<{ productId: string; enrollmentCount: number }[]> {
+    const result = await db.execute(sql`
+      SELECT product_id, COUNT(*)::int as enrollment_count
+      FROM learnhub.cms_product_enrollments
+      GROUP BY product_id
+    `);
+    return (result.rows as any[]).map(r => ({
+      productId: r.product_id,
+      enrollmentCount: r.enrollment_count,
+    }));
   }
 
   // ========================================

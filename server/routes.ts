@@ -1069,6 +1069,16 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/admin/product-enrollment-stats", async (req, res) => {
+    try {
+      const stats = await storage.getProductEnrollmentStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Product enrollment stats error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   app.put("/api/users/:id/profile", async (req, res) => {
     try {
       const { id } = req.params;
