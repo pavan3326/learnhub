@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
+import { MediaPicker } from "@/components/cms/media-picker";
 import { 
   Plus, 
   Edit, 
@@ -41,7 +42,9 @@ import {
   Link,
   Unlink,
   BookOpen,
-  ClipboardCheck
+  ClipboardCheck,
+  GripHorizontal,
+  Square
 } from "lucide-react";
 import type { Simulation, SimulationStep, SimulationHotspot, CMSLearningUnit, SimulationUnitLink } from "@shared/schema";
 
@@ -632,59 +635,79 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
                   data-testid="canvas-hotspot-editor"
                 >
                   {currentStep.screenshotUrl ? (
-                    <img
-                      src={currentStep.screenshotUrl}
-                      alt="Step screenshot"
-                      className="w-full h-full object-contain"
-                    />
+                    <div className="relative w-full h-full">
+                      <img
+                        src={currentStep.screenshotUrl}
+                        alt="Step screenshot"
+                        className="w-full h-full object-contain"
+                      />
+                      <div className="absolute top-2 right-2">
+                        <MediaPicker
+                          value={{ url: currentStep.screenshotUrl, type: "url" }}
+                          onChange={(value) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { screenshotUrl: value.url } })}
+                          accept={["image"]}
+                          title="Change Screenshot"
+                        >
+                          <Button size="sm" variant="secondary" data-testid="button-change-screenshot">
+                            <ImageIcon className="h-4 w-4 mr-2" />
+                            Change
+                          </Button>
+                        </MediaPicker>
+                      </div>
+                    </div>
                   ) : (
                     <div className="flex items-center justify-center h-full">
                       <div className="text-center">
                         <ImageIcon className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
                         <p className="text-muted-foreground mb-2">No screenshot uploaded</p>
-                        <Input
-                          type="text"
-                          placeholder="Paste screenshot URL"
-                          className="max-w-md mx-auto"
-                          onBlur={(e) => {
-                            if (e.target.value) {
-                              updateStepMutation.mutate({ stepId: currentStep.stepId, data: { screenshotUrl: e.target.value } });
-                            }
-                          }}
-                          data-testid="input-screenshot-url"
+                        <MediaPicker
+                          onChange={(value) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { screenshotUrl: value.url } })}
+                          accept={["image"]}
+                          title="Select Screenshot"
+                          placeholder="Upload or select screenshot"
                         />
                       </div>
                     </div>
                   )}
 
-                  {currentStep.hotspots?.map((hotspot) => (
-                    <div
-                      key={hotspot.hotspotId}
-                      className={`absolute border-2 rounded transition-colors cursor-pointer ${
-                        selectedHotspot === hotspot.hotspotId
-                          ? "border-blue-500 bg-blue-500/20"
-                          : hotspot.isCorrect
-                          ? "border-green-500 bg-green-500/20 hover:bg-green-500/30"
-                          : "border-red-500 bg-red-500/20 hover:bg-red-500/30"
-                      }`}
-                      style={{
-                        left: `${hotspot.xPercent}%`,
-                        top: `${hotspot.yPercent}%`,
-                        width: `${hotspot.widthPercent || 10}%`,
-                        height: `${hotspot.heightPercent || 8}%`,
-                        transform: "translate(-50%, -50%)",
-                      }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedHotspot(hotspot.hotspotId);
-                      }}
-                      data-testid={`hotspot-${hotspot.hotspotId}`}
-                    >
-                      <div className="absolute -top-6 left-1/2 -translate-x-1/2 text-xs font-medium whitespace-nowrap bg-background px-1 rounded">
-                        {hotspot.label || (hotspot.isCorrect ? "Correct" : "Incorrect")}
+                  {currentStep.hotspots?.map((hotspot) => {
+                    const isDragSource = hotspot.hotspotType === "drag" && hotspot.dropTargetId;
+                    const isDropTarget = currentStep.hotspots.some(h => h.dropTargetId === hotspot.hotspotId);
+                    return (
+                      <div
+                        key={hotspot.hotspotId}
+                        className={`absolute border-2 rounded transition-colors cursor-pointer ${
+                          selectedHotspot === hotspot.hotspotId
+                            ? "border-blue-500 bg-blue-500/20"
+                            : isDragSource
+                            ? "border-purple-500 bg-purple-500/20 hover:bg-purple-500/30 border-dashed"
+                            : isDropTarget
+                            ? "border-orange-500 bg-orange-500/20 hover:bg-orange-500/30"
+                            : hotspot.isCorrect
+                            ? "border-green-500 bg-green-500/20 hover:bg-green-500/30"
+                            : "border-red-500 bg-red-500/20 hover:bg-red-500/30"
+                        }`}
+                        style={{
+                          left: `${hotspot.xPercent}%`,
+                          top: `${hotspot.yPercent}%`,
+                          width: `${hotspot.widthPercent || 10}%`,
+                          height: `${hotspot.heightPercent || 8}%`,
+                          transform: "translate(-50%, -50%)",
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedHotspot(hotspot.hotspotId);
+                        }}
+                        data-testid={`hotspot-${hotspot.hotspotId}`}
+                      >
+                        <div className="absolute -top-6 left-1/2 -translate-x-1/2 text-xs font-medium whitespace-nowrap bg-background px-1 rounded flex items-center gap-1">
+                          {isDragSource && <GripHorizontal className="h-3 w-3" />}
+                          {isDropTarget && <Square className="h-3 w-3" />}
+                          {hotspot.label || (isDragSource ? "Drag" : isDropTarget ? "Drop Target" : hotspot.isCorrect ? "Correct" : "Incorrect")}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
 
                   {hotspotMode === "add" && (
                     <div className="absolute inset-0 bg-primary/5 pointer-events-none flex items-center justify-center">
@@ -712,6 +735,7 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
         {selectedHotspot && currentStep && (
           <HotspotPropertiesPanel
             hotspot={currentStep.hotspots.find((h) => h.hotspotId === selectedHotspot)!}
+            allHotspots={currentStep.hotspots}
             onUpdate={(data) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data })}
             onDelete={() => deleteHotspotMutation.mutate(selectedHotspot)}
             onClose={() => setSelectedHotspot(null)}
@@ -776,12 +800,13 @@ function AddStepForm({ onSubmit, isPending }: { onSubmit: (data: { title: string
         />
       </div>
       <div>
-        <Label htmlFor="step-screenshot">Screenshot URL (optional)</Label>
-        <Input
-          id="step-screenshot"
-          value={screenshotUrl}
-          onChange={(e) => setScreenshotUrl(e.target.value)}
-          placeholder="https://..."
+        <Label>Screenshot (optional)</Label>
+        <MediaPicker
+          value={screenshotUrl ? { url: screenshotUrl, type: "url" } : undefined}
+          onChange={(value) => setScreenshotUrl(value.url)}
+          accept={["image"]}
+          title="Select Screenshot"
+          placeholder="Upload or select screenshot"
         />
       </div>
       <DialogFooter>
@@ -799,15 +824,19 @@ function AddStepForm({ onSubmit, isPending }: { onSubmit: (data: { title: string
 
 function HotspotPropertiesPanel({
   hotspot,
+  allHotspots,
   onUpdate,
   onDelete,
   onClose,
 }: {
   hotspot: SimulationHotspot;
+  allHotspots: SimulationHotspot[];
   onUpdate: (data: Partial<SimulationHotspot>) => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
+  const availableDropTargets = allHotspots.filter(h => h.hotspotId !== hotspot.hotspotId);
+  
   return (
     <Card className="w-72">
       <CardHeader className="pb-3">
@@ -834,7 +863,7 @@ function HotspotPropertiesPanel({
           <Label htmlFor="hotspot-type">Hotspot Type</Label>
           <Select
             value={hotspot.hotspotType || "click"}
-            onValueChange={(value) => onUpdate({ hotspotType: value as any })}
+            onValueChange={(value) => onUpdate({ hotspotType: value as any, dropTargetId: value !== "drag" ? null : hotspot.dropTargetId })}
           >
             <SelectTrigger data-testid="select-hotspot-type">
               <SelectValue />
@@ -857,6 +886,36 @@ function HotspotPropertiesPanel({
               onChange={(e) => onUpdate({ expectedValue: e.target.value })}
               placeholder="Expected text..."
             />
+          </div>
+        )}
+
+        {hotspot.hotspotType === "drag" && (
+          <div className="space-y-2">
+            <Label htmlFor="drop-target">Drop Target</Label>
+            <Select
+              value={hotspot.dropTargetId || "none"}
+              onValueChange={(value) => onUpdate({ dropTargetId: value === "none" ? null : value })}
+            >
+              <SelectTrigger data-testid="select-drop-target">
+                <SelectValue placeholder="Select drop target..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No target selected</SelectItem>
+                {availableDropTargets.map((target) => (
+                  <SelectItem key={target.hotspotId} value={target.hotspotId}>
+                    {target.label || `Hotspot at (${target.xPercent}%, ${target.yPercent}%)`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              First create another hotspot to use as the drop zone, then select it here.
+            </p>
+            {availableDropTargets.length === 0 && (
+              <p className="text-xs text-orange-500">
+                Add another hotspot first to use as the drop target.
+              </p>
+            )}
           </div>
         )}
 

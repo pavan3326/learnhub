@@ -1606,6 +1606,7 @@ export const simulationHotspots = learnhubSchema.table("simulation_hotspots", {
   feedbackCorrect: text("feedback_correct"), // Shown when correct
   feedbackIncorrect: text("feedback_incorrect"), // Shown when incorrect
   nextStepId: uuid("next_step_id"), // For branching - which step to go to
+  dropTargetId: uuid("drop_target_id"), // For drag hotspots: the hotspot ID to drop onto
   orderIndex: integer("order_index").default(0), // For multi-hotspot steps
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
