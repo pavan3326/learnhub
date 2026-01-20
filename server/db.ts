@@ -4,15 +4,30 @@ import * as schema from "@shared/schema";
 
 const { Pool } = pg;
 
-// Use the pre-configured DATABASE_URL which handles special characters properly
-// The connection has search_path set to learnhub schema
-const connectionString = process.env.DATABASE_URL;
+// Build connection string from explicit environment variables for external database
+// This ensures we connect to the external PostgreSQL, not Replit's internal database
+const externalHost = process.env.DATABASE_HOST;
+const externalPort = process.env.DATABASE_PORT || "5432";
+const externalDb = process.env.DATABASE_NAME;
+const externalUser = process.env.DATABASE_USERNAME;
+const externalPassword = process.env.DATABASE_PASSWORD;
+const externalSchema = process.env.DATABASE_SCHEMA || "learnhub";
 
-console.log(`Connecting to external database: ${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`);
+// Use external database if credentials are provided, otherwise fall back to DATABASE_URL
+let connectionString: string;
+if (externalHost && externalDb && externalUser && externalPassword) {
+  // Encode password for special characters
+  const encodedPassword = encodeURIComponent(externalPassword);
+  connectionString = `postgresql://${externalUser}:${encodedPassword}@${externalHost}:${externalPort}/${externalDb}`;
+  console.log(`Connecting to EXTERNAL database: ${externalHost}:${externalPort}/${externalDb} (schema: ${externalSchema})`);
+} else {
+  connectionString = process.env.DATABASE_URL || "";
+  console.log(`Connecting to Replit database (DATABASE_URL)`);
+}
 
 const pool = new Pool({
   connectionString,
-  options: `-c search_path=learnhub,public`,
+  options: `-c search_path=${externalSchema},public`,
 });
 
 pool.on("error", (err) => {
