@@ -148,6 +148,7 @@ import {
   type CMSWorkflowEvent,
   type InsertCMSWorkflowEvent,
   type CMSProductWithModules,
+  type CMSProductWithFullContent,
   type CMSModuleWithUnits,
   type CMSDashboardStats,
   type CMSStatus,
@@ -818,7 +819,7 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(cmsProducts).where(eq(cmsProducts.status, "published")).orderBy(desc(cmsProducts.publishedAt));
   }
 
-  async getPublishedCMSProductWithModules(productId: string): Promise<CMSProductWithModules | undefined> {
+  async getPublishedCMSProductWithModules(productId: string): Promise<CMSProductWithFullContent | undefined> {
     const product = await this.getCMSProduct(productId);
     if (!product || product.status !== "published") return undefined;
 

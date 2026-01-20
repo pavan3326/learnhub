@@ -5,37 +5,48 @@ import { DataTable } from "@/components/data-table";
 import { StatusChip } from "@/components/status-chip";
 import { ProgressBar } from "@/components/progress-bar";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CourseCard } from "@/components/course-card";
-import type { CourseWithProgress, ProgressStatus } from "@shared/schema";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import type { CMSProductWithProgress, ProductEnrollmentStatus } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
-import { LayoutGrid, List, ArrowRight } from "lucide-react";
+import { LayoutGrid, List, ArrowRight, Clock, Sparkles } from "lucide-react";
 import { useState } from "react";
+
+type FilterTab = "all" | ProductEnrollmentStatus;
 
 export default function MyLearning() {
   const [, navigate] = useLocation();
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [activeTab, setActiveTab] = useState<"all" | ProgressStatus>("all");
+  const [activeTab, setActiveTab] = useState<FilterTab>("all");
 
-  const { data: courses, isLoading } = useQuery<CourseWithProgress[]>({
-    queryKey: ["/api/learner/courses"],
+  const { data: products, isLoading } = useQuery<CMSProductWithProgress[]>({
+    queryKey: ["/api/learner/product-enrollments"],
   });
 
-  const filteredCourses = courses?.filter((c) => {
+  const filteredProducts = products?.filter((p) => {
     if (activeTab === "all") return true;
-    return c.status === activeTab;
+    return p.enrollmentStatus === activeTab;
   }) || [];
+
+  const formatDuration = (minutes?: number | null) => {
+    if (!minutes) return null;
+    if (minutes < 60) return `${minutes}m`;
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  };
 
   const columns = [
     {
       key: "title",
-      header: "Course",
+      header: "Product",
       sortable: true,
-      render: (course: CourseWithProgress) => (
+      render: (product: CMSProductWithProgress) => (
         <div className="flex flex-col gap-1 min-w-0 max-w-[200px]">
-          <span className="font-medium text-foreground truncate">{course.title}</span>
-          {course.category && (
-            <span className="text-xs text-muted-foreground truncate">{course.category}</span>
+          <span className="font-medium text-foreground truncate">{product.title}</span>
+          {product.difficulty && (
+            <span className="text-xs text-muted-foreground truncate capitalize">{product.difficulty}</span>
           )}
         </div>
       ),
@@ -43,39 +54,44 @@ export default function MyLearning() {
     {
       key: "status",
       header: "Status",
-      render: (course: CourseWithProgress) => <StatusChip status={course.status} size="sm" />,
+      render: (product: CMSProductWithProgress) => (
+        <StatusChip 
+          status={product.enrollmentStatus === "completed" ? "completed" : product.enrollmentStatus === "in_progress" ? "in_progress" : "not_started"} 
+          size="sm" 
+        />
+      ),
     },
     {
       key: "progress",
       header: "Progress",
       sortable: true,
-      render: (course: CourseWithProgress) => (
+      render: (product: CMSProductWithProgress) => (
         <div className="w-24 sm:w-32">
-          <ProgressBar value={course.progress} showLabel size="sm" />
+          <ProgressBar value={product.progress} showLabel size="sm" />
         </div>
       ),
     },
     {
-      key: "dueDate",
-      header: "Due Date",
-      sortable: true,
-      render: (course: CourseWithProgress) =>
-        course.dueDate ? (
-          <span className="text-sm text-muted-foreground whitespace-nowrap">
-            {formatDistanceToNow(new Date(course.dueDate), { addSuffix: true })}
+      key: "duration",
+      header: "Duration",
+      render: (product: CMSProductWithProgress) =>
+        product.estimatedDurationMins ? (
+          <span className="text-sm text-muted-foreground whitespace-nowrap flex items-center gap-1">
+            <Clock className="h-3 w-3" />
+            {formatDuration(product.estimatedDurationMins)}
           </span>
         ) : (
-          <span className="text-sm text-muted-foreground whitespace-nowrap">No due date</span>
+          <span className="text-sm text-muted-foreground whitespace-nowrap">-</span>
         ),
     },
     {
       key: "lastAccessedAt",
       header: "Last Accessed",
       sortable: true,
-      render: (course: CourseWithProgress) =>
-        course.lastAccessedAt ? (
+      render: (product: CMSProductWithProgress) =>
+        product.lastAccessedAt ? (
           <span className="text-sm text-muted-foreground whitespace-nowrap">
-            {formatDistanceToNow(new Date(course.lastAccessedAt), { addSuffix: true })}
+            {formatDistanceToNow(new Date(product.lastAccessedAt), { addSuffix: true })}
           </span>
         ) : (
           <span className="text-sm text-muted-foreground whitespace-nowrap">Never</span>
@@ -85,18 +101,18 @@ export default function MyLearning() {
       key: "actions",
       header: "",
       className: "text-right",
-      render: (course: CourseWithProgress) => (
+      render: (product: CMSProductWithProgress) => (
         <Button
           size="sm"
           variant="ghost"
           className="gap-1"
           onClick={(e) => {
             e.stopPropagation();
-            navigate(`/course/${course.id}/learn`);
+            navigate(`/cms-product/${product.productId}`);
           }}
-          data-testid={`button-continue-${course.id}`}
+          data-testid={`button-continue-${product.productId}`}
         >
-          {course.status === "not_started" ? "Start" : "Continue"}
+          {product.enrollmentStatus === "not_started" ? "Start" : "Continue"}
           <ArrowRight className="h-4 w-4" />
         </Button>
       ),
@@ -104,11 +120,11 @@ export default function MyLearning() {
   ];
 
   const statusCounts = {
-    all: courses?.length ?? 0,
-    in_progress: courses?.filter((c) => c.status === "in_progress").length ?? 0,
-    not_started: courses?.filter((c) => c.status === "not_started").length ?? 0,
-    completed: courses?.filter((c) => c.status === "completed").length ?? 0,
-    overdue: courses?.filter((c) => c.status === "overdue").length ?? 0,
+    all: products?.length ?? 0,
+    in_progress: products?.filter((p) => p.enrollmentStatus === "in_progress").length ?? 0,
+    not_started: products?.filter((p) => p.enrollmentStatus === "not_started").length ?? 0,
+    completed: products?.filter((p) => p.enrollmentStatus === "completed").length ?? 0,
+    overdue: products?.filter((p) => p.enrollmentStatus === "overdue").length ?? 0,
   };
 
   return (
@@ -117,7 +133,7 @@ export default function MyLearning() {
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)}>
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as FilterTab)}>
             <TabsList>
               <TabsTrigger value="all" data-testid="tab-all">
                 All ({statusCounts.all})
@@ -156,23 +172,55 @@ export default function MyLearning() {
 
         {viewMode === "grid" ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredCourses.map((course) => (
-              <CourseCard
-                key={course.id}
-                course={course}
-                onContinue={(id) => navigate(`/course/${id}/learn`)}
-                onOpen={(id) => navigate(`/course/${id}`)}
-              />
+            {filteredProducts.map((product) => (
+              <Card
+                key={product.productId}
+                className="overflow-hidden hover-elevate cursor-pointer group"
+                onClick={() => navigate(`/cms-product/${product.productId}`)}
+                data-testid={`product-card-${product.productId}`}
+              >
+                <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <Sparkles className="h-12 w-12 text-primary/40" />
+                  </div>
+                  <div className="absolute top-2 right-2">
+                    <Badge variant="secondary" className="capitalize">
+                      {product.difficulty || "All Levels"}
+                    </Badge>
+                  </div>
+                </div>
+                <div className="p-4 space-y-3">
+                  <h3 className="font-medium line-clamp-2 group-hover:text-primary transition-colors">
+                    {product.title}
+                  </h3>
+                  <p className="text-sm text-muted-foreground line-clamp-2">
+                    {product.shortDescription || "No description available"}
+                  </p>
+                  <ProgressBar value={product.progress} showLabel />
+                  <div className="flex items-center justify-between text-sm text-muted-foreground">
+                    {product.estimatedDurationMins && (
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-4 w-4" />
+                        {formatDuration(product.estimatedDurationMins)}
+                      </span>
+                    )}
+                    <StatusChip 
+                      status={product.enrollmentStatus === "completed" ? "completed" : product.enrollmentStatus === "in_progress" ? "in_progress" : "not_started"} 
+                      size="sm" 
+                    />
+                  </div>
+                </div>
+              </Card>
             ))}
           </div>
         ) : (
           <DataTable
-            data={filteredCourses}
-            columns={columns}
+            data={filteredProducts.map(p => ({ ...p, id: p.productId }))}
+            columns={columns as any}
             isLoading={isLoading}
-            onRowClick={(course) => navigate(`/course/${course.id}`)}
-            emptyMessage="No courses found"
-            testIdPrefix="courses-table"
+            onRowClick={(product: any) => navigate(`/cms-product/${product.productId}`)}
+            emptyMessage="No products found"
+            testIdPrefix="products-table"
           />
         )}
       </main>

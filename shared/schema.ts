@@ -964,6 +964,14 @@ export interface CMSModuleWithUnits extends CMSModule {
   unitCount: number;
 }
 
+// For learner product view - includes full module and unit hierarchy
+export interface CMSProductWithFullContent extends CMSProduct {
+  modules: (CMSModule & { 
+    orderIndex: number;
+    units: (CMSLearningUnit & { orderIndex: number })[];
+  })[];
+}
+
 export interface CMSLearningUnitWithBlocks extends CMSLearningUnit {
   blocks: CMSUnitBlock[];
 }
