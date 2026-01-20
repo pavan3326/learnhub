@@ -138,8 +138,8 @@ export default function UserRolesPage() {
   const columns = [
     {
       header: "User",
-      accessorKey: "username",
-      cell: (row: UserSystemRoleWithDetails) => (
+      key: "username" as const,
+      render: (row: UserSystemRoleWithDetails) => (
         <div>
           <div className="font-medium">{row.username}</div>
           <div className="text-sm text-muted-foreground">{row.email}</div>
@@ -148,8 +148,8 @@ export default function UserRolesPage() {
     },
     {
       header: "System Role",
-      accessorKey: "system_role",
-      cell: (row: UserSystemRoleWithDetails) => {
+      key: "system_role" as const,
+      render: (row: UserSystemRoleWithDetails) => {
         const RoleIcon = getRoleIcon(row.system_role);
         return (
           <Badge variant={getRoleBadgeVariant(row.system_role)} className="gap-1">
@@ -161,8 +161,8 @@ export default function UserRolesPage() {
     },
     {
       header: "Granted",
-      accessorKey: "granted_at",
-      cell: (row: UserSystemRoleWithDetails) => (
+      key: "granted_at" as const,
+      render: (row: UserSystemRoleWithDetails) => (
         <span className="text-muted-foreground text-sm">
           {row.granted_at ? new Date(row.granted_at).toLocaleDateString() : "N/A"}
         </span>
@@ -170,8 +170,8 @@ export default function UserRolesPage() {
     },
     {
       header: "Actions",
-      accessorKey: "actions",
-      cell: (row: UserSystemRoleWithDetails) => (
+      key: "id" as const,
+      render: (row: UserSystemRoleWithDetails) => (
         <Button
           variant="ghost"
           size="sm"

@@ -144,22 +144,22 @@ export default function ContentRolesPage() {
   const columns = [
     {
       header: "User",
-      accessorKey: "username",
-      cell: (row: ContentRoleWithDetails) => (
+      key: "username" as const,
+      render: (row: ContentRoleWithDetails) => (
         <div className="font-medium">{row.username}</div>
       ),
     },
     {
       header: "Product",
-      accessorKey: "productTitle",
-      cell: (row: ContentRoleWithDetails) => (
+      key: "productTitle" as const,
+      render: (row: ContentRoleWithDetails) => (
         <div className="text-muted-foreground">{row.productTitle}</div>
       ),
     },
     {
       header: "Content Role",
-      accessorKey: "contentRole",
-      cell: (row: ContentRoleWithDetails) => {
+      key: "contentRole" as const,
+      render: (row: ContentRoleWithDetails) => {
         const RoleIcon = getRoleIcon(row.contentRole);
         const color = getRoleBadgeColor(row.contentRole);
         return (
@@ -172,8 +172,8 @@ export default function ContentRolesPage() {
     },
     {
       header: "Assigned",
-      accessorKey: "assignedAt",
-      cell: (row: ContentRoleWithDetails) => (
+      key: "assignedAt" as const,
+      render: (row: ContentRoleWithDetails) => (
         <span className="text-muted-foreground text-sm">
           {row.assignedAt ? new Date(row.assignedAt).toLocaleDateString() : "N/A"}
         </span>
@@ -181,8 +181,8 @@ export default function ContentRolesPage() {
     },
     {
       header: "Actions",
-      accessorKey: "actions",
-      cell: (row: ContentRoleWithDetails) => (
+      key: "id" as const,
+      render: (row: ContentRoleWithDetails) => (
         <Button
           variant="ghost"
           size="sm"
