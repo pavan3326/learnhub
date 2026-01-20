@@ -147,8 +147,8 @@ export default function BusinessUnitsPage() {
   const columns = [
     {
       header: "Business Unit",
-      accessorKey: "name",
-      cell: (row: BusinessUnit) => (
+      key: "name" as const,
+      render: (row: BusinessUnit & { id: string }) => (
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-md bg-blue-500/10 flex items-center justify-center">
             <Layers className="h-5 w-5 text-blue-500" />
@@ -162,8 +162,8 @@ export default function BusinessUnitsPage() {
     },
     {
       header: "Organization",
-      accessorKey: "orgId",
-      cell: (row: BusinessUnit) => (
+      key: "orgId" as const,
+      render: (row: BusinessUnit & { id: string }) => (
         <div className="flex items-center gap-2">
           <Building2 className="h-4 w-4 text-muted-foreground" />
           <span>{getOrgName(row.orgId)}</span>
@@ -172,8 +172,8 @@ export default function BusinessUnitsPage() {
     },
     {
       header: "Description",
-      accessorKey: "description",
-      cell: (row: BusinessUnit) => (
+      key: "description" as const,
+      render: (row: BusinessUnit & { id: string }) => (
         <span className="text-muted-foreground line-clamp-1">
           {row.description || "—"}
         </span>
@@ -181,8 +181,8 @@ export default function BusinessUnitsPage() {
     },
     {
       header: "Status",
-      accessorKey: "isActive",
-      cell: (row: BusinessUnit) => (
+      key: "isActive" as const,
+      render: (row: BusinessUnit & { id: string }) => (
         <Badge variant={row.isActive ? "default" : "secondary"}>
           {row.isActive ? "Active" : "Inactive"}
         </Badge>
@@ -190,8 +190,8 @@ export default function BusinessUnitsPage() {
     },
     {
       header: "Actions",
-      accessorKey: "actions",
-      cell: (row: BusinessUnit) => (
+      key: "actions" as const,
+      render: (row: BusinessUnit & { id: string }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" data-testid={`button-bu-actions-${row.buId}`}>
@@ -274,7 +274,10 @@ export default function BusinessUnitsPage() {
             }
           />
         ) : (
-          <DataTable columns={columns} data={businessUnits || []} />
+          <DataTable 
+            columns={columns} 
+            data={(businessUnits || []).map(bu => ({ ...bu, id: bu.buId }))} 
+          />
         )}
       </div>
 

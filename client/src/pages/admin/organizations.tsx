@@ -125,8 +125,8 @@ export default function OrganizationsPage() {
   const columns = [
     {
       header: "Organization",
-      accessorKey: "name",
-      cell: (row: Organization) => (
+      key: "name" as const,
+      render: (row: Organization & { id: string }) => (
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-md bg-primary/10 flex items-center justify-center">
             <Building2 className="h-5 w-5 text-primary" />
@@ -140,8 +140,8 @@ export default function OrganizationsPage() {
     },
     {
       header: "Status",
-      accessorKey: "isActive",
-      cell: (row: Organization) => (
+      key: "isActive" as const,
+      render: (row: Organization & { id: string }) => (
         <Badge variant={row.isActive ? "default" : "secondary"}>
           {row.isActive ? "Active" : "Inactive"}
         </Badge>
@@ -149,8 +149,8 @@ export default function OrganizationsPage() {
     },
     {
       header: "Created",
-      accessorKey: "createdAt",
-      cell: (row: Organization) => (
+      key: "createdAt" as const,
+      render: (row: Organization & { id: string }) => (
         <span className="text-muted-foreground">
           {row.createdAt ? formatDistanceToNow(new Date(row.createdAt), { addSuffix: true }) : "N/A"}
         </span>
@@ -158,8 +158,8 @@ export default function OrganizationsPage() {
     },
     {
       header: "Actions",
-      accessorKey: "actions",
-      cell: (row: Organization) => (
+      key: "actions" as const,
+      render: (row: Organization & { id: string }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" data-testid={`button-org-actions-${row.orgId}`}>
@@ -227,7 +227,10 @@ export default function OrganizationsPage() {
             }
           />
         ) : (
-          <DataTable columns={columns} data={organizations || []} />
+          <DataTable 
+            columns={columns} 
+            data={(organizations || []).map(org => ({ ...org, id: org.orgId }))} 
+          />
         )}
       </div>
 
