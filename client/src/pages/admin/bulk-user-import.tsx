@@ -24,7 +24,9 @@ import {
   Loader2,
   Users,
   ArrowRight,
+  ArrowLeft,
 } from "lucide-react";
+import { Link } from "wouter";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Organization, BusinessUnit } from "@shared/schema";
@@ -259,11 +261,18 @@ export default function BulkUserImportPage() {
 
       <div className="flex-1 overflow-auto p-6 space-y-6">
         <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-semibold">Import Users from CSV</h2>
-            <p className="text-sm text-muted-foreground">
-              Upload a CSV file to create multiple users and optionally assign them to organizations
-            </p>
+          <div className="flex items-center gap-4">
+            <Link href="/admin/users">
+              <Button variant="outline" size="icon" data-testid="button-back-to-users">
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+            </Link>
+            <div>
+              <h2 className="text-lg font-semibold">Import Users from CSV</h2>
+              <p className="text-sm text-muted-foreground">
+                Upload a CSV file to create multiple users and optionally assign them to organizations
+              </p>
+            </div>
           </div>
           <Button variant="outline" onClick={downloadTemplate} data-testid="button-download-template">
             <Download className="h-4 w-4 mr-2" />
