@@ -16,6 +16,11 @@ import {
   certificates,
   cmsTenants,
   cmsProducts,
+  organizations,
+  businessUnits,
+  userOrgAssignments,
+  userSystemRoles,
+  productContentRoles,
   cmsModules,
   cmsLearningUnits,
   cmsProductModules,
@@ -242,6 +247,18 @@ import {
   type InsertCMSProductEnrollment,
   type CMSProductWithProgress,
   type ProductEnrollmentStatus,
+  type Organization,
+  type InsertOrganization,
+  type BusinessUnit,
+  type InsertBusinessUnit,
+  type UserOrgAssignment,
+  type InsertUserOrgAssignment,
+  type UserSystemRole,
+  type InsertUserSystemRole,
+  type ProductContentRole,
+  type InsertProductContentRole,
+  type SystemRole,
+  type ContentRole,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -358,6 +375,52 @@ export interface IStorage {
   updateCMSProductEnrollment(enrollmentId: string, data: Partial<CMSProductEnrollment>): Promise<CMSProductEnrollment | undefined>;
   getUserProductsWithProgress(userId: string): Promise<CMSProductWithProgress[]>;
   enrollUserInProduct(userId: string, productId: string, assignedBy?: string): Promise<CMSProductEnrollment>;
+
+  // Organization Management
+  getOrganizations(): Promise<Organization[]>;
+  getOrganization(orgId: string): Promise<Organization | undefined>;
+  createOrganization(org: InsertOrganization): Promise<Organization>;
+  updateOrganization(orgId: string, data: Partial<Organization>): Promise<Organization | undefined>;
+  deleteOrganization(orgId: string): Promise<void>;
+
+  // Business Unit Management
+  getBusinessUnits(orgId?: string): Promise<BusinessUnit[]>;
+  getBusinessUnit(buId: string): Promise<BusinessUnit | undefined>;
+  createBusinessUnit(bu: InsertBusinessUnit): Promise<BusinessUnit>;
+  updateBusinessUnit(buId: string, data: Partial<BusinessUnit>): Promise<BusinessUnit | undefined>;
+  deleteBusinessUnit(buId: string): Promise<void>;
+
+  // User Org Assignment Management
+  getUserOrgAssignments(userId?: string): Promise<UserOrgAssignment[]>;
+  createUserOrgAssignment(assignment: InsertUserOrgAssignment): Promise<UserOrgAssignment>;
+  updateUserOrgAssignment(assignmentId: string, data: Partial<UserOrgAssignment>): Promise<UserOrgAssignment | undefined>;
+  deleteUserOrgAssignment(assignmentId: string): Promise<void>;
+
+  // User System Role Management
+  getAllUserSystemRoles(): Promise<(UserSystemRole & { username: string; email: string })[]>;
+  getUserSystemRolesById(userId: string): Promise<UserSystemRole[]>;
+  addUserSystemRole(data: InsertUserSystemRole): Promise<UserSystemRole>;
+  removeUserSystemRole(userId: string, role: SystemRole): Promise<void>;
+
+  // Product Content Role Management
+  getAllProductContentRoles(): Promise<(ProductContentRole & { username: string; productTitle: string })[]>;
+  getProductContentRolesForUser(userId: string): Promise<ProductContentRole[]>;
+  getProductContentRolesForProduct(productId: string): Promise<(ProductContentRole & { username: string })[]>;
+  addProductContentRole(data: InsertProductContentRole): Promise<ProductContentRole>;
+  updateProductContentRole(id: string, data: Partial<ProductContentRole>): Promise<ProductContentRole | undefined>;
+  removeProductContentRole(id: string): Promise<void>;
+
+  // Console Access Matrix
+  getConsoleAccessMatrix(): Promise<Array<{
+    userId: string;
+    username: string;
+    email: string;
+    systemRoles: SystemRole[];
+    learnerPortal: boolean;
+    cmsConsole: boolean;
+    instructorConsole: boolean;
+    adminConsole: boolean;
+  }>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3814,6 +3877,241 @@ export class DatabaseStorage implements IStorage {
       SELECT * FROM learnhub.cms_products WHERE product_id = ANY(${productIds}::uuid[])
     `);
     return products.rows as any[];
+  }
+
+  // ========================================
+  // ORGANIZATION MANAGEMENT
+  // ========================================
+
+  async getOrganizations(): Promise<Organization[]> {
+    return await db.select().from(organizations).orderBy(organizations.name);
+  }
+
+  async getOrganization(orgId: string): Promise<Organization | undefined> {
+    const result = await db.select().from(organizations).where(eq(organizations.orgId, orgId)).limit(1);
+    return result[0];
+  }
+
+  async createOrganization(org: InsertOrganization): Promise<Organization> {
+    const result = await db.insert(organizations).values(org as any).returning();
+    return result[0];
+  }
+
+  async updateOrganization(orgId: string, data: Partial<Organization>): Promise<Organization | undefined> {
+    const result = await db.update(organizations).set({ ...data, updatedAt: new Date() }).where(eq(organizations.orgId, orgId)).returning();
+    return result[0];
+  }
+
+  async deleteOrganization(orgId: string): Promise<void> {
+    await db.delete(organizations).where(eq(organizations.orgId, orgId));
+  }
+
+  // ========================================
+  // BUSINESS UNIT MANAGEMENT
+  // ========================================
+
+  async getBusinessUnits(orgId?: string): Promise<BusinessUnit[]> {
+    if (orgId) {
+      return await db.select().from(businessUnits).where(eq(businessUnits.orgId, orgId)).orderBy(businessUnits.name);
+    }
+    return await db.select().from(businessUnits).orderBy(businessUnits.name);
+  }
+
+  async getBusinessUnit(buId: string): Promise<BusinessUnit | undefined> {
+    const result = await db.select().from(businessUnits).where(eq(businessUnits.buId, buId)).limit(1);
+    return result[0];
+  }
+
+  async createBusinessUnit(bu: InsertBusinessUnit): Promise<BusinessUnit> {
+    const result = await db.insert(businessUnits).values(bu as any).returning();
+    return result[0];
+  }
+
+  async updateBusinessUnit(buId: string, data: Partial<BusinessUnit>): Promise<BusinessUnit | undefined> {
+    const result = await db.update(businessUnits).set({ ...data, updatedAt: new Date() }).where(eq(businessUnits.buId, buId)).returning();
+    return result[0];
+  }
+
+  async deleteBusinessUnit(buId: string): Promise<void> {
+    await db.delete(businessUnits).where(eq(businessUnits.buId, buId));
+  }
+
+  // ========================================
+  // USER ORG ASSIGNMENT MANAGEMENT
+  // ========================================
+
+  async getUserOrgAssignments(userId?: string): Promise<UserOrgAssignment[]> {
+    if (userId) {
+      return await db.select().from(userOrgAssignments).where(eq(userOrgAssignments.userId, userId));
+    }
+    return await db.select().from(userOrgAssignments);
+  }
+
+  async createUserOrgAssignment(assignment: InsertUserOrgAssignment): Promise<UserOrgAssignment> {
+    const result = await db.insert(userOrgAssignments).values(assignment as any).returning();
+    return result[0];
+  }
+
+  async updateUserOrgAssignment(assignmentId: string, data: Partial<UserOrgAssignment>): Promise<UserOrgAssignment | undefined> {
+    const result = await db.update(userOrgAssignments).set(data).where(eq(userOrgAssignments.assignmentId, assignmentId)).returning();
+    return result[0];
+  }
+
+  async deleteUserOrgAssignment(assignmentId: string): Promise<void> {
+    await db.delete(userOrgAssignments).where(eq(userOrgAssignments.assignmentId, assignmentId));
+  }
+
+  // ========================================
+  // USER SYSTEM ROLE MANAGEMENT
+  // ========================================
+
+  async getAllUserSystemRoles(): Promise<(UserSystemRole & { username: string; email: string })[]> {
+    const result = await db.execute(sql`
+      SELECT usr.*, u.username, u.email
+      FROM learnhub.user_system_roles usr
+      JOIN learnhub.users u ON usr.user_id = u.id
+      ORDER BY u.username, usr.system_role
+    `);
+    return result.rows as any[];
+  }
+
+  async getUserSystemRolesById(userId: string): Promise<UserSystemRole[]> {
+    return await db.select().from(userSystemRoles).where(eq(userSystemRoles.userId, userId));
+  }
+
+  async addUserSystemRole(data: InsertUserSystemRole): Promise<UserSystemRole> {
+    // Check if role already exists
+    const existing = await db.execute(sql`
+      SELECT * FROM learnhub.user_system_roles 
+      WHERE user_id = ${data.userId}::uuid AND system_role = ${data.systemRole}
+      LIMIT 1
+    `);
+    if ((existing.rows as any[]).length > 0) {
+      return existing.rows[0] as UserSystemRole;
+    }
+    const result = await db.insert(userSystemRoles).values(data as any).returning();
+    return result[0];
+  }
+
+  async removeUserSystemRole(userId: string, role: SystemRole): Promise<void> {
+    await db.execute(sql`
+      DELETE FROM learnhub.user_system_roles 
+      WHERE user_id = ${userId}::uuid AND system_role = ${role}
+    `);
+  }
+
+  // ========================================
+  // PRODUCT CONTENT ROLE MANAGEMENT
+  // ========================================
+
+  async getAllProductContentRoles(): Promise<(ProductContentRole & { username: string; productTitle: string })[]> {
+    const result = await db.execute(sql`
+      SELECT pcr.*, u.username, p.title as product_title
+      FROM learnhub.product_content_roles pcr
+      JOIN learnhub.users u ON pcr.user_id = u.id
+      JOIN learnhub.cms_products p ON pcr.product_id = p.product_id
+      ORDER BY p.title, u.username, pcr.content_role
+    `);
+    return (result.rows as any[]).map(r => ({
+      id: r.id,
+      userId: r.user_id,
+      productId: r.product_id,
+      contentRole: r.content_role,
+      assignedAt: r.assigned_at,
+      assignedBy: r.assigned_by,
+      username: r.username,
+      productTitle: r.product_title,
+    }));
+  }
+
+  async getProductContentRolesForUser(userId: string): Promise<ProductContentRole[]> {
+    return await db.select().from(productContentRoles).where(eq(productContentRoles.userId, userId));
+  }
+
+  async getProductContentRolesForProduct(productId: string): Promise<(ProductContentRole & { username: string })[]> {
+    const result = await db.execute(sql`
+      SELECT pcr.*, u.username
+      FROM learnhub.product_content_roles pcr
+      JOIN learnhub.users u ON pcr.user_id = u.id
+      WHERE pcr.product_id = ${productId}::uuid
+      ORDER BY u.username
+    `);
+    return (result.rows as any[]).map(r => ({
+      id: r.id,
+      userId: r.user_id,
+      productId: r.product_id,
+      contentRole: r.content_role,
+      assignedAt: r.assigned_at,
+      assignedBy: r.assigned_by,
+      username: r.username,
+    }));
+  }
+
+  async addProductContentRole(data: InsertProductContentRole): Promise<ProductContentRole> {
+    // Check if role already exists
+    const existing = await db.execute(sql`
+      SELECT * FROM learnhub.product_content_roles 
+      WHERE user_id = ${data.userId}::uuid 
+        AND product_id = ${data.productId}::uuid 
+        AND content_role = ${data.contentRole}
+      LIMIT 1
+    `);
+    if ((existing.rows as any[]).length > 0) {
+      return existing.rows[0] as ProductContentRole;
+    }
+    const result = await db.insert(productContentRoles).values(data as any).returning();
+    return result[0];
+  }
+
+  async updateProductContentRole(id: string, data: Partial<ProductContentRole>): Promise<ProductContentRole | undefined> {
+    const result = await db.update(productContentRoles).set(data).where(eq(productContentRoles.id, id)).returning();
+    return result[0];
+  }
+
+  async removeProductContentRole(id: string): Promise<void> {
+    await db.delete(productContentRoles).where(eq(productContentRoles.id, id));
+  }
+
+  // ========================================
+  // CONSOLE ACCESS MATRIX
+  // ========================================
+
+  async getConsoleAccessMatrix(): Promise<Array<{
+    userId: string;
+    username: string;
+    email: string;
+    systemRoles: SystemRole[];
+    learnerPortal: boolean;
+    cmsConsole: boolean;
+    instructorConsole: boolean;
+    adminConsole: boolean;
+  }>> {
+    const result = await db.execute(sql`
+      SELECT 
+        u.id as user_id,
+        u.username,
+        u.email,
+        COALESCE(array_agg(DISTINCT usr.system_role) FILTER (WHERE usr.system_role IS NOT NULL), ARRAY[]::varchar[]) as system_roles
+      FROM learnhub.users u
+      LEFT JOIN learnhub.user_system_roles usr ON u.id = usr.user_id
+      WHERE u.is_active = true
+      GROUP BY u.id, u.username, u.email
+      ORDER BY u.username
+    `);
+    
+    return (result.rows as any[]).map(r => {
+      const roles = r.system_roles as SystemRole[];
+      return {
+        userId: r.user_id,
+        username: r.username,
+        email: r.email,
+        systemRoles: roles,
+        learnerPortal: roles.includes('learner') || roles.length === 0,
+        cmsConsole: roles.includes('admin') || roles.includes('author'),
+        instructorConsole: roles.includes('admin') || roles.includes('instructor'),
+        adminConsole: roles.includes('admin'),
+      };
+    });
   }
 }
 

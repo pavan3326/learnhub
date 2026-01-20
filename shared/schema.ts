@@ -1778,8 +1778,45 @@ export interface CMSProductWithProgress {
 // System roles for console access
 export type SystemRole = "learner" | "author" | "instructor" | "admin" | "client_admin" | "client_learner";
 
-// Content roles for CMS access
-export type ContentRole = "author" | "reviewer" | "editor" | "publisher" | "viewer";
+// Content roles for CMS access (ordered by permission level)
+// owner: Full control including delete and role assignment
+// approver: Can approve content for publishing
+// publisher: Can publish approved content
+// author: Can create and edit content
+// editor: Can edit existing content
+// reviewer: Can review and comment on content
+// viewer: Read-only access
+export type ContentRole = "owner" | "approver" | "publisher" | "author" | "editor" | "reviewer" | "viewer";
+
+// Content role permission levels (higher = more permissions)
+export const contentRolePermissions: Record<ContentRole, number> = {
+  owner: 100,
+  approver: 80,
+  publisher: 70,
+  author: 60,
+  editor: 50,
+  reviewer: 40,
+  viewer: 10,
+};
+
+// What each content role can do
+export const contentRoleCapabilities: Record<ContentRole, {
+  canCreate: boolean;
+  canEdit: boolean;
+  canReview: boolean;
+  canApprove: boolean;
+  canPublish: boolean;
+  canDelete: boolean;
+  canAssignRoles: boolean;
+}> = {
+  owner: { canCreate: true, canEdit: true, canReview: true, canApprove: true, canPublish: true, canDelete: true, canAssignRoles: true },
+  approver: { canCreate: true, canEdit: true, canReview: true, canApprove: true, canPublish: false, canDelete: false, canAssignRoles: false },
+  publisher: { canCreate: true, canEdit: true, canReview: true, canApprove: false, canPublish: true, canDelete: false, canAssignRoles: false },
+  author: { canCreate: true, canEdit: true, canReview: false, canApprove: false, canPublish: false, canDelete: false, canAssignRoles: false },
+  editor: { canCreate: false, canEdit: true, canReview: false, canApprove: false, canPublish: false, canDelete: false, canAssignRoles: false },
+  reviewer: { canCreate: false, canEdit: false, canReview: true, canApprove: false, canPublish: false, canDelete: false, canAssignRoles: false },
+  viewer: { canCreate: false, canEdit: false, canReview: false, canApprove: false, canPublish: false, canDelete: false, canAssignRoles: false },
+};
 
 // Client user roles
 export type ClientRole = "learner" | "manager" | "admin";
