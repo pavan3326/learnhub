@@ -3,6 +3,8 @@ import { createServer, type Server } from "http";
 import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { db } from "./db";
+import { sql } from "drizzle-orm";
 
 // Authorization middleware types
 type SystemRole = 'admin' | 'author' | 'instructor' | 'learner' | 'client_admin' | 'client_learner';
@@ -4454,6 +4456,136 @@ export async function registerRoutes(
       console.error("Delete business unit error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
+  });
+
+  // =============================================
+  // Admin - User Organization Assignment Management
+  // =============================================
+
+  // Get all user org assignments (with user/org/BU details)
+  app.get("/api/admin/user-org-assignments", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const userId = req.query.userId as string | undefined;
+      // Use raw query to join with users, organizations, and business_units
+      const result = await db.execute(sql`
+        SELECT 
+          uoa.assignment_id,
+          uoa.user_id,
+          uoa.org_id,
+          uoa.business_unit_id,
+          uoa.product_id,
+          uoa.job_role,
+          uoa.job_title,
+          uoa.is_primary,
+          uoa.assigned_at,
+          uoa.assigned_by,
+          u.username,
+          u.email,
+          u.name as user_name,
+          o.name as org_name,
+          o.org_key,
+          bu.name as bu_name,
+          bu.bu_key,
+          p.title as product_name
+        FROM learnhub.user_org_assignments uoa
+        LEFT JOIN learnhub.users u ON uoa.user_id = u.id
+        LEFT JOIN learnhub.organizations o ON uoa.org_id = o.org_id
+        LEFT JOIN learnhub.business_units bu ON uoa.business_unit_id = bu.bu_id
+        LEFT JOIN learnhub.cms_products p ON uoa.product_id = p.product_id
+        ${userId ? sql`WHERE uoa.user_id = ${userId}` : sql``}
+        ORDER BY u.username, o.name, bu.name
+      `);
+      res.json(result.rows);
+    } catch (error) {
+      console.error("Get user org assignments error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create user org assignment
+  app.post("/api/admin/user-org-assignments", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const assignment = await storage.createUserOrgAssignment({
+        ...req.body,
+        assignedBy: auth.userId,
+      });
+      res.status(201).json(assignment);
+    } catch (error) {
+      console.error("Create user org assignment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update user org assignment
+  app.put("/api/admin/user-org-assignments/:assignmentId", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const assignment = await storage.updateUserOrgAssignment(req.params.assignmentId, req.body);
+      if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      res.json(assignment);
+    } catch (error) {
+      console.error("Update user org assignment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete user org assignment
+  app.delete("/api/admin/user-org-assignments/:assignmentId", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      await storage.deleteUserOrgAssignment(req.params.assignmentId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Delete user org assignment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get available job roles
+  app.get("/api/admin/job-roles", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    const jobRoles = [
+      { value: 'developer', label: 'Developer', category: 'Engineering' },
+      { value: 'senior_developer', label: 'Senior Developer', category: 'Engineering' },
+      { value: 'tech_lead', label: 'Tech Lead (TL)', category: 'Engineering' },
+      { value: 'architect', label: 'Solution Architect', category: 'Engineering' },
+      { value: 'qa_tester', label: 'QA Tester', category: 'Quality Assurance' },
+      { value: 'test_lead', label: 'Test Lead', category: 'Quality Assurance' },
+      { value: 'qa_manager', label: 'QA Manager', category: 'Quality Assurance' },
+      { value: 'business_analyst', label: 'Business Analyst (BA)', category: 'Business' },
+      { value: 'senior_ba', label: 'Senior Business Analyst', category: 'Business' },
+      { value: 'product_manager', label: 'Product Manager (PM)', category: 'Product' },
+      { value: 'product_owner', label: 'Product Owner', category: 'Product' },
+      { value: 'project_manager', label: 'Project Manager', category: 'Management' },
+      { value: 'delivery_manager', label: 'Delivery Manager', category: 'Management' },
+      { value: 'team_lead', label: 'Team Lead', category: 'Management' },
+      { value: 'engineering_manager', label: 'Engineering Manager', category: 'Management' },
+      { value: 'trainer', label: 'Trainer', category: 'Learning & Development' },
+      { value: 'ld_specialist', label: 'L&D Specialist', category: 'Learning & Development' },
+      { value: 'ld_manager', label: 'L&D Manager', category: 'Learning & Development' },
+      { value: 'content_author', label: 'Content Author', category: 'Learning & Development' },
+      { value: 'learner', label: 'Learner', category: 'Learning & Development' },
+      { value: 'business_user', label: 'Business User', category: 'Business' },
+      { value: 'support_engineer', label: 'Support Engineer', category: 'Support' },
+      { value: 'devops_engineer', label: 'DevOps Engineer', category: 'Engineering' },
+      { value: 'data_analyst', label: 'Data Analyst', category: 'Analytics' },
+      { value: 'ux_designer', label: 'UX Designer', category: 'Design' },
+    ];
+    res.json(jobRoles);
   });
 
   // =============================================

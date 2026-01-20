@@ -56,6 +56,7 @@ import AdminIntegrations from "@/pages/admin/integrations";
 import AuditLog from "@/pages/admin/audit";
 import OrganizationsPage from "@/pages/admin/organizations";
 import BusinessUnitsPage from "@/pages/admin/business-units";
+import UserOrgAssignmentsPage from "@/pages/admin/user-org-assignments";
 import UserRolesPage from "@/pages/admin/user-roles";
 import ContentRolesPage from "@/pages/admin/content-roles";
 import ConsoleAccessPage from "@/pages/admin/console-access";
@@ -173,6 +174,7 @@ function AuthenticatedRouter() {
             <Route path="/admin/roles" component={RolesPermissions} />
             <Route path="/admin/organizations" component={OrganizationsPage} />
             <Route path="/admin/business-units" component={BusinessUnitsPage} />
+            <Route path="/admin/user-org-assignments" component={UserOrgAssignmentsPage} />
             <Route path="/admin/system-roles" component={UserRolesPage} />
             <Route path="/admin/content-roles" component={ContentRolesPage} />
             <Route path="/admin/console-access" component={ConsoleAccessPage} />
