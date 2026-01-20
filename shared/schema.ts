@@ -1528,3 +1528,186 @@ export interface LeaderboardEntry {
   level: number;
   coursesCompleted: number;
 }
+
+// =====================================================
+// INTERACTIVE SIMULATIONS (SimStudio)
+// =====================================================
+
+export type SimulationStatus = "draft" | "published" | "archived";
+export type HotspotType = "click" | "type" | "select" | "drag";
+export type SimulationAttemptStatus = "in_progress" | "completed" | "abandoned";
+
+// 63) Simulations - Main simulation entity
+export const simulations = learnhubSchema.table("simulations", {
+  simulationId: uuid("simulation_id").primaryKey().default(sql`gen_random_uuid()`),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  category: varchar("category", { length: 100 }),
+  thumbnailUrl: text("thumbnail_url"),
+  status: text("status").$type<SimulationStatus>().default("draft"),
+  difficultyLevel: varchar("difficulty_level", { length: 50 }).default("beginner"),
+  estimatedMinutes: integer("estimated_minutes").default(10),
+  passingScore: integer("passing_score").default(80), // Percentage to pass
+  maxAttempts: integer("max_attempts"), // null = unlimited
+  allowRetry: boolean("allow_retry").default(true),
+  showHints: boolean("show_hints").default(true),
+  showFeedback: boolean("show_feedback").default(true),
+  shuffleSteps: boolean("shuffle_steps").default(false),
+  pointsReward: integer("points_reward").default(50), // Gamification points on completion
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertSimulationSchema = createInsertSchema(simulations).omit({ simulationId: true });
+export type InsertSimulation = z.infer<typeof insertSimulationSchema>;
+export type Simulation = typeof simulations.$inferSelect;
+
+// 64) Simulation Steps - Individual screens/steps in a simulation
+export const simulationSteps = learnhubSchema.table("simulation_steps", {
+  stepId: uuid("step_id").primaryKey().default(sql`gen_random_uuid()`),
+  simulationId: uuid("simulation_id").notNull().references(() => simulations.simulationId, { onDelete: "cascade" }),
+  orderIndex: integer("order_index").notNull().default(0),
+  title: varchar("title", { length: 255 }).notNull(),
+  instructions: text("instructions"), // What the learner should do
+  screenshotUrl: text("screenshot_url"), // Image of the screen
+  screenshotWidth: integer("screenshot_width"), // Original image dimensions
+  screenshotHeight: integer("screenshot_height"),
+  hintText: text("hint_text"), // Help text shown after wrong attempts
+  successMessage: text("success_message").default("Correct!"),
+  failureMessage: text("failure_message").default("Try again"),
+  maxAttempts: integer("max_attempts").default(3), // Per-step attempt limit
+  timeLimit: integer("time_limit"), // Seconds, null = no limit
+  pointsValue: integer("points_value").default(10), // Points for this step
+  isBranching: boolean("is_branching").default(false), // Has multiple paths
+  nextStepId: uuid("next_step_id"), // Default next step (self-ref, can't use references here)
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertSimulationStepSchema = createInsertSchema(simulationSteps).omit({ stepId: true });
+export type InsertSimulationStep = z.infer<typeof insertSimulationStepSchema>;
+export type SimulationStep = typeof simulationSteps.$inferSelect;
+
+// 65) Simulation Hotspots - Clickable/interactive areas within a step
+export const simulationHotspots = learnhubSchema.table("simulation_hotspots", {
+  hotspotId: uuid("hotspot_id").primaryKey().default(sql`gen_random_uuid()`),
+  stepId: uuid("step_id").notNull().references(() => simulationSteps.stepId, { onDelete: "cascade" }),
+  hotspotType: text("hotspot_type").$type<HotspotType>().default("click"),
+  label: varchar("label", { length: 255 }), // Internal label for admin
+  // Position as percentage of image (0-100) for responsive scaling
+  xPercent: integer("x_percent").notNull(), // Left position %
+  yPercent: integer("y_percent").notNull(), // Top position %
+  widthPercent: integer("width_percent").notNull().default(10), // Width %
+  heightPercent: integer("height_percent").notNull().default(5), // Height %
+  isCorrect: boolean("is_correct").default(true), // Is this the correct action?
+  isRequired: boolean("is_required").default(true), // Must interact to proceed
+  expectedValue: text("expected_value"), // For type/select hotspots
+  feedbackCorrect: text("feedback_correct"), // Shown when correct
+  feedbackIncorrect: text("feedback_incorrect"), // Shown when incorrect
+  nextStepId: uuid("next_step_id"), // For branching - which step to go to
+  orderIndex: integer("order_index").default(0), // For multi-hotspot steps
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertSimulationHotspotSchema = createInsertSchema(simulationHotspots).omit({ hotspotId: true });
+export type InsertSimulationHotspot = z.infer<typeof insertSimulationHotspotSchema>;
+export type SimulationHotspot = typeof simulationHotspots.$inferSelect;
+
+// 66) Simulation Attempts - Learner attempts at simulations
+export const simulationAttempts = learnhubSchema.table("simulation_attempts", {
+  attemptId: uuid("attempt_id").primaryKey().default(sql`gen_random_uuid()`),
+  simulationId: uuid("simulation_id").notNull().references(() => simulations.simulationId),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  status: text("status").$type<SimulationAttemptStatus>().default("in_progress"),
+  currentStepId: uuid("current_step_id"),
+  score: integer("score").default(0), // Points earned
+  maxScore: integer("max_score").default(0), // Maximum possible
+  percentageScore: integer("percentage_score").default(0),
+  passed: boolean("passed").default(false),
+  totalTimeSeconds: integer("total_time_seconds").default(0),
+  stepsCompleted: integer("steps_completed").default(0),
+  stepsTotal: integer("steps_total").default(0),
+  incorrectClicks: integer("incorrect_clicks").default(0), // For analytics
+  hintsUsed: integer("hints_used").default(0),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertSimulationAttemptSchema = createInsertSchema(simulationAttempts).omit({ attemptId: true });
+export type InsertSimulationAttempt = z.infer<typeof insertSimulationAttemptSchema>;
+export type SimulationAttempt = typeof simulationAttempts.$inferSelect;
+
+// 67) Simulation Step Results - Individual step results within an attempt
+export const simulationStepResults = learnhubSchema.table("simulation_step_results", {
+  resultId: uuid("result_id").primaryKey().default(sql`gen_random_uuid()`),
+  attemptId: uuid("attempt_id").notNull().references(() => simulationAttempts.attemptId, { onDelete: "cascade" }),
+  stepId: uuid("step_id").notNull().references(() => simulationSteps.stepId),
+  hotspotId: uuid("hotspot_id").references(() => simulationHotspots.hotspotId),
+  isCorrect: boolean("is_correct").default(false),
+  attemptsOnStep: integer("attempts_on_step").default(1),
+  timeSpentSeconds: integer("time_spent_seconds").default(0),
+  clickX: integer("click_x"), // Actual click position for heatmaps
+  clickY: integer("click_y"),
+  inputValue: text("input_value"), // For type/select hotspots
+  hintUsed: boolean("hint_used").default(false),
+  pointsEarned: integer("points_earned").default(0),
+  completedAt: timestamp("completed_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertSimulationStepResultSchema = createInsertSchema(simulationStepResults).omit({ resultId: true });
+export type InsertSimulationStepResult = z.infer<typeof insertSimulationStepResultSchema>;
+export type SimulationStepResult = typeof simulationStepResults.$inferSelect;
+
+// 68) Simulation Unit Links - Link simulations to CMS units
+export const simulationUnitLinks = learnhubSchema.table("simulation_unit_links", {
+  linkId: uuid("link_id").primaryKey().default(sql`gen_random_uuid()`),
+  simulationId: uuid("simulation_id").notNull().references(() => simulations.simulationId, { onDelete: "cascade" }),
+  unitId: uuid("unit_id").references(() => cmsLearningUnits.unitId, { onDelete: "cascade" }),
+  lessonId: uuid("lesson_id").references(() => lessons.id, { onDelete: "cascade" }),
+  orderIndex: integer("order_index").default(0),
+  isMandatory: boolean("is_mandatory").default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertSimulationUnitLinkSchema = createInsertSchema(simulationUnitLinks).omit({ linkId: true });
+export type InsertSimulationUnitLink = z.infer<typeof insertSimulationUnitLinkSchema>;
+export type SimulationUnitLink = typeof simulationUnitLinks.$inferSelect;
+
+// Extended types for simulations
+export interface SimulationWithSteps extends Simulation {
+  steps: SimulationStepWithHotspots[];
+  totalSteps: number;
+}
+
+export interface SimulationStepWithHotspots extends SimulationStep {
+  hotspots: SimulationHotspot[];
+}
+
+export interface SimulationAttemptWithResults extends SimulationAttempt {
+  simulation: Simulation;
+  stepResults: SimulationStepResult[];
+}
+
+// Analytics types
+export interface SimulationAnalytics {
+  simulationId: string;
+  totalAttempts: number;
+  uniqueLearners: number;
+  averageScore: number;
+  passRate: number;
+  averageTimeSeconds: number;
+  averageIncorrectClicks: number;
+  stepAnalytics: StepAnalytics[];
+}
+
+export interface StepAnalytics {
+  stepId: string;
+  stepTitle: string;
+  orderIndex: number;
+  averageAttempts: number;
+  averageTimeSeconds: number;
+  errorRate: number; // Percentage of learners who got it wrong at least once
+  clickHeatmap: { x: number; y: number; count: number }[]; // Aggregated click positions
+}
