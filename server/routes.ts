@@ -5291,6 +5291,11 @@ export async function registerRoutes(
   app.get("/api/units/:unitId/simulations", async (req, res) => {
     try {
       const { unitId } = req.params;
+      // Validate UUID format - return empty array for invalid UUIDs
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuidRegex.test(unitId)) {
+        return res.json([]);
+      }
       const sims = await storage.getUnitSimulationsWithLinks(unitId);
       res.json(sims);
     } catch (error) {
@@ -5357,6 +5362,11 @@ export async function registerRoutes(
       if (!userId) return res.status(401).json({ error: "User not authenticated" });
       
       const { unitId } = req.params;
+      // Validate UUID format
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuidRegex.test(unitId)) {
+        return res.json({ simulations: [], progress: {} });
+      }
       const progress = await storage.getUnitSimulationProgress(userId, unitId);
       res.json(progress);
     } catch (error) {
@@ -5372,6 +5382,11 @@ export async function registerRoutes(
       if (!userId) return res.status(401).json({ error: "User not authenticated" });
       
       const { unitId } = req.params;
+      // Validate UUID format - return true for invalid UUIDs (no simulations to check)
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuidRegex.test(unitId)) {
+        return res.json({ canComplete: true });
+      }
       const canComplete = await storage.hasCompletedMandatorySimulations(userId, unitId);
       res.json({ canComplete });
     } catch (error) {
