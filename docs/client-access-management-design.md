@@ -32,56 +32,90 @@ LearnHub serves as a training platform for:
 
 **CRITICAL ARCHITECTURAL PRINCIPLE:**
 
-> **CMS Content is the Source of Truth for all learning content.**
+> **CMS Console is the ONLY source of truth for ALL learning content.**
 
-The CMS Console is where all training content is created and managed:
-- **CMS Products** → The licensed software products (e.g., "Trading Platform", "Risk Dashboard")
-- **CMS Modules** → Reusable learning modules that can be linked to products
-- **CMS Learning Units** → Individual lessons (readings, videos, quizzes, simulations)
-- **CMS Learning Paths** → Curated sequences of products/modules for structured learning
+There is NO separate content source. All content is created and managed in the CMS Console:
 
-The legacy `courses` table exists for backward compatibility but is **not** the source of truth for client-accessible content.
+| Content Type | Created By | Description |
+|--------------|------------|-------------|
+| **CMS Products** | Product Owners | Training for licensed software products |
+| **CMS Modules** | Authors (Product/HR) | Reusable learning modules linked to products |
+| **CMS Learning Units** | Authors | Individual lessons (readings, videos, quizzes, simulations) |
+| **CMS Learning Paths** | Authors | Curated sequences for structured learning journeys |
 
-### 2.4 Learner Portal Content Display
+**Content Creators:**
+- **Product Owners** → Create product-specific training for their products
+- **HR Team** → Create general courses (onboarding, compliance, soft skills)
+- **All authors work in CMS Console** → Centralized content management
 
-The Learner Portal displays content in two classifications:
+**Legacy `courses` table:** This table should be deprecated for learner-facing content. The learner portal should ONLY display CMS content.
 
-| Tab/Section | Source | Description | Client Access |
-|-------------|--------|-------------|---------------|
-| **Products** | CMS Products | Official product training (source of truth) | Licensed products only |
-| **Courses** | Legacy courses table | Supplementary/internal courses | Internal users only |
+### 2.4 Categorization via CMS Taxonomy
 
-**Content Hierarchy for Clients:**
+**CRITICAL:** Categories are NOT hardcoded. All categorization comes from CMS Taxonomy.
+
+**Existing CMS Taxonomy Tables:**
 ```
-Learner Portal (Client View)
+CMS Taxonomy (Source of Categories)
 │
-├── My Learning (Dashboard)
-│   └── Shows enrolled CMS Products and progress
+├── cms_topics          → Subject areas (e.g., "Trading", "Risk Management", "Compliance")
+├── cms_skills          → Competencies (e.g., "Order Entry", "Report Analysis")
+├── cms_skill_categories→ Skill groupings
+└── cms_role_personas   → Target audiences (e.g., "Trader", "Risk Analyst", "Manager")
+```
+
+**Taxonomy Linking (Already in Schema):**
+```
+Content ←→ Taxonomy Links
+│
+├── cms_product_topics  → Products tagged with Topics
+├── cms_product_personas→ Products tagged with Personas
+├── cms_unit_topics     → Learning Units tagged with Topics
+└── cms_unit_skills     → Learning Units tagged with Skills
+```
+
+**How Authors Categorize Content:**
+1. Create content (Product, Module, Unit) in CMS Console
+2. Tag content with relevant Topics (from cms_topics)
+3. Tag content with relevant Skills (from cms_skills)
+4. Assign target Personas (from cms_role_personas)
+5. Learner portal displays content filtered by these taxonomy tags
+
+**Current Problem (To Be Fixed):**
+- Legacy courses use hardcoded `category` field (not from CMS taxonomy)
+- CMS Products use `complianceCategory` field (also hardcoded)
+- Catalog filter shows Topics/Skills but primary "Category" dropdown uses hardcoded values
+
+**Required Fix:**
+- Remove hardcoded category dropdowns
+- Use Topics as primary categorization
+- Filter catalog by Topics, Skills, and Personas from CMS taxonomy
+
+### 2.5 Learner Portal Content Display
+
+The Learner Portal displays ONLY CMS content:
+
+```
+Learner Portal (All Users)
+│
+├── Dashboard
+│   ├── Enrolled CMS Products with progress
+│   ├── Learning Paths in progress
+│   └── Upcoming deadlines
 │
 ├── Catalog
-│   └── Shows only CMS Products their org has licensed
+│   ├── CMS Products (filtered by Topics/Skills from taxonomy)
+│   ├── Learning Paths
+│   └── Filtered by: Topics, Skills, Personas, Difficulty
 │
-├── Learning Paths
-│   └── Shows paths where ALL products are licensed
+├── My Learning
+│   ├── Enrolled Products
+│   ├── Active Learning Paths
+│   └── Progress tracking for Units
 │
-└── Simulations
-    └── Shows simulations linked to licensed products
-```
-
-**Content Hierarchy for Internal Users:**
-```
-Learner Portal (Internal View)
-│
-├── Products Tab
-│   └── All CMS Products (source of truth)
-│
-├── Courses Tab
-│   └── Legacy courses (supplementary)
-│
-├── Learning Paths
-│   └── All learning paths
-│
-└── Full catalog access
+└── Access Control
+    ├── Internal users → See all published CMS content
+    └── External clients → See only licensed Products
 ```
 
 ---
@@ -97,63 +131,69 @@ Learner Portal (Internal View)
 | Enrollment System | Exists | Course-based enrollment with cohorts |
 | CMS Products | Exists | Product catalog with modules and learning units |
 
-### 3.2 Content Source Inconsistency (CRITICAL FINDING)
+### 3.2 Code Issues to Fix (Align to CMS-Only Architecture)
 
-**The current learner portal uses TWO different content sources inconsistently:**
+The current implementation does NOT align with the CMS-only architecture. Here are the issues:
 
-| Page | API Endpoint | Content Source | Problem |
-|------|-------------|----------------|---------|
-| Catalog | `/api/catalog` + `/api/learner/cms-products` | Both legacy courses AND CMS Products | Mixed sources with filter tabs |
-| Dashboard | `/api/learner/courses` | Legacy `courses` table only | Does NOT show CMS Products |
-| My Learning | `/api/learner/courses` | Legacy `courses` table only | Does NOT show CMS Products |
-| Course Viewer | `/api/courses/:id` | Legacy `courses` table | Does NOT support CMS Products |
+**Issue 1: Learner Portal Uses Legacy Courses**
 
-**Current Catalog Implementation (catalog.tsx lines 78-89):**
-```typescript
-// Fetches from TWO sources
-const { data: courses } = useQuery({ queryKey: ["/api/catalog"] });          // Legacy courses
-const { data: cmsProducts } = useQuery({ queryKey: ["/api/learner/cms-products"] }); // CMS Products
+| Page | Current API | Problem | Required Fix |
+|------|-------------|---------|--------------|
+| Catalog | `/api/catalog` + `/api/learner/cms-products` | Shows both legacy AND CMS | Remove legacy, show CMS only |
+| Dashboard | `/api/learner/courses` | Only shows legacy courses | Replace with CMS Products |
+| My Learning | `/api/learner/courses` | Only shows legacy courses | Replace with CMS Products |
+| Course Viewer | `/api/courses/:id` | Legacy course viewer | Create CMS Product viewer |
 
-// Has filter for contentType: "all" | "courses" | "cms"
+**Issue 2: Hardcoded Categories Instead of Taxonomy**
+
+| Location | Current | Problem | Required Fix |
+|----------|---------|---------|--------------|
+| Catalog filter | Dropdown with `category` field | Uses legacy course categories | Replace with Topics from CMS |
+| CMS Products | `complianceCategory` field | Hardcoded text field | Link to cms_topics instead |
+| Course cards | Display `c.category` | Hardcoded categories | Display linked Topics/Skills |
+
+**Issue 3: Missing CMS Product Enrollment System**
+
+| Feature | Current State | Required |
+|---------|---------------|----------|
+| Product Enrollment | Does not exist | `cms_product_enrollments` table |
+| Unit Progress | Partial (via progress table) | Full tracking per unit |
+| Learning Path Progress | Exists (learningPathSubscriptions) | Keep and enhance |
+
+### 3.3 Required Database Changes
+
+**New Tables for CMS-Based Learning:**
+```
+cms_product_enrollments (NEW)
+├── enrollment_id (PK, UUID)
+├── user_id (FK to users)
+├── product_id (FK to cms_products)
+├── status (not_started, in_progress, completed)
+├── progress (integer 0-100)
+├── enrolled_at, started_at, completed_at
+├── due_date
+└── assigned_by (FK to users, for admin assignments)
 ```
 
-**Impact:**
-1. Learners see CMS Products in Catalog but cannot track them in Dashboard/My Learning
-2. Client licensing cannot be enforced consistently
-3. Progress tracking only works for legacy courses
-4. No unified learning experience
+**Deprecate (Do Not Use for Learners):**
+```
+courses           → Replace with cms_products
+enrollments       → Replace with cms_product_enrollments
+lessons           → Replace with cms_learning_units
+modules           → Replace with cms_modules
+```
 
-### 3.3 Resolution Strategy
+### 3.4 Summary of Gaps
 
-**Option A: CMS Products as Source of Truth (RECOMMENDED)**
-
-Migrate entirely to CMS Products for all learner-facing content:
-- Replace `/api/learner/courses` with `/api/learner/enrolled-products`
-- Update Dashboard to show CMS Product progress
-- Update My Learning to show CMS Product enrollments
-- Deprecate legacy courses for external clients
-
-**Option B: Unified Content Layer**
-
-Create an abstraction layer that treats both sources uniformly:
-- Create `LearningContent` unified type
-- Single API that merges both sources
-- Progress tracking for both types
-- More complex but backward compatible
-
-**Decision Required:** Which approach should be implemented?
-
-### 3.4 Identified Gaps
-
-| Gap | Impact |
-|-----|--------|
-| Two content sources shown to learners | Inconsistent experience, can't enforce licensing |
-| No user-to-organization link | Cannot scope users to specific clients |
-| No product licensing model | Cannot restrict content by license |
-| No client admin role | Clients cannot self-manage users |
-| No organization-scoped dashboards | No visibility for client admins |
-| No seat-based licensing | Cannot limit users per license |
-| No CMS Product enrollment/progress | Dashboard only tracks legacy courses |
+| Category | Gap | Impact | Priority |
+|----------|-----|--------|----------|
+| **Content** | Legacy courses in learner portal | Inconsistent experience | HIGH |
+| **Content** | Hardcoded categories | Cannot manage in CMS | HIGH |
+| **Enrollment** | No CMS Product enrollment | Can't track product progress | HIGH |
+| **Access** | No user-to-organization link | Can't scope users to clients | HIGH |
+| **Access** | No product licensing model | Can't restrict by license | HIGH |
+| **Access** | No client admin role | Clients can't self-manage | MEDIUM |
+| **Access** | No seat-based licensing | Can't limit users per license | MEDIUM |
 
 ---
 
@@ -452,35 +492,67 @@ Log all:
 
 ## 10. Implementation Phases
 
-### Phase 1: Foundation (Week 1-2)
-- [ ] Create database tables
-- [ ] Add organization_id to users
-- [ ] Build client organization CRUD
-- [ ] Build license management CRUD
+### Phase 1: CMS-Only Learner Portal (Week 1-2)
+**Goal:** Align learner portal to use ONLY CMS content
 
-### Phase 2: Access Control (Week 2-3)
-- [ ] Implement content filtering middleware
-- [ ] Update catalog queries
-- [ ] Add seat limit enforcement
-- [ ] Update enrollment logic
+- [ ] Create `cms_product_enrollments` table for CMS Product progress tracking
+- [ ] Create API endpoints for CMS Product enrollments (`/api/learner/product-enrollments`)
+- [ ] Update Catalog to show ONLY CMS Products (remove legacy courses)
+- [ ] Replace hardcoded category dropdown with Topics filter from CMS taxonomy
+- [ ] Update Dashboard to show enrolled CMS Products (replace legacy courses)
+- [ ] Update My Learning to show CMS Product enrollments
+- [ ] Create CMS Product viewer page (replace course viewer)
+- [ ] Update progress tracking to work with CMS Learning Units
 
-### Phase 3: Client Admin Dashboard (Week 3-4)
-- [ ] Client admin role and routing
-- [ ] User management interface
-- [ ] Progress tracking views
-- [ ] Basic reports
+### Phase 2: Client Organization Foundation (Week 2-3)
+**Goal:** Create client organization and licensing infrastructure
 
-### Phase 4: Super Admin Features (Week 4-5)
-- [ ] Client management interface
-- [ ] License management interface
-- [ ] Expiry alerts
-- [ ] Cross-client analytics
+- [ ] Create `client_organizations` table
+- [ ] Create `client_product_licenses` table
+- [ ] Create `organization_users` link table
+- [ ] Add `organization_id` and `is_external` to users table
+- [ ] Build client organization CRUD APIs
+- [ ] Build product license management APIs
+- [ ] Add new user roles: `client_admin`, `client_instructor`, `client_learner`
 
-### Phase 5: Polish & Testing (Week 5-6)
-- [ ] End-to-end testing
-- [ ] Security audit
-- [ ] Performance optimization
-- [ ] Documentation
+### Phase 3: Access Control Enforcement (Week 3-4)
+**Goal:** Enforce product-based access control for clients
+
+- [ ] Create access control middleware for organization scoping
+- [ ] Filter CMS Products in catalog by client licenses
+- [ ] Filter Learning Paths by licensed products
+- [ ] Enforce seat limits on user creation
+- [ ] Block access to unlicensed content (return 403)
+- [ ] Add organization scope to all learner queries
+
+### Phase 4: Client Admin Dashboard (Week 4-5)
+**Goal:** Enable client self-management
+
+- [ ] Create Client Admin portal with separate navigation
+- [ ] User management interface (create/edit/deactivate within org)
+- [ ] Training assignment interface (assign products to users)
+- [ ] Progress tracking views (by user, by product)
+- [ ] Compliance reports (overdue, completion rates)
+- [ ] License usage dashboard (seats used vs available)
+
+### Phase 5: Super Admin Client Management (Week 5-6)
+**Goal:** Enable super admin to manage all clients
+
+- [ ] Client list with status, license counts
+- [ ] Create/edit client organization interface
+- [ ] License management (add products, set seats, set expiry)
+- [ ] Cross-client analytics dashboard
+- [ ] License expiry alerts (30/60/90 days)
+- [ ] Audit log viewer
+
+### Phase 6: Polish & Testing (Week 6-7)
+**Goal:** Ensure production readiness
+
+- [ ] End-to-end testing of client access flows
+- [ ] Security audit (data isolation, access control)
+- [ ] Performance optimization (access check queries)
+- [ ] Documentation update
+- [ ] User acceptance testing
 
 ---
 
