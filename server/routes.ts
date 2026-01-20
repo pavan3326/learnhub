@@ -4892,9 +4892,16 @@ export async function registerRoutes(
     }
   });
 
-  // Update step
+  // Update step (admin/instructor only)
   app.put("/api/simulation-steps/:stepId", async (req, res) => {
     try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+      
       const { stepId } = req.params;
       const step = await storage.updateSimulationStep(stepId, req.body);
       if (!step) {
@@ -4907,9 +4914,16 @@ export async function registerRoutes(
     }
   });
 
-  // Delete step
+  // Delete step (admin/instructor only)
   app.delete("/api/simulation-steps/:stepId", async (req, res) => {
     try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+      
       const { stepId } = req.params;
       await storage.deleteSimulationStep(stepId);
       res.status(204).send();
@@ -4919,9 +4933,16 @@ export async function registerRoutes(
     }
   });
 
-  // Reorder steps
+  // Reorder steps (admin/instructor only)
   app.post("/api/simulations/:simulationId/reorder-steps", async (req, res) => {
     try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+      
       const { simulationId } = req.params;
       const { stepIds } = req.body;
       await storage.reorderSimulationSteps(simulationId, stepIds);
@@ -4946,9 +4967,16 @@ export async function registerRoutes(
     }
   });
 
-  // Create hotspot
+  // Create hotspot (admin/instructor only)
   app.post("/api/simulation-steps/:stepId/hotspots", async (req, res) => {
     try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+      
       const { stepId } = req.params;
       const hotspot = await storage.createHotspot({ ...req.body, stepId });
       res.status(201).json(hotspot);
@@ -4958,9 +4986,16 @@ export async function registerRoutes(
     }
   });
 
-  // Update hotspot
+  // Update hotspot (admin/instructor only)
   app.put("/api/simulation-hotspots/:hotspotId", async (req, res) => {
     try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+      
       const { hotspotId } = req.params;
       const hotspot = await storage.updateHotspot(hotspotId, req.body);
       if (!hotspot) {
@@ -4973,9 +5008,16 @@ export async function registerRoutes(
     }
   });
 
-  // Delete hotspot
+  // Delete hotspot (admin/instructor only)
   app.delete("/api/simulation-hotspots/:hotspotId", async (req, res) => {
     try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+      
       const { hotspotId } = req.params;
       await storage.deleteHotspot(hotspotId);
       res.status(204).send();
@@ -5047,13 +5089,16 @@ export async function registerRoutes(
       const { attemptId } = req.params;
       const { stepId, hotspotId, clickX, clickY, inputValue, isCorrect, hintUsed, timeSpentSeconds, attemptsOnStep } = req.body;
       
-      // Verify attempt ownership
+      // Verify attempt ownership and status
       const attempt = await storage.getSimulationAttempt(attemptId);
       if (!attempt) {
         return res.status(404).json({ error: "Attempt not found" });
       }
       if (attempt.userId !== userId) {
         return res.status(403).json({ error: "Not authorized to update this attempt" });
+      }
+      if (attempt.status === "completed") {
+        return res.status(400).json({ error: "Cannot modify a completed attempt" });
       }
       
       // Verify step belongs to the simulation
@@ -5116,6 +5161,9 @@ export async function registerRoutes(
       if (attempt.userId !== userId) {
         return res.status(403).json({ error: "Not authorized to complete this attempt" });
       }
+      if (attempt.status === "completed") {
+        return res.status(400).json({ error: "Attempt already completed" });
+      }
       
       // Calculate final score
       const percentageScore = attempt.maxScore ? Math.round(((attempt.score || 0) / attempt.maxScore) * 100) : 0;
@@ -5152,11 +5200,18 @@ export async function registerRoutes(
     }
   });
 
-  // --- Analytics ---
+  // --- Analytics (instructor/admin only) ---
 
   // Get simulation analytics (for instructor/admin)
   app.get("/api/simulations/:simulationId/analytics", async (req, res) => {
     try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized to view analytics" });
+      }
+      
       const { simulationId } = req.params;
       const analytics = await storage.getSimulationAnalytics(simulationId);
       res.json(analytics);
@@ -5169,6 +5224,13 @@ export async function registerRoutes(
   // Get step click heatmap (for instructor/admin)
   app.get("/api/simulation-steps/:stepId/heatmap", async (req, res) => {
     try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized to view heatmap" });
+      }
+      
       const { stepId } = req.params;
       const heatmap = await storage.getStepClickHeatmap(stepId);
       res.json(heatmap);
@@ -5182,6 +5244,13 @@ export async function registerRoutes(
 
   app.post("/api/simulations/:simulationId/link", async (req, res) => {
     try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+      
       const { simulationId } = req.params;
       const { unitId, lessonId, isMandatory } = req.body;
       const link = await storage.linkSimulationToUnit({ simulationId, unitId, lessonId, isMandatory });
