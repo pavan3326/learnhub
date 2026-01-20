@@ -4919,6 +4919,79 @@ export async function registerRoutes(
     }
   });
 
+  // Enhanced bulk import - single user with org assignment
+  app.post("/api/admin/bulk-import-user", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+      
+      const { username, email, name, password, orgKey, buKey, jobRole, jobTitle } = req.body;
+
+      // Validate required fields
+      if (!username || !email || !name || !password) {
+        return res.status(400).json({ error: "Username, email, name, and password are required" });
+      }
+
+      // Check if user already exists
+      const existingByUsername = await storage.getUserByUsername(username);
+      if (existingByUsername) {
+        return res.status(400).json({ error: `Username '${username}' already exists` });
+      }
+
+      const existingByEmail = await storage.getUserByEmail(email);
+      if (existingByEmail) {
+        return res.status(400).json({ error: `Email '${email}' already exists` });
+      }
+
+      // Hash password
+      const hashedPassword = await bcrypt.hash(password, 10);
+
+      // Create user
+      const newUser = await storage.createUser({
+        username,
+        email,
+        name,
+        passwordHash: hashedPassword,
+        role: "learner",
+      });
+
+      // If org key is provided, validate and create org assignment
+      if (orgKey) {
+        const orgs = await storage.getOrganizations();
+        const org = orgs.find(o => o.orgKey === orgKey);
+        
+        if (!org) {
+          return res.status(400).json({ error: `Organization with key '${orgKey}' not found` });
+        }
+        
+        let buId: string | undefined;
+        if (buKey) {
+          const bus = await storage.getBusinessUnits();
+          const bu = bus.find(b => b.buKey === buKey && b.orgId === org.orgId);
+          if (!bu) {
+            return res.status(400).json({ error: `Business Unit with key '${buKey}' not found or doesn't belong to organization '${orgKey}'` });
+          }
+          buId = bu.buId;
+        }
+
+        await storage.createUserOrgAssignment({
+          userId: newUser.id,
+          orgId: org.orgId,
+          businessUnitId: buId || null,
+          productId: null,
+          jobRole: jobRole || null,
+          jobTitle: jobTitle || null,
+          isPrimary: true,
+        });
+      }
+
+      res.json({ success: true, userId: newUser.id });
+    } catch (error: any) {
+      console.error("Bulk import user error:", error);
+      res.status(500).json({ error: error.message || "Internal server error" });
+    }
+  });
+
   // Search API
   app.get("/api/search", async (req, res) => {
     try {

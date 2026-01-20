@@ -39,7 +39,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { User, UserRole } from "@shared/schema";
-import { Plus, MoreHorizontal, UserCog, KeyRound, XCircle } from "lucide-react";
+import { Plus, MoreHorizontal, UserCog, KeyRound, XCircle, Upload } from "lucide-react";
+import { Link } from "wouter";
 import { formatDistanceToNow } from "date-fns";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -284,13 +285,20 @@ export default function UserManagement() {
       <main className="flex-1 overflow-auto p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <p className="text-muted-foreground">Manage users, roles, and permissions</p>
-          <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-            <DialogTrigger asChild>
-              <Button className="gap-2" data-testid="button-add-user">
-                <Plus className="h-4 w-4" />
-                Add User
+          <div className="flex items-center gap-2">
+            <Link href="/admin/users/bulk-import">
+              <Button variant="outline" className="gap-2" data-testid="button-bulk-import">
+                <Upload className="h-4 w-4" />
+                Bulk Import
               </Button>
-            </DialogTrigger>
+            </Link>
+            <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+              <DialogTrigger asChild>
+                <Button className="gap-2" data-testid="button-add-user">
+                  <Plus className="h-4 w-4" />
+                  Add User
+                </Button>
+              </DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Add New User</DialogTitle>
@@ -352,6 +360,7 @@ export default function UserManagement() {
               </Form>
             </DialogContent>
           </Dialog>
+          </div>
         </div>
 
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>

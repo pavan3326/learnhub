@@ -60,6 +60,7 @@ import UserOrgAssignmentsPage from "@/pages/admin/user-org-assignments";
 import UserRolesPage from "@/pages/admin/user-roles";
 import ContentRolesPage from "@/pages/admin/content-roles";
 import ConsoleAccessPage from "@/pages/admin/console-access";
+import BulkUserImportPage from "@/pages/admin/bulk-user-import";
 import SimStudio from "@/pages/cms/simstudio";
 
 import CMSDashboard from "@/pages/cms/dashboard";
@@ -171,6 +172,7 @@ function AuthenticatedRouter() {
             <Route path="/admin" component={AdminDashboard} />
             <Route path="/admin/dashboard" component={AdminDashboard} />
             <Route path="/admin/users" component={UserManagement} />
+            <Route path="/admin/users/bulk-import" component={BulkUserImportPage} />
             <Route path="/admin/roles" component={RolesPermissions} />
             <Route path="/admin/organizations" component={OrganizationsPage} />
             <Route path="/admin/business-units" component={BusinessUnitsPage} />
