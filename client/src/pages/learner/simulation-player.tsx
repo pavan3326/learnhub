@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -21,6 +21,7 @@ import {
   Star,
   Clock,
   Lightbulb,
+  GripHorizontal,
 } from "lucide-react";
 import type { Simulation, SimulationStep, SimulationHotspot, SimulationAttempt } from "@shared/schema";
 
@@ -50,6 +51,10 @@ export default function SimulationPlayer() {
   const [inputValue, setInputValue] = useState("");
   const [simulation, setSimulation] = useState<SimulationWithSteps | null>(null);
   const [finalScore, setFinalScore] = useState<{ score: number; maxScore: number; percentage: number; passed: boolean } | null>(null);
+  
+  const [draggingHotspot, setDraggingHotspot] = useState<string | null>(null);
+  const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
 
   const startMutation = useMutation({
     mutationFn: async () => {
@@ -135,6 +140,7 @@ export default function SimulationPlayer() {
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!simulation || isCompleted || feedback.type === "correct") return;
+    if (draggingHotspot) return;
     
     const currentStep = simulation.steps[currentStepIndex];
     if (!currentStep) return;
@@ -195,6 +201,97 @@ export default function SimulationPlayer() {
   const handleShowHint = () => {
     setHintUsed(true);
     setShowHint(true);
+  };
+
+  const handleDragStart = (e: React.MouseEvent | React.TouchEvent, hotspotId: string) => {
+    e.stopPropagation();
+    e.preventDefault();
+    
+    if (!canvasRef.current) return;
+    
+    const rect = canvasRef.current.getBoundingClientRect();
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    
+    setDraggingHotspot(hotspotId);
+    setDragOffset({
+      x: ((clientX - rect.left) / rect.width) * 100,
+      y: ((clientY - rect.top) / rect.height) * 100,
+    });
+  };
+
+  const handleDragMove = useCallback((e: React.MouseEvent | React.TouchEvent) => {
+    if (!draggingHotspot || !canvasRef.current) return;
+    
+    const rect = canvasRef.current.getBoundingClientRect();
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    
+    setDragOffset({
+      x: ((clientX - rect.left) / rect.width) * 100,
+      y: ((clientY - rect.top) / rect.height) * 100,
+    });
+  }, [draggingHotspot]);
+
+  const handleDragEnd = (e: React.MouseEvent | React.TouchEvent) => {
+    if (!draggingHotspot || !simulation || !canvasRef.current) {
+      setDraggingHotspot(null);
+      setDragOffset(null);
+      return;
+    }
+    
+    const rect = canvasRef.current.getBoundingClientRect();
+    let finalX: number;
+    let finalY: number;
+    
+    if ('changedTouches' in e && e.changedTouches.length > 0) {
+      finalX = ((e.changedTouches[0].clientX - rect.left) / rect.width) * 100;
+      finalY = ((e.changedTouches[0].clientY - rect.top) / rect.height) * 100;
+    } else if ('clientX' in e) {
+      finalX = ((e.clientX - rect.left) / rect.width) * 100;
+      finalY = ((e.clientY - rect.top) / rect.height) * 100;
+    } else if (dragOffset) {
+      finalX = dragOffset.x;
+      finalY = dragOffset.y;
+    } else {
+      setDraggingHotspot(null);
+      setDragOffset(null);
+      return;
+    }
+    
+    const currentStep = simulation.steps[currentStepIndex];
+    const dragHotspot = currentStep?.hotspots.find(h => h.hotspotId === draggingHotspot);
+    
+    if (!dragHotspot || !dragHotspot.dropTargetId) {
+      setDraggingHotspot(null);
+      setDragOffset(null);
+      return;
+    }
+    
+    const dropTarget = currentStep?.hotspots.find(h => h.hotspotId === dragHotspot.dropTargetId);
+    
+    if (dropTarget) {
+      const halfWidth = (dropTarget.widthPercent || 10) / 2;
+      const halfHeight = (dropTarget.heightPercent || 8) / 2;
+      
+      const isOnTarget = (
+        finalX >= dropTarget.xPercent - halfWidth &&
+        finalX <= dropTarget.xPercent + halfWidth &&
+        finalY >= dropTarget.yPercent - halfHeight &&
+        finalY <= dropTarget.yPercent + halfHeight
+      );
+      
+      submitStepMutation.mutate({
+        stepId: currentStep.stepId,
+        hotspotId: dragHotspot.hotspotId,
+        isCorrect: isOnTarget,
+        clickX: Math.round(finalX),
+        clickY: Math.round(finalY),
+      });
+    }
+    
+    setDraggingHotspot(null);
+    setDragOffset(null);
   };
 
   if (startMutation.isPending || !simulation) {
@@ -307,15 +404,83 @@ export default function SimulationPlayer() {
         <CardContent className="flex-1 p-0 relative overflow-hidden">
           {currentStep?.screenshotUrl ? (
             <div 
+              ref={canvasRef}
               className="relative w-full h-full cursor-pointer"
               onClick={handleCanvasClick}
+              onMouseMove={handleDragMove}
+              onMouseUp={handleDragEnd}
+              onMouseLeave={handleDragEnd}
+              onTouchMove={handleDragMove}
+              onTouchEnd={handleDragEnd}
               data-testid="simulation-canvas"
             >
               <img
                 src={currentStep.screenshotUrl}
                 alt="Simulation step"
                 className="w-full h-full object-contain"
+                draggable={false}
               />
+              
+              {currentStep.hotspots
+                .filter(h => h.hotspotType === "drag")
+                .map(hotspot => {
+                  const dropTarget = hotspot.dropTargetId 
+                    ? currentStep.hotspots.find(t => t.hotspotId === hotspot.dropTargetId)
+                    : null;
+                  const isDragging = draggingHotspot === hotspot.hotspotId;
+                  const hasValidTarget = !!dropTarget;
+                  
+                  return (
+                    <div key={hotspot.hotspotId}>
+                      {dropTarget && (
+                        <div
+                          className={`absolute border-2 rounded transition-colors pointer-events-none ${
+                            isDragging ? "border-orange-500 bg-orange-500/20 border-dashed" : "border-orange-300 bg-orange-300/10"
+                          }`}
+                          style={{
+                            left: `${dropTarget.xPercent}%`,
+                            top: `${dropTarget.yPercent}%`,
+                            width: `${dropTarget.widthPercent || 10}%`,
+                            height: `${dropTarget.heightPercent || 8}%`,
+                            transform: "translate(-50%, -50%)",
+                          }}
+                          data-testid={`drop-target-${dropTarget.hotspotId}`}
+                        >
+                          <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-xs text-orange-600 whitespace-nowrap">
+                            {dropTarget.label || "Drop here"}
+                          </div>
+                        </div>
+                      )}
+                      
+                      <div
+                        className={`absolute border-2 rounded flex items-center justify-center ${
+                          !hasValidTarget
+                            ? "border-gray-400 bg-gray-400/20 cursor-not-allowed"
+                            : isDragging 
+                              ? "border-purple-600 bg-purple-600/30 shadow-lg z-50 cursor-grabbing" 
+                              : "border-purple-500 bg-purple-500/20 hover:bg-purple-500/30 cursor-grab"
+                        }`}
+                        style={{
+                          left: isDragging && dragOffset ? `${dragOffset.x}%` : `${hotspot.xPercent}%`,
+                          top: isDragging && dragOffset ? `${dragOffset.y}%` : `${hotspot.yPercent}%`,
+                          width: `${hotspot.widthPercent || 10}%`,
+                          height: `${hotspot.heightPercent || 8}%`,
+                          transform: "translate(-50%, -50%)",
+                          transition: isDragging ? "none" : "all 0.2s",
+                        }}
+                        onMouseDown={hasValidTarget ? (e) => handleDragStart(e, hotspot.hotspotId) : undefined}
+                        onTouchStart={hasValidTarget ? (e) => handleDragStart(e, hotspot.hotspotId) : undefined}
+                        data-testid={`drag-hotspot-${hotspot.hotspotId}`}
+                      >
+                        <GripHorizontal className={`h-4 w-4 ${hasValidTarget ? "text-purple-700" : "text-gray-500"}`} />
+                        <div className={`absolute -top-5 left-1/2 -translate-x-1/2 text-xs font-medium whitespace-nowrap ${hasValidTarget ? "text-purple-700" : "text-gray-500"}`}>
+                          {hasValidTarget ? (hotspot.label || "Drag me") : "Not configured"}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              
               {currentStep.hotspots
                 .filter(h => h.hotspotType === "type")
                 .map(hotspot => (
