@@ -126,6 +126,7 @@ export default function OrganizationsPage() {
     {
       header: "Organization",
       key: "name" as const,
+      sortable: true,
       render: (row: Organization & { id: string }) => (
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-md bg-primary/10 flex items-center justify-center">
@@ -141,6 +142,12 @@ export default function OrganizationsPage() {
     {
       header: "Status",
       key: "isActive" as const,
+      sortable: true,
+      filterable: true,
+      filterOptions: [
+        { label: "Active", value: "true" },
+        { label: "Inactive", value: "false" },
+      ],
       render: (row: Organization & { id: string }) => (
         <Badge variant={row.isActive ? "default" : "secondary"}>
           {row.isActive ? "Active" : "Inactive"}
@@ -150,6 +157,7 @@ export default function OrganizationsPage() {
     {
       header: "Created",
       key: "createdAt" as const,
+      sortable: true,
       render: (row: Organization & { id: string }) => (
         <span className="text-muted-foreground">
           {row.createdAt ? formatDistanceToNow(new Date(row.createdAt), { addSuffix: true }) : "N/A"}
@@ -159,6 +167,8 @@ export default function OrganizationsPage() {
     {
       header: "Actions",
       key: "actions" as const,
+      sortable: false,
+      filterable: false,
       render: (row: Organization & { id: string }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -229,7 +239,12 @@ export default function OrganizationsPage() {
         ) : (
           <DataTable 
             columns={columns} 
-            data={(organizations || []).map(org => ({ ...org, id: org.orgId }))} 
+            data={(organizations || []).map(org => ({ ...org, id: org.orgId }))}
+            searchPlaceholder="Search organizations..."
+            maxHeight="500px"
+            stickyHeader
+            testIdPrefix="org-table"
+            onRefresh={() => queryClient.invalidateQueries({ queryKey: ["/api/admin/organizations"] })}
           />
         )}
       </div>

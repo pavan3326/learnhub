@@ -211,6 +211,7 @@ export default function UserOrgAssignmentsPage() {
     {
       header: "User",
       key: "username" as const,
+      sortable: true,
       render: (row: UserOrgAssignment) => (
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
@@ -229,6 +230,7 @@ export default function UserOrgAssignmentsPage() {
     {
       header: "Organization",
       key: "org_name" as const,
+      sortable: true,
       render: (row: UserOrgAssignment) => (
         <div className="flex items-center gap-2">
           <Building2 className="h-4 w-4 text-muted-foreground" />
@@ -239,6 +241,7 @@ export default function UserOrgAssignmentsPage() {
     {
       header: "Business Unit",
       key: "bu_name" as const,
+      sortable: true,
       render: (row: UserOrgAssignment) => (
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 text-muted-foreground" />
@@ -249,11 +252,13 @@ export default function UserOrgAssignmentsPage() {
     {
       header: "Product",
       key: "product_name" as const,
+      sortable: true,
       render: (row: UserOrgAssignment) => row.product_name || "-",
     },
     {
       header: "Job Role",
       key: "job_role" as const,
+      sortable: true,
       render: (row: UserOrgAssignment) => (
         <div className="flex items-center gap-2">
           <Briefcase className="h-4 w-4 text-muted-foreground" />
@@ -264,11 +269,13 @@ export default function UserOrgAssignmentsPage() {
     {
       header: "Job Title",
       key: "job_title" as const,
+      sortable: true,
       render: (row: UserOrgAssignment) => row.job_title || "-",
     },
     {
       header: "Assigned",
       key: "assigned_at" as const,
+      sortable: true,
       render: (row: UserOrgAssignment) => (
         <span className="text-muted-foreground text-sm">
           {row.assigned_at ? formatDistanceToNow(new Date(row.assigned_at), { addSuffix: true }) : "-"}
@@ -278,6 +285,8 @@ export default function UserOrgAssignmentsPage() {
     {
       header: "",
       key: "actions" as const,
+      sortable: false,
+      filterable: false,
       render: (row: UserOrgAssignment) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -368,7 +377,11 @@ export default function UserOrgAssignmentsPage() {
             columns={columns} 
             data={filteredAssignments} 
             searchable 
-            searchPlaceholder="Search by user or organization..." 
+            searchPlaceholder="Search by user, organization, or role..." 
+            maxHeight="500px"
+            stickyHeader
+            testIdPrefix="assignment-table"
+            onRefresh={() => queryClient.invalidateQueries({ queryKey: ["/api/admin/user-org-assignments"] })}
           />
         )}
       </div>

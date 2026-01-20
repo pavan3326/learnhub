@@ -148,6 +148,7 @@ export default function BusinessUnitsPage() {
     {
       header: "Business Unit",
       key: "name" as const,
+      sortable: true,
       render: (row: BusinessUnit & { id: string }) => (
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-md bg-blue-500/10 flex items-center justify-center">
@@ -163,6 +164,7 @@ export default function BusinessUnitsPage() {
     {
       header: "Organization",
       key: "orgId" as const,
+      sortable: true,
       render: (row: BusinessUnit & { id: string }) => (
         <div className="flex items-center gap-2">
           <Building2 className="h-4 w-4 text-muted-foreground" />
@@ -173,6 +175,7 @@ export default function BusinessUnitsPage() {
     {
       header: "Description",
       key: "description" as const,
+      sortable: false,
       render: (row: BusinessUnit & { id: string }) => (
         <span className="text-muted-foreground line-clamp-1">
           {row.description || "—"}
@@ -182,6 +185,12 @@ export default function BusinessUnitsPage() {
     {
       header: "Status",
       key: "isActive" as const,
+      sortable: true,
+      filterable: true,
+      filterOptions: [
+        { label: "Active", value: "true" },
+        { label: "Inactive", value: "false" },
+      ],
       render: (row: BusinessUnit & { id: string }) => (
         <Badge variant={row.isActive ? "default" : "secondary"}>
           {row.isActive ? "Active" : "Inactive"}
@@ -191,6 +200,8 @@ export default function BusinessUnitsPage() {
     {
       header: "Actions",
       key: "actions" as const,
+      sortable: false,
+      filterable: false,
       render: (row: BusinessUnit & { id: string }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -276,7 +287,12 @@ export default function BusinessUnitsPage() {
         ) : (
           <DataTable 
             columns={columns} 
-            data={(businessUnits || []).map(bu => ({ ...bu, id: bu.buId }))} 
+            data={(businessUnits || []).map(bu => ({ ...bu, id: bu.buId }))}
+            searchPlaceholder="Search business units..."
+            maxHeight="500px"
+            stickyHeader
+            testIdPrefix="bu-table"
+            onRefresh={() => queryClient.invalidateQueries({ queryKey: ["/api/admin/business-units"] })}
           />
         )}
       </div>
