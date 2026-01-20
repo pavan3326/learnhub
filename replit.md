@@ -94,14 +94,17 @@ Preferred communication style: Simple, everyday language.
 - **Popular Sort**: Sort courses by most enrollments
 
 ### Interactive Simulation Suite - SimStudio (2026-01)
-- **SimStudio Editor**: Visual editor for creating click-through training simulations in Admin Console
+- **CMS Integration**: SimStudio is part of the CMS Console, allowing simulations to be linked to Learning Units
+- **SimStudio Editor**: Visual editor for creating click-through training simulations (path: /cms/simstudio)
 - **Multi-Step Scenarios**: Step sequencing with branching logic and customizable feedback
 - **Hotspot System**: Visual hotspot placement on uploaded screenshots with multiple interaction types
-- **Multi-Modal Inputs**: Support for click, type, select, and drag-drop interactions
-- **Simulation Player**: Interactive learner experience with real-time validation and hints
+- **Multi-Modal Inputs**: Support for click, type, select, and drag-drop interactions (select/drag-drop planned)
+- **Simulation Player**: Interactive learner experience with real-time validation and hints (path: /learn/simulations/:id)
 - **Progress & Scoring**: Points-based scoring, passing thresholds, and attempt tracking
-- **Analytics Dashboard**: Instructor view with click heatmaps, completion rates, and time tracking
+- **Analytics Dashboard**: Instructor view with click heatmaps, completion rates, and time tracking (path: /instructor/simulations/:id)
 - **Gamification Integration**: Points and badge rewards for simulation completion
+- **Unit Linking**: Simulations can be linked to CMS Units as either Practice Content or Graded Assessments
+- **Completion Tracking**: Mandatory simulations must be passed before marking unit complete
 - **Database Tables**: simulations, simulation_steps, simulation_hotspots, simulation_attempts, simulation_step_results, simulation_unit_links
 
 ## External Dependencies

@@ -3607,6 +3607,15 @@ export async function registerRoutes(
         return res.status(401).json({ error: "User not authenticated" });
       }
       
+      // Check if all mandatory simulations are completed
+      const canComplete = await storage.hasCompletedMandatorySimulations(userId, req.params.unitId);
+      if (!canComplete) {
+        return res.status(400).json({ 
+          error: "Cannot complete unit",
+          message: "You must complete all mandatory simulations before marking this unit complete." 
+        });
+      }
+      
       // Mark unit complete
       const progress = await storage.markUnitComplete(userId, req.params.unitId);
       
@@ -5337,6 +5346,36 @@ export async function registerRoutes(
       res.json(links);
     } catch (error) {
       console.error("Get simulation links error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get unit simulation progress for current user
+  app.get("/api/units/:unitId/simulation-progress", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      
+      const { unitId } = req.params;
+      const progress = await storage.getUnitSimulationProgress(userId, unitId);
+      res.json(progress);
+    } catch (error) {
+      console.error("Get unit simulation progress error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Check if user can complete unit (all mandatory simulations passed)
+  app.get("/api/units/:unitId/can-complete", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      
+      const { unitId } = req.params;
+      const canComplete = await storage.hasCompletedMandatorySimulations(userId, unitId);
+      res.json({ canComplete });
+    } catch (error) {
+      console.error("Check unit completion error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

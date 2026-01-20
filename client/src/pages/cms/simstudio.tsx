@@ -37,18 +37,167 @@ import {
   HelpCircle,
   GripVertical,
   Copy,
-  MoreVertical
+  MoreVertical,
+  Link,
+  Unlink,
+  BookOpen,
+  ClipboardCheck
 } from "lucide-react";
-import type { Simulation, SimulationStep, SimulationHotspot } from "@shared/schema";
+import type { Simulation, SimulationStep, SimulationHotspot, CMSLearningUnit, SimulationUnitLink } from "@shared/schema";
 
 type SimulationWithSteps = Simulation & {
   steps: (SimulationStep & { hotspots: SimulationHotspot[] })[];
   totalSteps: number;
 };
 
+function LinkToUnitDialog({ simulation, onClose }: { simulation: Simulation; onClose: () => void }) {
+  const { toast } = useToast();
+  const [selectedUnitId, setSelectedUnitId] = useState<string>("");
+  const [isAssessment, setIsAssessment] = useState(false);
+  const [isMandatory, setIsMandatory] = useState(true);
+
+  const { data: units = [] } = useQuery<CMSLearningUnit[]>({
+    queryKey: ["/api/cms/units"],
+  });
+
+  const { data: existingLinks = [] } = useQuery<SimulationUnitLink[]>({
+    queryKey: ["/api/simulations", simulation.simulationId, "links"],
+  });
+
+  const linkMutation = useMutation({
+    mutationFn: async (data: { unitId: string; isAssessment: boolean; isMandatory: boolean }) => {
+      return await apiRequest("POST", `/api/simulations/${simulation.simulationId}/link`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/simulations", simulation.simulationId, "links"] });
+      toast({ title: "Linked", description: `Simulation linked to unit as ${isAssessment ? "assessment" : "practice content"}` });
+      setSelectedUnitId("");
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to link simulation", variant: "destructive" });
+    },
+  });
+
+  const unlinkMutation = useMutation({
+    mutationFn: async (linkId: string) => {
+      return await apiRequest("DELETE", `/api/simulation-unit-links/${linkId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/simulations", simulation.simulationId, "links"] });
+      toast({ title: "Unlinked", description: "Simulation unlinked from unit" });
+    },
+  });
+
+  const linkedUnitIds = new Set(existingLinks.map(l => l.unitId));
+  const availableUnits = units.filter(u => !linkedUnitIds.has(u.unitId));
+
+  return (
+    <DialogContent className="max-w-lg">
+      <DialogHeader>
+        <DialogTitle>Link Simulation to Unit</DialogTitle>
+      </DialogHeader>
+      <div className="space-y-4">
+        {existingLinks.length > 0 && (
+          <div className="space-y-2">
+            <Label className="text-sm font-medium">Currently Linked To</Label>
+            <div className="space-y-2 max-h-40 overflow-auto">
+              {existingLinks.map((link) => {
+                const unit = units.find(u => u.unitId === link.unitId);
+                return (
+                  <div key={link.linkId} className="flex items-center justify-between p-2 bg-muted rounded-md">
+                    <div className="flex items-center gap-2">
+                      {link.isAssessment ? (
+                        <ClipboardCheck className="h-4 w-4 text-orange-500" />
+                      ) : (
+                        <BookOpen className="h-4 w-4 text-blue-500" />
+                      )}
+                      <span className="text-sm">{unit?.title || "Unknown unit"}</span>
+                      <Badge variant="outline" className="text-xs">
+                        {link.isAssessment ? "Assessment" : "Practice"}
+                      </Badge>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => unlinkMutation.mutate(link.linkId)}
+                      data-testid={`button-unlink-${link.linkId}`}
+                    >
+                      <Unlink className="h-4 w-4" />
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+            <Separator className="my-3" />
+          </div>
+        )}
+
+        <div className="space-y-3">
+          <Label>Add New Link</Label>
+          <Select value={selectedUnitId} onValueChange={setSelectedUnitId}>
+            <SelectTrigger data-testid="select-unit">
+              <SelectValue placeholder="Select a unit..." />
+            </SelectTrigger>
+            <SelectContent>
+              {availableUnits.length === 0 ? (
+                <SelectItem value="none" disabled>No available units</SelectItem>
+              ) : (
+                availableUnits.map((unit) => (
+                  <SelectItem key={unit.unitId} value={unit.unitId}>
+                    {unit.title}
+                  </SelectItem>
+                ))
+              )}
+            </SelectContent>
+          </Select>
+
+          <div className="space-y-3 pt-2">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label htmlFor="is-assessment" className="text-sm font-medium">Graded Assessment</Label>
+                <p className="text-xs text-muted-foreground">Count as a scored assessment vs practice content</p>
+              </div>
+              <Switch
+                id="is-assessment"
+                checked={isAssessment}
+                onCheckedChange={setIsAssessment}
+                data-testid="switch-is-assessment"
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <Label htmlFor="is-mandatory" className="text-sm font-medium">Mandatory</Label>
+                <p className="text-xs text-muted-foreground">Learners must complete to progress</p>
+              </div>
+              <Switch
+                id="is-mandatory"
+                checked={isMandatory}
+                onCheckedChange={setIsMandatory}
+                data-testid="switch-is-mandatory"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>Done</Button>
+        <Button
+          onClick={() => linkMutation.mutate({ unitId: selectedUnitId, isAssessment, isMandatory })}
+          disabled={!selectedUnitId || linkMutation.isPending}
+          data-testid="button-confirm-link"
+        >
+          <Link className="h-4 w-4 mr-2" />
+          Link to Unit
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  );
+}
+
 export default function SimStudioPage() {
   const { toast } = useToast();
   const [selectedSimulation, setSelectedSimulation] = useState<string | null>(null);
+  const [linkingSimulation, setLinkingSimulation] = useState<Simulation | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [newSimTitle, setNewSimTitle] = useState("");
   const [newSimDescription, setNewSimDescription] = useState("");
@@ -214,6 +363,14 @@ export default function SimStudioPage() {
                   <Edit className="h-4 w-4 mr-2" />
                   Edit
                 </Button>
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  onClick={() => setLinkingSimulation(sim)}
+                  data-testid={`button-link-simulation-${sim.simulationId}`}
+                >
+                  <Link className="h-4 w-4" />
+                </Button>
                 <Button variant="ghost" size="icon" onClick={() => deleteMutation.mutate(sim.simulationId)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -222,6 +379,16 @@ export default function SimStudioPage() {
           ))}
         </div>
       )}
+
+      {/* Link to Unit Dialog */}
+      <Dialog open={!!linkingSimulation} onOpenChange={(open) => !open && setLinkingSimulation(null)}>
+        {linkingSimulation && (
+          <LinkToUnitDialog 
+            simulation={linkingSimulation} 
+            onClose={() => setLinkingSimulation(null)} 
+          />
+        )}
+      </Dialog>
     </div>
   );
 }

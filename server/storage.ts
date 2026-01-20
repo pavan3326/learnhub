@@ -2033,6 +2033,90 @@ export class DatabaseStorage implements IStorage {
     } as any);
   }
 
+  async hasCompletedMandatorySimulations(userId: string, unitId: string): Promise<boolean> {
+    // Get all mandatory simulations linked to this unit
+    const links = await db.select().from(simulationUnitLinks)
+      .where(and(
+        eq(simulationUnitLinks.unitId, unitId),
+        eq(simulationUnitLinks.isMandatory, true)
+      ));
+    
+    if (links.length === 0) return true; // No mandatory simulations
+    
+    // Check if user has passed each mandatory simulation
+    for (const link of links) {
+      const sim = await db.select().from(simulations)
+        .where(eq(simulations.simulationId, link.simulationId))
+        .then(r => r[0]);
+      
+      if (!sim) continue;
+      
+      const passingScore = sim.passingScore || 80;
+      
+      // Check if user has any passing attempt
+      const passingAttempts = await db.select().from(simulationAttempts)
+        .where(and(
+          eq(simulationAttempts.userId, userId),
+          eq(simulationAttempts.simulationId, link.simulationId),
+          eq(simulationAttempts.status, "completed")
+        ));
+      
+      const hasPassed = passingAttempts.some(a => (a.score ?? 0) >= passingScore);
+      if (!hasPassed) return false;
+    }
+    
+    return true;
+  }
+
+  async getUnitSimulationProgress(userId: string, unitId: string): Promise<{
+    total: number;
+    completed: number;
+    passed: number;
+    simulations: { simulationId: string; title: string; isMandatory: boolean; passed: boolean; bestScore: number | null }[];
+  }> {
+    const links = await db.select().from(simulationUnitLinks)
+      .where(eq(simulationUnitLinks.unitId, unitId))
+      .orderBy(asc(simulationUnitLinks.orderIndex));
+    
+    const simulations: { simulationId: string; title: string; isMandatory: boolean; passed: boolean; bestScore: number | null }[] = [];
+    let completed = 0;
+    let passed = 0;
+    
+    for (const link of links) {
+      const sim = await db.select().from(simulations as any)
+        .where(eq((simulations as any).simulationId, link.simulationId))
+        .then(r => r[0]);
+      
+      if (!sim) continue;
+      
+      const passingScore = sim.passingScore || 80;
+      
+      const attempts = await db.select().from(simulationAttempts)
+        .where(and(
+          eq(simulationAttempts.userId, userId),
+          eq(simulationAttempts.simulationId, link.simulationId),
+          eq(simulationAttempts.status, "completed")
+        ))
+        .orderBy(desc(simulationAttempts.score));
+      
+      const bestScore = attempts.length > 0 ? (attempts[0].score ?? null) : null;
+      const hasPassed = bestScore !== null && bestScore >= passingScore;
+      
+      if (attempts.length > 0) completed++;
+      if (hasPassed) passed++;
+      
+      simulations.push({
+        simulationId: link.simulationId,
+        title: sim.title,
+        isMandatory: link.isMandatory ?? true,
+        passed: hasPassed,
+        bestScore,
+      });
+    }
+    
+    return { total: links.length, completed, passed, simulations };
+  }
+
   // CMS Path Progress
   async getCMSPathProgress(userId: string, pathId: string): Promise<CMSPathProgress | undefined> {
     const result = await db.select().from(cmsPathProgress)

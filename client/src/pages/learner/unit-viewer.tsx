@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,7 +21,12 @@ import {
   Paperclip,
   Download,
   ExternalLink,
+  Target,
+  Play,
+  BookOpen,
+  ClipboardCheck,
 } from "lucide-react";
+import type { Simulation, SimulationUnitLink } from "@shared/schema";
 
 interface CMSUnitBlock {
   blockId: string;
@@ -40,6 +45,67 @@ interface CMSUnit {
   estimatedDuration: number | null;
   status: string;
   blocks: CMSUnitBlock[];
+}
+
+type SimulationWithLink = Simulation & { link: SimulationUnitLink };
+
+function SimulationCard({ simulation }: { simulation: SimulationWithLink }) {
+  const isAssessment = simulation.link.isAssessment;
+  
+  return (
+    <Card className="hover-elevate" data-testid={`simulation-card-${simulation.simulationId}`}>
+      <CardHeader className="pb-2">
+        <div className="flex items-center gap-2">
+          {isAssessment ? (
+            <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
+              <ClipboardCheck className="h-5 w-5 text-orange-600 dark:text-orange-400" />
+            </div>
+          ) : (
+            <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+              <Target className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+            </div>
+          )}
+          <div className="flex-1">
+            <CardTitle className="text-base">{simulation.title}</CardTitle>
+            <CardDescription className="text-sm">
+              {isAssessment ? "Graded Assessment" : "Practice Simulation"}
+            </CardDescription>
+          </div>
+          <Badge variant={isAssessment ? "default" : "secondary"}>
+            {isAssessment ? "Assessment" : "Practice"}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="pb-2">
+        {simulation.description && (
+          <p className="text-sm text-muted-foreground mb-3">{simulation.description}</p>
+        )}
+        <div className="flex items-center gap-4 text-sm text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <Clock className="h-4 w-4" />
+            ~{simulation.estimatedMinutes || 10} min
+          </span>
+          <span className="flex items-center gap-1">
+            <Target className="h-4 w-4" />
+            {simulation.passingScore || 80}% to pass
+          </span>
+          {simulation.pointsReward && (
+            <span className="flex items-center gap-1">
+              +{simulation.pointsReward} pts
+            </span>
+          )}
+        </div>
+      </CardContent>
+      <CardFooter>
+        <Link href={`/learn/simulations/${simulation.simulationId}`} className="w-full">
+          <Button className="w-full" data-testid={`button-start-simulation-${simulation.simulationId}`}>
+            <Play className="h-4 w-4 mr-2" />
+            {isAssessment ? "Start Assessment" : "Start Practice"}
+          </Button>
+        </Link>
+      </CardFooter>
+    </Card>
+  );
 }
 
 function BlockTypeIcon({ type }: { type: string }) {
@@ -266,12 +332,12 @@ export default function LearnerUnitViewer() {
   const unitId = params?.id;
 
   const { data: unit, isLoading, error } = useQuery<CMSUnit>({
-    queryKey: ["/api/learner/cms-units", unitId],
-    queryFn: async () => {
-      const res = await fetch(`/api/learner/cms-units/${unitId}`);
-      if (!res.ok) throw new Error("Failed to fetch unit");
-      return res.json();
-    },
+    queryKey: [`/api/learner/cms-units/${unitId}`],
+    enabled: !!unitId,
+  });
+
+  const { data: linkedSimulations = [] } = useQuery<SimulationWithLink[]>({
+    queryKey: [`/api/units/${unitId}/simulations`],
     enabled: !!unitId,
   });
 
@@ -343,7 +409,7 @@ export default function LearnerUnitViewer() {
             </div>
           )}
 
-          {sortedBlocks.length === 0 ? (
+          {sortedBlocks.length === 0 && linkedSimulations.length === 0 ? (
             <Card>
               <CardContent className="py-12 text-center">
                 <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
@@ -351,11 +417,27 @@ export default function LearnerUnitViewer() {
               </CardContent>
             </Card>
           ) : (
-            sortedBlocks.map((block) => (
-              <div key={block.blockId} data-testid={`block-${block.blockId}`}>
-                <ContentBlock block={block} />
-              </div>
-            ))
+            <>
+              {sortedBlocks.map((block) => (
+                <div key={block.blockId} data-testid={`block-${block.blockId}`}>
+                  <ContentBlock block={block} />
+                </div>
+              ))}
+
+              {linkedSimulations.length > 0 && (
+                <div className="space-y-4" data-testid="simulations-section">
+                  <div className="flex items-center gap-2">
+                    <Target className="h-5 w-5 text-primary" />
+                    <h2 className="text-lg font-semibold">Interactive Simulations</h2>
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {linkedSimulations.map((sim) => (
+                      <SimulationCard key={sim.simulationId} simulation={sim} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           <div className="flex items-center justify-between pt-8 border-t">
