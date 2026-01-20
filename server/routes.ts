@@ -3347,6 +3347,108 @@ export async function registerRoutes(
     }
   });
 
+  // ========================================
+  // CMS PRODUCT ENROLLMENTS
+  // ========================================
+
+  // Get user's enrolled CMS products with progress
+  app.get("/api/learner/product-enrollments", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const enrollments = await storage.getUserProductsWithProgress(userId);
+      res.json(enrollments);
+    } catch (error) {
+      console.error("Get product enrollments error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Enroll in a CMS product
+  app.post("/api/learner/product-enrollments", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const { productId } = req.body;
+      if (!productId) {
+        return res.status(400).json({ error: "productId is required" });
+      }
+
+      // Verify product exists and is published
+      const product = await storage.getCMSProduct(productId);
+      if (!product || product.status !== "published") {
+        return res.status(404).json({ error: "Product not found" });
+      }
+
+      const enrollment = await storage.enrollUserInProduct(userId, productId);
+      res.status(201).json(enrollment);
+    } catch (error) {
+      console.error("Enroll in product error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get specific enrollment status
+  app.get("/api/learner/product-enrollments/:productId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const enrollment = await storage.getCMSProductEnrollment(userId, req.params.productId);
+      if (!enrollment) {
+        return res.status(404).json({ error: "Enrollment not found" });
+      }
+      res.json(enrollment);
+    } catch (error) {
+      console.error("Get product enrollment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update enrollment progress (start, update progress, complete)
+  app.patch("/api/learner/product-enrollments/:enrollmentId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      
+      const { status, progress } = req.body;
+      const updates: any = {};
+      
+      if (status) {
+        updates.status = status;
+        if (status === "in_progress" && !req.body.startedAt) {
+          updates.startedAt = new Date();
+        }
+        if (status === "completed") {
+          updates.completedAt = new Date();
+          updates.progress = 100;
+        }
+      }
+      
+      if (typeof progress === "number") {
+        updates.progress = progress;
+      }
+      
+      updates.lastAccessedAt = new Date();
+      
+      const enrollment = await storage.updateCMSProductEnrollment(req.params.enrollmentId, updates);
+      if (!enrollment) {
+        return res.status(404).json({ error: "Enrollment not found" });
+      }
+      res.json(enrollment);
+    } catch (error) {
+      console.error("Update product enrollment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Get a specific published product with modules and units
   app.get("/api/learner/cms-products/:id", async (req, res) => {
     try {

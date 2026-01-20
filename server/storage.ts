@@ -67,6 +67,7 @@ import {
   simulationAttempts,
   simulationStepResults,
   simulationUnitLinks,
+  cmsProductEnrollments,
   type User,
   type InsertUser,
   type Course,
@@ -236,6 +237,10 @@ import {
   type InsertSimulationUnitLink,
   type SimulationWithSteps,
   type SimulationStepWithHotspots,
+  type CMSProductEnrollment,
+  type InsertCMSProductEnrollment,
+  type CMSProductWithProgress,
+  type ProductEnrollmentStatus,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -344,6 +349,14 @@ export interface IStorage {
 
   // Helper
   getEnrollmentByUserAndCourse(userId: string, courseId: string): Promise<Enrollment | undefined>;
+
+  // CMS Product Enrollments
+  getCMSProductEnrollments(userId: string): Promise<CMSProductEnrollment[]>;
+  getCMSProductEnrollment(userId: string, productId: string): Promise<CMSProductEnrollment | undefined>;
+  createCMSProductEnrollment(data: InsertCMSProductEnrollment): Promise<CMSProductEnrollment>;
+  updateCMSProductEnrollment(enrollmentId: string, data: Partial<CMSProductEnrollment>): Promise<CMSProductEnrollment | undefined>;
+  getUserProductsWithProgress(userId: string): Promise<CMSProductWithProgress[]>;
+  enrollUserInProduct(userId: string, productId: string, assignedBy?: string): Promise<CMSProductEnrollment>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3546,6 +3559,94 @@ export class DatabaseStorage implements IStorage {
   async getSimulationLinks(simulationId: string): Promise<SimulationUnitLink[]> {
     return await db.select().from(simulationUnitLinks)
       .where(eq(simulationUnitLinks.simulationId, simulationId));
+  }
+
+  // CMS Product Enrollments
+  async getCMSProductEnrollments(userId: string): Promise<CMSProductEnrollment[]> {
+    return await db.select().from(cmsProductEnrollments)
+      .where(eq(cmsProductEnrollments.userId, userId))
+      .orderBy(desc(cmsProductEnrollments.enrolledAt));
+  }
+
+  async getCMSProductEnrollment(userId: string, productId: string): Promise<CMSProductEnrollment | undefined> {
+    const result = await db.select().from(cmsProductEnrollments)
+      .where(and(
+        eq(cmsProductEnrollments.userId, userId),
+        eq(cmsProductEnrollments.productId, productId)
+      ))
+      .limit(1);
+    return result[0];
+  }
+
+  async createCMSProductEnrollment(data: InsertCMSProductEnrollment): Promise<CMSProductEnrollment> {
+    const result = await db.insert(cmsProductEnrollments).values(data as any).returning();
+    return result[0];
+  }
+
+  async updateCMSProductEnrollment(enrollmentId: string, data: Partial<CMSProductEnrollment>): Promise<CMSProductEnrollment | undefined> {
+    const result = await db.update(cmsProductEnrollments)
+      .set({ ...data, updatedAt: new Date() } as any)
+      .where(eq(cmsProductEnrollments.enrollmentId, enrollmentId))
+      .returning();
+    return result[0];
+  }
+
+  async getUserProductsWithProgress(userId: string): Promise<CMSProductWithProgress[]> {
+    const enrolledProducts = await db.select({
+      enrollment: cmsProductEnrollments,
+      product: cmsProducts,
+    })
+      .from(cmsProductEnrollments)
+      .innerJoin(cmsProducts, eq(cmsProductEnrollments.productId, cmsProducts.productId))
+      .where(eq(cmsProductEnrollments.userId, userId))
+      .orderBy(desc(cmsProductEnrollments.enrolledAt));
+
+    return enrolledProducts.map(ep => {
+      const toISOStr = (val: Date | string | null | undefined): string | null => {
+        if (!val) return null;
+        if (val instanceof Date) return val.toISOString();
+        return String(val);
+      };
+      return {
+        productId: ep.product.productId,
+        productKey: ep.product.productKey,
+        title: ep.product.title,
+        shortDescription: ep.product.shortDescription,
+        longDescription: ep.product.longDescription,
+        difficulty: ep.product.difficulty,
+        estimatedDurationMins: ep.product.estimatedDurationMins,
+        thumbnailAssetId: ep.product.thumbnailAssetId,
+        enrollmentId: ep.enrollment.enrollmentId,
+        enrollmentStatus: ep.enrollment.status as ProductEnrollmentStatus,
+        progress: ep.enrollment.progress || 0,
+        enrolledAt: toISOStr(ep.enrollment.enrolledAt),
+        startedAt: toISOStr(ep.enrollment.startedAt),
+        completedAt: toISOStr(ep.enrollment.completedAt),
+        dueDate: toISOStr(ep.enrollment.dueDate),
+        lastAccessedAt: toISOStr(ep.enrollment.lastAccessedAt),
+        score: ep.enrollment.score,
+      };
+    });
+  }
+
+  async enrollUserInProduct(userId: string, productId: string, assignedBy?: string): Promise<CMSProductEnrollment> {
+    // Check if already enrolled
+    const existing = await this.getCMSProductEnrollment(userId, productId);
+    if (existing) {
+      return existing;
+    }
+
+    // Create new enrollment
+    const enrollment = await this.createCMSProductEnrollment({
+      userId,
+      productId,
+      status: "enrolled",
+      progress: 0,
+      enrolledAt: new Date(),
+      assignedBy: assignedBy || null,
+    });
+
+    return enrollment;
   }
 }
 
