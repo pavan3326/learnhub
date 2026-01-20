@@ -94,8 +94,12 @@ const instructorMenu: MenuItem[] = [
 
 const adminMenu: MenuItem[] = [
   { title: "Dashboard", icon: LayoutDashboard, url: "/admin" },
+  { title: "Organizations", icon: Building2, url: "/admin/organizations" },
+  { title: "Business Units", icon: Briefcase, url: "/admin/business-units" },
   { title: "Users", icon: UserCog, url: "/admin/users" },
-  { title: "Roles & Permissions", icon: Shield, url: "/admin/roles" },
+  { title: "System Roles", icon: Shield, url: "/admin/system-roles" },
+  { title: "Content Roles", icon: FileCode, url: "/admin/content-roles" },
+  { title: "Console Access", icon: Blocks, url: "/admin/console-access" },
   { title: "Cohorts", icon: Users, url: "/admin/cohorts" },
   { title: "Courses", icon: FolderOpen, url: "/admin/courses" },
   { title: "Enrollments", icon: GraduationCap, url: "/admin/enrollments" },

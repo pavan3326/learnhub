@@ -49,7 +49,14 @@ Preferred communication style: Simple, everyday language.
 ### Role-Based UI
 - **Learner Portal**: Dashboard, Catalog, Course Viewer, Learning Paths, Forums, Search, Help Center
 - **Instructor Console**: Dashboard, Cohort Management, Learner Progress, Grading Interface, Analytics
-- **Admin Console**: Dashboard, User/Course/Cohort Management, CMS Content Management, Media Library, Audit Logs, Analytics, Bulk Import/Export
+- **Admin Console**: Dashboard, User/Course/Cohort Management, CMS Content Management, Media Library, Audit Logs, Analytics, Bulk Import/Export, Organizational Management
+
+### Admin Organizational Management Pages (2026-01)
+- **Organizations** (`/admin/organizations`): Full CRUD for managing parent company entities with orgKey, name, logo, and active status
+- **Business Units** (`/admin/business-units`): Full CRUD for managing organizational divisions with filtering by organization
+- **System Roles** (`/admin/system-roles`): View/assign system roles (admin, author, instructor, learner) to users with role cards showing counts
+- **Content Roles** (`/admin/content-roles`): View/assign 7-level content authoring roles per product (owner, approver, publisher, author, editor, reviewer, viewer)
+- **Console Access Matrix** (`/admin/console-access`): Read-only matrix view showing which users have access to which consoles based on their roles
 
 ### Multi-Role Access Control System (2026-01)
 The platform implements sophisticated role-based access control where users can have multiple concurrent roles:
@@ -68,10 +75,13 @@ The platform implements sophisticated role-based access control where users can 
 - `client_learner`: Client organization learner
 
 **Product Content Roles** (stored in `product_content_roles` table):
-- `owner`: Full edit access to product content
-- `editor`: Edit existing content
-- `reviewer`: Review and comment on content
-- `viewer`: Read-only access
+- `owner`: Full control including delete (permission level 100)
+- `approver`: Can approve content for publishing (permission level 80)
+- `publisher`: Can publish approved content (permission level 70)
+- `author`: Can create and edit content (permission level 60)
+- `editor`: Edit existing content (permission level 50)
+- `reviewer`: Review and comment on content (permission level 40)
+- `viewer`: Read-only access (permission level 10)
 
 **Console Access Rules** (computed via `getUserAccessContext`):
 - Learner Portal: All active users

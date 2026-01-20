@@ -54,6 +54,11 @@ import AdminReports from "@/pages/admin/reports";
 import AdminNotifications from "@/pages/admin/notifications";
 import AdminIntegrations from "@/pages/admin/integrations";
 import AuditLog from "@/pages/admin/audit";
+import OrganizationsPage from "@/pages/admin/organizations";
+import BusinessUnitsPage from "@/pages/admin/business-units";
+import UserRolesPage from "@/pages/admin/user-roles";
+import ContentRolesPage from "@/pages/admin/content-roles";
+import ConsoleAccessPage from "@/pages/admin/console-access";
 import SimStudio from "@/pages/cms/simstudio";
 
 import CMSDashboard from "@/pages/cms/dashboard";
@@ -166,6 +171,11 @@ function AuthenticatedRouter() {
             <Route path="/admin/dashboard" component={AdminDashboard} />
             <Route path="/admin/users" component={UserManagement} />
             <Route path="/admin/roles" component={RolesPermissions} />
+            <Route path="/admin/organizations" component={OrganizationsPage} />
+            <Route path="/admin/business-units" component={BusinessUnitsPage} />
+            <Route path="/admin/system-roles" component={UserRolesPage} />
+            <Route path="/admin/content-roles" component={ContentRolesPage} />
+            <Route path="/admin/console-access" component={ConsoleAccessPage} />
             <Route path="/admin/cohorts" component={AdminCohorts} />
             <Route path="/admin/cohorts/:id" component={AdminCohortDetail} />
             <Route path="/admin/courses" component={AdminCourses} />
