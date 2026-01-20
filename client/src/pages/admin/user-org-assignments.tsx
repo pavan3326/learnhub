@@ -323,10 +323,10 @@ export default function UserOrgAssignmentsPage() {
   ];
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col h-full">
       <TopBar title="User Organization Assignments" />
       
-      <div className="p-6 space-y-6 flex-1">
+      <main className="flex-1 overflow-auto p-6 space-y-6">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-4">
             <Select value={filterOrgId} onValueChange={setFilterOrgId}>
@@ -384,7 +384,7 @@ export default function UserOrgAssignmentsPage() {
             onRefresh={() => queryClient.invalidateQueries({ queryKey: ["/api/admin/user-org-assignments"] })}
           />
         )}
-      </div>
+      </main>
 
       <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
         <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
