@@ -4,9 +4,9 @@ import * as schema from "@shared/schema";
 
 const { Pool } = pg;
 
-// Force connection to external database using individual environment variables
-// Ignore Replit's auto-set DATABASE_URL to use user's external database
-const connectionString = `postgresql://${process.env.DATABASE_USERNAME}:${process.env.DATABASE_PASSWORD}@${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`;
+// Use the pre-configured DATABASE_URL which handles special characters properly
+// The connection has search_path set to learnhub schema
+const connectionString = process.env.DATABASE_URL;
 
 console.log(`Connecting to external database: ${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`);
 

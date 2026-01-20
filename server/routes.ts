@@ -26,21 +26,26 @@ async function requireSystemRole(
   const userId = await requireAuth(req, res);
   if (!userId) return null;
   
-  const accessContext = await storage.getUserAccessContext(userId);
-  
-  // Admin always has access
-  if (accessContext.systemRoles.includes('admin')) {
+  try {
+    const accessContext = await storage.getUserAccessContext(userId);
+    
+    // Admin always has access
+    if (accessContext.systemRoles.includes('admin')) {
+      return { userId, accessContext };
+    }
+    
+    // Check if user has any of the required roles
+    const hasRole = requiredRoles.some(role => accessContext.systemRoles.includes(role));
+    if (!hasRole) {
+      res.status(403).json({ error: "Insufficient permissions" });
+      return null;
+    }
+    
     return { userId, accessContext };
-  }
-  
-  // Check if user has any of the required roles
-  const hasRole = requiredRoles.some(role => accessContext.systemRoles.includes(role));
-  if (!hasRole) {
-    res.status(403).json({ error: "Insufficient permissions" });
+  } catch (error: any) {
+    res.status(401).json({ error: "Invalid user or session expired" });
     return null;
   }
-  
-  return { userId, accessContext };
 }
 
 // Helper to check if user can author content for a specific product
