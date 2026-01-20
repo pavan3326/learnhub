@@ -97,15 +97,63 @@ Learner Portal (Internal View)
 | Enrollment System | Exists | Course-based enrollment with cohorts |
 | CMS Products | Exists | Product catalog with modules and learning units |
 
-### 3.2 Identified Gaps
+### 3.2 Content Source Inconsistency (CRITICAL FINDING)
+
+**The current learner portal uses TWO different content sources inconsistently:**
+
+| Page | API Endpoint | Content Source | Problem |
+|------|-------------|----------------|---------|
+| Catalog | `/api/catalog` + `/api/learner/cms-products` | Both legacy courses AND CMS Products | Mixed sources with filter tabs |
+| Dashboard | `/api/learner/courses` | Legacy `courses` table only | Does NOT show CMS Products |
+| My Learning | `/api/learner/courses` | Legacy `courses` table only | Does NOT show CMS Products |
+| Course Viewer | `/api/courses/:id` | Legacy `courses` table | Does NOT support CMS Products |
+
+**Current Catalog Implementation (catalog.tsx lines 78-89):**
+```typescript
+// Fetches from TWO sources
+const { data: courses } = useQuery({ queryKey: ["/api/catalog"] });          // Legacy courses
+const { data: cmsProducts } = useQuery({ queryKey: ["/api/learner/cms-products"] }); // CMS Products
+
+// Has filter for contentType: "all" | "courses" | "cms"
+```
+
+**Impact:**
+1. Learners see CMS Products in Catalog but cannot track them in Dashboard/My Learning
+2. Client licensing cannot be enforced consistently
+3. Progress tracking only works for legacy courses
+4. No unified learning experience
+
+### 3.3 Resolution Strategy
+
+**Option A: CMS Products as Source of Truth (RECOMMENDED)**
+
+Migrate entirely to CMS Products for all learner-facing content:
+- Replace `/api/learner/courses` with `/api/learner/enrolled-products`
+- Update Dashboard to show CMS Product progress
+- Update My Learning to show CMS Product enrollments
+- Deprecate legacy courses for external clients
+
+**Option B: Unified Content Layer**
+
+Create an abstraction layer that treats both sources uniformly:
+- Create `LearningContent` unified type
+- Single API that merges both sources
+- Progress tracking for both types
+- More complex but backward compatible
+
+**Decision Required:** Which approach should be implemented?
+
+### 3.4 Identified Gaps
 
 | Gap | Impact |
 |-----|--------|
+| Two content sources shown to learners | Inconsistent experience, can't enforce licensing |
 | No user-to-organization link | Cannot scope users to specific clients |
 | No product licensing model | Cannot restrict content by license |
 | No client admin role | Clients cannot self-manage users |
 | No organization-scoped dashboards | No visibility for client admins |
 | No seat-based licensing | Cannot limit users per license |
+| No CMS Product enrollment/progress | Dashboard only tracks legacy courses |
 
 ---
 
