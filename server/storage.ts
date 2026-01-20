@@ -3656,7 +3656,7 @@ export class DatabaseStorage implements IStorage {
 
   async getUserSystemRoles(userId: string): Promise<string[]> {
     const result = await db.execute(sql`
-      SELECT system_role FROM learnhub.user_system_roles WHERE user_id = ${userId}
+      SELECT system_role FROM learnhub.user_system_roles WHERE user_id = ${userId}::uuid
     `);
     return (result.rows as any[]).map(r => r.system_role);
   }

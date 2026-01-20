@@ -78,22 +78,43 @@ import CMSUnitEditor from "@/pages/cms/unit-editor";
 import CMSAssessmentDetail from "@/pages/cms/assessment-detail";
 import CMSPathDetail from "@/pages/cms/path-detail";
 
+function ProtectedRoute({ 
+  path, 
+  component: Component, 
+  requiredAccess 
+}: { 
+  path: string; 
+  component: React.ComponentType<any>; 
+  requiredAccess?: 'adminConsole' | 'instructorConsole' | 'cmsConsole' | 'learnerPortal';
+}) {
+  const { user, hasConsoleAccess } = useAuth();
+  
+  if (!user) {
+    return <Redirect to="/login" />;
+  }
+  
+  if (requiredAccess && !hasConsoleAccess(requiredAccess)) {
+    return <Redirect to="/" />;
+  }
+  
+  return <Route path={path} component={Component} />;
+}
+
 function AuthenticatedRouter() {
-  const { user } = useAuth();
+  const { user, hasConsoleAccess } = useAuth();
 
   if (!user) {
     return <Redirect to="/login" />;
   }
 
   const getDefaultRoute = () => {
-    switch (user.role) {
-      case "instructor":
-        return "/instructor";
-      case "admin":
-        return "/admin";
-      default:
-        return "/";
+    if (hasConsoleAccess('adminConsole')) {
+      return "/admin";
     }
+    if (hasConsoleAccess('instructorConsole')) {
+      return "/instructor";
+    }
+    return "/";
   };
 
   return (
@@ -102,8 +123,9 @@ function AuthenticatedRouter() {
         <AppSidebar />
         <div className="flex-1 flex flex-col min-h-0 min-w-0">
           <Switch>
-            {/* Learner Routes */}
+            {/* Learner Routes - accessible to all authenticated users */}
             <Route path="/" component={LearnerDashboard} />
+            <Route path="/learn/dashboard" component={LearnerDashboard} />
             <Route path="/my-learning" component={MyLearning} />
             <Route path="/catalog" component={Catalog} />
             <Route path="/paths" component={LearnerPaths} />
@@ -128,6 +150,7 @@ function AuthenticatedRouter() {
 
             {/* Instructor Routes */}
             <Route path="/instructor" component={InstructorDashboard} />
+            <Route path="/instructor/dashboard" component={InstructorDashboard} />
             <Route path="/instructor/cohorts" component={InstructorCohorts} />
             <Route path="/instructor/cohorts/:id" component={CohortDetail} />
             <Route path="/instructor/progress" component={LearnerProgressPage} />
@@ -140,6 +163,7 @@ function AuthenticatedRouter() {
 
             {/* Admin Routes */}
             <Route path="/admin" component={AdminDashboard} />
+            <Route path="/admin/dashboard" component={AdminDashboard} />
             <Route path="/admin/users" component={UserManagement} />
             <Route path="/admin/roles" component={RolesPermissions} />
             <Route path="/admin/cohorts" component={AdminCohorts} />
