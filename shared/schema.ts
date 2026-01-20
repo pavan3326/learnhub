@@ -1668,6 +1668,7 @@ export const simulationUnitLinks = learnhubSchema.table("simulation_unit_links",
   lessonId: uuid("lesson_id").references(() => lessons.id, { onDelete: "cascade" }),
   orderIndex: integer("order_index").default(0),
   isMandatory: boolean("is_mandatory").default(true),
+  isAssessment: boolean("is_assessment").default(false), // true = graded assessment, false = practice content
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 

@@ -5252,8 +5252,15 @@ export async function registerRoutes(
       }
       
       const { simulationId } = req.params;
-      const { unitId, lessonId, isMandatory } = req.body;
-      const link = await storage.linkSimulationToUnit({ simulationId, unitId, lessonId, isMandatory });
+      const { unitId, lessonId, isMandatory, isAssessment, orderIndex } = req.body;
+      const link = await storage.linkSimulationToUnit({ 
+        simulationId, 
+        unitId, 
+        lessonId, 
+        isMandatory, 
+        isAssessment,
+        orderIndex 
+      });
       res.status(201).json(link);
     } catch (error) {
       console.error("Link simulation error:", error);
@@ -5275,10 +5282,61 @@ export async function registerRoutes(
   app.get("/api/units/:unitId/simulations", async (req, res) => {
     try {
       const { unitId } = req.params;
-      const sims = await storage.getUnitSimulations(unitId);
+      const sims = await storage.getUnitSimulationsWithLinks(unitId);
       res.json(sims);
     } catch (error) {
       console.error("Get unit simulations error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Unlink simulation from unit
+  app.delete("/api/simulation-unit-links/:linkId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+      
+      const { linkId } = req.params;
+      await storage.unlinkSimulation(linkId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Unlink simulation error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update simulation-unit link
+  app.patch("/api/simulation-unit-links/:linkId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+      
+      const { linkId } = req.params;
+      const updates = req.body;
+      const link = await storage.updateSimulationLink(linkId, updates);
+      res.json(link);
+    } catch (error) {
+      console.error("Update simulation link error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get simulation links for a specific simulation
+  app.get("/api/simulations/:simulationId/links", async (req, res) => {
+    try {
+      const { simulationId } = req.params;
+      const links = await storage.getSimulationLinks(simulationId);
+      res.json(links);
+    } catch (error) {
+      console.error("Get simulation links error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

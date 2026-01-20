@@ -3426,6 +3426,43 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(simulations)
       .where(inArray(simulations.simulationId, simulationIds));
   }
+
+  async getUnitSimulationsWithLinks(unitId: string): Promise<(Simulation & { link: SimulationUnitLink })[]> {
+    const links = await db.select().from(simulationUnitLinks)
+      .where(eq(simulationUnitLinks.unitId, unitId))
+      .orderBy(asc(simulationUnitLinks.orderIndex));
+    
+    if (links.length === 0) return [];
+    
+    const result: (Simulation & { link: SimulationUnitLink })[] = [];
+    for (const link of links) {
+      const sim = await db.select().from(simulations)
+        .where(eq(simulations.simulationId, link.simulationId))
+        .then(rows => rows[0]);
+      if (sim) {
+        result.push({ ...sim, link });
+      }
+    }
+    return result;
+  }
+
+  async unlinkSimulation(linkId: string): Promise<void> {
+    await db.delete(simulationUnitLinks)
+      .where(eq(simulationUnitLinks.linkId, linkId));
+  }
+
+  async updateSimulationLink(linkId: string, updates: Partial<InsertSimulationUnitLink>): Promise<SimulationUnitLink> {
+    const result = await db.update(simulationUnitLinks)
+      .set(updates as any)
+      .where(eq(simulationUnitLinks.linkId, linkId))
+      .returning();
+    return result[0];
+  }
+
+  async getSimulationLinks(simulationId: string): Promise<SimulationUnitLink[]> {
+    return await db.select().from(simulationUnitLinks)
+      .where(eq(simulationUnitLinks.simulationId, simulationId));
+  }
 }
 
 export const storage = new DatabaseStorage();
