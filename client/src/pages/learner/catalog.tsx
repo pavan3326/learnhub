@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -22,8 +21,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
-import type { Course, CMSProduct } from "@shared/schema";
-import { Search, Clock, BookOpen, GraduationCap, Filter, Check, Sparkles, Tags, X, Heart, Layers, FileText, Zap, TrendingUp, Users, ArrowUpDown, CalendarPlus } from "lucide-react";
+import type { CMSProduct, CMSProductEnrollment } from "@shared/schema";
+import { Search, Clock, BookOpen, Filter, Tags, X, Sparkles, TrendingUp, Users, ArrowUpDown, CalendarPlus } from "lucide-react";
 import { WishlistButton } from "@/components/wishlist-button";
 import { SkillTags } from "@/components/skill-tags";
 import { MicrolearningBadge } from "@/components/microlearning-badge";
@@ -43,49 +42,30 @@ interface Skill {
   description: string | null;
 }
 
-interface CatalogItem {
-  id: string;
+interface CatalogProduct {
+  productId: string;
+  productKey: string;
   title: string;
-  description?: string | null;
-  category?: string | null;
-  level?: string | null;
-  duration?: number | null;
-  thumbnailUrl?: string | null;
-  source: "course" | "cms";
-  moduleCount?: number;
-  unitCount?: number;
-  tags?: string[];
+  shortDescription: string | null;
+  longDescription: string | null;
+  difficulty: string | null;
+  estimatedDurationMins: number | null;
+  thumbnailAssetId: string | null;
+  createdAt: Date | string | null;
+  tags?: string[] | null;
   enrollmentCount?: number;
-  createdAt?: string | null;
-}
-
-interface TrendingCourse {
-  id: string;
-  title: string;
-  description: string | null;
-  category: string | null;
-  thumbnailUrl: string | null;
-  enrollmentCount: number;
-  difficultyLevel: string | null;
-  durationMinutes: number | null;
 }
 
 export default function Catalog() {
   const [, navigate] = useLocation();
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState<string>("all");
   const [level, setLevel] = useState<string>("all");
-  const [contentType, setContentType] = useState<"all" | "courses" | "cms">("all");
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState<"default" | "newest" | "popular">("default");
   const { toast } = useToast();
 
-  const { data: courses, isLoading: coursesLoading } = useQuery<Course[]>({
-    queryKey: ["/api/catalog"],
-  });
-
-  const { data: cmsProducts, isLoading: cmsLoading } = useQuery<CMSProduct[]>({
+  const { data: cmsProducts, isLoading } = useQuery<CatalogProduct[]>({
     queryKey: ["/api/learner/cms-products"],
   });
 
@@ -107,84 +87,32 @@ export default function Catalog() {
     enabled: selectedSkills.length > 0,
   });
 
-  const { data: trendingCourses, isLoading: trendingLoading } = useQuery<TrendingCourse[]>({
-    queryKey: ["/api/catalog/trending"],
-  });
-
-  const isLoading = coursesLoading || cmsLoading;
-
-  const { data: enrolledCourses } = useQuery<{ id: string }[]>({
-    queryKey: ["/api/learner/courses"],
-    select: (data: any[]) => data.map((c) => ({ id: c.id })),
+  const { data: enrolledProducts } = useQuery<CMSProductEnrollment[]>({
+    queryKey: ["/api/learner/product-enrollments"],
   });
 
   const enrollMutation = useMutation({
-    mutationFn: async (courseId: string) => {
-      return apiRequest("POST", "/api/enrollments", { courseId });
+    mutationFn: async (productId: string) => {
+      return apiRequest("POST", "/api/learner/product-enrollments", { productId });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/learner/courses"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/product-enrollments"] });
       queryClient.invalidateQueries({ queryKey: ["/api/learner/stats"] });
       toast({
         title: "Enrolled successfully",
-        description: "You have been enrolled in the course.",
+        description: "You have been enrolled in this product.",
       });
     },
     onError: (error: Error) => {
       toast({
         title: "Enrollment failed",
         description: error.message.includes("Already enrolled") 
-          ? "You are already enrolled in this course." 
+          ? "You are already enrolled in this product." 
           : "Failed to enroll. Please try again.",
         variant: "destructive",
       });
     },
   });
-
-  const allCatalogItems = useMemo<CatalogItem[]>(() => {
-    const items: CatalogItem[] = [];
-    
-    if (courses) {
-      items.push(...courses.map(c => ({
-        id: c.id,
-        title: c.title,
-        description: c.description,
-        category: c.category,
-        level: c.difficultyLevel,
-        duration: c.durationMinutes,
-        thumbnailUrl: c.thumbnailUrl,
-        source: "course" as const,
-        moduleCount: (c as any).moduleCount,
-        tags: c.tags || [],
-        enrollmentCount: (c as any).enrollmentCount || 0,
-        createdAt: (c as any).createdAt || null,
-      })));
-    }
-    
-    if (cmsProducts) {
-      items.push(...cmsProducts.map(p => ({
-        id: p.productId,
-        title: p.title,
-        description: p.shortDescription || p.longDescription,
-        category: p.complianceCategory || "CMS Product",
-        level: p.difficulty,
-        duration: p.estimatedDurationMins,
-        thumbnailUrl: null,
-        source: "cms" as const,
-        unitCount: (p as any).unitCount,
-        tags: (p as any).tags || [],
-        enrollmentCount: (p as any).enrollmentCount || 0,
-        createdAt: p.createdAt ? String(p.createdAt) : null,
-      })));
-    }
-    
-    return items;
-  }, [courses, cmsProducts]);
-
-  const categories = useMemo(() => {
-    const cats = new Set(allCatalogItems.map((c) => c.category).filter(Boolean));
-    return Array.from(cats) as string[];
-  }, [allCatalogItems]);
 
   const productTopicMap = useMemo(() => {
     const map = new Map<string, Set<string>>();
@@ -204,58 +132,56 @@ export default function Catalog() {
     return map;
   }, [productSkillLinks]);
 
-  const filteredCourses = useMemo(() => {
-    return allCatalogItems.filter((item) => {
+  const filteredProducts = useMemo(() => {
+    if (!cmsProducts) return [];
+    
+    return cmsProducts.filter((product) => {
       const matchesSearch =
         !search ||
-        item.title.toLowerCase().includes(search.toLowerCase()) ||
-        item.description?.toLowerCase().includes(search.toLowerCase());
-      const matchesCategory = category === "all" || item.category === category;
-      const matchesLevel = level === "all" || item.level === level;
-      const matchesType = contentType === "all" || 
-        (contentType === "courses" && item.source === "course") ||
-        (contentType === "cms" && item.source === "cms");
+        product.title.toLowerCase().includes(search.toLowerCase()) ||
+        product.shortDescription?.toLowerCase().includes(search.toLowerCase()) ||
+        product.longDescription?.toLowerCase().includes(search.toLowerCase());
+      const matchesLevel = level === "all" || product.difficulty === level;
       
       let matchesTopic = true;
       if (selectedTopics.length > 0) {
-        if (item.source === "cms") {
-          const productTopics = productTopicMap.get(item.id);
-          matchesTopic = productTopics ? selectedTopics.some((t) => productTopics.has(t)) : false;
-        } else {
-          matchesTopic = false;
-        }
+        const productTopics = productTopicMap.get(product.productId);
+        matchesTopic = productTopics ? selectedTopics.some((t) => productTopics.has(t)) : false;
       }
       
       let matchesSkill = true;
       if (selectedSkills.length > 0) {
-        if (item.source === "cms") {
-          const productSkills = productSkillMap.get(item.id);
-          matchesSkill = productSkills ? selectedSkills.some((s) => productSkills.has(s)) : false;
-        } else {
-          matchesSkill = false;
-        }
+        const productSkills = productSkillMap.get(product.productId);
+        matchesSkill = productSkills ? selectedSkills.some((s) => productSkills.has(s)) : false;
       }
       
-      return matchesSearch && matchesCategory && matchesLevel && matchesType && matchesTopic && matchesSkill;
+      return matchesSearch && matchesLevel && matchesTopic && matchesSkill;
     });
-  }, [allCatalogItems, search, category, level, contentType, selectedTopics, selectedSkills, productTopicMap, productSkillMap]);
+  }, [cmsProducts, search, level, selectedTopics, selectedSkills, productTopicMap, productSkillMap]);
 
-  const sortedCourses = useMemo(() => {
-    const sorted = [...filteredCourses];
+  const sortedProducts = useMemo(() => {
+    const sorted = [...filteredProducts];
     if (sortBy === "newest") {
       sorted.sort((a, b) => {
-        const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-        const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        const dateA = a.createdAt ? new Date(String(a.createdAt)).getTime() : 0;
+        const dateB = b.createdAt ? new Date(String(b.createdAt)).getTime() : 0;
         return dateB - dateA;
       });
     } else if (sortBy === "popular") {
-      sorted.sort((a, b) => (b.enrollmentCount || 0) - (a.enrollmentCount || 0));
+      sorted.sort((a, b) => ((b as any).enrollmentCount || 0) - ((a as any).enrollmentCount || 0));
     }
     return sorted;
-  }, [filteredCourses, sortBy]);
+  }, [filteredProducts, sortBy]);
 
-  const isEnrolled = (courseId: string) => {
-    return enrolledCourses?.some((c) => c.id === courseId) ?? false;
+  const trendingProducts = useMemo(() => {
+    if (!cmsProducts) return [];
+    return [...cmsProducts]
+      .sort((a, b) => ((b as any).enrollmentCount || 0) - ((a as any).enrollmentCount || 0))
+      .slice(0, 4);
+  }, [cmsProducts]);
+
+  const isEnrolled = (productId: string) => {
+    return enrolledProducts?.some((e) => e.productId === productId) ?? false;
   };
 
   const formatDuration = (minutes?: number | null) => {
@@ -266,21 +192,21 @@ export default function Catalog() {
     return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
   };
 
-  const handleEnroll = (e: React.MouseEvent, courseId: string) => {
+  const handleEnroll = (e: React.MouseEvent, productId: string) => {
     e.stopPropagation();
-    enrollMutation.mutate(courseId);
+    enrollMutation.mutate(productId);
   };
 
   return (
     <div className="flex flex-col h-full">
-      <TopBar title="Course Catalog" />
+      <TopBar title="Product Catalog" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
         <div className="flex flex-col md:flex-row gap-4">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search courses..."
+              placeholder="Search products..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
@@ -288,19 +214,6 @@ export default function Catalog() {
             />
           </div>
           <div className="flex flex-wrap gap-3">
-            <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger className="w-40" data-testid="select-category">
-                <SelectValue placeholder="Category" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {categories.map((cat) => (
-                  <SelectItem key={cat} value={cat}>
-                    {cat}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
             <Select value={level} onValueChange={setLevel}>
               <SelectTrigger className="w-36" data-testid="select-level">
                 <SelectValue placeholder="Level" />
@@ -434,7 +347,7 @@ export default function Catalog() {
           </div>
         )}
 
-        {trendingCourses && trendingCourses.length > 0 && !search && category === "all" && level === "all" && (
+        {trendingProducts.length > 0 && !search && level === "all" && selectedTopics.length === 0 && selectedSkills.length === 0 && (
           <section className="mb-8" data-testid="most-popular-section">
             <div className="flex items-center gap-2 mb-4">
               <TrendingUp className="h-5 w-5 text-primary" />
@@ -442,37 +355,48 @@ export default function Catalog() {
               <Badge variant="secondary" className="ml-2">Trending</Badge>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {trendingCourses.slice(0, 4).map((course) => {
-                const enrolled = isEnrolled(course.id);
+              {trendingProducts.map((product) => {
+                const enrolled = isEnrolled(product.productId);
                 return (
                   <Card
-                    key={course.id}
+                    key={product.productId}
                     className="overflow-hidden hover-elevate cursor-pointer group"
-                    onClick={() => navigate(enrolled ? `/course/${course.id}` : `/course/${course.id}`)}
-                    data-testid={`trending-course-${course.id}`}
+                    onClick={() => navigate(`/cms-product/${product.productId}`)}
+                    data-testid={`trending-product-${product.productId}`}
                   >
                     <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
-                      {course.thumbnailUrl ? (
-                        <img src={course.thumbnailUrl} alt={course.title} className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <BookOpen className="h-10 w-10 text-primary/40" />
-                        </div>
-                      )}
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <Sparkles className="h-10 w-10 text-primary/40" />
+                      </div>
                       <div className="absolute top-2 right-2">
-                        <Badge variant="default" className="gap-1" data-testid={`badge-enrollment-${course.id}`}>
+                        <Badge variant="default" className="gap-1" data-testid={`badge-enrollment-${product.productId}`}>
                           <Users className="h-3 w-3" />
-                          <span data-testid={`text-enrollment-count-${course.id}`}>{course.enrollmentCount.toLocaleString()}</span>
+                          <span data-testid={`text-enrollment-count-${product.productId}`}>
+                            {((product as any).enrollmentCount || 0).toLocaleString()}
+                          </span>
                         </Badge>
                       </div>
+                      {enrolled && (
+                        <div className="absolute top-2 left-2">
+                          <Badge variant="secondary" data-testid={`badge-enrolled-${product.productId}`}>
+                            Enrolled
+                          </Badge>
+                        </div>
+                      )}
                     </div>
                     <div className="p-3">
-                      <h3 className="font-medium text-sm line-clamp-2 group-hover:text-primary transition-colors" data-testid={`text-trending-title-${course.id}`}>
-                        {course.title}
+                      <h3 className="font-medium text-sm line-clamp-2 group-hover:text-primary transition-colors" data-testid={`text-trending-title-${product.productId}`}>
+                        {product.title}
                       </h3>
                       <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                        <Clock className="h-3 w-3" />
-                        <span data-testid={`text-trending-duration-${course.id}`}>{formatDuration(course.durationMinutes)}</span>
+                        {product.estimatedDurationMins && (
+                          <>
+                            <Clock className="h-3 w-3" />
+                            <span data-testid={`text-trending-duration-${product.productId}`}>
+                              {formatDuration(product.estimatedDurationMins)}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                   </Card>
@@ -483,16 +407,14 @@ export default function Catalog() {
         )}
 
         <div className="flex items-center justify-between gap-4 mb-4">
-          <Tabs value={contentType} onValueChange={(v) => setContentType(v as typeof contentType)}>
-            <TabsList>
-              <TabsTrigger value="all" data-testid="tab-all-content">All</TabsTrigger>
-              <TabsTrigger value="courses" data-testid="tab-courses">Courses</TabsTrigger>
-              <TabsTrigger value="cms" data-testid="tab-cms">
-                <Sparkles className="h-3.5 w-3.5 mr-1" />
-                CMS Content
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <h2 className="text-lg font-semibold">
+            All Products
+            {sortedProducts.length > 0 && (
+              <span className="ml-2 text-sm font-normal text-muted-foreground">
+                ({sortedProducts.length} {sortedProducts.length === 1 ? 'product' : 'products'})
+              </span>
+            )}
+          </h2>
 
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground hidden sm:inline">Sort by:</span>
@@ -526,151 +448,86 @@ export default function Catalog() {
               <Skeleton key={i} className="h-72" />
             ))}
           </div>
-        ) : sortedCourses.length === 0 ? (
+        ) : sortedProducts.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16">
             <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mb-4">
               <Filter className="h-10 w-10 text-muted-foreground" />
             </div>
-            <h3 className="text-lg font-semibold mb-1">No courses found</h3>
+            <h3 className="text-lg font-semibold mb-1">No products found</h3>
             <p className="text-muted-foreground text-center">
               Try adjusting your search or filters
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {sortedCourses.map((item) => {
-              const isCMSContent = item.source === "cms";
-              const enrolled = !isCMSContent && isEnrolled(item.id);
-              const handleClick = () => {
-                if (isCMSContent) {
-                  navigate(`/cms-product/${item.id}`);
-                } else if (enrolled) {
-                  navigate(`/course/${item.id}`);
-                }
-              };
+            {sortedProducts.map((product) => {
+              const enrolled = isEnrolled(product.productId);
               
               return (
                 <Card
-                  key={`${item.source}-${item.id}`}
+                  key={product.productId}
                   className="overflow-hidden hover-elevate cursor-pointer group"
-                  onClick={handleClick}
-                  data-testid={`catalog-${item.source}-${item.id}`}
+                  onClick={() => navigate(`/cms-product/${product.productId}`)}
+                  data-testid={`catalog-product-${product.productId}`}
                 >
                   <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
-                    {item.thumbnailUrl ? (
-                      <img
-                        src={item.thumbnailUrl}
-                        alt={item.title}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        {isCMSContent ? (
-                          <Sparkles className="h-12 w-12 text-primary/40" />
-                        ) : (
-                          <BookOpen className="h-12 w-12 text-primary/40" />
-                        )}
-                      </div>
-                    )}
-                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                      {item.level && (
-                        <Badge className="capitalize">
-                          {item.level}
-                        </Badge>
-                      )}
-                      <MicrolearningBadge durationMinutes={item.duration} />
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <Sparkles className="h-12 w-12 text-primary/40" />
                     </div>
-                    <div className="absolute top-3 right-3 flex items-center gap-2">
-                      {isCMSContent && (
-                        <Badge variant="secondary">
-                          <Sparkles className="h-3 w-3 mr-1" />
-                          CMS
-                        </Badge>
-                      )}
+
+                    {(product as any).tags && (product as any).tags.length > 0 && (
+                      <SkillTags tags={(product as any).tags} maxTags={3} size="sm" />
+                    )}
+
+                    <MicrolearningBadge durationMinutes={product.estimatedDurationMins} />
+
+                    <div className="absolute top-2 right-2 flex gap-1">
                       <WishlistButton
-                        itemType={isCMSContent ? "cms_product" : "course"}
-                        itemId={item.id}
-                        size="icon"
+                        itemType="cms_product"
+                        itemId={product.productId}
+                        size="sm"
                       />
                     </div>
                   </div>
-
                   <div className="p-4 space-y-3">
-                    <div>
-                      {item.category && (
-                        <p className="text-xs font-medium text-primary uppercase tracking-wide mb-1">
-                          {item.category}
-                        </p>
-                      )}
-                      <h3 className="font-semibold text-foreground line-clamp-2 group-hover:text-primary transition-colors">
-                        {item.title}
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-medium line-clamp-2 group-hover:text-primary transition-colors" data-testid={`text-product-title-${product.productId}`}>
+                        {product.title}
                       </h3>
+                      {enrolled && (
+                        <Badge variant="secondary" className="shrink-0" data-testid={`badge-enrolled-${product.productId}`}>
+                          Enrolled
+                        </Badge>
+                      )}
                     </div>
 
-                    {item.description && (
-                      <p className="text-sm text-muted-foreground line-clamp-2">
-                        {item.description}
-                      </p>
-                    )}
+                    <p className="text-sm text-muted-foreground line-clamp-2" data-testid={`text-product-description-${product.productId}`}>
+                      {product.shortDescription || product.longDescription || "No description available"}
+                    </p>
 
-                    {item.tags && item.tags.length > 0 && (
-                      <SkillTags tags={item.tags} maxTags={3} size="sm" />
-                    )}
-
-                    <div className="flex items-center justify-between gap-4 pt-2">
+                    <div className="flex items-center justify-between gap-2 pt-2">
                       <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                        <div className="flex items-center gap-1">
-                          <Clock className="h-4 w-4" />
-                          <span>{formatDuration(item.duration) || "—"}</span>
-                        </div>
-                        {item.moduleCount !== undefined && item.moduleCount > 0 && (
-                          <div className="flex items-center gap-1">
-                            <Layers className="h-4 w-4" />
-                            <span>{item.moduleCount} modules</span>
-                          </div>
+                        {product.estimatedDurationMins && (
+                          <span className="flex items-center gap-1" data-testid={`text-product-duration-${product.productId}`}>
+                            <Clock className="h-4 w-4" />
+                            {formatDuration(product.estimatedDurationMins)}
+                          </span>
                         )}
-                        {item.unitCount !== undefined && item.unitCount > 0 && (
-                          <div className="flex items-center gap-1">
-                            <FileText className="h-4 w-4" />
-                            <span>{item.unitCount} units</span>
-                          </div>
+                        {product.difficulty && (
+                          <Badge variant="outline" className="capitalize" data-testid={`badge-difficulty-${product.productId}`}>
+                            {product.difficulty}
+                          </Badge>
                         )}
                       </div>
-                      {isCMSContent ? (
+
+                      {!enrolled && (
                         <Button
                           size="sm"
-                          variant="outline"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/cms-product/${item.id}`);
-                          }}
-                          data-testid={`button-view-cms-${item.id}`}
-                        >
-                          <BookOpen className="h-4 w-4 mr-1" />
-                          View
-                        </Button>
-                      ) : enrolled ? (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/course/${item.id}`);
-                          }}
-                          data-testid={`button-view-${item.id}`}
-                        >
-                          <Check className="h-4 w-4 mr-1" />
-                          Enrolled
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          onClick={(e) => handleEnroll(e, item.id)}
+                          onClick={(e) => handleEnroll(e, product.productId)}
                           disabled={enrollMutation.isPending}
-                          data-testid={`button-enroll-${item.id}`}
+                          data-testid={`button-enroll-${product.productId}`}
                         >
-                          <GraduationCap className="h-4 w-4 mr-1" />
-                          Enroll
+                          {enrollMutation.isPending ? "Enrolling..." : "Enroll"}
                         </Button>
                       )}
                     </div>
