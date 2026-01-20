@@ -4291,6 +4291,397 @@ export async function registerRoutes(
   });
 
   // =============================================
+  // Admin - Organization Management
+  // =============================================
+
+  // Get all organizations
+  app.get("/api/admin/organizations", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const orgs = await storage.getOrganizations();
+      res.json(orgs);
+    } catch (error) {
+      console.error("Get organizations error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get single organization
+  app.get("/api/admin/organizations/:orgId", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const org = await storage.getOrganization(req.params.orgId);
+      if (!org) {
+        return res.status(404).json({ error: "Organization not found" });
+      }
+      res.json(org);
+    } catch (error) {
+      console.error("Get organization error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create organization
+  app.post("/api/admin/organizations", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const org = await storage.createOrganization(req.body);
+      res.status(201).json(org);
+    } catch (error) {
+      console.error("Create organization error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update organization
+  app.put("/api/admin/organizations/:orgId", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const org = await storage.updateOrganization(req.params.orgId, req.body);
+      if (!org) {
+        return res.status(404).json({ error: "Organization not found" });
+      }
+      res.json(org);
+    } catch (error) {
+      console.error("Update organization error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete organization
+  app.delete("/api/admin/organizations/:orgId", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      await storage.deleteOrganization(req.params.orgId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Delete organization error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Admin - Business Unit Management
+  // =============================================
+
+  // Get all business units (optionally filtered by org)
+  app.get("/api/admin/business-units", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const orgId = req.query.orgId as string | undefined;
+      const units = await storage.getBusinessUnits(orgId);
+      res.json(units);
+    } catch (error) {
+      console.error("Get business units error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get single business unit
+  app.get("/api/admin/business-units/:buId", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const unit = await storage.getBusinessUnit(req.params.buId);
+      if (!unit) {
+        return res.status(404).json({ error: "Business unit not found" });
+      }
+      res.json(unit);
+    } catch (error) {
+      console.error("Get business unit error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create business unit
+  app.post("/api/admin/business-units", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const unit = await storage.createBusinessUnit(req.body);
+      res.status(201).json(unit);
+    } catch (error) {
+      console.error("Create business unit error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update business unit
+  app.put("/api/admin/business-units/:buId", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const unit = await storage.updateBusinessUnit(req.params.buId, req.body);
+      if (!unit) {
+        return res.status(404).json({ error: "Business unit not found" });
+      }
+      res.json(unit);
+    } catch (error) {
+      console.error("Update business unit error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete business unit
+  app.delete("/api/admin/business-units/:buId", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      await storage.deleteBusinessUnit(req.params.buId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Delete business unit error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Admin - User System Role Management
+  // =============================================
+
+  // Get all user system roles
+  app.get("/api/admin/system-roles", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const roles = await storage.getAllUserSystemRoles();
+      res.json(roles);
+    } catch (error) {
+      console.error("Get system roles error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get user's system roles
+  app.get("/api/admin/users/:userId/system-roles", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const roles = await storage.getUserSystemRolesById(req.params.userId);
+      res.json(roles);
+    } catch (error) {
+      console.error("Get user system roles error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Add system role to user
+  app.post("/api/admin/users/:userId/system-roles", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const { systemRole } = req.body;
+      const role = await storage.addUserSystemRole({
+        userId: req.params.userId,
+        systemRole,
+        grantedBy: auth.userId,
+      });
+      res.status(201).json(role);
+    } catch (error) {
+      console.error("Add system role error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Remove system role from user
+  app.delete("/api/admin/users/:userId/system-roles/:role", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      await storage.removeUserSystemRole(req.params.userId, req.params.role as any);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Remove system role error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Admin - User Org Assignment Management
+  // =============================================
+
+  // Get all user org assignments
+  app.get("/api/admin/org-assignments", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const userId = req.query.userId as string | undefined;
+      const assignments = await storage.getUserOrgAssignments(userId);
+      res.json(assignments);
+    } catch (error) {
+      console.error("Get org assignments error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create user org assignment
+  app.post("/api/admin/org-assignments", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const assignment = await storage.createUserOrgAssignment({
+        ...req.body,
+        assignedBy: auth.userId,
+      });
+      res.status(201).json(assignment);
+    } catch (error) {
+      console.error("Create org assignment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update user org assignment
+  app.put("/api/admin/org-assignments/:assignmentId", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const assignment = await storage.updateUserOrgAssignment(req.params.assignmentId, req.body);
+      if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      res.json(assignment);
+    } catch (error) {
+      console.error("Update org assignment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete user org assignment
+  app.delete("/api/admin/org-assignments/:assignmentId", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      await storage.deleteUserOrgAssignment(req.params.assignmentId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Delete org assignment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Admin - Product Content Role Management
+  // =============================================
+
+  // Get all product content roles
+  app.get("/api/admin/content-roles", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const roles = await storage.getAllProductContentRoles();
+      res.json(roles);
+    } catch (error) {
+      console.error("Get content roles error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get content roles for a product
+  app.get("/api/admin/products/:productId/content-roles", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const roles = await storage.getProductContentRolesForProduct(req.params.productId);
+      res.json(roles);
+    } catch (error) {
+      console.error("Get product content roles error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Add content role
+  app.post("/api/admin/content-roles", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const role = await storage.addProductContentRole({
+        ...req.body,
+        assignedBy: auth.userId,
+      });
+      res.status(201).json(role);
+    } catch (error) {
+      console.error("Add content role error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update content role
+  app.put("/api/admin/content-roles/:id", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const role = await storage.updateProductContentRole(req.params.id, req.body);
+      if (!role) {
+        return res.status(404).json({ error: "Content role not found" });
+      }
+      res.json(role);
+    } catch (error) {
+      console.error("Update content role error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete content role
+  app.delete("/api/admin/content-roles/:id", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      await storage.removeProductContentRole(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Delete content role error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Admin - Console Access Matrix
+  // =============================================
+
+  // Get console access matrix for all users
+  app.get("/api/admin/console-access-matrix", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+    
+    try {
+      const matrix = await storage.getConsoleAccessMatrix();
+      res.json(matrix);
+    } catch (error) {
+      console.error("Get console access matrix error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
   // Admin - Bulk Import/Export
   // =============================================
 
