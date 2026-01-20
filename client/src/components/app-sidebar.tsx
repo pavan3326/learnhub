@@ -100,7 +100,6 @@ const adminMenu: MenuItem[] = [
   { title: "Notifications", icon: Bell, url: "/admin/notifications" },
   { title: "Integrations", icon: Link2, url: "/admin/integrations" },
   { title: "Audit Logs", icon: FileText, url: "/admin/audit" },
-  { title: "SimStudio", icon: Target, url: "/admin/simstudio" },
   { title: "Settings", icon: Settings, url: "/admin/settings" },
 ];
 
@@ -111,6 +110,7 @@ const cmsMenu: MenuItem[] = [
   { title: "Learning Units", icon: FileCode, url: "/cms/units" },
   { title: "Learning Paths", icon: Route, url: "/cms/paths" },
   { title: "Assessments", icon: ClipboardCheck, url: "/cms/assessments" },
+  { title: "SimStudio", icon: Target, url: "/cms/simstudio" },
   { title: "Certifications", icon: Medal, url: "/cms/certifications" },
   { title: "Badges", icon: BadgeCheck, url: "/cms/badges" },
   { title: "Media Library", icon: ImageIcon, url: "/cms/media" },

@@ -54,7 +54,7 @@ import AdminReports from "@/pages/admin/reports";
 import AdminNotifications from "@/pages/admin/notifications";
 import AdminIntegrations from "@/pages/admin/integrations";
 import AuditLog from "@/pages/admin/audit";
-import SimStudio from "@/pages/admin/simstudio";
+import SimStudio from "@/pages/cms/simstudio";
 
 import CMSDashboard from "@/pages/cms/dashboard";
 import CMSProducts from "@/pages/cms/products";
@@ -151,7 +151,6 @@ function AuthenticatedRouter() {
             <Route path="/admin/notifications" component={AdminNotifications} />
             <Route path="/admin/integrations" component={AdminIntegrations} />
             <Route path="/admin/audit" component={AuditLog} />
-            <Route path="/admin/simstudio" component={SimStudio} />
             <Route path="/admin/settings" component={Settings} />
 
             {/* CMS Routes */}
@@ -167,6 +166,7 @@ function AuthenticatedRouter() {
             <Route path="/cms/paths/:id" component={CMSPathDetail} />
             <Route path="/cms/assessments" component={CMSAssessments} />
             <Route path="/cms/assessments/:id" component={CMSAssessmentDetail} />
+            <Route path="/cms/simstudio" component={SimStudio} />
             <Route path="/cms/certifications" component={CMSCertifications} />
             <Route path="/cms/certifications/:id" component={CMSCertificationDetail} />
             <Route path="/cms/badges" component={CMSBadges} />
