@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { AdminStats } from "@shared/schema";
+import type { AdminStats, CMSProduct } from "@shared/schema";
 import {
   Users,
   TrendingUp,
@@ -17,10 +17,12 @@ import {
   CheckCircle2,
   XCircle,
   ArrowRight,
+  Package,
+  Layers,
 } from "lucide-react";
 
 interface SystemHealth {
-  strapi: "healthy" | "degraded" | "down";
+  cms: "healthy" | "degraded" | "down";
   email: "healthy" | "degraded" | "down";
   database: "healthy" | "degraded" | "down";
 }
@@ -32,9 +34,22 @@ export default function AdminDashboard() {
     queryKey: ["/api/admin/stats"],
   });
 
+  const { data: products } = useQuery<CMSProduct[]>({
+    queryKey: ["/api/cms/products"],
+  });
+
+  const { data: enrollmentStats } = useQuery<{ productId: string; enrollmentCount: number }[]>({
+    queryKey: ["/api/admin/product-enrollment-stats"],
+  });
+
   const { data: health } = useQuery<SystemHealth>({
     queryKey: ["/api/admin/health"],
   });
+
+  // Calculate CMS-based metrics
+  const totalProducts = products?.length ?? 0;
+  const publishedProducts = products?.filter(p => p.status === "published").length ?? 0;
+  const totalProductEnrollments = enrollmentStats?.reduce((sum, s) => sum + s.enrollmentCount, 0) ?? 0;
 
   const healthColors = {
     healthy: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300",
@@ -53,10 +68,10 @@ export default function AdminDashboard() {
       <TopBar title="Admin Dashboard" />
 
       <main className="flex-1 overflow-auto p-6 space-y-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
           {statsLoading ? (
-            Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className="h-32" />
+            Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-28" />
             ))
           ) : (
             <>
@@ -64,31 +79,40 @@ export default function AdminDashboard() {
                 title="Total Users"
                 value={stats?.totalUsers ?? 0}
                 icon={Users}
-                trend={{ value: 12, isPositive: true }}
+                data-testid="kpi-total-users"
               />
               <KPICard
                 title="Active Users"
                 value={stats?.activeUsers ?? 0}
                 icon={Users}
                 subtitle="Last 30 days"
+                data-testid="kpi-active-users"
               />
               <KPICard
-                title="Enrollments"
-                value={stats?.totalEnrollments ?? 0}
+                title="Learning Products"
+                value={totalProducts}
+                icon={Package}
+                subtitle={`${publishedProducts} published`}
+                data-testid="kpi-products"
+              />
+              <KPICard
+                title="Product Enrollments"
+                value={totalProductEnrollments}
                 icon={GraduationCap}
-                trend={{ value: 8, isPositive: true }}
+                data-testid="kpi-enrollments"
               />
               <KPICard
                 title="Completion Rate"
                 value={`${stats?.completionRate ?? 0}%`}
                 icon={TrendingUp}
-                trend={{ value: 3, isPositive: true }}
+                data-testid="kpi-completion-rate"
               />
               <KPICard
                 title="Overdue"
                 value={stats?.overdueCount ?? 0}
                 icon={AlertTriangle}
                 subtitle={stats?.overdueCount ? "Needs attention" : "All on track"}
+                data-testid="kpi-overdue"
               />
             </>
           )}
@@ -121,11 +145,11 @@ export default function AdminDashboard() {
               <Button
                 variant="outline"
                 className="h-auto py-4 flex flex-col items-center gap-2"
-                onClick={() => navigate("/admin/enrollments?action=assign")}
-                data-testid="button-assign-course"
+                onClick={() => navigate("/cms/products")}
+                data-testid="button-manage-products"
               >
-                <GraduationCap className="h-5 w-5 text-primary" />
-                <span>Assign Course</span>
+                <Package className="h-5 w-5 text-primary" />
+                <span>Manage Products</span>
               </Button>
               <Button
                 variant="outline"
@@ -154,7 +178,7 @@ export default function AdminDashboard() {
             </div>
             <div className="space-y-4">
               {[
-                { name: "Content Service (Strapi)", key: "strapi" as const },
+                { name: "CMS Console", key: "cms" as const },
                 { name: "Email Service", key: "email" as const },
                 { name: "Database", key: "database" as const },
               ].map((service) => {
@@ -187,23 +211,34 @@ export default function AdminDashboard() {
             </Button>
           </div>
           <div className="space-y-3">
-            <div className="flex items-start gap-4 p-4 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
-              <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            {stats?.overdueCount && stats.overdueCount > 0 ? (
+              <div className="flex items-start gap-4 p-4 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-medium text-amber-800 dark:text-amber-200">
+                    Overdue enrollments detected
+                  </p>
+                  <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+                    {stats.overdueCount} learners have overdue learning assignments. Consider sending reminders.
+                  </p>
+                </div>
+              </div>
+            ) : null}
+            <div className="flex items-start gap-4 p-4 rounded-lg bg-muted/50">
+              <Layers className="h-5 w-5 text-primary shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium text-amber-800 dark:text-amber-200">
-                  High overdue rate detected
-                </p>
-                <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
-                  15 learners have overdue assignments in "Sales Training Q1". Consider sending reminders.
+                <p className="font-medium">CMS Products Overview</p>
+                <p className="text-sm text-muted-foreground mt-1">
+                  {totalProducts} learning products in system. {publishedProducts} published and available in learner catalog.
                 </p>
               </div>
             </div>
             <div className="flex items-start gap-4 p-4 rounded-lg bg-muted/50">
               <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400 shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium">Content sync completed</p>
+                <p className="font-medium">System status</p>
                 <p className="text-sm text-muted-foreground mt-1">
-                  12 new courses imported from Strapi. Review and enable them in the Courses section.
+                  All services operating normally. CMS Console ready for content authoring.
                 </p>
               </div>
             </div>

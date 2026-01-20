@@ -131,7 +131,6 @@ function AuthenticatedRouter() {
         <div className="flex-1 flex flex-col min-h-0 min-w-0">
           <Switch>
             {/* Learner Routes - accessible to all authenticated users */}
-            <Route path="/" component={LearnerDashboard} />
             <Route path="/learn/dashboard" component={LearnerDashboard} />
             <Route path="/my-learning" component={MyLearning} />
             <Route path="/catalog" component={Catalog} />
@@ -215,6 +214,8 @@ function AuthenticatedRouter() {
             <Route path="/cms/workflow" component={CMSWorkflow} />
             <Route path="/cms/settings" component={CMSSettings} />
 
+            {/* Root route - must be after all specific routes */}
+            <Route path="/" component={LearnerDashboard} />
             <Route component={NotFound} />
           </Switch>
         </div>
