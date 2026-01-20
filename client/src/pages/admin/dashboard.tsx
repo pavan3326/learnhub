@@ -67,11 +67,11 @@ export default function AdminDashboard() {
     <div className="flex flex-col h-full">
       <TopBar title="Admin Dashboard" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <main className="flex-1 overflow-auto p-4 sm:p-6 space-y-6">
+        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
           {statsLoading ? (
             Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-28" />
+              <Skeleton key={i} className="h-24 sm:h-28" />
             ))
           ) : (
             <>
@@ -80,6 +80,7 @@ export default function AdminDashboard() {
                 value={stats?.totalUsers ?? 0}
                 icon={Users}
                 data-testid="kpi-total-users"
+                className="min-w-0"
               />
               <KPICard
                 title="Active Users"
@@ -87,32 +88,37 @@ export default function AdminDashboard() {
                 icon={Users}
                 subtitle="Last 30 days"
                 data-testid="kpi-active-users"
+                className="min-w-0"
               />
               <KPICard
-                title="Learning Products"
+                title="Products"
                 value={totalProducts}
                 icon={Package}
                 subtitle={`${publishedProducts} published`}
                 data-testid="kpi-products"
+                className="min-w-0"
               />
               <KPICard
-                title="Product Enrollments"
+                title="Enrollments"
                 value={totalProductEnrollments}
                 icon={GraduationCap}
                 data-testid="kpi-enrollments"
+                className="min-w-0"
               />
               <KPICard
-                title="Completion Rate"
+                title="Completion"
                 value={`${stats?.completionRate ?? 0}%`}
                 icon={TrendingUp}
                 data-testid="kpi-completion-rate"
+                className="min-w-0"
               />
               <KPICard
                 title="Overdue"
                 value={stats?.overdueCount ?? 0}
                 icon={AlertTriangle}
-                subtitle={stats?.overdueCount ? "Needs attention" : "All on track"}
+                subtitle={stats?.overdueCount ? "Attention" : "On track"}
                 data-testid="kpi-overdue"
+                className="min-w-0"
               />
             </>
           )}
