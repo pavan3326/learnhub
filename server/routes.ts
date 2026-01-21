@@ -3784,15 +3784,20 @@ export async function registerRoutes(
     }
   });
 
-  // Create asset metadata (requires manage_assets permission)
+  // Create asset metadata (requires manage_assets permission or admin/author system role)
   app.post("/api/cms/assets", async (req, res) => {
     try {
       const actorId = req.headers["x-user-id"] as string;
       if (!actorId) {
         return res.status(401).json({ error: "Authentication required" });
       }
+      // Check CMS permissions
       const permissions = await storage.getUserCMSPermissions(actorId);
-      if (!permissions.includes("manage_assets")) {
+      // Also check system roles - admins, bu_admins, and authors can manage assets
+      const systemRoles = await storage.getUserSystemRoles(actorId);
+      const hasAssetAccess = permissions.includes("manage_assets") || 
+        systemRoles.some(r => ["admin", "bu_admin", "author"].includes(r.roleKey));
+      if (!hasAssetAccess) {
         return res.status(403).json({ error: "Insufficient permissions to manage assets" });
       }
       const { url, mimeType, sizeBytes } = req.body;
