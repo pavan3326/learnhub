@@ -1,11 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
-import { useRoute, Link } from "wouter";
+import { useEffect, useMemo } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useRoute, Link, useLocation, useSearch } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   ArrowLeft,
   FileText,
@@ -25,8 +28,9 @@ import {
   Play,
   BookOpen,
   ClipboardCheck,
+  Loader2,
 } from "lucide-react";
-import type { Simulation, SimulationUnitLink } from "@shared/schema";
+import type { Simulation, SimulationUnitLink, CMSProductWithFullContent, CMSProductWithProgress } from "@shared/schema";
 
 interface CMSUnitBlock {
   blockId: string;
@@ -330,16 +334,108 @@ function ContentBlock({ block }: { block: CMSUnitBlock }) {
 export default function LearnerUnitViewer() {
   const [, params] = useRoute("/learn/units/:id");
   const unitId = params?.id;
+  const [, navigate] = useLocation();
+  const searchString = useSearch();
+  const { toast } = useToast();
+  
+  const searchParams = new URLSearchParams(searchString);
+  const productId = searchParams.get("productId");
 
   const { data: unit, isLoading, error } = useQuery<CMSUnit>({
     queryKey: [`/api/learner/cms-units/${unitId}`],
     enabled: !!unitId,
   });
 
+  const { data: product } = useQuery<CMSProductWithFullContent>({
+    queryKey: ["/api/learner/cms-products", productId],
+    enabled: !!productId,
+  });
+
+  const { data: enrollments } = useQuery<CMSProductWithProgress[]>({
+    queryKey: ["/api/learner/product-enrollments"],
+  });
+
+  const { data: unitProgress } = useQuery<{ unitId: string; status: string; completedAt?: string }[]>({
+    queryKey: ["/api/learner/unit-progress"],
+  });
+
   const { data: linkedSimulations = [] } = useQuery<SimulationWithLink[]>({
     queryKey: [`/api/units/${unitId}/simulations`],
     enabled: !!unitId,
   });
+
+  const enrollment = enrollments?.find(e => e.productId === productId);
+  const currentUnitProgress = unitProgress?.find(p => p.unitId === unitId);
+  const isUnitCompleted = currentUnitProgress?.status === "completed";
+
+  const allUnits = useMemo(() => {
+    if (!product?.modules) return [];
+    const units: { unitId: string; title: string; moduleTitle: string }[] = [];
+    for (const mod of product.modules) {
+      if (mod.units) {
+        for (const unit of mod.units) {
+          units.push({ 
+            unitId: unit.unitId, 
+            title: unit.title, 
+            moduleTitle: mod.title 
+          });
+        }
+      }
+    }
+    return units;
+  }, [product]);
+
+  const currentIndex = allUnits.findIndex(u => u.unitId === unitId);
+  const prevUnit = currentIndex > 0 ? allUnits[currentIndex - 1] : null;
+  const nextUnit = currentIndex < allUnits.length - 1 ? allUnits[currentIndex + 1] : null;
+
+  const updateEnrollmentMutation = useMutation({
+    mutationFn: async ({ enrollmentId, status }: { enrollmentId: string; status: string }) => {
+      return apiRequest("PATCH", `/api/learner/product-enrollments/${enrollmentId}`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/product-enrollments"] });
+    },
+  });
+
+  const markCompleteMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", `/api/learner/unit-progress/${unitId}`, { status: "completed" });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/unit-progress"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/product-enrollments"] });
+      toast({
+        title: "Unit completed!",
+        description: "Your progress has been saved.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Failed to mark complete",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  useEffect(() => {
+    if (enrollment && enrollment.enrollmentStatus === "not_started") {
+      updateEnrollmentMutation.mutate({ 
+        enrollmentId: enrollment.enrollmentId, 
+        status: "in_progress" 
+      });
+    }
+  }, [enrollment?.enrollmentId, enrollment?.enrollmentStatus]);
+
+  const handleNavigate = (targetUnitId: string) => {
+    const params = productId ? `?productId=${productId}` : "";
+    navigate(`/learn/units/${targetUnitId}${params}`);
+  };
+
+  const handleMarkComplete = () => {
+    markCompleteMutation.mutate();
+  };
 
   if (isLoading) {
     return (
@@ -393,9 +489,18 @@ export default function LearnerUnitViewer() {
                 </div>
               </div>
             </div>
-            <Button variant="outline" data-testid="button-mark-complete">
-              <CheckCircle className="h-4 w-4 mr-2" />
-              Mark Complete
+            <Button 
+              variant={isUnitCompleted ? "secondary" : "outline"} 
+              onClick={handleMarkComplete}
+              disabled={markCompleteMutation.isPending || isUnitCompleted}
+              data-testid="button-mark-complete"
+            >
+              {markCompleteMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <CheckCircle className={`h-4 w-4 mr-2 ${isUnitCompleted ? "text-green-500" : ""}`} />
+              )}
+              {isUnitCompleted ? "Completed" : "Mark Complete"}
             </Button>
           </div>
         </div>
@@ -441,14 +546,31 @@ export default function LearnerUnitViewer() {
           )}
 
           <div className="flex items-center justify-between pt-8 border-t">
-            <Button variant="outline" disabled>
+            <Button 
+              variant="outline" 
+              disabled={!prevUnit}
+              onClick={() => prevUnit && handleNavigate(prevUnit.unitId)}
+              data-testid="button-previous-unit"
+            >
               <ChevronLeft className="h-4 w-4 mr-2" />
-              Previous
+              {prevUnit ? prevUnit.title : "Previous"}
             </Button>
-            <Button>
-              Next
-              <ChevronRight className="h-4 w-4 ml-2" />
-            </Button>
+            {nextUnit ? (
+              <Button 
+                onClick={() => handleNavigate(nextUnit.unitId)}
+                data-testid="button-next-unit"
+              >
+                {nextUnit.title}
+                <ChevronRight className="h-4 w-4 ml-2" />
+              </Button>
+            ) : (
+              <Link href={productId ? `/courses/${productId}` : "/my-learning"}>
+                <Button data-testid="button-finish-course">
+                  <CheckCircle className="h-4 w-4 mr-2" />
+                  Finish Course
+                </Button>
+              </Link>
+            )}
           </div>
         </div>
       </ScrollArea>

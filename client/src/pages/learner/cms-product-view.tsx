@@ -199,7 +199,7 @@ export default function CMSProductView() {
                       const firstModule = product.modules?.[0];
                       const firstUnit = firstModule?.units?.[0];
                       if (firstUnit) {
-                        navigate(`/learn/units/${firstUnit.unitId}`);
+                        navigate(`/learn/units/${firstUnit.unitId}?productId=${id}`);
                       }
                     }}
                     data-testid="button-continue-learning"
@@ -277,7 +277,7 @@ export default function CMSProductView() {
                             <li
                               key={unit.unitId}
                               className={`flex items-center gap-3 p-3 rounded-lg ${isEnrolled ? 'hover-elevate cursor-pointer' : ''} bg-muted/30`}
-                              onClick={() => isEnrolled && navigate(`/learn/units/${unit.unitId}`)}
+                              onClick={() => isEnrolled && navigate(`/learn/units/${unit.unitId}?productId=${id}`)}
                               data-testid={`unit-item-${unit.unitId}`}
                             >
                               <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center">
