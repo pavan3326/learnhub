@@ -732,6 +732,9 @@ export default function LearnerUnitViewer() {
                 <h1 className="text-lg font-semibold" data-testid="text-unit-title">{unit.title}</h1>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Badge variant="outline">{unit.unitType}</Badge>
+                  {unit.difficulty && (
+                    <Badge variant="outline" className="capitalize">{unit.difficulty}</Badge>
+                  )}
                   {unit.estimatedDuration && (
                     <span className="flex items-center gap-1">
                       <Clock className="h-3 w-3" />

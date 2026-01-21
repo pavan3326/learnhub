@@ -253,9 +253,16 @@ export default function CMSProductView() {
                         </p>
                       )}
                     </div>
-                    <Badge variant="secondary" className="shrink-0">
-                      {module.units?.length || 0} unit{(module.units?.length || 0) !== 1 ? 's' : ''}
-                    </Badge>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {module.difficulty && (
+                        <Badge variant="outline" className="capitalize">
+                          {module.difficulty}
+                        </Badge>
+                      )}
+                      <Badge variant="secondary">
+                        {module.units?.length || 0} unit{(module.units?.length || 0) !== 1 ? 's' : ''}
+                      </Badge>
+                    </div>
                   </div>
                 </Card>
 
@@ -281,10 +288,15 @@ export default function CMSProductView() {
                                 <Lock className="h-4 w-4 text-muted-foreground" />
                               </div>
                             )}
-                            <div className="absolute bottom-2 left-2">
+                            <div className="absolute bottom-2 left-2 flex items-center gap-1">
                               <Badge variant="secondary" className="text-xs capitalize">
                                 {unit.contentType || 'lesson'}
                               </Badge>
+                              {unit.difficulty && (
+                                <Badge variant="outline" className="text-xs capitalize">
+                                  {unit.difficulty}
+                                </Badge>
+                              )}
                             </div>
                           </div>
                           <div className="p-4 space-y-2">
