@@ -172,19 +172,26 @@ export function MediaPicker({
         const fileType = (file.meta?.type as string) || "application/octet-stream";
         const fileSize = (file.meta?.size as number) || 0;
         try {
+          const originalFileName = (file.meta?.name as string) || "Untitled";
           const newAsset = await apiRequest("POST", "/api/cms/assets", {
             url: objectPath,
             objectPath: objectPath,
             fileType,
-            fileName: (file.meta?.name as string) || "Untitled",
+            fileName: originalFileName,
             sizeBytes: fileSize,
-            name: (file.meta?.name as string) || "Untitled",
-            originalFilename: (file.meta?.name as string) || null,
+            name: originalFileName,
+            originalFilename: originalFileName,
             category: getCategoryFromMime(fileType),
             isPublic: false,
           }) as CMSAsset;
           queryClient.invalidateQueries({ queryKey: ["/api/cms/assets"] });
-          onChange({ url: objectPath, assetId: newAsset.assetId, type: "asset" });
+          onChange({ 
+            url: objectPath, 
+            assetId: newAsset.assetId, 
+            type: "asset",
+            fileName: originalFileName,
+            fileType: fileType,
+          });
           setOpen(false);
           toast({ title: "File uploaded successfully" });
         } catch (error) {

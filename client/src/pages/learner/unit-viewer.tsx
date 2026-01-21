@@ -333,11 +333,32 @@ function DocumentBlock({ data }: { data: any }) {
   const url = data?.url || "";
   const title = data?.title || "Document";
   const description = data?.description || "";
-  const fileName = data?.fileName || data?.originalFilename || data?.name || title || "";
-  const fileType = data?.fileType || data?.mimeType || "";
+  const assetId = data?.assetId;
+  const [assetMetadata, setAssetMetadata] = useState<{ fileName?: string; fileType?: string } | null>(null);
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [isLoadingSignedUrl, setIsLoadingSignedUrl] = useState(false);
   const [signedUrlError, setSignedUrlError] = useState(false);
+  
+  // Fetch asset metadata if not provided in contentData
+  useEffect(() => {
+    if (assetId && !data?.fileType && !data?.fileName) {
+      fetch(`/api/cms/assets`)
+        .then(res => res.json())
+        .then((assets: any[]) => {
+          const asset = assets.find((a: any) => a.assetId === assetId);
+          if (asset) {
+            setAssetMetadata({
+              fileName: asset.originalFilename || asset.fileName || asset.name,
+              fileType: asset.fileType,
+            });
+          }
+        })
+        .catch(() => {});
+    }
+  }, [assetId, data?.fileType, data?.fileName]);
+  
+  const fileName = data?.fileName || data?.originalFilename || data?.name || assetMetadata?.fileName || title || "";
+  const fileType = data?.fileType || data?.mimeType || assetMetadata?.fileType || "";
   
   const getFileExtension = (fileUrl: string): string => {
     const parts = fileUrl.split(".");
