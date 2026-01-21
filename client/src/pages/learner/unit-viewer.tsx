@@ -29,6 +29,9 @@ import {
   BookOpen,
   ClipboardCheck,
   Loader2,
+  FileSpreadsheet,
+  Presentation,
+  Maximize2,
 } from "lucide-react";
 import type { Simulation, SimulationUnitLink, CMSProductWithFullContent, CMSProductWithProgress } from "@shared/schema";
 
@@ -304,6 +307,135 @@ function FileBlock({ data }: { data: any }) {
   );
 }
 
+function DocumentBlock({ data }: { data: any }) {
+  const url = data?.url || "";
+  const title = data?.title || "Document";
+  const description = data?.description || "";
+  
+  const getFileExtension = (fileUrl: string): string => {
+    const parts = fileUrl.split(".");
+    return parts.length > 1 ? parts.pop()?.toLowerCase() || "" : "";
+  };
+  
+  const extension = getFileExtension(url);
+  const isPDF = extension === "pdf";
+  const isPPT = ["ppt", "pptx"].includes(extension);
+  const isWord = ["doc", "docx"].includes(extension);
+  const isExcel = ["xls", "xlsx"].includes(extension);
+  const isOfficeDoc = isPPT || isWord || isExcel;
+  
+  const isInternalUrl = url.startsWith("/") || url.startsWith(window.location.origin);
+  
+  const canViewInline = isPDF || (isOfficeDoc && !isInternalUrl);
+  
+  const getDocumentIcon = () => {
+    if (isPDF) return FileText;
+    if (isPPT) return Presentation;
+    if (isExcel) return FileSpreadsheet;
+    return FileText;
+  };
+  
+  const DocumentIcon = getDocumentIcon();
+  
+  const getViewerUrl = (): string => {
+    if (isPDF) {
+      return url;
+    }
+    if (!isInternalUrl) {
+      return `https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true`;
+    }
+    return "";
+  };
+  
+  const getDocumentType = (): string => {
+    if (isPDF) return "PDF Document";
+    if (isPPT) return "Presentation";
+    if (isWord) return "Word Document";
+    if (isExcel) return "Spreadsheet";
+    return "Document";
+  };
+
+  return (
+    <Card className="border">
+      <div className="flex items-center justify-between p-4 border-b bg-muted/30">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-primary/10 rounded-lg">
+            <DocumentIcon className="h-5 w-5 text-primary" />
+          </div>
+          <div>
+            <p className="font-medium">{title}</p>
+            <p className="text-xs text-muted-foreground">{getDocumentType()}</p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            asChild
+            data-testid="button-download-document"
+          >
+            <a href={url} download target="_blank" rel="noopener noreferrer">
+              <Download className="h-4 w-4 mr-2" />
+              Download
+            </a>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            asChild
+            aria-label="Open in new tab"
+            data-testid="button-fullscreen-document"
+          >
+            <a href={url} target="_blank" rel="noopener noreferrer">
+              <Maximize2 className="h-4 w-4" />
+            </a>
+          </Button>
+        </div>
+      </div>
+      {description && (
+        <p className="px-4 py-2 text-sm text-muted-foreground border-b">
+          {description}
+        </p>
+      )}
+      {canViewInline ? (
+        <div className="relative w-full" style={{ height: "70vh", minHeight: "500px" }}>
+          <iframe
+            src={getViewerUrl()}
+            className="absolute inset-0 w-full h-full border-0"
+            title={title}
+            data-testid={isPDF ? "document-viewer-pdf" : "document-viewer-office"}
+          />
+        </div>
+      ) : (
+        <div className="flex flex-col items-center justify-center py-16 px-6 bg-muted/20">
+          <div className="p-4 bg-muted rounded-full mb-4">
+            <DocumentIcon className="h-12 w-12 text-muted-foreground" />
+          </div>
+          <h3 className="text-lg font-medium mb-2">View {getDocumentType()}</h3>
+          <p className="text-sm text-muted-foreground text-center max-w-md mb-6">
+            This document can be viewed by downloading it or opening in a new tab. 
+            Click the button below to open the {getDocumentType().toLowerCase()}.
+          </p>
+          <div className="flex gap-3">
+            <Button asChild data-testid="button-open-document-large">
+              <a href={url} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-4 w-4 mr-2" />
+                Open Document
+              </a>
+            </Button>
+            <Button variant="outline" asChild data-testid="button-download-document-large">
+              <a href={url} download target="_blank" rel="noopener noreferrer">
+                <Download className="h-4 w-4 mr-2" />
+                Download
+              </a>
+            </Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function ContentBlock({ block }: { block: CMSUnitBlock }) {
   const data = block.contentData;
 
@@ -316,6 +448,8 @@ function ContentBlock({ block }: { block: CMSUnitBlock }) {
       return <ImageBlock data={data} />;
     case "file":
       return <FileBlock data={data} />;
+    case "document":
+      return <DocumentBlock data={data} />;
     case "quiz":
       return <QuizBlock data={data} />;
     case "code":

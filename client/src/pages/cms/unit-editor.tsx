@@ -31,6 +31,8 @@ import {
   Paperclip,
   Download,
   ExternalLink,
+  Presentation,
+  FileSpreadsheet,
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
@@ -69,6 +71,7 @@ const blockTypes = [
   { value: "text", label: "Text Block", icon: FileText, description: "Rich text content" },
   { value: "video", label: "Video", icon: Video, description: "Embedded video" },
   { value: "image", label: "Image", icon: Image, description: "Image with caption" },
+  { value: "document", label: "Document", icon: Presentation, description: "PDF, PPT, Word docs (inline viewer)" },
   { value: "file", label: "File", icon: Paperclip, description: "Downloadable attachment" },
   { value: "quiz", label: "Quiz", icon: HelpCircle, description: "Interactive quiz question" },
   { value: "code", label: "Code", icon: Code, description: "Code snippet with syntax highlighting" },
@@ -556,6 +559,133 @@ function FileBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (
   );
 }
 
+function DocumentBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
+  const [url, setUrl] = useState(block.contentData.url || "");
+  const [title, setTitle] = useState(block.contentData.title || "");
+  const [description, setDescription] = useState(block.contentData.description || "");
+  const [sourceType, setSourceType] = useState<"url" | "upload">(block.contentData.sourceType || "upload");
+  
+  const handleMediaSelect = (value: { url: string; assetId?: string; type: "url" | "asset" }) => {
+    setUrl(value.url);
+    onUpdate({ 
+      ...block.contentData, 
+      url: value.url, 
+      assetId: value.assetId,
+      sourceType: "upload"
+    });
+  };
+  
+  const getDocIcon = (url: string) => {
+    const ext = url.split('.').pop()?.toLowerCase();
+    if (['pdf'].includes(ext || '')) return FileText;
+    if (['ppt', 'pptx'].includes(ext || '')) return Presentation;
+    if (['xls', 'xlsx'].includes(ext || '')) return FileSpreadsheet;
+    return FileText;
+  };
+  
+  const getFileName = (url: string) => {
+    return url.split('/').pop() || 'Untitled document';
+  };
+  
+  const getDocType = (url: string): string => {
+    const ext = url.split('.').pop()?.toLowerCase();
+    if (ext === 'pdf') return "PDF Document";
+    if (['ppt', 'pptx'].includes(ext || '')) return "Presentation";
+    if (['doc', 'docx'].includes(ext || '')) return "Word Document";
+    if (['xls', 'xlsx'].includes(ext || '')) return "Spreadsheet";
+    return "Document";
+  };
+  
+  const DocIcon = url ? getDocIcon(url) : Presentation;
+  
+  return (
+    <div className="space-y-3">
+      <div className="p-3 bg-blue-50 dark:bg-blue-950/30 rounded-md border border-blue-200 dark:border-blue-800">
+        <p className="text-sm text-blue-700 dark:text-blue-300">
+          Documents are displayed inline using a viewer. Supports PDF, PowerPoint, Word, and Excel files.
+        </p>
+      </div>
+      
+      <Tabs value={sourceType} onValueChange={(v) => setSourceType(v as "url" | "upload")}>
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="upload" data-testid="tab-document-upload">
+            <Upload className="h-4 w-4 mr-2" />
+            Upload / Library
+          </TabsTrigger>
+          <TabsTrigger value="url" data-testid="tab-document-url">
+            <Link2 className="h-4 w-4 mr-2" />
+            External URL
+          </TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="upload" className="space-y-3">
+          <MediaPicker
+            value={url ? { url, type: block.contentData.assetId ? "asset" : "url" } : undefined}
+            onChange={handleMediaSelect}
+            accept={["document"]}
+            title="Select Document"
+            placeholder="Select or upload a document (PDF, PPT, Word, Excel)"
+          />
+        </TabsContent>
+        
+        <TabsContent value="url" className="space-y-3">
+          <Input
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              onUpdate({ ...block.contentData, url: e.target.value, sourceType: "url" });
+            }}
+            placeholder="Document URL (https://example.com/presentation.pptx)"
+            data-testid="input-document-url"
+          />
+        </TabsContent>
+      </Tabs>
+      
+      {url && (
+        <div className="flex items-center gap-3 p-3 border rounded-md bg-muted/50">
+          <div className="p-2 bg-primary/10 rounded-lg">
+            <DocIcon className="h-6 w-6 text-primary" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-medium text-sm truncate">{title || getFileName(url)}</p>
+            <p className="text-xs text-muted-foreground">{getDocType(url)}</p>
+          </div>
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            asChild
+            data-testid="button-preview-document"
+            aria-label="Open document in new tab"
+          >
+            <a href={url} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="h-4 w-4" />
+            </a>
+          </Button>
+        </div>
+      )}
+      
+      <Input
+        value={title}
+        onChange={(e) => {
+          setTitle(e.target.value);
+          onUpdate({ ...block.contentData, title: e.target.value });
+        }}
+        placeholder="Display title (e.g., Training Slides)"
+        data-testid="input-document-title"
+      />
+      <Input
+        value={description}
+        onChange={(e) => {
+          setDescription(e.target.value);
+          onUpdate({ ...block.contentData, description: e.target.value });
+        }}
+        placeholder="Description (optional)"
+        data-testid="input-document-description"
+      />
+    </div>
+  );
+}
+
 function EmbedBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
   const [url, setUrl] = useState(block.contentData.url || "");
   const [title, setTitle] = useState(block.contentData.title || "");
@@ -594,6 +724,8 @@ function BlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data
       return <ImageBlockEditor block={block} onUpdate={onUpdate} />;
     case "file":
       return <FileBlockEditor block={block} onUpdate={onUpdate} />;
+    case "document":
+      return <DocumentBlockEditor block={block} onUpdate={onUpdate} />;
     case "quiz":
       return <QuizBlockEditor block={block} onUpdate={onUpdate} />;
     case "code":

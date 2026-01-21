@@ -9,12 +9,6 @@ import { ProgressBar } from "@/components/progress-bar";
 import { StatusChip } from "@/components/status-chip";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { 
   ArrowLeft, 
   BookOpen, 
@@ -25,7 +19,10 @@ import {
   CheckCircle2,
   Clock,
   Play,
-  Award
+  Award,
+  ChevronRight,
+  GraduationCap,
+  Lock
 } from "lucide-react";
 import type { CMSProductWithFullContent, CMSProductWithProgress } from "@shared/schema";
 
@@ -235,81 +232,96 @@ export default function CMSProductView() {
         )}
 
         {product.modules && product.modules.length > 0 && (
-          <Card className="p-6">
-            <h2 className="text-lg font-semibold flex items-center gap-2 mb-4">
+          <div className="space-y-8">
+            <h2 className="text-xl font-semibold flex items-center gap-2">
               <Layers className="h-5 w-5" />
               Course Content
             </h2>
             
-            <Accordion type="multiple" className="space-y-3" defaultValue={[product.modules[0]?.moduleId]}>
-              {product.modules.map((module: any, moduleIndex: number) => (
-                <AccordionItem
-                  key={module.moduleId}
-                  value={module.moduleId}
-                  className="border rounded-lg px-4"
-                >
-                  <AccordionTrigger className="hover:no-underline py-4">
-                    <div className="flex items-center gap-4 flex-1 text-left">
-                      <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-sm font-medium text-primary">
-                        {moduleIndex + 1}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-medium">{module.title}</h3>
-                        {module.shortDescription && (
-                          <p className="text-sm text-muted-foreground truncate">
-                            {module.shortDescription}
-                          </p>
-                        )}
-                      </div>
-                      {module.units && (
-                        <Badge variant="secondary" className="ml-2 shrink-0">
-                          {module.units.length} unit{module.units.length !== 1 ? 's' : ''}
-                        </Badge>
+            {product.modules.map((module: any, moduleIndex: number) => (
+              <div key={module.moduleId} className="space-y-4">
+                <Card className="p-5 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent">
+                  <div className="flex items-center gap-4">
+                    <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center text-lg font-bold text-primary">
+                      {moduleIndex + 1}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-lg font-semibold">{module.title}</h3>
+                      {module.shortDescription && (
+                        <p className="text-sm text-muted-foreground line-clamp-2">
+                          {module.shortDescription}
+                        </p>
                       )}
                     </div>
-                  </AccordionTrigger>
-                  <AccordionContent className="pb-4">
-                    {module.units && module.units.length > 0 ? (
-                      <ul className="space-y-2 ml-14">
-                        {module.units.map((unit: any, unitIndex: number) => {
-                          const UnitIcon = getUnitIcon(unit.contentType);
-                          return (
-                            <li
-                              key={unit.unitId}
-                              className={`flex items-center gap-3 p-3 rounded-lg ${isEnrolled ? 'hover-elevate cursor-pointer' : ''} bg-muted/30`}
-                              onClick={() => isEnrolled && navigate(`/learn/units/${unit.unitId}?productId=${id}`)}
-                              data-testid={`unit-item-${unit.unitId}`}
-                            >
-                              <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center">
-                                <UnitIcon className="h-4 w-4 text-muted-foreground" />
+                    <Badge variant="secondary" className="shrink-0">
+                      {module.units?.length || 0} unit{(module.units?.length || 0) !== 1 ? 's' : ''}
+                    </Badge>
+                  </div>
+                </Card>
+
+                {module.units && module.units.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pl-4">
+                    {module.units.map((unit: any, unitIndex: number) => {
+                      const UnitIcon = getUnitIcon(unit.contentType);
+                      const canAccess = isEnrolled;
+                      
+                      return (
+                        <Card
+                          key={unit.unitId}
+                          className={`group ${canAccess ? 'hover-elevate cursor-pointer' : 'opacity-75'}`}
+                          onClick={() => canAccess && navigate(`/learn/units/${unit.unitId}?productId=${id}`)}
+                          data-testid={`unit-card-${unit.unitId}`}
+                        >
+                          <div className="relative h-24 bg-gradient-to-br from-muted/80 to-muted/30 flex items-center justify-center">
+                            <div className="h-14 w-14 rounded-xl bg-background/80 flex items-center justify-center shadow-sm">
+                              <UnitIcon className="h-7 w-7 text-primary" />
+                            </div>
+                            {!canAccess && (
+                              <div className="absolute top-2 right-2">
+                                <Lock className="h-4 w-4 text-muted-foreground" />
                               </div>
-                              <span className="flex-1 font-medium">{unit.title}</span>
-                              <div className="flex items-center gap-2">
-                                {unit.estimatedDurationMins && (
-                                  <span className="text-xs text-muted-foreground">
-                                    {formatDuration(unit.estimatedDurationMins)}
-                                  </span>
-                                )}
-                                {unit.contentType && (
-                                  <Badge variant="outline" className="capitalize text-xs">
-                                    {unit.contentType}
-                                  </Badge>
-                                )}
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    ) : (
-                      <p className="text-sm text-muted-foreground ml-14">
-                        No units in this module yet.
-                      </p>
-                    )}
-                  </AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
-          </Card>
+                            )}
+                            <div className="absolute bottom-2 left-2">
+                              <Badge variant="secondary" className="text-xs capitalize">
+                                {unit.contentType || 'lesson'}
+                              </Badge>
+                            </div>
+                          </div>
+                          <div className="p-4 space-y-2">
+                            <h4 className="font-medium line-clamp-2 group-hover:text-primary transition-colors">
+                              {unit.title}
+                            </h4>
+                            {unit.description && (
+                              <p className="text-xs text-muted-foreground line-clamp-2">
+                                {unit.description}
+                              </p>
+                            )}
+                            <div className="flex items-center justify-between pt-1">
+                              {unit.estimatedDurationMins ? (
+                                <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                  <Clock className="h-3 w-3" />
+                                  {formatDuration(unit.estimatedDurationMins)}
+                                </span>
+                              ) : (
+                                <span />
+                              )}
+                              {canAccess && (
+                                <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
+                              )}
+                            </div>
+                          </div>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground pl-4">
+                    No units in this module yet.
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
         )}
 
         {(!product.modules || product.modules.length === 0) && (
