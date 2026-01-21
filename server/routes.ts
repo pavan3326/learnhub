@@ -3808,7 +3808,7 @@ export async function registerRoutes(
       }
       const asset = await storage.createCMSAsset({
         ...req.body,
-        mimeType: resolvedMimeType,
+        fileType: resolvedMimeType,
         uploadedBy: actorId
       });
       res.status(201).json(asset);
