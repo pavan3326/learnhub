@@ -68,6 +68,14 @@ Preferred communication style: Simple, everyday language.
 - Drizzle ORM
 - connect-pg-simple
 
+**IMPORTANT: External Database Schema Management**
+- The application connects to an external PostgreSQL database at 34.46.225.176:5432/click_analytics using the `learnhub` schema
+- Connection uses individual env vars: DATABASE_HOST, DATABASE_PORT, DATABASE_NAME, DATABASE_USERNAME, DATABASE_PASSWORD, DATABASE_SCHEMA
+- The `DATABASE_URL` secret points to Replit's internal database (NOT the external one)
+- `drizzle-kit push` does NOT sync to the external database automatically
+- Schema changes must be applied manually via SQL on the external database
+- When adding new tables/columns in shared/schema.ts, generate corresponding SQL and run it on the external database
+
 ### UI/Component Libraries
 - Radix UI
 - Embla Carousel
