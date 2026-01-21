@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -21,6 +21,7 @@ import {
   HelpCircle,
   CheckCircle,
   X,
+  Edit,
 } from "lucide-react";
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 import { CommentsPanel } from "@/components/cms/comments-panel";
@@ -315,6 +316,16 @@ export default function CMSAssessmentDetail() {
   const [, params] = useRoute("/cms/assessments/:id");
   const assessmentId = params?.id;
   const { toast } = useToast();
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editForm, setEditForm] = useState({
+    title: "",
+    assessmentKey: "",
+    description: "",
+    assessmentType: "quiz",
+    timeLimitMins: "",
+    maxAttempts: "",
+    passScorePercent: "",
+  });
 
   const { data: assessment, isLoading } = useQuery<CMSAssessment>({
     queryKey: ["/api/cms/assessments", assessmentId],
@@ -335,6 +346,44 @@ export default function CMSAssessmentDetail() {
       toast({ title: "Question removed" });
     },
   });
+
+  const updateAssessmentMutation = useMutation({
+    mutationFn: async (data: typeof editForm) => {
+      return apiRequest("PUT", `/api/cms/assessments/${assessmentId}`, {
+        title: data.title,
+        assessmentKey: data.assessmentKey,
+        description: data.description || null,
+        assessmentType: data.assessmentType,
+        timeLimitMins: data.timeLimitMins ? parseInt(data.timeLimitMins) : null,
+        maxAttempts: data.maxAttempts ? parseInt(data.maxAttempts) : null,
+        passScorePercent: data.passScorePercent ? parseInt(data.passScorePercent) : null,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/assessments", assessmentId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/assessments"] });
+      setShowEditDialog(false);
+      toast({ title: "Assessment updated successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to update assessment", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const openEditDialog = () => {
+    if (assessment) {
+      setEditForm({
+        title: assessment.title || "",
+        assessmentKey: assessment.assessmentKey || "",
+        description: assessment.description || "",
+        assessmentType: assessment.assessmentType || "quiz",
+        timeLimitMins: assessment.timeLimitMins?.toString() || "",
+        maxAttempts: assessment.maxAttempts?.toString() || "",
+        passScorePercent: assessment.passScorePercent?.toString() || "",
+      });
+      setShowEditDialog(true);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -385,6 +434,10 @@ export default function CMSAssessmentDetail() {
           </div>
           <p className="text-muted-foreground">{assessment.assessmentKey}</p>
         </div>
+        <Button variant="outline" data-testid="button-edit" onClick={openEditDialog}>
+          <Edit className="h-4 w-4 mr-2" />
+          Edit Assessment
+        </Button>
       </div>
 
       <Card>
@@ -468,6 +521,113 @@ export default function CMSAssessmentDetail() {
         entityId={assessmentId!}
         title="Review Comments"
       />
+
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Assessment</DialogTitle>
+            <DialogDescription>
+              Update assessment settings.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto">
+            <div className="space-y-2">
+              <Label htmlFor="edit-title">Title</Label>
+              <Input
+                id="edit-title"
+                value={editForm.title}
+                onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                placeholder="Assessment title"
+                data-testid="input-edit-title"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-assessmentKey">Assessment Key</Label>
+              <Input
+                id="edit-assessmentKey"
+                value={editForm.assessmentKey}
+                onChange={(e) => setEditForm({ ...editForm, assessmentKey: e.target.value })}
+                placeholder="assessment-key"
+                data-testid="input-edit-assessment-key"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-description">Description</Label>
+              <Textarea
+                id="edit-description"
+                value={editForm.description}
+                onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                placeholder="Describe the assessment..."
+                data-testid="input-edit-description"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-type">Assessment Type</Label>
+              <Select
+                value={editForm.assessmentType}
+                onValueChange={(value) => setEditForm({ ...editForm, assessmentType: value })}
+              >
+                <SelectTrigger id="edit-type" data-testid="select-edit-type">
+                  <SelectValue placeholder="Select type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="quiz">Quiz</SelectItem>
+                  <SelectItem value="exam">Exam</SelectItem>
+                  <SelectItem value="practice">Practice</SelectItem>
+                  <SelectItem value="survey">Survey</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-2">
+                <Label htmlFor="edit-timeLimit">Time Limit (mins)</Label>
+                <Input
+                  id="edit-timeLimit"
+                  type="number"
+                  value={editForm.timeLimitMins}
+                  onChange={(e) => setEditForm({ ...editForm, timeLimitMins: e.target.value })}
+                  placeholder="e.g., 30"
+                  data-testid="input-edit-time-limit"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-maxAttempts">Max Attempts</Label>
+                <Input
+                  id="edit-maxAttempts"
+                  type="number"
+                  value={editForm.maxAttempts}
+                  onChange={(e) => setEditForm({ ...editForm, maxAttempts: e.target.value })}
+                  placeholder="e.g., 3"
+                  data-testid="input-edit-max-attempts"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-passScore">Pass Score (%)</Label>
+                <Input
+                  id="edit-passScore"
+                  type="number"
+                  value={editForm.passScorePercent}
+                  onChange={(e) => setEditForm({ ...editForm, passScorePercent: e.target.value })}
+                  placeholder="e.g., 70"
+                  data-testid="input-edit-pass-score"
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)} data-testid="button-cancel-edit">
+              Cancel
+            </Button>
+            <Button
+              onClick={() => updateAssessmentMutation.mutate(editForm)}
+              disabled={!editForm.title.trim() || updateAssessmentMutation.isPending}
+              data-testid="button-save-assessment"
+            >
+              {updateAssessmentMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       </div>
     </div>
   );

@@ -5,12 +5,16 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import {
   Select,
@@ -105,6 +109,13 @@ export default function CMSPathDetail() {
   const [selectedUnitId, setSelectedUnitId] = useState<string>("");
   const [showAssessmentDialog, setShowAssessmentDialog] = useState(false);
   const [selectedAssessmentId, setSelectedAssessmentId] = useState<string>("");
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editForm, setEditForm] = useState({
+    title: "",
+    pathKey: "",
+    description: "",
+    objective: "",
+  });
 
   const { data: path, isLoading: loadingPath } = useQuery<CMSPath>({
     queryKey: ["/api/cms/paths", pathId],
@@ -191,6 +202,38 @@ export default function CMSPathDetail() {
     },
   });
 
+  const updatePathMutation = useMutation({
+    mutationFn: async (data: typeof editForm) => {
+      return apiRequest("PUT", `/api/cms/paths/${pathId}`, {
+        title: data.title,
+        pathKey: data.pathKey,
+        description: data.description || null,
+        objective: data.objective || null,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/paths", pathId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/paths"] });
+      setShowEditDialog(false);
+      toast({ title: "Learning path updated successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to update path", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const openEditDialog = () => {
+    if (path) {
+      setEditForm({
+        title: path.title || "",
+        pathKey: path.pathKey || "",
+        description: path.description || "",
+        objective: path.objective || "",
+      });
+      setShowEditDialog(true);
+    }
+  };
+
   const availableAssessments = allAssessments.filter(
     a => !linkedAssessments.some(la => la.assessmentId === a.assessmentId)
   );
@@ -245,9 +288,7 @@ export default function CMSPathDetail() {
           </div>
           <p className="text-muted-foreground">{path.pathKey}</p>
         </div>
-        <Button variant="outline" data-testid="button-edit" onClick={() => {
-          // TODO: Implement inline editing modal
-        }}>
+        <Button variant="outline" data-testid="button-edit" onClick={openEditDialog}>
           <Edit className="h-4 w-4 mr-2" />
           Edit Path
         </Button>
@@ -514,6 +555,71 @@ export default function CMSPathDetail() {
               {linkAssessmentMutation.isPending ? "Linking..." : "Link Assessment"}
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Learning Path</DialogTitle>
+            <DialogDescription>
+              Update learning path details.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-title">Title</Label>
+              <Input
+                id="edit-title"
+                value={editForm.title}
+                onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                placeholder="Learning path title"
+                data-testid="input-edit-title"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-pathKey">Path Key</Label>
+              <Input
+                id="edit-pathKey"
+                value={editForm.pathKey}
+                onChange={(e) => setEditForm({ ...editForm, pathKey: e.target.value })}
+                placeholder="path-key"
+                data-testid="input-edit-path-key"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-description">Description</Label>
+              <Textarea
+                id="edit-description"
+                value={editForm.description}
+                onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                placeholder="Describe the learning path..."
+                data-testid="input-edit-description"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-objective">Learning Objective</Label>
+              <Textarea
+                id="edit-objective"
+                value={editForm.objective}
+                onChange={(e) => setEditForm({ ...editForm, objective: e.target.value })}
+                placeholder="What will learners achieve?"
+                data-testid="input-edit-objective"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)} data-testid="button-cancel-edit">
+              Cancel
+            </Button>
+            <Button
+              onClick={() => updatePathMutation.mutate(editForm)}
+              disabled={!editForm.title.trim() || updatePathMutation.isPending}
+              data-testid="button-save-path"
+            >
+              {updatePathMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       </div>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -6,12 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import {
   Select,
@@ -94,6 +98,15 @@ export default function CMSProductDetail() {
   const [selectedTopicId, setSelectedTopicId] = useState<string>("");
   const [showPersonaDialog, setShowPersonaDialog] = useState(false);
   const [selectedPersonaId, setSelectedPersonaId] = useState<string>("");
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editForm, setEditForm] = useState({
+    title: "",
+    productKey: "",
+    shortDescription: "",
+    longDescription: "",
+    difficulty: "beginner",
+    estimatedDurationMins: "",
+  });
 
   const { data: product, isLoading: loadingProduct } = useQuery<CMSProduct>({
     queryKey: ["/api/cms/products", productId],
@@ -232,6 +245,42 @@ export default function CMSProductDetail() {
     },
   });
 
+  const updateProductMutation = useMutation({
+    mutationFn: async (data: typeof editForm) => {
+      return apiRequest("PUT", `/api/cms/products/${productId}`, {
+        title: data.title,
+        productKey: data.productKey,
+        shortDescription: data.shortDescription || null,
+        longDescription: data.longDescription || null,
+        difficulty: data.difficulty,
+        estimatedDurationMins: data.estimatedDurationMins ? parseInt(data.estimatedDurationMins) : null,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products"] });
+      setShowEditDialog(false);
+      toast({ title: "Product updated successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to update product", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const openEditDialog = () => {
+    if (product) {
+      setEditForm({
+        title: product.title || "",
+        productKey: product.productKey || "",
+        shortDescription: (product as any).shortDescription || "",
+        longDescription: (product as any).longDescription || "",
+        difficulty: (product as any).difficulty || "beginner",
+        estimatedDurationMins: (product as any).estimatedDurationMins?.toString() || "",
+      });
+      setShowEditDialog(true);
+    }
+  };
+
   const moveModule = (index: number, direction: "up" | "down") => {
     if (!linkedModules) return;
     const newIndex = direction === "up" ? index - 1 : index + 1;
@@ -299,9 +348,7 @@ export default function CMSProductDetail() {
           </div>
           <p className="text-muted-foreground">{product.productKey}</p>
         </div>
-        <Button variant="outline" data-testid="button-edit" onClick={() => {
-          // TODO: Implement inline editing modal
-        }}>
+        <Button variant="outline" data-testid="button-edit" onClick={openEditDialog}>
           <Edit className="h-4 w-4 mr-2" />
           Edit Product
         </Button>
@@ -649,6 +696,101 @@ export default function CMSProductDetail() {
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Product</DialogTitle>
+            <DialogDescription>
+              Update product details.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-title">Title</Label>
+              <Input
+                id="edit-title"
+                value={editForm.title}
+                onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                placeholder="Product title"
+                data-testid="input-edit-title"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-productKey">Product Key</Label>
+              <Input
+                id="edit-productKey"
+                value={editForm.productKey}
+                onChange={(e) => setEditForm({ ...editForm, productKey: e.target.value })}
+                placeholder="product-key"
+                data-testid="input-edit-product-key"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-shortDescription">Short Description</Label>
+              <Textarea
+                id="edit-shortDescription"
+                value={editForm.shortDescription}
+                onChange={(e) => setEditForm({ ...editForm, shortDescription: e.target.value })}
+                placeholder="Brief description..."
+                data-testid="input-edit-short-description"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-longDescription">Long Description</Label>
+              <Textarea
+                id="edit-longDescription"
+                value={editForm.longDescription}
+                onChange={(e) => setEditForm({ ...editForm, longDescription: e.target.value })}
+                placeholder="Detailed description..."
+                rows={4}
+                data-testid="input-edit-long-description"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-difficulty">Difficulty</Label>
+                <Select
+                  value={editForm.difficulty}
+                  onValueChange={(value) => setEditForm({ ...editForm, difficulty: value })}
+                >
+                  <SelectTrigger data-testid="select-edit-difficulty">
+                    <SelectValue placeholder="Select difficulty" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="beginner">Beginner</SelectItem>
+                    <SelectItem value="intermediate">Intermediate</SelectItem>
+                    <SelectItem value="advanced">Advanced</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-duration">Duration (mins)</Label>
+                <Input
+                  id="edit-duration"
+                  type="number"
+                  value={editForm.estimatedDurationMins}
+                  onChange={(e) => setEditForm({ ...editForm, estimatedDurationMins: e.target.value })}
+                  placeholder="e.g., 60"
+                  data-testid="input-edit-duration"
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)} data-testid="button-cancel-edit">
+              Cancel
+            </Button>
+            <Button
+              onClick={() => updateProductMutation.mutate(editForm)}
+              disabled={!editForm.title.trim() || updateProductMutation.isPending}
+              data-testid="button-save-product"
+            >
+              {updateProductMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       </div>

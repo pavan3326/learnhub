@@ -5,12 +5,16 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import {
   Select,
@@ -83,6 +87,13 @@ export default function CMSModuleDetail() {
   const { toast } = useToast();
   const [showLinkDialog, setShowLinkDialog] = useState(false);
   const [selectedUnitId, setSelectedUnitId] = useState<string>("");
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editForm, setEditForm] = useState({
+    title: "",
+    moduleKey: "",
+    shortDescription: "",
+    estimatedDurationMins: "",
+  });
 
   const { data: module, isLoading: loadingModule } = useQuery<CMSModule>({
     queryKey: ["/api/cms/modules", moduleId],
@@ -147,6 +158,38 @@ export default function CMSModuleDetail() {
     },
   });
 
+  const updateModuleMutation = useMutation({
+    mutationFn: async (data: typeof editForm) => {
+      return apiRequest("PUT", `/api/cms/modules/${moduleId}`, {
+        title: data.title,
+        moduleKey: data.moduleKey,
+        shortDescription: data.shortDescription || null,
+        estimatedDurationMins: data.estimatedDurationMins ? parseInt(data.estimatedDurationMins) : null,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/modules", moduleId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/modules"] });
+      setShowEditDialog(false);
+      toast({ title: "Module updated successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to update module", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const openEditDialog = () => {
+    if (module) {
+      setEditForm({
+        title: module.title || "",
+        moduleKey: module.moduleKey || "",
+        shortDescription: (module as any).shortDescription || "",
+        estimatedDurationMins: module.estimatedDuration?.toString() || "",
+      });
+      setShowEditDialog(true);
+    }
+  };
+
   const moveUnit = (index: number, direction: "up" | "down") => {
     if (!linkedUnits) return;
     const newIndex = direction === "up" ? index - 1 : index + 1;
@@ -206,9 +249,7 @@ export default function CMSModuleDetail() {
           </div>
           <p className="text-muted-foreground">{module.moduleKey}</p>
         </div>
-        <Button variant="outline" data-testid="button-edit" onClick={() => {
-          // TODO: Implement inline editing modal
-        }}>
+        <Button variant="outline" data-testid="button-edit" onClick={openEditDialog}>
           <Edit className="h-4 w-4 mr-2" />
           Edit Module
         </Button>
@@ -389,6 +430,72 @@ export default function CMSModuleDetail() {
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Module</DialogTitle>
+            <DialogDescription>
+              Update module details.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-title">Title</Label>
+              <Input
+                id="edit-title"
+                value={editForm.title}
+                onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                placeholder="Module title"
+                data-testid="input-edit-title"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-moduleKey">Module Key</Label>
+              <Input
+                id="edit-moduleKey"
+                value={editForm.moduleKey}
+                onChange={(e) => setEditForm({ ...editForm, moduleKey: e.target.value })}
+                placeholder="module-key"
+                data-testid="input-edit-module-key"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-shortDescription">Short Description</Label>
+              <Textarea
+                id="edit-shortDescription"
+                value={editForm.shortDescription}
+                onChange={(e) => setEditForm({ ...editForm, shortDescription: e.target.value })}
+                placeholder="Brief description..."
+                data-testid="input-edit-description"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-duration">Estimated Duration (mins)</Label>
+              <Input
+                id="edit-duration"
+                type="number"
+                value={editForm.estimatedDurationMins}
+                onChange={(e) => setEditForm({ ...editForm, estimatedDurationMins: e.target.value })}
+                placeholder="e.g., 30"
+                data-testid="input-edit-duration"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)} data-testid="button-cancel-edit">
+              Cancel
+            </Button>
+            <Button
+              onClick={() => updateModuleMutation.mutate(editForm)}
+              disabled={!editForm.title.trim() || updateModuleMutation.isPending}
+              data-testid="button-save-module"
+            >
+              {updateModuleMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       </div>
