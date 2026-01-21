@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRoute, Link, useLocation, useSearch } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -311,6 +311,9 @@ function DocumentBlock({ data }: { data: any }) {
   const url = data?.url || "";
   const title = data?.title || "Document";
   const description = data?.description || "";
+  const [signedUrl, setSignedUrl] = useState<string | null>(null);
+  const [isLoadingSignedUrl, setIsLoadingSignedUrl] = useState(false);
+  const [signedUrlError, setSignedUrlError] = useState(false);
   
   const getFileExtension = (fileUrl: string): string => {
     const parts = fileUrl.split(".");
@@ -324,9 +327,25 @@ function DocumentBlock({ data }: { data: any }) {
   const isExcel = ["xls", "xlsx"].includes(extension);
   const isOfficeDoc = isPPT || isWord || isExcel;
   
-  const isInternalUrl = url.startsWith("/") || url.startsWith(window.location.origin);
+  const isInternalUrl = url.startsWith("/objects/");
   
-  const canViewInline = isPDF || (isOfficeDoc && !isInternalUrl);
+  useEffect(() => {
+    if (isOfficeDoc && isInternalUrl && !signedUrl && !isLoadingSignedUrl) {
+      setIsLoadingSignedUrl(true);
+      apiRequest("POST", "/api/objects/signed-url", { objectPath: url })
+        .then((data: any) => {
+          if (data.signedUrl) {
+            setSignedUrl(data.signedUrl);
+          } else {
+            setSignedUrlError(true);
+          }
+        })
+        .catch(() => setSignedUrlError(true))
+        .finally(() => setIsLoadingSignedUrl(false));
+    }
+  }, [url, isOfficeDoc, isInternalUrl, signedUrl, isLoadingSignedUrl]);
+  
+  const canViewInline = isPDF || (isOfficeDoc && (!isInternalUrl || signedUrl));
   
   const getDocumentIcon = () => {
     if (isPDF) return FileText;
@@ -341,8 +360,9 @@ function DocumentBlock({ data }: { data: any }) {
     if (isPDF) {
       return url;
     }
-    if (!isInternalUrl) {
-      return `https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true`;
+    if (isOfficeDoc) {
+      const docUrl = signedUrl || url;
+      return `https://docs.google.com/viewer?url=${encodeURIComponent(docUrl)}&embedded=true`;
     }
     return "";
   };
@@ -397,7 +417,12 @@ function DocumentBlock({ data }: { data: any }) {
           {description}
         </p>
       )}
-      {canViewInline ? (
+      {isLoadingSignedUrl ? (
+        <div className="flex items-center justify-center py-16 px-6 bg-muted/20">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <span className="ml-3 text-muted-foreground">Loading document viewer...</span>
+        </div>
+      ) : canViewInline && !signedUrlError ? (
         <div className="relative w-full" style={{ height: "70vh", minHeight: "500px" }}>
           <iframe
             src={getViewerUrl()}

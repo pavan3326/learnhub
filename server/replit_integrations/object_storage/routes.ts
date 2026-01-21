@@ -63,6 +63,55 @@ export function registerObjectStorageRoutes(app: Express): void {
   });
 
   /**
+   * Get a signed (public) URL for an object.
+   * 
+   * POST /api/objects/signed-url
+   * 
+   * Request body:
+   * { "objectPath": "/objects/uploads/uuid" }
+   * 
+   * Response:
+   * { "signedUrl": "https://storage.googleapis.com/..." }
+   * 
+   * Requires authentication. Use this when you need a temporary public URL
+   * for external services like Google Docs Viewer to access internal objects.
+   */
+  app.post("/api/objects/signed-url", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const { objectPath } = req.body;
+
+      if (!objectPath) {
+        return res.status(400).json({ error: "Missing required field: objectPath" });
+      }
+
+      const objectFile = await objectStorageService.getObjectEntityFile(objectPath);
+      const canAccess = await objectStorageService.canAccessObjectEntity({
+        userId,
+        objectFile,
+      });
+
+      if (!canAccess) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const signedUrl = await objectStorageService.getSignedReadURL(objectPath, 3600);
+
+      res.json({ signedUrl });
+    } catch (error) {
+      console.error("Error generating signed URL:", error);
+      if (error instanceof ObjectNotFoundError) {
+        return res.status(404).json({ error: "Object not found" });
+      }
+      return res.status(500).json({ error: "Failed to generate signed URL" });
+    }
+  });
+
+  /**
    * Serve uploaded objects.
    *
    * GET /objects/:objectPath(*)
