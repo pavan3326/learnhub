@@ -52,6 +52,68 @@ async function requireSystemRole(
   }
 }
 
+// Helper to check and cascade module/product completion when a unit is completed
+async function checkAndUpdateModuleProductCompletion(
+  userId: string, 
+  unitId: string, 
+  storage: any
+): Promise<void> {
+  // Find which products/modules contain this unit
+  const products = await storage.getCMSProductsWithStructure();
+  
+  for (const product of products) {
+    // Check if user is enrolled in this product
+    const enrollments = await storage.getUserProductEnrollments(userId);
+    const enrollment = enrollments.find((e: any) => e.productId === product.productId);
+    if (!enrollment) continue;
+    
+    // Get all units in this product
+    const productUnits: string[] = [];
+    if (product.modules) {
+      for (const mod of product.modules) {
+        if (mod.units) {
+          for (const unit of mod.units) {
+            productUnits.push(unit.unitId);
+          }
+        }
+      }
+    }
+    
+    // Check if this unit belongs to this product
+    if (!productUnits.includes(unitId)) continue;
+    
+    // Get user's progress for all units in this product
+    const userProgress = await storage.getUserUnitProgress(userId);
+    const completedUnits = new Set(
+      userProgress
+        .filter((p: any) => p.status === "completed")
+        .map((p: any) => p.unitId)
+    );
+    
+    // Check if all units in the product are complete
+    const allUnitsComplete = productUnits.every(uid => completedUnits.has(uid));
+    
+    if (allUnitsComplete && enrollment.enrollmentStatus !== "completed") {
+      // Update enrollment to completed
+      await storage.updateCMSProductEnrollment(enrollment.enrollmentId, {
+        enrollmentStatus: "completed",
+        completedAt: new Date(),
+        progressPercent: 100,
+      });
+      console.log(`Auto-completed product ${product.productId} for user ${userId}`);
+    } else if (!allUnitsComplete) {
+      // Update progress percentage
+      const progressPercent = Math.round((completedUnits.size / productUnits.length) * 100);
+      if (progressPercent !== enrollment.progressPercent) {
+        await storage.updateCMSProductEnrollment(enrollment.enrollmentId, {
+          progressPercent,
+          enrollmentStatus: progressPercent > 0 ? "in_progress" : "not_started",
+        });
+      }
+    }
+  }
+}
+
 // Helper to check if user can author content for a specific product
 async function requireProductAuthorization(
   req: Request, 
@@ -4263,12 +4325,26 @@ export async function registerRoutes(
         return res.status(401).json({ error: "User not authenticated" });
       }
       const { status, progressPercent } = req.body;
+      const unitId = req.params.unitId;
+      
       const progress = await storage.upsertCMSUnitProgress({
         userId,
-        unitId: req.params.unitId,
+        unitId,
         status: status || "in_progress",
-        progressPercent: progressPercent || 0,
+        progressPercent: status === "completed" ? 100 : (progressPercent || 0),
+        ...(status === "completed" ? { completedAt: new Date() } : {}),
       } as any);
+      
+      // Cascading completion: check if module and product are now complete
+      if (status === "completed") {
+        try {
+          await checkAndUpdateModuleProductCompletion(userId, unitId, storage);
+        } catch (cascadeError) {
+          console.error("Cascade completion error:", cascadeError);
+          // Don't fail the request if cascading fails
+        }
+      }
+      
       res.json(progress);
     } catch (error) {
       console.error("Update unit progress error:", error);

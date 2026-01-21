@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRoute, Link, useLocation, useSearch } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -144,10 +144,30 @@ function TextBlock({ data }: { data: any }) {
   );
 }
 
-function VideoBlock({ data }: { data: any }) {
+function VideoBlock({ data, onProgress }: { data: any; onProgress?: (percent: number) => void }) {
   const videoUrl = data?.url || data?.videoUrl || "";
   const isYouTube = videoUrl.includes("youtube.com") || videoUrl.includes("youtu.be");
   const isVimeo = videoUrl.includes("vimeo.com");
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [hasReportedComplete, setHasReportedComplete] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !onProgress) return;
+
+    const handleTimeUpdate = () => {
+      if (video.duration > 0) {
+        const percent = (video.currentTime / video.duration) * 100;
+        if (percent >= 90 && !hasReportedComplete) {
+          setHasReportedComplete(true);
+          onProgress(100);
+        }
+      }
+    };
+
+    video.addEventListener("timeupdate", handleTimeUpdate);
+    return () => video.removeEventListener("timeupdate", handleTimeUpdate);
+  }, [onProgress, hasReportedComplete]);
 
   if (isYouTube) {
     const videoId = videoUrl.includes("youtu.be")
@@ -156,11 +176,12 @@ function VideoBlock({ data }: { data: any }) {
     return (
       <div className="aspect-video rounded-lg overflow-hidden">
         <iframe
-          src={`https://www.youtube.com/embed/${videoId}`}
+          src={`https://www.youtube.com/embed/${videoId}?enablejsapi=1`}
           className="w-full h-full"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           allowFullScreen
           title={data?.title || "Video"}
+          data-testid="video-youtube"
         />
       </div>
     );
@@ -176,6 +197,7 @@ function VideoBlock({ data }: { data: any }) {
           allow="autoplay; fullscreen; picture-in-picture"
           allowFullScreen
           title={data?.title || "Video"}
+          data-testid="video-vimeo"
         />
       </div>
     );
@@ -183,7 +205,7 @@ function VideoBlock({ data }: { data: any }) {
 
   return (
     <div className="aspect-video rounded-lg overflow-hidden bg-muted flex items-center justify-center">
-      <video controls className="w-full h-full">
+      <video ref={videoRef} controls className="w-full h-full" data-testid="video-html5">
         <source src={videoUrl} />
         Your browser does not support the video tag.
       </video>
@@ -461,14 +483,14 @@ function DocumentBlock({ data }: { data: any }) {
   );
 }
 
-function ContentBlock({ block }: { block: CMSUnitBlock }) {
+function ContentBlock({ block, onBlockComplete }: { block: CMSUnitBlock; onBlockComplete?: () => void }) {
   const data = block.contentData;
 
   switch (block.blockType) {
     case "text":
       return <TextBlock data={data} />;
     case "video":
-      return <VideoBlock data={data} />;
+      return <VideoBlock data={data} onProgress={(percent) => percent >= 100 && onBlockComplete?.()} />;
     case "image":
       return <ImageBlock data={data} />;
     case "file":
@@ -559,7 +581,7 @@ export default function LearnerUnitViewer() {
 
   const markCompleteMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("POST", `/api/learner/unit-progress/${unitId}`, { status: "completed" });
+      return apiRequest("POST", `/api/learner/unit-progress/${unitId}`, { status: "completed", autoCompleted: true });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/learner/unit-progress"] });
@@ -578,6 +600,74 @@ export default function LearnerUnitViewer() {
     },
   });
 
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const [hasReachedBottom, setHasReachedBottom] = useState(false);
+  const [timeSpent, setTimeSpent] = useState(0);
+  const [contentIsShort, setContentIsShort] = useState(false);
+  const autoCompleteTriggered = useRef(false);
+  const MIN_TIME_FOR_COMPLETION = 10;
+  const MIN_TIME_FOR_SHORT_CONTENT = 30;
+
+  useEffect(() => {
+    if (isUnitCompleted) return;
+    const timer = setInterval(() => {
+      setTimeSpent(prev => prev + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isUnitCompleted]);
+
+  useEffect(() => {
+    setHasReachedBottom(false);
+    setTimeSpent(0);
+    setContentIsShort(false);
+    autoCompleteTriggered.current = false;
+  }, [unitId]);
+
+  useEffect(() => {
+    const checkContentHeight = () => {
+      const container = scrollAreaRef.current;
+      if (container) {
+        const isShort = container.scrollHeight <= container.clientHeight + 50;
+        setContentIsShort(isShort);
+        if (isShort) {
+          setHasReachedBottom(true);
+        }
+      }
+    };
+    const timer = setTimeout(checkContentHeight, 500);
+    return () => clearTimeout(timer);
+  }, [unit]);
+
+  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    if (hasReachedBottom || isUnitCompleted) return;
+    const target = e.currentTarget;
+    const scrolledToBottom = target.scrollHeight - target.scrollTop <= target.clientHeight + 100;
+    if (scrolledToBottom) {
+      setHasReachedBottom(true);
+    }
+  }, [hasReachedBottom, isUnitCompleted]);
+
+  useEffect(() => {
+    const timeThreshold = contentIsShort ? MIN_TIME_FOR_SHORT_CONTENT : MIN_TIME_FOR_COMPLETION;
+    if (
+      hasReachedBottom && 
+      timeSpent >= timeThreshold && 
+      !isUnitCompleted && 
+      !autoCompleteTriggered.current &&
+      !markCompleteMutation.isPending
+    ) {
+      autoCompleteTriggered.current = true;
+      markCompleteMutation.mutate();
+    }
+  }, [hasReachedBottom, timeSpent, isUnitCompleted, markCompleteMutation.isPending, contentIsShort]);
+
+  const handleBlockComplete = useCallback(() => {
+    if (!isUnitCompleted && !autoCompleteTriggered.current && !markCompleteMutation.isPending) {
+      autoCompleteTriggered.current = true;
+      markCompleteMutation.mutate();
+    }
+  }, [isUnitCompleted, markCompleteMutation.isPending]);
+
   useEffect(() => {
     if (enrollment && enrollment.enrollmentStatus === "not_started") {
       updateEnrollmentMutation.mutate({ 
@@ -593,7 +683,10 @@ export default function LearnerUnitViewer() {
   };
 
   const handleMarkComplete = () => {
-    markCompleteMutation.mutate();
+    if (!autoCompleteTriggered.current) {
+      autoCompleteTriggered.current = true;
+      markCompleteMutation.mutate();
+    }
   };
 
   if (isLoading) {
@@ -665,7 +758,11 @@ export default function LearnerUnitViewer() {
         </div>
       </div>
 
-      <ScrollArea className="h-[calc(100vh-80px)]">
+      <div 
+        ref={scrollAreaRef}
+        className="h-[calc(100vh-80px)] overflow-y-auto"
+        onScroll={handleScroll}
+      >
         <div className="max-w-4xl mx-auto px-6 py-8 space-y-8">
           {unit.description && (
             <div className="bg-muted/50 rounded-lg p-4">
@@ -684,7 +781,7 @@ export default function LearnerUnitViewer() {
             <>
               {sortedBlocks.map((block) => (
                 <div key={block.blockId} data-testid={`block-${block.blockId}`}>
-                  <ContentBlock block={block} />
+                  <ContentBlock block={block} onBlockComplete={handleBlockComplete} />
                 </div>
               ))}
 
@@ -732,7 +829,7 @@ export default function LearnerUnitViewer() {
             )}
           </div>
         </div>
-      </ScrollArea>
+      </div>
     </div>
   );
 }
