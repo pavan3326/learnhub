@@ -89,14 +89,21 @@ export function registerObjectStorageRoutes(app: Express): void {
         return res.status(400).json({ error: "Missing required field: objectPath" });
       }
 
-      const objectFile = await objectStorageService.getObjectEntityFile(objectPath);
-      const canAccess = await objectStorageService.canAccessObjectEntity({
-        userId,
-        objectFile,
-      });
+      // For CMS content (uploads directory), allow any authenticated user to get signed URLs
+      // This enables learners to view course documents via Google Docs Viewer
+      const isUploadsPath = objectPath.startsWith("/objects/uploads/");
+      
+      if (!isUploadsPath) {
+        // For non-uploads paths, check access permissions
+        const objectFile = await objectStorageService.getObjectEntityFile(objectPath);
+        const canAccess = await objectStorageService.canAccessObjectEntity({
+          userId,
+          objectFile,
+        });
 
-      if (!canAccess) {
-        return res.status(403).json({ error: "Access denied" });
+        if (!canAccess) {
+          return res.status(403).json({ error: "Access denied" });
+        }
       }
 
       const signedUrl = await objectStorageService.getSignedReadURL(objectPath, 3600);
