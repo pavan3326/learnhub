@@ -39,6 +39,7 @@ import {
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 import { CommentsPanel } from "@/components/cms/comments-panel";
 import { SchedulePanel } from "@/components/cms/schedule-panel";
+import { WorkflowActions } from "@/components/workflow-actions";
 
 interface CMSProduct {
   productId: string;
@@ -504,7 +505,11 @@ export default function CMSProductDetail() {
         </Card>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-3">
+        <WorkflowActions
+          productId={productId!}
+          onStatusChange={() => queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId] })}
+        />
         <SchedulePanel
           entityType="product"
           entityId={productId!}

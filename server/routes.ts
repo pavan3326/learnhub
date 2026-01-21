@@ -5,6 +5,8 @@ import { storage } from "./storage";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { db } from "./db";
 import { sql } from "drizzle-orm";
+import { validateStatusChange, getUserCapabilities, getAvailableTransitions, getProductQuickPublishMode } from "./workflow";
+import type { CMSStatus } from "@shared/schema";
 
 // Authorization middleware types
 type SystemRole = 'admin' | 'author' | 'instructor' | 'learner' | 'client_admin' | 'client_learner';
@@ -1403,16 +1405,159 @@ export async function registerRoutes(
   app.post("/api/cms/products/:id/status", async (req, res) => {
     try {
       const { id } = req.params;
-      const { status, notes } = req.body;
+      const { status: newStatus, notes } = req.body;
+      
       // Require product-level authorization
       const authResult = await requireProductAuthorization(req, res, id);
       if (!authResult) return;
       
-      await storage.updateCMSEntityStatus("product", id, status, authResult.userId, notes);
+      // Get current product status
       const product = await storage.getCMSProduct(id);
-      res.json(product);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      
+      const currentStatus = product.status as CMSStatus;
+      const isAdmin = authResult.accessContext.systemRoles.includes('admin');
+      
+      // Validate workflow transition
+      const validation = await validateStatusChange(
+        authResult.userId,
+        id,
+        currentStatus,
+        newStatus as CMSStatus,
+        isAdmin
+      );
+      
+      if (!validation.allowed) {
+        return res.status(403).json({ 
+          error: "Workflow violation", 
+          message: validation.reason,
+          currentStatus,
+          requestedStatus: newStatus,
+          userCapabilities: validation.capabilities
+        });
+      }
+      
+      await storage.updateCMSEntityStatus("product", id, newStatus, authResult.userId, notes);
+      const updatedProduct = await storage.getCMSProduct(id);
+      res.json(updatedProduct);
     } catch (error) {
       console.error("Update product status error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get user's workflow capabilities for a product
+  app.get("/api/cms/products/:productId/workflow-capabilities", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      
+      const { productId } = req.params;
+      const accessContext = await storage.getUserAccessContext(userId);
+      const isAdmin = accessContext.systemRoles.includes('admin');
+      
+      const capabilities = await getUserCapabilities(userId, productId, isAdmin);
+      const quickPublishEnabled = await getProductQuickPublishMode(productId);
+      
+      res.json({
+        capabilities,
+        quickPublishEnabled,
+        productId
+      });
+    } catch (error) {
+      console.error("Get workflow capabilities error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get available workflow transitions for current product status
+  app.get("/api/cms/products/:productId/workflow-transitions", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      
+      const { productId } = req.params;
+      
+      // Get current product
+      const product = await storage.getCMSProduct(productId);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      
+      const currentStatus = product.status as CMSStatus;
+      const accessContext = await storage.getUserAccessContext(userId);
+      const isAdmin = accessContext.systemRoles.includes('admin');
+      
+      const capabilities = await getUserCapabilities(userId, productId, isAdmin);
+      const quickPublishEnabled = await getProductQuickPublishMode(productId);
+      const availableTransitions = getAvailableTransitions(currentStatus, capabilities, quickPublishEnabled);
+      
+      res.json({
+        currentStatus,
+        availableTransitions,
+        capabilities,
+        quickPublishEnabled,
+        productId
+      });
+    } catch (error) {
+      console.error("Get workflow transitions error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Toggle Quick Publish mode for a product (uses tags)
+  app.post("/api/cms/products/:productId/quick-publish", async (req, res) => {
+    try {
+      const { productId } = req.params;
+      const { enabled } = req.body;
+      
+      // Only admins and owners can change quick publish mode
+      const authResult = await requireProductAuthorization(req, res, productId);
+      if (!authResult) return;
+      
+      const capabilities = await getUserCapabilities(
+        authResult.userId, 
+        productId, 
+        authResult.accessContext.systemRoles.includes('admin')
+      );
+      
+      if (!capabilities.canAssignRoles && !authResult.accessContext.systemRoles.includes('admin')) {
+        return res.status(403).json({ 
+          error: "Only product owners or admins can change Quick Publish mode" 
+        });
+      }
+      
+      // Get current product to update tags
+      const currentProduct = await storage.getCMSProduct(productId);
+      if (!currentProduct) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      
+      const currentTags = (currentProduct.tags as string[]) || [];
+      let newTags: string[];
+      
+      if (enabled) {
+        // Add quick_publish tag if not present
+        newTags = currentTags.includes("quick_publish") ? currentTags : [...currentTags, "quick_publish"];
+      } else {
+        // Remove quick_publish tag
+        newTags = currentTags.filter(t => t !== "quick_publish");
+      }
+      
+      await storage.updateCMSProduct(productId, { tags: newTags });
+      const product = await storage.getCMSProduct(productId);
+      
+      const quickPublishEnabled = (product?.tags as string[] || []).includes("quick_publish");
+      
+      res.json({ 
+        success: true, 
+        quickPublishEnabled,
+        product 
+      });
+    } catch (error) {
+      console.error("Toggle quick publish error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
