@@ -212,7 +212,7 @@ export default function SavedItems() {
                     <Card
                       key={product.productId}
                       className="overflow-hidden hover-elevate cursor-pointer group"
-                      onClick={() => navigate(`/cms-product/${product.productId}`)}
+                      onClick={() => navigate(`/learn/product/${product.productId}`)}
                       data-testid={`saved-product-${product.productId}`}
                     >
                       <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">

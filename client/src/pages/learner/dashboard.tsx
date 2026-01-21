@@ -72,7 +72,7 @@ export default function LearnerDashboard() {
               <Button 
                 size="lg" 
                 className="gap-2 shrink-0"
-                onClick={() => navigate(`/cms-product/${lastAccessedProduct.productId}`)}
+                onClick={() => navigate(`/learn/product/${lastAccessedProduct.productId}`)}
                 data-testid="button-resume-learning"
               >
                 <Play className="h-5 w-5" />
@@ -151,7 +151,7 @@ export default function LearnerDashboard() {
                 <Card
                   key={product.productId}
                   className="overflow-hidden hover-elevate cursor-pointer group"
-                  onClick={() => navigate(`/cms-product/${product.productId}`)}
+                  onClick={() => navigate(`/learn/product/${product.productId}`)}
                   data-testid={`product-card-${product.productId}`}
                 >
                   <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
@@ -196,7 +196,7 @@ export default function LearnerDashboard() {
                 <Card
                   key={product.productId}
                   className="overflow-hidden hover-elevate cursor-pointer group"
-                  onClick={() => navigate(`/cms-product/${product.productId}`)}
+                  onClick={() => navigate(`/learn/product/${product.productId}`)}
                   data-testid={`product-card-${product.productId}`}
                 >
                   <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">

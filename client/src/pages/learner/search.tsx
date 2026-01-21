@@ -145,7 +145,7 @@ export default function Search() {
                       Products
                     </h3>
                     {results.products.map((product) => (
-                      <Link key={product.productId} href={`/cms-product/${product.productId}`} data-testid={`link-product-${product.productId}`}>
+                      <Link key={product.productId} href={`/learn/product/${product.productId}`} data-testid={`link-product-${product.productId}`}>
                         <Card className="hover-elevate cursor-pointer" data-testid={`card-product-${product.productId}`}>
                           <CardHeader className="py-3">
                             <CardTitle className="text-base" data-testid={`text-product-title-${product.productId}`}>{product.title}</CardTitle>
@@ -212,7 +212,7 @@ export default function Search() {
               <p className="text-muted-foreground text-center py-8">No products found</p>
             ) : (
               results.products.map((product) => (
-                <Link key={product.productId} href={`/cms-product/${product.productId}`} data-testid={`tab-link-product-${product.productId}`}>
+                <Link key={product.productId} href={`/learn/product/${product.productId}`} data-testid={`tab-link-product-${product.productId}`}>
                   <Card className="hover-elevate cursor-pointer" data-testid={`tab-card-product-${product.productId}`}>
                     <CardHeader className="py-3">
                       <CardTitle className="text-base">{product.title}</CardTitle>

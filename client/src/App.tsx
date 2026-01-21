@@ -142,7 +142,7 @@ function AuthenticatedRouter() {
             <Route path="/threads/:threadId" component={LearnerThreadDetail} />
             <Route path="/search" component={LearnerSearch} />
             <Route path="/saved" component={SavedItems} />
-            <Route path="/cms-product/:id" component={CMSProductView} />
+            <Route path="/learn/product/:id" component={CMSProductView} />
             <Route path="/learn/units/:id" component={LearnerUnitViewer} />
             <Route path="/learn/assessments/:id/take" component={AssessmentTake} />
             <Route path="/learn/assessments/:assessmentId/results/:attemptId" component={AssessmentResults} />

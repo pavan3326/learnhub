@@ -108,7 +108,7 @@ export default function MyLearning() {
           className="gap-1"
           onClick={(e) => {
             e.stopPropagation();
-            navigate(`/cms-product/${product.productId}`);
+            navigate(`/learn/product/${product.productId}`);
           }}
           data-testid={`button-continue-${product.productId}`}
         >
@@ -176,7 +176,7 @@ export default function MyLearning() {
               <Card
                 key={product.productId}
                 className="overflow-hidden hover-elevate cursor-pointer group"
-                onClick={() => navigate(`/cms-product/${product.productId}`)}
+                onClick={() => navigate(`/learn/product/${product.productId}`)}
                 data-testid={`product-card-${product.productId}`}
               >
                 <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
@@ -218,7 +218,7 @@ export default function MyLearning() {
             data={filteredProducts.map(p => ({ ...p, id: p.productId }))}
             columns={columns as any}
             isLoading={isLoading}
-            onRowClick={(product: any) => navigate(`/cms-product/${product.productId}`)}
+            onRowClick={(product: any) => navigate(`/learn/product/${product.productId}`)}
             emptyMessage="No products found"
             testIdPrefix="products-table"
           />
