@@ -3800,12 +3800,15 @@ export async function registerRoutes(
       if (!hasAssetAccess) {
         return res.status(403).json({ error: "Insufficient permissions to manage assets" });
       }
-      const { url, mimeType, sizeBytes } = req.body;
-      if (!url || !mimeType) {
-        return res.status(400).json({ error: "url and mimeType are required" });
+      const { url, mimeType, fileType, sizeBytes } = req.body;
+      // Accept either mimeType or fileType (frontend uses fileType)
+      const resolvedMimeType = mimeType || fileType;
+      if (!url || !resolvedMimeType) {
+        return res.status(400).json({ error: "url and mimeType (or fileType) are required" });
       }
       const asset = await storage.createCMSAsset({
         ...req.body,
+        mimeType: resolvedMimeType,
         uploadedBy: actorId
       });
       res.status(201).json(asset);
