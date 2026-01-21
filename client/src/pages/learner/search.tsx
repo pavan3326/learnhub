@@ -32,7 +32,7 @@ export default function Search() {
   const [debouncedQuery, setDebouncedQuery] = useState("");
 
   const { data: results, isLoading, isFetching } = useQuery<SearchResults>({
-    queryKey: ["/api/search", { q: debouncedQuery }],
+    queryKey: [`/api/search?q=${encodeURIComponent(debouncedQuery)}`],
     enabled: debouncedQuery.length >= 2,
   });
 
@@ -145,7 +145,7 @@ export default function Search() {
                       Products
                     </h3>
                     {results.products.map((product) => (
-                      <Link key={product.productId} href={`/product/${product.productId}`} data-testid={`link-product-${product.productId}`}>
+                      <Link key={product.productId} href={`/cms-product/${product.productId}`} data-testid={`link-product-${product.productId}`}>
                         <Card className="hover-elevate cursor-pointer" data-testid={`card-product-${product.productId}`}>
                           <CardHeader className="py-3">
                             <CardTitle className="text-base" data-testid={`text-product-title-${product.productId}`}>{product.title}</CardTitle>
@@ -166,14 +166,16 @@ export default function Search() {
                       Units
                     </h3>
                     {results.units.map((unit) => (
-                      <Card key={unit.unitId} className="hover-elevate" data-testid={`card-unit-${unit.unitId}`}>
-                        <CardHeader className="py-3">
-                          <CardTitle className="text-base" data-testid={`text-unit-title-${unit.unitId}`}>{unit.title}</CardTitle>
-                          {unit.summary && (
-                            <CardDescription className="line-clamp-2">{unit.summary}</CardDescription>
-                          )}
-                        </CardHeader>
-                      </Card>
+                      <Link key={unit.unitId} href={`/learn/units/${unit.unitId}`} data-testid={`link-unit-${unit.unitId}`}>
+                        <Card className="hover-elevate cursor-pointer" data-testid={`card-unit-${unit.unitId}`}>
+                          <CardHeader className="py-3">
+                            <CardTitle className="text-base" data-testid={`text-unit-title-${unit.unitId}`}>{unit.title}</CardTitle>
+                            {unit.summary && (
+                              <CardDescription className="line-clamp-2">{unit.summary}</CardDescription>
+                            )}
+                          </CardHeader>
+                        </Card>
+                      </Link>
                     ))}
                   </div>
                 )}
@@ -210,7 +212,7 @@ export default function Search() {
               <p className="text-muted-foreground text-center py-8">No products found</p>
             ) : (
               results.products.map((product) => (
-                <Link key={product.productId} href={`/product/${product.productId}`} data-testid={`tab-link-product-${product.productId}`}>
+                <Link key={product.productId} href={`/cms-product/${product.productId}`} data-testid={`tab-link-product-${product.productId}`}>
                   <Card className="hover-elevate cursor-pointer" data-testid={`tab-card-product-${product.productId}`}>
                     <CardHeader className="py-3">
                       <CardTitle className="text-base">{product.title}</CardTitle>

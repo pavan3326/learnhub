@@ -206,12 +206,12 @@ export default function CMSModuleDetail() {
           </div>
           <p className="text-muted-foreground">{module.moduleKey}</p>
         </div>
-        <Link href={`/cms/modules/${moduleId}/edit`}>
-          <Button variant="outline" data-testid="button-edit">
-            <Edit className="h-4 w-4 mr-2" />
-            Edit Module
-          </Button>
-        </Link>
+        <Button variant="outline" data-testid="button-edit" onClick={() => {
+          // TODO: Implement inline editing modal
+        }}>
+          <Edit className="h-4 w-4 mr-2" />
+          Edit Module
+        </Button>
         <Button variant="outline" data-testid="button-preview">
           <Eye className="h-4 w-4 mr-2" />
           Preview

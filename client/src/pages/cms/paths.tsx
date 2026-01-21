@@ -171,7 +171,7 @@ export default function CMSPaths() {
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href={`/cms/paths/${path.pathId}/edit`}>
+                      <Link href={`/cms/paths/${path.pathId}`}>
                         <Edit className="h-4 w-4 mr-2" />
                         Edit
                       </Link>

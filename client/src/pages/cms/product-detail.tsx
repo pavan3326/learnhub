@@ -299,12 +299,12 @@ export default function CMSProductDetail() {
           </div>
           <p className="text-muted-foreground">{product.productKey}</p>
         </div>
-        <Link href={`/cms/products/${productId}/edit`}>
-          <Button variant="outline" data-testid="button-edit">
-            <Edit className="h-4 w-4 mr-2" />
-            Edit Product
-          </Button>
-        </Link>
+        <Button variant="outline" data-testid="button-edit" onClick={() => {
+          // TODO: Implement inline editing modal
+        }}>
+          <Edit className="h-4 w-4 mr-2" />
+          Edit Product
+        </Button>
         <Button variant="outline" data-testid="button-preview">
           <Eye className="h-4 w-4 mr-2" />
           Preview

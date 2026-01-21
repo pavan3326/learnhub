@@ -231,7 +231,7 @@ export default function CMSProducts() {
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href={`/cms/products/${product.productId}/edit`}>
+                      <Link href={`/cms/products/${product.productId}`}>
                         <Edit className="h-4 w-4 mr-2" />
                         Edit
                       </Link>

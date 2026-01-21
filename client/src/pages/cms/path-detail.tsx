@@ -245,12 +245,12 @@ export default function CMSPathDetail() {
           </div>
           <p className="text-muted-foreground">{path.pathKey}</p>
         </div>
-        <Link href={`/cms/paths/${pathId}/edit`}>
-          <Button variant="outline" data-testid="button-edit">
-            <Edit className="h-4 w-4 mr-2" />
-            Edit Path
-          </Button>
-        </Link>
+        <Button variant="outline" data-testid="button-edit" onClick={() => {
+          // TODO: Implement inline editing modal
+        }}>
+          <Edit className="h-4 w-4 mr-2" />
+          Edit Path
+        </Button>
         <Button variant="outline" data-testid="button-preview">
           <Eye className="h-4 w-4 mr-2" />
           Preview

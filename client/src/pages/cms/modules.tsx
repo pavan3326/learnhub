@@ -166,7 +166,7 @@ export default function CMSModules() {
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href={`/cms/modules/${module.moduleId}/edit`}>
+                      <Link href={`/cms/modules/${module.moduleId}`}>
                         <Edit className="h-4 w-4 mr-2" />
                         Edit
                       </Link>

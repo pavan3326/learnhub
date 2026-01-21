@@ -184,7 +184,7 @@ export default function CMSAssessments() {
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href={`/cms/assessments/${assessment.assessmentId}/edit`}>
+                      <Link href={`/cms/assessments/${assessment.assessmentId}`}>
                         <Edit className="h-4 w-4 mr-2" />
                         Edit
                       </Link>
