@@ -3796,7 +3796,7 @@ export async function registerRoutes(
       // Also check system roles - admins, bu_admins, and authors can manage assets
       const systemRoles = await storage.getUserSystemRoles(actorId);
       const hasAssetAccess = permissions.includes("manage_assets") || 
-        systemRoles.some(r => ["admin", "bu_admin", "author"].includes(r.roleKey));
+        systemRoles.some(r => ["admin", "bu_admin", "author"].includes(r));
       if (!hasAssetAccess) {
         return res.status(403).json({ error: "Insufficient permissions to manage assets" });
       }
@@ -3815,7 +3815,7 @@ export async function registerRoutes(
     }
   });
 
-  // Update asset metadata (requires manage_assets permission)
+  // Update asset metadata (requires manage_assets permission or admin/author system role)
   app.patch("/api/cms/assets/:id", async (req, res) => {
     try {
       const actorId = req.headers["x-user-id"] as string;
@@ -3823,7 +3823,10 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Authentication required" });
       }
       const permissions = await storage.getUserCMSPermissions(actorId);
-      if (!permissions.includes("manage_assets")) {
+      const systemRoles = await storage.getUserSystemRoles(actorId);
+      const hasAssetAccess = permissions.includes("manage_assets") || 
+        systemRoles.some(r => ["admin", "bu_admin", "author"].includes(r));
+      if (!hasAssetAccess) {
         return res.status(403).json({ error: "Insufficient permissions to manage assets" });
       }
       const updated = await storage.updateCMSAsset(req.params.id, req.body);
@@ -3837,7 +3840,7 @@ export async function registerRoutes(
     }
   });
 
-  // Delete asset (requires manage_assets permission)
+  // Delete asset (requires manage_assets permission or admin/author system role)
   app.delete("/api/cms/assets/:id", async (req, res) => {
     try {
       const actorId = req.headers["x-user-id"] as string;
@@ -3845,7 +3848,10 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Authentication required" });
       }
       const permissions = await storage.getUserCMSPermissions(actorId);
-      if (!permissions.includes("manage_assets")) {
+      const systemRoles = await storage.getUserSystemRoles(actorId);
+      const hasAssetAccess = permissions.includes("manage_assets") || 
+        systemRoles.some(r => ["admin", "bu_admin", "author"].includes(r));
+      if (!hasAssetAccess) {
         return res.status(403).json({ error: "Insufficient permissions to manage assets" });
       }
       await storage.deleteCMSAsset(req.params.id);
@@ -3868,7 +3874,7 @@ export async function registerRoutes(
     }
   });
 
-  // Create asset folder (requires manage_assets permission)
+  // Create asset folder (requires manage_assets permission or admin/author system role)
   app.post("/api/cms/asset-folders", async (req, res) => {
     try {
       const actorId = req.headers["x-user-id"] as string;
@@ -3876,7 +3882,10 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Authentication required" });
       }
       const permissions = await storage.getUserCMSPermissions(actorId);
-      if (!permissions.includes("manage_assets")) {
+      const systemRoles = await storage.getUserSystemRoles(actorId);
+      const hasAssetAccess = permissions.includes("manage_assets") || 
+        systemRoles.some(r => ["admin", "bu_admin", "author"].includes(r));
+      if (!hasAssetAccess) {
         return res.status(403).json({ error: "Insufficient permissions to manage assets" });
       }
       const { name, path } = req.body;
