@@ -132,6 +132,9 @@ export function MediaPicker({
     }
   };
 
+  // Store object paths by upload URL for later retrieval
+  const objectPathMap = new Map<string, string>();
+
   const getUploadParameters = async (file: { name: string; type: string; size?: number | null }) => {
     const res = await fetch("/api/uploads/request-url", {
       method: "POST",
@@ -143,6 +146,9 @@ export function MediaPicker({
       }),
     });
     const data = await res.json();
+    // Store the object path for later use (keyed by the upload URL without query params)
+    const uploadUrlBase = (data.uploadURL as string).split("?")[0];
+    objectPathMap.set(uploadUrlBase, data.objectPath as string);
     return {
       method: "PUT" as const,
       url: data.uploadURL as string,
@@ -154,21 +160,25 @@ export function MediaPicker({
     const files = result.successful || [];
     for (const file of files) {
       if (file.uploadURL) {
-        const storageUrl = file.uploadURL.split("?")[0];
+        const storageUrlBase = file.uploadURL.split("?")[0];
+        // Get the local object path that proxies through our server
+        const objectPath = objectPathMap.get(storageUrlBase) || storageUrlBase;
         const fileType = (file.meta?.type as string) || "application/octet-stream";
+        const fileSize = (file.meta?.size as number) || 0;
         try {
           const newAsset = await apiRequest("POST", "/api/cms/assets", {
-            url: storageUrl,
+            url: objectPath,
+            objectPath: objectPath,
             fileType,
             fileName: (file.meta?.name as string) || "Untitled",
-            sizeBytes: (file.meta?.size as number) || 0,
+            sizeBytes: fileSize,
             name: (file.meta?.name as string) || "Untitled",
             originalFilename: (file.meta?.name as string) || null,
             category: getCategoryFromMime(fileType),
             isPublic: false,
           }) as CMSAsset;
           queryClient.invalidateQueries({ queryKey: ["/api/cms/assets"] });
-          onChange({ url: storageUrl, assetId: newAsset.assetId, type: "asset" });
+          onChange({ url: objectPath, assetId: newAsset.assetId, type: "asset" });
           setOpen(false);
           toast({ title: "File uploaded successfully" });
         } catch (error) {
