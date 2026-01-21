@@ -48,10 +48,18 @@ Preferred communication style: Simple, everyday language.
 - **Security**: Bcrypt hashing for passwords.
 - **Mobile Responsiveness**: Responsive design with touch-friendly controls.
 
-### Access Control
+### Access Control & Entitlements
 - **Multi-Role System**: Users can have multiple concurrent roles (System Roles, Product Content Roles, Job Roles).
 - **Organizational Hierarchy**: Organizations → Business Units → Products.
 - **Authorization**: Backend enforced via `requireAuth`, `requireSystemRole`, `requireProductAuthorization` middlewares.
+
+### Role-Based Entitlements System (shared/entitlements.ts)
+- **System Roles**: admin (super admin), bu_admin (BU-scoped admin), author, instructor, learner, client_admin, client_learner
+- **Data Scope**: global (super admin sees all), bu (BU admin/author sees their BU only), own (user's content roles only)
+- **Menu Entitlements**: Role-based visibility of admin/CMS/instructor/learner menus
+- **Console Access**: Role-based access to Admin Console, CMS Console, Instructor Console, Learner Portal
+- **BU-Level Data Isolation**: Admin/CMS API routes filter data based on user's BU assignment
+- **Multi-Role Aggregation**: Users with multiple roles get combined entitlements (most permissive access)
 
 ## External Dependencies
 

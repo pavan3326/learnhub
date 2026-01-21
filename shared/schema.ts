@@ -429,9 +429,11 @@ export type InsertCMSAsset = z.infer<typeof insertCMSAssetSchema>;
 export type CMSAsset = typeof cmsAssets.$inferSelect;
 
 // 2) CMS Products - standalone, no FK to modules
+// Products are associated with a Business Unit for access control
 export const cmsProducts = learnhubSchema.table("cms_products", {
   productId: uuid("product_id").primaryKey().default(sql`gen_random_uuid()`),
   tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  businessUnitId: uuid("business_unit_id"), // FK added after businessUnits table definition
   productKey: varchar("product_key", { length: 255 }).notNull().unique(),
   title: text("title").notNull(),
   shortDescription: text("short_description"),
@@ -1776,7 +1778,14 @@ export interface CMSProductWithProgress {
 // ========================================
 
 // System roles for console access
-export type SystemRole = "learner" | "author" | "instructor" | "admin" | "client_admin" | "client_learner";
+// admin: Super admin with full access to all consoles and all data
+// bu_admin: Business Unit admin with Admin+CMS access, scoped to their BU data only
+// author: CMS author with CMS access only, scoped to their BU products
+// instructor: Instructor console access
+// learner: Learner portal access only
+// client_admin: External client administrator
+// client_learner: External client learner
+export type SystemRole = "learner" | "author" | "instructor" | "admin" | "bu_admin" | "client_admin" | "client_learner";
 
 // Content roles for CMS access (ordered by permission level)
 // owner: Full control including delete and role assignment

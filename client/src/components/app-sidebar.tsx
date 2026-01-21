@@ -1,5 +1,6 @@
 import { useLocation, Link } from "wouter";
 import { useAuth, type ConsoleAccess } from "@/lib/auth-context";
+import type { AdminMenuKey, CMSMenuKey, InstructorMenuKey, LearnerMenuKey } from "@shared/entitlements";
 import {
   Sidebar,
   SidebarContent,
@@ -66,66 +67,62 @@ interface MenuItem {
   title: string;
   icon: typeof LayoutDashboard;
   url: string;
+  entitlementKey?: string;
 }
 
 const learnerMenu: MenuItem[] = [
-  { title: "Dashboard", icon: LayoutDashboard, url: "/" },
-  { title: "My Learning", icon: BookOpen, url: "/my-learning" },
-  { title: "Catalog", icon: GraduationCap, url: "/catalog" },
-  { title: "Learning Paths", icon: Route, url: "/paths" },
-  { title: "Saved Items", icon: Heart, url: "/saved" },
-  { title: "Forums", icon: MessageSquare, url: "/forums" },
-  { title: "Search", icon: Search, url: "/search" },
-  { title: "Learning History", icon: History, url: "/history" },
-  { title: "Certificates", icon: Award, url: "/certificates" },
-  { title: "Help", icon: HelpCircle, url: "/help" },
-  { title: "Settings", icon: Settings, url: "/settings" },
+  { title: "Dashboard", icon: LayoutDashboard, url: "/", entitlementKey: "dashboard" },
+  { title: "My Learning", icon: BookOpen, url: "/my-learning", entitlementKey: "myLearning" },
+  { title: "Catalog", icon: GraduationCap, url: "/catalog", entitlementKey: "catalog" },
+  { title: "Learning Paths", icon: Route, url: "/paths", entitlementKey: "paths" },
+  { title: "Saved Items", icon: Heart, url: "/saved", entitlementKey: "saved" },
+  { title: "Forums", icon: MessageSquare, url: "/forums", entitlementKey: "forums" },
+  { title: "Search", icon: Search, url: "/search", entitlementKey: "search" },
+  { title: "Learning History", icon: History, url: "/history", entitlementKey: "history" },
+  { title: "Certificates", icon: Award, url: "/certificates", entitlementKey: "certificates" },
+  { title: "Help", icon: HelpCircle, url: "/help", entitlementKey: "help" },
+  { title: "Settings", icon: Settings, url: "/settings", entitlementKey: "settings" },
 ];
 
 const instructorMenu: MenuItem[] = [
-  { title: "Dashboard", icon: LayoutDashboard, url: "/instructor" },
-  { title: "My Cohorts", icon: Users, url: "/instructor/cohorts" },
-  { title: "Learner Progress", icon: BarChart3, url: "/instructor/progress" },
-  { title: "Grading", icon: ClipboardCheck, url: "/instructor/grading" },
-  { title: "Course Insights", icon: BookOpen, url: "/instructor/insights" },
-  { title: "Announcements", icon: MessageSquare, url: "/instructor/announcements" },
-  { title: "Settings", icon: Settings, url: "/instructor/settings" },
+  { title: "Dashboard", icon: LayoutDashboard, url: "/instructor", entitlementKey: "dashboard" },
+  { title: "My Cohorts", icon: Users, url: "/instructor/cohorts", entitlementKey: "cohorts" },
+  { title: "Learner Progress", icon: BarChart3, url: "/instructor/progress", entitlementKey: "progress" },
+  { title: "Grading", icon: ClipboardCheck, url: "/instructor/grading", entitlementKey: "grading" },
+  { title: "Course Insights", icon: BookOpen, url: "/instructor/insights", entitlementKey: "insights" },
+  { title: "Announcements", icon: MessageSquare, url: "/instructor/announcements", entitlementKey: "announcements" },
+  { title: "Settings", icon: Settings, url: "/instructor/settings", entitlementKey: "settings" },
 ];
 
 const adminMenu: MenuItem[] = [
-  { title: "Dashboard", icon: LayoutDashboard, url: "/admin" },
-  { title: "Organizations", icon: Building2, url: "/admin/organizations" },
-  { title: "Business Units", icon: Briefcase, url: "/admin/business-units" },
-  { title: "Users", icon: UserCog, url: "/admin/users" },
-  { title: "User Org Map", icon: Users, url: "/admin/user-org-assignments" },
-  { title: "System Roles", icon: Shield, url: "/admin/system-roles" },
-  { title: "Content Roles", icon: FileCode, url: "/admin/content-roles" },
-  { title: "Console Access", icon: Blocks, url: "/admin/console-access" },
-  { title: "Cohorts", icon: Users, url: "/admin/cohorts" },
-  { title: "Courses", icon: FolderOpen, url: "/admin/courses" },
-  { title: "Enrollments", icon: GraduationCap, url: "/admin/enrollments" },
-  { title: "Reports", icon: BarChart3, url: "/admin/reports" },
-  { title: "Notifications", icon: Bell, url: "/admin/notifications" },
-  { title: "Integrations", icon: Link2, url: "/admin/integrations" },
-  { title: "Audit Logs", icon: FileText, url: "/admin/audit" },
-  { title: "Settings", icon: Settings, url: "/admin/settings" },
+  { title: "Dashboard", icon: LayoutDashboard, url: "/admin", entitlementKey: "dashboard" },
+  { title: "Organizations", icon: Building2, url: "/admin/organizations", entitlementKey: "organizations" },
+  { title: "Business Units", icon: Briefcase, url: "/admin/business-units", entitlementKey: "businessUnits" },
+  { title: "Users", icon: UserCog, url: "/admin/users", entitlementKey: "users" },
+  { title: "User Org Map", icon: Users, url: "/admin/user-org-assignments", entitlementKey: "userOrgAssignments" },
+  { title: "System Roles", icon: Shield, url: "/admin/system-roles", entitlementKey: "systemRoles" },
+  { title: "Content Roles", icon: FileCode, url: "/admin/content-roles", entitlementKey: "contentRoles" },
+  { title: "Cohorts", icon: Users, url: "/admin/cohorts", entitlementKey: "cohorts" },
+  { title: "Courses", icon: FolderOpen, url: "/admin/courses", entitlementKey: "courses" },
+  { title: "Enrollments", icon: GraduationCap, url: "/admin/enrollments", entitlementKey: "enrollments" },
+  { title: "Reports", icon: BarChart3, url: "/admin/reports", entitlementKey: "analytics" },
+  { title: "Audit Logs", icon: FileText, url: "/admin/audit", entitlementKey: "auditLogs" },
+  { title: "Settings", icon: Settings, url: "/admin/settings", entitlementKey: "settings" },
 ];
 
 const cmsMenu: MenuItem[] = [
-  { title: "Dashboard", icon: LayoutDashboard, url: "/cms" },
-  { title: "Products", icon: Package, url: "/cms/products" },
-  { title: "Modules", icon: Layers, url: "/cms/modules" },
-  { title: "Learning Units", icon: FileCode, url: "/cms/units" },
-  { title: "Learning Paths", icon: Route, url: "/cms/paths" },
-  { title: "Assessments", icon: ClipboardCheck, url: "/cms/assessments" },
-  { title: "SimStudio", icon: Target, url: "/cms/simstudio" },
-  { title: "Certifications", icon: Medal, url: "/cms/certifications" },
-  { title: "Badges", icon: BadgeCheck, url: "/cms/badges" },
-  { title: "Media Library", icon: ImageIcon, url: "/cms/media" },
-  { title: "Taxonomy", icon: Tags, url: "/cms/taxonomy" },
-  { title: "Knowledge Base", icon: BookMarked, url: "/cms/knowledge" },
-  { title: "Workflow Log", icon: Activity, url: "/cms/workflow" },
-  { title: "Settings", icon: Settings, url: "/cms/settings" },
+  { title: "Dashboard", icon: LayoutDashboard, url: "/cms", entitlementKey: "dashboard" },
+  { title: "Products", icon: Package, url: "/cms/products", entitlementKey: "products" },
+  { title: "Modules", icon: Layers, url: "/cms/modules", entitlementKey: "modules" },
+  { title: "Learning Units", icon: FileCode, url: "/cms/units", entitlementKey: "units" },
+  { title: "Learning Paths", icon: Route, url: "/cms/paths", entitlementKey: "paths" },
+  { title: "Assessments", icon: ClipboardCheck, url: "/cms/assessments", entitlementKey: "assessments" },
+  { title: "SimStudio", icon: Target, url: "/cms/simstudio", entitlementKey: "simulations" },
+  { title: "Certifications", icon: Medal, url: "/cms/certifications", entitlementKey: "certifications" },
+  { title: "Badges", icon: BadgeCheck, url: "/cms/badges", entitlementKey: "badges" },
+  { title: "Media Library", icon: ImageIcon, url: "/cms/media", entitlementKey: "media" },
+  { title: "Taxonomy", icon: Tags, url: "/cms/taxonomy", entitlementKey: "taxonomy" },
+  { title: "Analytics", icon: BarChart3, url: "/cms/analytics", entitlementKey: "analytics" },
 ];
 
 type ExtendedRole = UserRole | "cms";
@@ -152,7 +149,7 @@ const dashboardPaths: Record<ExtendedRole, string> = {
 };
 
 export function AppSidebar() {
-  const { user, logout, switchRole, hasConsoleAccess } = useAuth();
+  const { user, logout, switchRole, hasConsoleAccess, hasAdminMenu, hasCMSMenu, hasInstructorMenu, hasLearnerMenu, isSuperAdmin, isBUAdmin, getDataScope } = useAuth();
   const [location, setLocation] = useLocation();
 
   const handleSwitchRole = (role: ExtendedRole) => {
@@ -167,9 +164,32 @@ export function AppSidebar() {
   if (!user) return null;
 
   const isCmsRoute = location.startsWith("/cms");
-  const currentRole: ExtendedRole = isCmsRoute ? "cms" : user.role;
-  const menu = roleMenus[currentRole] || learnerMenu;
+  const isAdminRoute = location.startsWith("/admin");
+  const isInstructorRoute = location.startsWith("/instructor");
+  const currentRole: ExtendedRole = isCmsRoute ? "cms" : isAdminRoute ? "admin" : isInstructorRoute ? "instructor" : "learner";
+  
+  const filterMenuByEntitlements = (items: MenuItem[], console: ExtendedRole): MenuItem[] => {
+    return items.filter(item => {
+      if (!item.entitlementKey) return true;
+      switch (console) {
+        case "admin":
+          return hasAdminMenu(item.entitlementKey as AdminMenuKey);
+        case "cms":
+          return hasCMSMenu(item.entitlementKey as CMSMenuKey);
+        case "instructor":
+          return hasInstructorMenu(item.entitlementKey as InstructorMenuKey);
+        case "learner":
+          return hasLearnerMenu(item.entitlementKey as LearnerMenuKey);
+        default:
+          return true;
+      }
+    });
+  };
+
+  const baseMenu = roleMenus[currentRole] || learnerMenu;
+  const menu = filterMenuByEntitlements(baseMenu, currentRole);
   const roleLabel = roleLabels[currentRole] || "Learner Portal";
+  const dataScope = getDataScope();
 
   const getInitials = (name?: string | null) => {
     if (!name) return "U";

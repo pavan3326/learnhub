@@ -9,7 +9,7 @@ import { validateStatusChange, getUserCapabilities, getAvailableTransitions, get
 import type { CMSStatus } from "@shared/schema";
 
 // Authorization middleware types
-type SystemRole = 'admin' | 'author' | 'instructor' | 'learner' | 'client_admin' | 'client_learner';
+type SystemRole = 'admin' | 'bu_admin' | 'author' | 'instructor' | 'learner' | 'client_admin' | 'client_learner';
 
 // Helper to require user authentication
 async function requireAuth(req: Request, res: Response): Promise<string | null> {
@@ -974,9 +974,34 @@ export async function registerRoutes(
     }
   });
 
+  // Admin Users - requires authentication and filters by BU based on entitlements
   app.get("/api/admin/users", async (req, res) => {
     try {
-      const users = await storage.getUsers();
+      // Require authentication for admin routes
+      const authResult = await requireSystemRole(req, res, ['admin', 'bu_admin']);
+      if (!authResult) return;
+      
+      const { accessContext } = authResult;
+      const dataScope = accessContext.entitlements?.data?.scope || "own";
+      
+      let users = await storage.getUsers();
+      
+      // Super admins see all users
+      if (dataScope === "global") {
+        // Return all users
+      } 
+      // BU-scoped admins only see users in their BU
+      else if (dataScope === "bu" && accessContext.orgAssignment?.businessUnitId) {
+        const buId = accessContext.orgAssignment.businessUnitId;
+        const buUsers = await storage.getUsersByBusinessUnit(buId);
+        const buUserIds = new Set(buUsers.map((u: any) => u.userId));
+        users = users.filter(u => buUserIds.has(u.id));
+      }
+      // Others cannot manage users
+      else if (!accessContext.entitlements?.data?.canManageUsers) {
+        return res.status(403).json({ error: "Not authorized to manage users" });
+      }
+      
       res.json(users.map(({ passwordHash, ...u }) => u));
     } catch (error) {
       console.error("Users error:", error);
@@ -1307,10 +1332,39 @@ export async function registerRoutes(
     }
   });
 
-  // CMS Products
+  // CMS Products - requires authentication for CMS console, filters by BU based on entitlements
   app.get("/api/cms/products", async (req, res) => {
     try {
-      const products = await storage.getCMSProducts();
+      // Require CMS access (admin, bu_admin, or author)
+      const authResult = await requireSystemRole(req, res, ['admin', 'bu_admin', 'author']);
+      if (!authResult) return;
+      
+      const { accessContext } = authResult;
+      const dataScope = accessContext.entitlements?.data?.scope || "own";
+      let products;
+      
+      // Super admins see all products
+      if (dataScope === "global") {
+        products = await storage.getCMSProducts();
+      } 
+      // BU-scoped users (bu_admin, author) only see their BU's products
+      else if (dataScope === "bu" && accessContext.orgAssignment?.businessUnitId) {
+        products = await storage.getCMSProducts({ 
+          businessUnitId: accessContext.orgAssignment.businessUnitId 
+        });
+      }
+      // Others see products based on their content roles only
+      else {
+        const contentRoles = accessContext.contentRoles || [];
+        const productIds = contentRoles.map((cr: any) => cr.productId);
+        if (productIds.length === 0) {
+          products = [];
+        } else {
+          const allProducts = await storage.getCMSProducts();
+          products = allProducts.filter(p => productIds.includes(p.productId));
+        }
+      }
+      
       res.json(products);
     } catch (error) {
       console.error("CMS products error:", error);

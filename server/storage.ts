@@ -1,5 +1,7 @@
 import { eq, and, desc, sql, asc, inArray, count } from "drizzle-orm";
 import { db } from "./db";
+import { aggregateEntitlements, type RoleEntitlements } from "@shared/entitlements";
+import type { SystemRole } from "@shared/schema";
 import {
   users,
   courses,
@@ -257,7 +259,6 @@ import {
   type InsertUserSystemRole,
   type ProductContentRole,
   type InsertProductContentRole,
-  type SystemRole,
   type ContentRole,
 } from "@shared/schema";
 
@@ -828,7 +829,12 @@ export class DatabaseStorage implements IStorage {
   // ============================================================================
 
   // CMS Products
-  async getCMSProducts(): Promise<CMSProduct[]> {
+  async getCMSProducts(options?: { businessUnitId?: string }): Promise<CMSProduct[]> {
+    if (options?.businessUnitId) {
+      return await db.select().from(cmsProducts)
+        .where(eq(cmsProducts.businessUnitId, options.businessUnitId))
+        .orderBy(desc(cmsProducts.createdAt));
+    }
     return await db.select().from(cmsProducts).orderBy(desc(cmsProducts.createdAt));
   }
 
@@ -3769,6 +3775,23 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
+  async getUsersByBusinessUnit(businessUnitId: string): Promise<{ userId: string; name: string; email: string }[]> {
+    const result = await db.execute(sql`
+      SELECT DISTINCT 
+        u.id as user_id,
+        u.name,
+        u.email
+      FROM learnhub.users u
+      JOIN learnhub.user_org_assignments uoa ON u.id = uoa.user_id
+      WHERE uoa.business_unit_id = ${businessUnitId}
+    `);
+    return (result.rows as any[]).map(r => ({
+      userId: r.user_id,
+      name: r.name,
+      email: r.email,
+    }));
+  }
+
   async getUserContentRoles(userId: string): Promise<any[]> {
     const result = await db.execute(sql`
       SELECT 
@@ -3824,13 +3847,16 @@ export class DatabaseStorage implements IStorage {
       this.getUserClientInfo(userId),
     ]);
 
-    // Determine console access based on system roles
+    // Get aggregated entitlements based on all system roles
+    const entitlements = aggregateEntitlements(systemRoles as SystemRole[]);
+
+    // Determine console access from entitlements
     const consoleAccess = {
-      learnerPortal: true, // Everyone can access learner portal
-      cmsConsole: systemRoles.includes("author") || systemRoles.includes("admin"),
-      instructorConsole: systemRoles.includes("instructor") || systemRoles.includes("admin"),
-      adminConsole: systemRoles.includes("admin"),
-      clientDashboard: systemRoles.includes("client_admin"),
+      learnerPortal: entitlements.consoles.includes("learnerPortal"),
+      cmsConsole: entitlements.consoles.includes("cmsConsole"),
+      instructorConsole: entitlements.consoles.includes("instructorConsole"),
+      adminConsole: entitlements.consoles.includes("adminConsole"),
+      clientDashboard: entitlements.consoles.includes("clientDashboard"),
     };
 
     return {
@@ -3844,6 +3870,7 @@ export class DatabaseStorage implements IStorage {
       contentRoles,
       clientInfo,
       consoleAccess,
+      entitlements, // New: full entitlements object with menus and data access
     };
   }
 

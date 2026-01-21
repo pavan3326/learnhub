@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect } from "react";
 import type { User, UserRole, SystemRole } from "@shared/schema";
+import type { RoleEntitlements, AdminMenuKey, CMSMenuKey, InstructorMenuKey, LearnerMenuKey } from "@shared/entitlements";
 import { apiRequest } from "./queryClient";
 
 export interface ConsoleAccess {
@@ -40,6 +41,7 @@ export interface UserWithAccess extends User {
   contentRoles?: ContentRoleInfo[];
   clientInfo?: ClientInfo | null;
   consoleAccess?: ConsoleAccess;
+  entitlements?: RoleEntitlements;
 }
 
 interface AuthContextType {
@@ -51,6 +53,13 @@ interface AuthContextType {
   hasConsoleAccess: (console: keyof ConsoleAccess) => boolean;
   hasSystemRole: (role: SystemRole) => boolean;
   canAuthorProduct: (productId: string) => boolean;
+  hasAdminMenu: (menu: AdminMenuKey) => boolean;
+  hasCMSMenu: (menu: CMSMenuKey) => boolean;
+  hasInstructorMenu: (menu: InstructorMenuKey) => boolean;
+  hasLearnerMenu: (menu: LearnerMenuKey) => boolean;
+  isSuperAdmin: () => boolean;
+  isBUAdmin: () => boolean;
+  getDataScope: () => "global" | "bu" | "own" | "none";
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -112,6 +121,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return user.contentRoles?.some(cr => cr.productId === productId) ?? false;
   }, [user]);
 
+  const hasAdminMenu = useCallback((menu: AdminMenuKey): boolean => {
+    if (!user?.entitlements) return false;
+    return user.entitlements.menus.admin.includes(menu);
+  }, [user]);
+
+  const hasCMSMenu = useCallback((menu: CMSMenuKey): boolean => {
+    if (!user?.entitlements) return false;
+    return user.entitlements.menus.cms.includes(menu);
+  }, [user]);
+
+  const hasInstructorMenu = useCallback((menu: InstructorMenuKey): boolean => {
+    if (!user?.entitlements) return false;
+    return user.entitlements.menus.instructor.includes(menu);
+  }, [user]);
+
+  const hasLearnerMenu = useCallback((menu: LearnerMenuKey): boolean => {
+    if (!user?.entitlements) return false;
+    return user.entitlements.menus.learner.includes(menu);
+  }, [user]);
+
+  const isSuperAdmin = useCallback((): boolean => {
+    return user?.systemRoles?.includes("admin") ?? false;
+  }, [user]);
+
+  const isBUAdmin = useCallback((): boolean => {
+    return user?.systemRoles?.includes("bu_admin") ?? false;
+  }, [user]);
+
+  const getDataScope = useCallback((): "global" | "bu" | "own" | "none" => {
+    return user?.entitlements?.data.scope ?? "none";
+  }, [user]);
+
   return (
     <AuthContext.Provider value={{ 
       user, 
@@ -121,7 +162,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       switchRole,
       hasConsoleAccess,
       hasSystemRole,
-      canAuthorProduct
+      canAuthorProduct,
+      hasAdminMenu,
+      hasCMSMenu,
+      hasInstructorMenu,
+      hasLearnerMenu,
+      isSuperAdmin,
+      isBUAdmin,
+      getDataScope
     }}>
       {children}
     </AuthContext.Provider>
