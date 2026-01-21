@@ -48,7 +48,7 @@ interface CMSAsset {
 
 interface MediaPickerProps {
   value?: { url?: string; assetId?: string; type?: "url" | "asset" };
-  onChange: (value: { url: string; assetId?: string; type: "url" | "asset" }) => void;
+  onChange: (value: { url: string; assetId?: string; type: "url" | "asset"; fileName?: string; fileType?: string }) => void;
   accept?: AssetCategory[];
   placeholder?: string;
   title?: string;
@@ -119,7 +119,13 @@ export function MediaPicker({
 
   const handleConfirmAsset = () => {
     if (selectedAsset) {
-      onChange({ url: selectedAsset.url, assetId: selectedAsset.assetId, type: "asset" });
+      onChange({ 
+        url: selectedAsset.url, 
+        assetId: selectedAsset.assetId, 
+        type: "asset",
+        fileName: selectedAsset.originalFilename || selectedAsset.name || undefined,
+        fileType: selectedAsset.fileType || undefined,
+      });
       setOpen(false);
       setSelectedAsset(null);
     }

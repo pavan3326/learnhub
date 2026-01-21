@@ -565,13 +565,15 @@ function DocumentBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdat
   const [description, setDescription] = useState(block.contentData.description || "");
   const [sourceType, setSourceType] = useState<"url" | "upload">(block.contentData.sourceType || "upload");
   
-  const handleMediaSelect = (value: { url: string; assetId?: string; type: "url" | "asset" }) => {
+  const handleMediaSelect = (value: { url: string; assetId?: string; type: "url" | "asset"; fileName?: string; fileType?: string }) => {
     setUrl(value.url);
     onUpdate({ 
       ...block.contentData, 
       url: value.url, 
       assetId: value.assetId,
-      sourceType: "upload"
+      sourceType: "upload",
+      fileName: value.fileName,
+      fileType: value.fileType,
     });
   };
   

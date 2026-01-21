@@ -333,6 +333,8 @@ function DocumentBlock({ data }: { data: any }) {
   const url = data?.url || "";
   const title = data?.title || "Document";
   const description = data?.description || "";
+  const fileName = data?.fileName || data?.originalFilename || data?.name || title || "";
+  const fileType = data?.fileType || data?.mimeType || "";
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [isLoadingSignedUrl, setIsLoadingSignedUrl] = useState(false);
   const [signedUrlError, setSignedUrlError] = useState(false);
@@ -342,11 +344,19 @@ function DocumentBlock({ data }: { data: any }) {
     return parts.length > 1 ? parts.pop()?.toLowerCase() || "" : "";
   };
   
-  const extension = getFileExtension(url);
-  const isPDF = extension === "pdf";
-  const isPPT = ["ppt", "pptx"].includes(extension);
-  const isWord = ["doc", "docx"].includes(extension);
-  const isExcel = ["xls", "xlsx"].includes(extension);
+  const extensionFromUrl = getFileExtension(url);
+  const extensionFromName = getFileExtension(fileName);
+  const extension = extensionFromUrl || extensionFromName;
+  
+  const pdfMimeTypes = ["application/pdf"];
+  const pptMimeTypes = ["application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation"];
+  const wordMimeTypes = ["application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+  const excelMimeTypes = ["application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"];
+  
+  const isPDF = extension === "pdf" || pdfMimeTypes.includes(fileType);
+  const isPPT = ["ppt", "pptx"].includes(extension) || pptMimeTypes.includes(fileType);
+  const isWord = ["doc", "docx"].includes(extension) || wordMimeTypes.includes(fileType);
+  const isExcel = ["xls", "xlsx"].includes(extension) || excelMimeTypes.includes(fileType);
   const isOfficeDoc = isPPT || isWord || isExcel;
   
   const isInternalUrl = url.startsWith("/objects/");
