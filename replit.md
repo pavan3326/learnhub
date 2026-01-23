@@ -95,3 +95,17 @@ Preferred communication style: Simple, everyday language.
 
 ### Communication/Messaging
 - SendGrid/Resend (for email notifications)
+
+### Object Storage (Multi-Backend Support)
+The application supports multiple storage backends for file uploads. Set `STORAGE_PROVIDER` environment variable:
+
+| Provider | Value | Configuration File | Required Env Vars |
+|----------|-------|-------------------|-------------------|
+| Replit (default) | `replit` | Auto-configured | `PUBLIC_OBJECT_SEARCH_PATHS`, `PRIVATE_OBJECT_DIR` |
+| Google Cloud Storage | `gcs` | Service account JSON | `GCS_PROJECT_ID`, `GCS_KEY_FILE`, `GCS_BUCKET_NAME` |
+| AWS S3 | `s3` | AWS credentials | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME` |
+| Local Filesystem | `local` | N/A | `LOCAL_STORAGE_PATH`, `LOCAL_STORAGE_URL` |
+
+For AWS S3, install: `npm install @aws-sdk/client-s3 @aws-sdk/s3-request-presigner` and uncomment code in `objectStorage.ts`.
+
+See `LOCAL_SETUP.md` for complete local development instructions.

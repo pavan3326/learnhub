@@ -1,6 +1,8 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import bcrypt from "bcrypt";
+import express from "express";
+import path from "path";
 import { storage } from "./storage";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { db } from "./db";
@@ -147,6 +149,14 @@ export async function registerRoutes(
   
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
+  
+  // Local storage static file serving (for STORAGE_PROVIDER=local)
+  const storageProvider = process.env.STORAGE_PROVIDER || "replit";
+  if (storageProvider === "local") {
+    const localStoragePath = process.env.LOCAL_STORAGE_PATH || "./storage";
+    app.use("/storage", express.static(path.resolve(localStoragePath)));
+    console.log(`Local storage serving files from: ${path.resolve(localStoragePath)}`);
+  }
   
   // Auth routes
   app.post("/api/auth/login", async (req, res) => {
