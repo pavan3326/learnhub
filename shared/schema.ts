@@ -378,7 +378,8 @@ export type BlockType = "rich_text" | "video" | "file" | "callout" | "code" | "e
 export type UnlockRule = "none" | "after_prev_complete" | "date_based" | "prereq_based";
 export type CompletionRule = "view_only" | "mark_complete" | "assessment_required" | "pass_required";
 export type AssessmentType = "quiz" | "exam" | "survey";
-export type QuestionType = "single_choice" | "multi_choice" | "true_false" | "short_answer";
+export type QuestionType = "single_choice" | "multi_choice" | "true_false" | "short_answer" | "fill_blank" | "matching";
+export type QuestionDifficulty = "easy" | "medium" | "hard";
 export type ShowResultsMode = "immediate" | "after_submit" | "after_review";
 export type AssessmentMode = "practice" | "required";
 export type RuleType = "product_complete" | "path_complete" | "assessment_pass" | "unit_complete";
@@ -629,6 +630,7 @@ export const cmsQuestions = learnhubSchema.table("cms_questions", {
   questionType: text("question_type").$type<QuestionType>().notNull(),
   questionText: text("question_text").notNull(),
   explanation: text("explanation"),
+  difficulty: text("difficulty").$type<QuestionDifficulty>(),
   points: integer("points").default(1),
   metadata: jsonb("metadata").default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),

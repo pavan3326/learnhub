@@ -1,6 +1,10 @@
 node_modules
 dist
 .DS_Store
+.env
+.local/
+.replit
+replit.nix
 server/public
 vite.config.ts.*
 *.tar.gz

@@ -36,6 +36,13 @@
       "when": 1768903284836,
       "tag": "0004_org_hierarchy",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1768960000000,
+      "tag": "0005_add_question_difficulty",
+      "breakpoints": true
     }
   ]
 }

@@ -37,6 +37,7 @@ interface CMSAssessment {
   passScorePercent: number | null;
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
+  showResultsMode: string | null;
   status: string;
 }
 
@@ -325,6 +326,9 @@ export default function CMSAssessmentDetail() {
     timeLimitMins: "",
     maxAttempts: "",
     passScorePercent: "",
+    shuffleQuestions: false,
+    shuffleOptions: false,
+    showResultsMode: "after_submit",
   });
 
   const { data: assessment, isLoading } = useQuery<CMSAssessment>({
@@ -357,6 +361,9 @@ export default function CMSAssessmentDetail() {
         timeLimitMins: data.timeLimitMins ? parseInt(data.timeLimitMins) : null,
         maxAttempts: data.maxAttempts ? parseInt(data.maxAttempts) : null,
         passScorePercent: data.passScorePercent ? parseInt(data.passScorePercent) : null,
+        shuffleQuestions: data.shuffleQuestions,
+        shuffleOptions: data.shuffleOptions,
+        showResultsMode: data.showResultsMode || null,
       });
     },
     onSuccess: () => {
@@ -380,6 +387,9 @@ export default function CMSAssessmentDetail() {
         timeLimitMins: assessment.timeLimitMins?.toString() || "",
         maxAttempts: assessment.maxAttempts?.toString() || "",
         passScorePercent: assessment.passScorePercent?.toString() || "",
+        shuffleQuestions: assessment.shuffleQuestions || false,
+        shuffleOptions: assessment.shuffleOptions || false,
+        showResultsMode: assessment.showResultsMode || "after_submit",
       });
       setShowEditDialog(true);
     }
@@ -467,6 +477,18 @@ export default function CMSAssessmentDetail() {
             <div>
               <label className="text-sm font-medium">Total Points</label>
               <p className="text-muted-foreground">{totalPoints}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Shuffle Questions</label>
+              <p className="text-muted-foreground">{assessment.shuffleQuestions ? "Yes" : "No"}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Shuffle Options</label>
+              <p className="text-muted-foreground">{assessment.shuffleOptions ? "Yes" : "No"}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Show Results</label>
+              <p className="text-muted-foreground">{assessment.showResultsMode || "After Submit"}</p>
             </div>
           </div>
           {assessment.description && (
@@ -611,6 +633,41 @@ export default function CMSAssessmentDetail() {
                   placeholder="e.g., 70"
                   data-testid="input-edit-pass-score"
                 />
+              </div>
+            </div>
+            <div className="space-y-3 border-t pt-3">
+              <div className="flex items-center gap-3">
+                <Checkbox
+                  id="edit-shuffleQuestions"
+                  checked={editForm.shuffleQuestions}
+                  onCheckedChange={(checked) => setEditForm({ ...editForm, shuffleQuestions: !!checked })}
+                />
+                <Label htmlFor="edit-shuffleQuestions">Shuffle Questions</Label>
+              </div>
+              <div className="flex items-center gap-3">
+                <Checkbox
+                  id="edit-shuffleOptions"
+                  checked={editForm.shuffleOptions}
+                  onCheckedChange={(checked) => setEditForm({ ...editForm, shuffleOptions: !!checked })}
+                />
+                <Label htmlFor="edit-shuffleOptions">Shuffle Answer Options</Label>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-showResults">Show Results Mode</Label>
+                <Select
+                  value={editForm.showResultsMode}
+                  onValueChange={(value) => setEditForm({ ...editForm, showResultsMode: value })}
+                >
+                  <SelectTrigger id="edit-showResults">
+                    <SelectValue placeholder="Select mode" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="after_submit">After Submit</SelectItem>
+                    <SelectItem value="after_all_attempts">After All Attempts</SelectItem>
+                    <SelectItem value="never">Never</SelectItem>
+                    <SelectItem value="immediately">Immediately Per Question</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           </div>

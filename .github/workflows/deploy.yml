@@ -1,0 +1,86 @@
+name: Deploy LearnHub to GCP
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+
+      - name: Deploy to VM via SSH
+        uses: google-github-actions/ssh-compute@v1
+        with:
+          instance_name: ${{ secrets.GCP_VM_INSTANCE || 'your-vm-name' }}
+          zone: asia-south1-a
+          ssh_private_key: ${{ secrets.GCP_SSH_KEY }}
+          command: |
+            set -e
+
+            APP_DIR="/home/$USER/learnhub"
+            CONTAINER_NAME="learnhub"
+            IMAGE_NAME="learnhub:latest"
+
+            # First deploy: clone. Subsequent: pull.
+            if [ -d "$APP_DIR" ]; then
+              cd "$APP_DIR"
+              git pull origin main
+            else
+              mkdir -p "$APP_DIR"
+              git clone https://github.com/${{ github.repository }}.git "$APP_DIR"
+              cd "$APP_DIR"
+            fi
+
+            # Build Docker image
+            echo "Building Docker image..."
+            docker build -t $IMAGE_NAME .
+
+            # Stop old container (ignore if not running)
+            docker stop $CONTAINER_NAME 2>/dev/null || true
+            docker rm $CONTAINER_NAME 2>/dev/null || true
+
+            # Start new container
+            echo "Starting new container..."
+            docker run -d \
+              --name $CONTAINER_NAME \
+              --restart unless-stopped \
+              -p 5000:5000 \
+              -e NODE_ENV=production \
+              -e PORT=5000 \
+              -e DATABASE_HOST=${{ secrets.DB_HOST }} \
+              -e DATABASE_PORT=${{ secrets.DB_PORT }} \
+              -e DATABASE_NAME=${{ secrets.DB_NAME }} \
+              -e DATABASE_USERNAME=${{ secrets.DB_USER }} \
+              -e DATABASE_PASSWORD=${{ secrets.DB_PASSWORD }} \
+              -e DATABASE_SCHEMA=learnhub \
+              $IMAGE_NAME
+
+            # Health check with retry
+            echo "Running health check..."
+            for i in 1 2 3 4 5 6; do
+              sleep 5
+              if curl -sf http://localhost:5000/health; then
+                echo ""
+                echo "Health check passed on attempt $i"
+                exit 0
+              fi
+              echo "Attempt $i failed, retrying..."
+            done
+
+            echo "Health check failed after 6 attempts"
+            docker logs $CONTAINER_NAME --tail 50
+            exit 1

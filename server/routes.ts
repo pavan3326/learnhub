@@ -1748,6 +1748,63 @@ export async function registerRoutes(
     }
   });
 
+  // CMS Product-Path Links
+  app.get("/api/cms/products/:productId/paths", async (req, res) => {
+    try {
+      const { productId } = req.params;
+      const linkedPaths = await storage.getProductPaths(productId);
+      res.json(linkedPaths);
+    } catch (error) {
+      console.error("Get product paths error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/products/:productId/paths", async (req, res) => {
+    try {
+      const { productId } = req.params;
+      const authResult = await requireProductAuthorization(req, res, productId);
+      if (!authResult) return;
+      
+      const { pathId, orderIndex } = req.body;
+      const link = await storage.addPathToProduct({ productId, pathId, orderIndex: orderIndex || 0 });
+      res.status(201).json(link);
+    } catch (error) {
+      console.error("Add path to product error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/products/:productId/paths/:pathId", async (req, res) => {
+    try {
+      const { productId, pathId } = req.params;
+      const authResult = await requireProductAuthorization(req, res, productId);
+      if (!authResult) return;
+      
+      await storage.removePathFromProduct(productId, pathId);
+      res.json({ message: "Path removed from product" });
+    } catch (error) {
+      console.error("Remove path from product error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/cms/products/:productId/paths/reorder", async (req, res) => {
+    try {
+      const { productId } = req.params;
+      const authResult = await requireProductAuthorization(req, res, productId);
+      if (!authResult) return;
+      
+      const { pathIds, orders } = req.body;
+      const pathOrders = orders || pathIds?.map((id: string, idx: number) => ({ pathId: id, orderIndex: idx }));
+      await storage.reorderProductPaths(productId, pathOrders);
+      res.json({ message: "Paths reordered" });
+    } catch (error) {
+      console.error("Reorder product paths error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // CMS Modules
   app.get("/api/cms/modules", async (req, res) => {
     try {
@@ -2121,6 +2178,28 @@ export async function registerRoutes(
     }
   });
 
+  // CMS Taxonomy - Skill Categories
+  app.get("/api/cms/skill-categories", async (req, res) => {
+    try {
+      const categories = await storage.getCMSSkillCategories();
+      res.json(categories);
+    } catch (error) {
+      console.error("Get skill categories error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/skill-categories", async (req, res) => {
+    try {
+      const { categoryKey, name } = req.body;
+      const category = await storage.createCMSSkillCategory({ categoryKey, name });
+      res.status(201).json(category);
+    } catch (error) {
+      console.error("Create skill category error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // CMS Taxonomy - Skills
   app.get("/api/cms/skills", async (req, res) => {
     try {
@@ -2293,6 +2372,88 @@ export async function registerRoutes(
     }
   });
 
+  // CMS Product FAQ Links
+  app.get("/api/cms/products/:productId/faqs", async (req, res) => {
+    try {
+      const { productId } = req.params;
+      const faqs = await storage.getProductFaqs(productId);
+      res.json(faqs);
+    } catch (error) {
+      console.error("Get product faqs error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/products/:productId/faqs", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      const { productId } = req.params;
+      const { faqId, orderIndex } = req.body;
+      const link = await storage.addFaqToProduct(productId, faqId, orderIndex || 0);
+      res.json(link);
+    } catch (error) {
+      console.error("Add faq to product error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/products/:productId/faqs/:faqId", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      const { productId, faqId } = req.params;
+      await storage.removeFaqFromProduct(productId, faqId);
+      res.json({ message: "FAQ removed from product" });
+    } catch (error) {
+      console.error("Remove faq from product error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // CMS Product Feature Links
+  app.get("/api/cms/products/:productId/features", async (req, res) => {
+    try {
+      const { productId } = req.params;
+      const features = await storage.getProductFeatures(productId);
+      res.json(features);
+    } catch (error) {
+      console.error("Get product features error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/products/:productId/features", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      const { productId } = req.params;
+      const { featureId, orderIndex } = req.body;
+      const link = await storage.addFeatureToProduct(productId, featureId, orderIndex || 0);
+      res.json(link);
+    } catch (error) {
+      console.error("Add feature to product error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/products/:productId/features/:featureId", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      const { productId, featureId } = req.params;
+      await storage.removeFeatureFromProduct(productId, featureId);
+      res.json({ message: "Feature removed from product" });
+    } catch (error) {
+      console.error("Remove feature from product error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // CMS Unit Taxonomy Links
   app.get("/api/cms/units/:unitId/skills", async (req, res) => {
     try {
@@ -2396,6 +2557,31 @@ export async function registerRoutes(
       res.status(201).json(faq);
     } catch (error) {
       console.error("Create FAQ error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/cms/faqs/:id", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      const faq = await storage.updateCMSFaq(req.params.id, req.body);
+      if (!faq) return res.status(404).json({ error: "FAQ not found" });
+      res.json(faq);
+    } catch (error) {
+      console.error("Update FAQ error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/faqs/:id", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      await storage.deleteCMSFaq(req.params.id);
+      res.json({ message: "FAQ deleted" });
+    } catch (error) {
+      console.error("Delete FAQ error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
@@ -2504,6 +2690,31 @@ export async function registerRoutes(
       res.status(201).json(glossaryTerm);
     } catch (error) {
       console.error("Create glossary term error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/cms/glossary/:id", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      const term = await storage.updateCMSGlossaryTerm(req.params.id, req.body);
+      if (!term) return res.status(404).json({ error: "Glossary term not found" });
+      res.json(term);
+    } catch (error) {
+      console.error("Update glossary term error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/glossary/:id", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      await storage.deleteCMSGlossaryTerm(req.params.id);
+      res.json({ message: "Glossary term deleted" });
+    } catch (error) {
+      console.error("Delete glossary term error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
@@ -2728,6 +2939,37 @@ export async function registerRoutes(
     }
   });
 
+  app.put("/api/cms/paths/:pathId/units/reorder", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      const { pathId } = req.params;
+      const { unitIds, orders } = req.body;
+      const unitOrders = orders || unitIds?.map((id: string, idx: number) => ({ unitId: id, orderIndex: idx }));
+      await storage.reorderPathUnits(pathId, unitOrders);
+      res.json({ message: "Path units reordered" });
+    } catch (error) {
+      console.error("Reorder path units error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Unit "Used In" reverse lookups
+  app.get("/api/cms/units/:unitId/used-in", async (req, res) => {
+    try {
+      const { unitId } = req.params;
+      const [modules, paths] = await Promise.all([
+        storage.getUnitUsedInModules(unitId),
+        storage.getUnitUsedInPaths(unitId),
+      ]);
+      res.json({ modules, paths });
+    } catch (error) {
+      console.error("Get unit used-in error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // CMS Assessments
   app.get("/api/cms/assessments", async (req, res) => {
     try {
@@ -2779,6 +3021,111 @@ export async function registerRoutes(
       res.status(201).json(assessment);
     } catch (error) {
       console.error("Create CMS assessment error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ── Import Assessment from JSON ──────────────────────────────────
+  app.post("/api/cms/assessments/import", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const payload = req.body;
+      if (!payload || !payload.title || !Array.isArray(payload.questions) || payload.questions.length === 0) {
+        return res.status(400).json({ error: "Payload must include title and a non-empty questions array" });
+      }
+
+      // Type mapper: JSON type → DB QuestionType
+      const typeMap: Record<string, string> = {
+        mcq: "single_choice",
+        "true-false": "true_false",
+        "fill-blank": "fill_blank",
+        match: "matching",
+        "short-answer": "short_answer",
+      };
+
+      // Auto-generate assessmentKey from title
+      const assessmentKey = payload.assessmentKey ?? payload.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+
+      // 1) Create the assessment
+      const assessment = await storage.createCMSAssessment({
+        title: payload.title,
+        assessmentKey,
+        description: payload.description ?? null,
+        assessmentType: payload.assessmentType ?? "quiz",
+        timeLimitMins: payload.timeLimit ?? payload.timeLimitMins ?? null,
+        maxAttempts: payload.maxAttempts ?? null,
+        passScorePercent: payload.passingScore ?? payload.passScorePercent ?? null,
+        shuffleQuestions: payload.shuffleQuestions ?? false,
+        shuffleOptions: payload.shuffleOptions ?? false,
+        createdBy: authResult.userId,
+        updatedBy: authResult.userId,
+      });
+
+      const createdQuestions: any[] = [];
+
+      // 2) Create each question, its options / metadata, and link it
+      for (let idx = 0; idx < payload.questions.length; idx++) {
+        const q = payload.questions[idx];
+        const dbType = typeMap[q.type] ?? q.type; // pass through if already DB-format
+
+        const questionKey = q.questionKey ?? `${assessmentKey}-q${idx + 1}`;
+
+        // Build metadata object
+        const metadata: Record<string, any> = {};
+        if (q.difficulty) metadata.difficulty = q.difficulty;
+        if (q.blankAnswer) metadata.blankAnswer = q.blankAnswer;
+        if (q.acceptableAnswers) metadata.acceptableAnswers = q.acceptableAnswers;
+        if (q.matchPairs) metadata.matchPairs = q.matchPairs;
+        if (q.modelAnswer) metadata.modelAnswer = q.modelAnswer;
+        if (q.gradingMode) metadata.gradingMode = q.gradingMode;
+
+        const question = await storage.createCMSQuestion({
+          questionKey,
+          questionType: dbType,
+          questionText: q.question ?? q.questionText ?? "",
+          explanation: q.explanation ?? null,
+          difficulty: q.difficulty ?? null,
+          points: q.marks ?? q.points ?? 1,
+          metadata,
+        });
+
+        // 3) Create options for option-based types
+        if (Array.isArray(q.options)) {
+          for (let oi = 0; oi < q.options.length; oi++) {
+            const opt = q.options[oi];
+            await storage.createCMSQuestionOption({
+              questionId: question.questionId,
+              optionText: opt.text ?? opt.optionText ?? String(opt),
+              isCorrect: opt.correct ?? opt.isCorrect ?? false,
+              orderIndex: oi,
+            });
+          }
+        }
+
+        // 4) Link question to assessment
+        await storage.addQuestionToAssessment({
+          assessmentId: assessment.assessmentId,
+          questionId: question.questionId,
+          orderIndex: idx,
+        });
+
+        createdQuestions.push(question);
+      }
+
+      res.status(201).json({
+        assessment,
+        questionsCreated: createdQuestions.length,
+      });
+    } catch (error: any) {
+      console.error("Import assessment error:", error);
+      if (error?.message?.includes("unique") || error?.code === "23505") {
+        return res.status(409).json({ error: "An assessment or question with this key already exists" });
+      }
       res.status(500).json({ error: "Internal server error" });
     }
   });
@@ -3052,6 +3399,22 @@ export async function registerRoutes(
     }
   });
 
+  app.put("/api/cms/certifications/:id", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      const cert = await storage.updateCMSCertification(req.params.id, req.body);
+      if (!cert) {
+        return res.status(404).json({ error: "Certification not found" });
+      }
+      res.json(cert);
+    } catch (error) {
+      console.error("Update CMS certification error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // CMS Badges
   app.get("/api/cms/badges", async (req, res) => {
     try {
@@ -3087,6 +3450,81 @@ export async function registerRoutes(
     }
   });
 
+  // ── Import Badges from JSON ──────────────────────────────────
+  app.post("/api/cms/badges/import", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const payload = req.body;
+
+      // Accept single badge object or array of badges
+      const badges: any[] = Array.isArray(payload) ? payload : (payload.badges ?? [payload]);
+
+      if (!badges.length || !badges[0].title) {
+        return res.status(400).json({ error: "Payload must include badge(s) with at least a title" });
+      }
+
+      const validRuleTypes = ["assessment_pass", "unit_complete", "path_complete", "product_complete"];
+      const created: any[] = [];
+
+      for (const b of badges) {
+        // Auto-generate badgeKey if not provided
+        const badgeKey = b.badgeKey ?? b.title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "");
+
+        // 1) Create the badge
+        const badge = await storage.createCMSBadge({
+          title: b.title,
+          badgeKey,
+          description: b.description ?? null,
+          iconAssetId: b.iconAssetId ?? null,
+        });
+
+        // 2) Create trigger rules if provided
+        let rulesCreated = 0;
+        if (Array.isArray(b.rules)) {
+          for (const r of b.rules) {
+            if (!r.ruleType || !validRuleTypes.includes(r.ruleType)) continue;
+
+            const ruleParams: Record<string, any> = {};
+            if (r.ruleType === "assessment_pass" && (r.ruleParams?.assessmentId || r.assessmentId)) {
+              ruleParams.assessmentId = r.ruleParams?.assessmentId ?? r.assessmentId;
+            } else if (r.ruleType === "unit_complete" && (r.ruleParams?.unitId || r.unitId)) {
+              ruleParams.unitId = r.ruleParams?.unitId ?? r.unitId;
+            } else if (r.ruleType === "path_complete" && (r.ruleParams?.pathId || r.pathId)) {
+              ruleParams.pathId = r.ruleParams?.pathId ?? r.pathId;
+            } else if (r.ruleType === "product_complete" && (r.ruleParams?.productId || r.productId)) {
+              ruleParams.productId = r.ruleParams?.productId ?? r.productId;
+            }
+
+            await storage.createBadgeRule({
+              badgeId: badge.badgeId,
+              ruleType: r.ruleType,
+              ruleParams,
+            });
+            rulesCreated++;
+          }
+        }
+
+        created.push({ badge, rulesCreated });
+      }
+
+      res.status(201).json({
+        imported: created.length,
+        badges: created,
+      });
+    } catch (error: any) {
+      console.error("Import badges error:", error);
+      if (error?.message?.includes("unique") || error?.code === "23505") {
+        return res.status(409).json({ error: "A badge with this key already exists" });
+      }
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   app.get("/api/cms/badges/:id", async (req, res) => {
     try {
       const badge = await storage.getCMSBadge(req.params.id);
@@ -3115,6 +3553,22 @@ export async function registerRoutes(
       res.json(badge);
     } catch (error) {
       console.error("Update CMS badge status error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/cms/badges/:id", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      
+      const badge = await storage.updateCMSBadge(req.params.id, req.body);
+      if (!badge) {
+        return res.status(404).json({ error: "Badge not found" });
+      }
+      res.json(badge);
+    } catch (error) {
+      console.error("Update CMS badge error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
@@ -3297,6 +3751,31 @@ export async function registerRoutes(
       res.status(201).json(feature);
     } catch (error) {
       console.error("Create CMS feature error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/cms/features/:id", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      const feature = await storage.updateCMSFeature(req.params.id, req.body);
+      if (!feature) return res.status(404).json({ error: "Feature not found" });
+      res.json(feature);
+    } catch (error) {
+      console.error("Update feature error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/features/:id", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      await storage.deleteCMSFeature(req.params.id);
+      res.json({ message: "Feature deleted" });
+    } catch (error) {
+      console.error("Delete feature error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

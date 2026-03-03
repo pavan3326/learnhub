@@ -9,15 +9,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Tags, Target, Users } from "lucide-react";
-import type { CMSTopic, CMSSkill, CMSRolePersona } from "@shared/schema";
+import { Plus, Tags, Target, Users, FolderTree } from "lucide-react";
+import type { CMSTopic, CMSSkill, CMSRolePersona, CMSSkillCategory } from "@shared/schema";
 
 export default function CMSTaxonomy() {
   const [isTopicOpen, setIsTopicOpen] = useState(false);
   const [isSkillOpen, setIsSkillOpen] = useState(false);
   const [isPersonaOpen, setIsPersonaOpen] = useState(false);
+  const [isCategoryOpen, setIsCategoryOpen] = useState(false);
   const { toast } = useToast();
 
   const { data: topics, isLoading: topicsLoading } = useQuery<CMSTopic[]>({
@@ -32,6 +34,10 @@ export default function CMSTaxonomy() {
     queryKey: ["/api/cms/personas"],
   });
 
+  const { data: skillCategories, isLoading: categoriesLoading } = useQuery<CMSSkillCategory[]>({
+    queryKey: ["/api/cms/skill-categories"],
+  });
+
   const topicMutation = useMutation({
     mutationFn: async (data: { name: string; topicKey: string; description?: string }) => {
       return await apiRequest("POST", "/api/cms/topics", data);
@@ -44,7 +50,7 @@ export default function CMSTaxonomy() {
   });
 
   const skillMutation = useMutation({
-    mutationFn: async (data: { name: string; skillKey: string; description?: string }) => {
+    mutationFn: async (data: { name: string; skillKey: string; description?: string; categoryId?: string }) => {
       return await apiRequest("POST", "/api/cms/skills", data);
     },
     onSuccess: () => {
@@ -65,6 +71,17 @@ export default function CMSTaxonomy() {
     },
   });
 
+  const categoryMutation = useMutation({
+    mutationFn: async (data: { name: string; categoryKey: string }) => {
+      return await apiRequest("POST", "/api/cms/skill-categories", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/skill-categories"] });
+      setIsCategoryOpen(false);
+      toast({ title: "Skill category created" });
+    },
+  });
+
   const handleTopicCreate = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
@@ -82,6 +99,7 @@ export default function CMSTaxonomy() {
       name: formData.get("name") as string,
       skillKey: formData.get("skillKey") as string,
       description: formData.get("description") as string,
+      categoryId: (formData.get("categoryId") as string) || undefined,
     });
   };
 
@@ -95,7 +113,16 @@ export default function CMSTaxonomy() {
     });
   };
 
-  const isLoading = topicsLoading || skillsLoading || personasLoading;
+  const handleCategoryCreate = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    categoryMutation.mutate({
+      name: formData.get("name") as string,
+      categoryKey: formData.get("categoryKey") as string,
+    });
+  };
+
+  const isLoading = topicsLoading || skillsLoading || personasLoading || categoriesLoading;
 
   if (isLoading) {
     return (
@@ -127,6 +154,10 @@ export default function CMSTaxonomy() {
           <TabsTrigger value="personas" data-testid="tab-personas">
             <Users className="h-4 w-4 mr-2" />
             Role Personas
+          </TabsTrigger>
+          <TabsTrigger value="categories" data-testid="tab-categories">
+            <FolderTree className="h-4 w-4 mr-2" />
+            Skill Categories
           </TabsTrigger>
         </TabsList>
 
@@ -206,6 +237,15 @@ export default function CMSTaxonomy() {
                     <Input id="skillKey" name="skillKey" required placeholder="e.g., python-programming" />
                   </div>
                   <div className="space-y-2">
+                    <Label htmlFor="categoryId">Category (optional)</Label>
+                    <select name="categoryId" className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                      <option value="">No category</option>
+                      {skillCategories?.map((cat) => (
+                        <option key={cat.categoryId} value={cat.categoryId}>{cat.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-2">
                     <Label htmlFor="description">Description</Label>
                     <Textarea id="description" name="description" placeholder="Optional description..." />
                   </div>
@@ -282,6 +322,62 @@ export default function CMSTaxonomy() {
                       </CardHeader>
                       <CardContent>
                         <p className="text-sm text-muted-foreground">{persona.description || "No description"}</p>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="categories" className="space-y-4 mt-4">
+          <div className="flex justify-between items-center">
+            <p className="text-sm text-muted-foreground">Organize skills into categories</p>
+            <Dialog open={isCategoryOpen} onOpenChange={setIsCategoryOpen}>
+              <DialogTrigger asChild>
+                <Button data-testid="button-create-category">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Category
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Create Skill Category</DialogTitle>
+                </DialogHeader>
+                <form onSubmit={handleCategoryCreate} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Name</Label>
+                    <Input id="name" name="name" required placeholder="e.g., Technical Skills" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="categoryKey">Category Key</Label>
+                    <Input id="categoryKey" name="categoryKey" required placeholder="e.g., technical-skills" />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" variant="outline" onClick={() => setIsCategoryOpen(false)}>Cancel</Button>
+                    <Button type="submit" disabled={categoryMutation.isPending}>Create</Button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+          <Card>
+            <CardContent className="p-4">
+              {skillCategories?.length === 0 ? (
+                <p className="text-center text-muted-foreground py-8">No skill categories yet</p>
+              ) : (
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                  {skillCategories?.map((cat) => (
+                    <Card key={cat.categoryId} className="hover-elevate">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-base flex items-center gap-2">
+                          <FolderTree className="h-4 w-4" />
+                          {cat.name}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-xs text-muted-foreground">{cat.categoryKey}</p>
                       </CardContent>
                     </Card>
                   ))}

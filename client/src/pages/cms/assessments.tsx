@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, ClipboardCheck, MoreHorizontal, Edit, Trash2, Eye, Clock, Target } from "lucide-react";
+import { Plus, ClipboardCheck, MoreHorizontal, Edit, Trash2, Eye, Clock, Target, Upload } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { CMSAssessment, CMSStatus } from "@shared/schema";
 import { Link, useLocation } from "wouter";
@@ -25,6 +25,10 @@ const statusColors: Record<CMSStatus, string> = {
 
 export default function CMSAssessments() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importPreview, setImportPreview] = useState<any>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const [, navigate] = useLocation();
 
@@ -56,6 +60,44 @@ export default function CMSAssessments() {
       toast({ title: "Assessment deleted" });
     },
   });
+
+  const importMutation = useMutation({
+    mutationFn: async (data: any) => {
+      return await apiRequest("POST", "/api/cms/assessments/import", data);
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/assessments"] });
+      setIsImportOpen(false);
+      setImportFile(null);
+      setImportPreview(null);
+      toast({ title: `Assessment imported — ${data.questionsCreated} questions created` });
+      if (data.assessment?.assessmentId) {
+        navigate(`/cms/assessments/${data.assessment.assessmentId}`);
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: "Import failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportFile(file);
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(ev.target?.result as string);
+        setImportPreview(parsed);
+        setIsImportOpen(true);
+      } catch {
+        toast({ title: "Invalid JSON file", variant: "destructive" });
+      }
+    };
+    reader.readAsText(file);
+    // Reset input so re-selecting same file triggers change
+    e.target.value = "";
+  };
 
   const handleCreate = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -94,6 +136,18 @@ export default function CMSAssessments() {
           <h1 className="text-2xl font-semibold" data-testid="text-page-title">Assessments</h1>
           <p className="text-muted-foreground">Manage tests, quizzes, and evaluations</p>
         </div>
+        <div className="flex items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json"
+            className="hidden"
+            onChange={handleFileSelect}
+          />
+          <Button variant="outline" onClick={() => fileInputRef.current?.click()} data-testid="button-import-assessment">
+            <Upload className="h-4 w-4 mr-2" />
+            Import JSON
+          </Button>
         <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
           <DialogTrigger asChild>
             <Button data-testid="button-create-assessment">
@@ -151,6 +205,50 @@ export default function CMSAssessments() {
                 </Button>
               </div>
             </form>
+          </DialogContent>
+        </Dialog>
+        </div>
+
+        {/* Import Assessment Dialog */}
+        <Dialog open={isImportOpen} onOpenChange={(open) => { setIsImportOpen(open); if (!open) { setImportFile(null); setImportPreview(null); } }}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Import Assessment from JSON</DialogTitle>
+            </DialogHeader>
+            {importPreview && (
+              <div className="space-y-4">
+                <div className="rounded-md border p-4 space-y-2">
+                  <p className="text-sm"><span className="font-medium">Title:</span> {importPreview.title}</p>
+                  {importPreview.description && <p className="text-sm text-muted-foreground">{importPreview.description}</p>}
+                  <div className="flex gap-4 text-xs text-muted-foreground">
+                    <span>Questions: {importPreview.questions?.length ?? 0}</span>
+                    {importPreview.timeLimit && <span>Time: {importPreview.timeLimit} mins</span>}
+                    {importPreview.passingScore && <span>Pass: {importPreview.passingScore}%</span>}
+                    {importPreview.totalMarks && <span>Marks: {importPreview.totalMarks}</span>}
+                  </div>
+                  {importPreview.questions && (
+                    <div className="mt-2 space-y-1">
+                      {importPreview.questions.slice(0, 5).map((q: any, i: number) => (
+                        <p key={i} className="text-xs text-muted-foreground truncate">
+                          {i + 1}. [{q.type}] {q.question?.substring(0, 80)}
+                        </p>
+                      ))}
+                      {importPreview.questions.length > 5 && (
+                        <p className="text-xs text-muted-foreground">...and {importPreview.questions.length - 5} more</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button variant="outline" onClick={() => { setIsImportOpen(false); setImportFile(null); setImportPreview(null); }}>
+                    Cancel
+                  </Button>
+                  <Button onClick={() => importMutation.mutate(importPreview)} disabled={importMutation.isPending}>
+                    {importMutation.isPending ? "Importing..." : "Import Assessment"}
+                  </Button>
+                </div>
+              </div>
+            )}
           </DialogContent>
         </Dialog>
       </div>

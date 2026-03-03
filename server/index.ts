@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
@@ -58,6 +59,11 @@ app.use((req, res, next) => {
   });
 
   next();
+});
+
+// Health check — registered BEFORE DB init so server always responds
+app.get("/health", (_req, res) => {
+  res.json({ status: "ok", service: "learnhub", timestamp: new Date().toISOString() });
 });
 
 (async () => {

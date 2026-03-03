@@ -32,6 +32,7 @@ import {
   cmsAssetFolders,
   cmsLearningPaths,
   cmsLearningPathUnits,
+  cmsProductPaths,
   cmsAssessments,
   cmsQuestions,
   cmsQuestionOptions,
@@ -53,6 +54,8 @@ import {
   cmsPathAssessments,
   cmsProductTopics,
   cmsProductPersonas,
+  cmsProductFaqs,
+  cmsProductFeatures,
   cmsUnitSkills,
   cmsUnitTopics,
   cmsWorkflowEvents,
@@ -120,6 +123,8 @@ import {
   type InsertCMSLearningPath,
   type CMSLearningPathUnit,
   type InsertCMSLearningPathUnit,
+  type CMSProductPath,
+  type InsertCMSProductPath,
   type CMSAssessment,
   type InsertCMSAssessment,
   type CMSQuestion,
@@ -1030,6 +1035,42 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
+  // CMS Product-Path Links
+  async addPathToProduct(data: InsertCMSProductPath): Promise<CMSProductPath> {
+    const result = await db.insert(cmsProductPaths).values(data as any).returning();
+    return result[0];
+  }
+
+  async removePathFromProduct(productId: string, pathId: string): Promise<boolean> {
+    const result = await db.delete(cmsProductPaths).where(and(eq(cmsProductPaths.productId, productId), eq(cmsProductPaths.pathId, pathId))).returning();
+    return result.length > 0;
+  }
+
+  async reorderProductPaths(productId: string, pathOrders: { pathId: string; orderIndex: number }[]): Promise<void> {
+    for (const order of pathOrders) {
+      await db.update(cmsProductPaths).set({ orderIndex: order.orderIndex }).where(and(eq(cmsProductPaths.productId, productId), eq(cmsProductPaths.pathId, order.pathId)));
+    }
+  }
+
+  async getProductPaths(productId: string): Promise<any[]> {
+    const links = await db.select().from(cmsProductPaths)
+      .where(eq(cmsProductPaths.productId, productId))
+      .orderBy(asc(cmsProductPaths.orderIndex));
+    
+    const result = [];
+    for (const link of links) {
+      const path = await db.select().from(cmsLearningPaths).where(eq(cmsLearningPaths.pathId, link.pathId)).limit(1);
+      if (path[0]) {
+        result.push({
+          ...path[0],
+          linkId: `${link.productId}-${link.pathId}`,
+          orderIndex: link.orderIndex,
+        });
+      }
+    }
+    return result;
+  }
+
   // CMS Module-Unit Links
   async addUnitToModule(data: InsertCMSModuleUnit): Promise<CMSModuleUnit> {
     const result = await db.insert(cmsModuleUnits).values(data as any).returning();
@@ -1145,6 +1186,12 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
+  async reorderPathUnits(pathId: string, unitOrders: { unitId: string; orderIndex: number }[]): Promise<void> {
+    for (const order of unitOrders) {
+      await db.update(cmsLearningPathUnits).set({ orderIndex: order.orderIndex }).where(and(eq(cmsLearningPathUnits.pathId, pathId), eq(cmsLearningPathUnits.unitId, order.unitId)));
+    }
+  }
+
   async getPublishedCMSPaths(): Promise<CMSLearningPath[]> {
     return await db.select().from(cmsLearningPaths).where(eq(cmsLearningPaths.status, "published")).orderBy(desc(cmsLearningPaths.publishedAt));
   }
@@ -1177,6 +1224,29 @@ export class DatabaseStorage implements IStorage {
 
     const blocks = await this.getCMSUnitBlocks(unitId);
     return { ...unit, blocks };
+  }
+
+  // Unit "Used In" reverse lookups
+  async getUnitUsedInModules(unitId: string): Promise<any[]> {
+    const links = await db.select().from(cmsModuleUnits)
+      .where(eq(cmsModuleUnits.unitId, unitId));
+    const result = [];
+    for (const link of links) {
+      const mod = await db.select().from(cmsModules).where(eq(cmsModules.moduleId, link.moduleId)).limit(1);
+      if (mod[0]) result.push(mod[0]);
+    }
+    return result;
+  }
+
+  async getUnitUsedInPaths(unitId: string): Promise<any[]> {
+    const links = await db.select().from(cmsLearningPathUnits)
+      .where(eq(cmsLearningPathUnits.unitId, unitId));
+    const result = [];
+    for (const link of links) {
+      const path = await db.select().from(cmsLearningPaths).where(eq(cmsLearningPaths.pathId, link.pathId)).limit(1);
+      if (path[0]) result.push(path[0]);
+    }
+    return result;
   }
 
   // CMS Assessments
@@ -1326,6 +1396,59 @@ export class DatabaseStorage implements IStorage {
 
   async removePersonaFromProduct(productId: string, personaId: string): Promise<boolean> {
     const result = await db.delete(cmsProductPersonas).where(and(eq(cmsProductPersonas.productId, productId), eq(cmsProductPersonas.personaId, personaId))).returning();
+    return result.length > 0;
+  }
+
+  // CMS Product FAQs
+  async getProductFaqs(productId: string): Promise<CMSFaq[]> {
+    const links = await db.select().from(cmsProductFaqs).where(eq(cmsProductFaqs.productId, productId)).orderBy(cmsProductFaqs.orderIndex);
+    const result = [];
+    for (const link of links) {
+      const faq = await db.select().from(cmsFaqs).where(eq(cmsFaqs.faqId, link.faqId)).limit(1);
+      if (faq[0]) result.push(faq[0]);
+    }
+    return result;
+  }
+
+  async addFaqToProduct(productId: string, faqId: string, orderIndex: number): Promise<any> {
+    const result = await db.insert(cmsProductFaqs).values({ productId, faqId, orderIndex } as any).returning();
+    return result[0];
+  }
+
+  async removeFaqFromProduct(productId: string, faqId: string): Promise<boolean> {
+    const result = await db.delete(cmsProductFaqs).where(and(eq(cmsProductFaqs.productId, productId), eq(cmsProductFaqs.faqId, faqId))).returning();
+    return result.length > 0;
+  }
+
+  // CMS Product Features
+  async getProductFeatures(productId: string): Promise<CMSFeature[]> {
+    const links = await db.select().from(cmsProductFeatures).where(eq(cmsProductFeatures.productId, productId)).orderBy(cmsProductFeatures.orderIndex);
+    const result = [];
+    for (const link of links) {
+      const feature = await db.select().from(cmsFeatures).where(eq(cmsFeatures.featureId, link.featureId)).limit(1);
+      if (feature[0]) result.push(feature[0]);
+    }
+    return result;
+  }
+
+  async addFeatureToProduct(productId: string, featureId: string, orderIndex: number): Promise<any> {
+    const result = await db.insert(cmsProductFeatures).values({ productId, featureId, orderIndex } as any).returning();
+    return result[0];
+  }
+
+  async removeFeatureFromProduct(productId: string, featureId: string): Promise<boolean> {
+    const result = await db.delete(cmsProductFeatures).where(and(eq(cmsProductFeatures.productId, productId), eq(cmsProductFeatures.featureId, featureId))).returning();
+    return result.length > 0;
+  }
+
+  // CMS Knowledge - Delete Glossary & Feature
+  async deleteCMSGlossaryTerm(termId: string): Promise<boolean> {
+    const result = await db.delete(cmsGlossaryTerms).where(eq(cmsGlossaryTerms.termId, termId)).returning();
+    return result.length > 0;
+  }
+
+  async deleteCMSFeature(featureId: string): Promise<boolean> {
+    const result = await db.delete(cmsFeatures).where(eq(cmsFeatures.featureId, featureId)).returning();
     return result.length > 0;
   }
 
@@ -1536,27 +1659,80 @@ export class DatabaseStorage implements IStorage {
     
     let score = 0;
     let maxScore = 0;
+    let needsManualReview = false;
     
     for (const question of questions) {
       const points = question.points || 1;
       maxScore += points;
       
-      const selectedOptionId = answers[question.questionId];
-      if (selectedOptionId) {
-        const correctOption = question.options.find((opt: any) => opt.isCorrect);
-        if (correctOption && correctOption.optionId === selectedOptionId) {
+      const answer = answers[question.questionId];
+      if (!answer) continue;
+
+      const qType = question.questionType as string;
+      const meta = (question.metadata || {}) as Record<string, any>;
+
+      if (qType === "fill_blank") {
+        // Exact match (case-insensitive) against blankAnswer or acceptableAnswers
+        const acceptable: string[] = meta.acceptableAnswers
+          ? meta.acceptableAnswers.map((a: string) => a.trim().toLowerCase())
+          : meta.blankAnswer
+            ? [meta.blankAnswer.trim().toLowerCase()]
+            : [];
+        if (acceptable.includes(answer.trim().toLowerCase())) {
           score += points;
+        }
+      } else if (qType === "matching") {
+        // answer should be JSON-encoded array of { left, right } pairs
+        try {
+          const submittedPairs: { left: string; right: string }[] =
+            typeof answer === "string" ? JSON.parse(answer) : answer;
+          const correctPairs: { left: string; right: string }[] = meta.matchPairs || [];
+          // Count correct pair matches
+          let correctCount = 0;
+          for (const cp of correctPairs) {
+            const found = submittedPairs.find(
+              (sp) =>
+                sp.left?.trim().toLowerCase() === cp.left?.trim().toLowerCase() &&
+                sp.right?.trim().toLowerCase() === cp.right?.trim().toLowerCase()
+            );
+            if (found) correctCount++;
+          }
+          if (correctPairs.length > 0) {
+            score += Math.round((correctCount / correctPairs.length) * points);
+          }
+        } catch {
+          // malformed answer — 0 points
+        }
+      } else if (qType === "short_answer") {
+        // Short-answer requires manual grading by default
+        const gradingMode = meta.gradingMode || "manual";
+        if (gradingMode === "exact" && meta.modelAnswer) {
+          if (answer.trim().toLowerCase() === meta.modelAnswer.trim().toLowerCase()) {
+            score += points;
+          }
+        } else {
+          // Manual grading — flag the attempt for review
+          needsManualReview = true;
+        }
+      } else {
+        // Option-based: single_choice, multi_choice, true_false
+        const selectedOptionId = answer;
+        if (selectedOptionId) {
+          const correctOption = question.options.find((opt: any) => opt.isCorrect);
+          if (correctOption && correctOption.optionId === selectedOptionId) {
+            score += points;
+          }
         }
       }
     }
 
     const percentScore = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
-    const passed = assessment.passScorePercent ? percentScore >= assessment.passScorePercent : true;
+    const passed = needsManualReview ? false : (assessment.passScorePercent ? percentScore >= assessment.passScorePercent : true);
     const startedAt = attempt.startedAt ? new Date(attempt.startedAt) : new Date();
     const timeSpentSecs = Math.round((new Date().getTime() - startedAt.getTime()) / 1000);
 
     return await this.updateAssessmentAttempt(attemptId, {
-      status: "submitted",
+      status: needsManualReview ? "needs_review" as any : "submitted",
       answers,
       score,
       maxScore,

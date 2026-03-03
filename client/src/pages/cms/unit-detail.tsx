@@ -25,6 +25,9 @@ import {
   BookOpen,
   X,
   Link2,
+  Zap,
+  Layers,
+  Route,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -91,6 +94,20 @@ interface PrerequisiteUnit extends CMSUnit {
   linkId: string;
 }
 
+interface Simulation {
+  simulationId: string;
+  title: string;
+  description: string | null;
+  simulationType: string;
+  status: string;
+  link?: {
+    linkId: string;
+    isMandatory: boolean;
+    isAssessment: boolean;
+    orderIndex: number;
+  };
+}
+
 
 function getUnitTypeIcon(unitType: string) {
   switch (unitType) {
@@ -134,6 +151,8 @@ export default function CMSUnitDetail() {
   const [selectedFaqId, setSelectedFaqId] = useState<string>("");
   const [showPrerequisiteDialog, setShowPrerequisiteDialog] = useState(false);
   const [selectedPrerequisiteId, setSelectedPrerequisiteId] = useState<string>("");
+  const [showSimulationDialog, setShowSimulationDialog] = useState(false);
+  const [selectedSimulationId, setSelectedSimulationId] = useState<string>("");
 
   const { data: unit, isLoading } = useQuery<CMSUnit>({
     queryKey: ["/api/cms/units", unitId],
@@ -183,6 +202,32 @@ export default function CMSUnitDetail() {
 
   const { data: allUnits = [] } = useQuery<CMSUnit[]>({
     queryKey: ["/api/cms/units"],
+  });
+
+  const { data: linkedSimulations = [], isLoading: simulationsLoading } = useQuery<Simulation[]>({
+    queryKey: ["/api/units", unitId, "simulations"],
+    queryFn: async () => {
+      const res = await fetch(`/api/units/${unitId}/simulations`);
+      return res.json();
+    },
+    enabled: !!unitId,
+  });
+
+  const { data: allSimulations = [] } = useQuery<Simulation[]>({
+    queryKey: ["/api/simulations"],
+    queryFn: async () => {
+      const res = await fetch("/api/simulations");
+      return res.json();
+    },
+  });
+
+  const { data: usedInData } = useQuery<{ modules: any[]; paths: any[] }>({
+    queryKey: ["/api/cms/units", unitId, "used-in"],
+    queryFn: async () => {
+      const res = await fetch(`/api/cms/units/${unitId}/used-in`);
+      return res.json();
+    },
+    enabled: !!unitId,
   });
 
   const linkAssessmentMutation = useMutation({
@@ -320,6 +365,39 @@ export default function CMSUnitDetail() {
     },
   });
 
+  const linkSimulationMutation = useMutation({
+    mutationFn: async (simulationId: string) => {
+      return apiRequest("POST", `/api/simulations/${simulationId}/link`, {
+        unitId,
+        isMandatory: false,
+        isAssessment: false,
+        orderIndex: linkedSimulations.length,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/units", unitId, "simulations"] });
+      setShowSimulationDialog(false);
+      setSelectedSimulationId("");
+      toast({ title: "Simulation linked" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to link simulation", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const unlinkSimulationMutation = useMutation({
+    mutationFn: async (linkId: string) => {
+      return apiRequest("DELETE", `/api/simulation-unit-links/${linkId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/units", unitId, "simulations"] });
+      toast({ title: "Simulation unlinked" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to unlink simulation", description: error.message, variant: "destructive" });
+    },
+  });
+
   const linkedAssessmentIds = new Set(linkedAssessments.map(l => l.assessmentId));
   const availableAssessments = allAssessments.filter(a => !linkedAssessmentIds.has(a.assessmentId));
 
@@ -335,9 +413,12 @@ export default function CMSUnitDetail() {
     f => !linkedFaqs.some(lf => lf.faqId === f.faqId)
   );
 
-  // Filter available prerequisite units - exclude self and already linked
   const availablePrerequisites = allUnits.filter(
     u => u.unitId !== unitId && !prerequisites.some(p => p.unitId === u.unitId)
+  );
+
+  const availableSimulations = allSimulations.filter(
+    s => !linkedSimulations.some(ls => ls.simulationId === s.simulationId)
   );
 
   if (isLoading) {
@@ -781,6 +862,79 @@ export default function CMSUnitDetail() {
       </div>
 
       <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Zap className="h-5 w-5" />
+              Simulations
+            </CardTitle>
+            <CardDescription>
+              Interactive simulations linked to this unit.
+            </CardDescription>
+          </div>
+          <Button size="sm" onClick={() => setShowSimulationDialog(true)} data-testid="button-link-simulation">
+            <Plus className="h-4 w-4 mr-1" />
+            Link Simulation
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {simulationsLoading ? (
+            <Skeleton className="h-20 w-full" />
+          ) : linkedSimulations.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <Zap className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No simulations linked</p>
+              <p className="text-sm">Link interactive simulations to enhance hands-on learning</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {linkedSimulations.map((sim) => (
+                <div
+                  key={sim.simulationId}
+                  className="flex items-center justify-between p-3 border rounded-md"
+                  data-testid={`linked-simulation-${sim.simulationId}`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Zap className="h-5 w-5 text-amber-500" />
+                    <div>
+                      <p className="font-medium">{sim.title}</p>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <span className="capitalize">{sim.simulationType}</span>
+                        {sim.link?.isMandatory && (
+                          <>
+                            <span>•</span>
+                            <Badge variant="secondary" className="text-xs">
+                              <CheckCircle className="h-3 w-3 mr-1" />
+                              Mandatory
+                            </Badge>
+                          </>
+                        )}
+                        {sim.link?.isAssessment && (
+                          <>
+                            <span>•</span>
+                            <Badge variant="outline" className="text-xs">Assessment</Badge>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => sim.link && unlinkSimulationMutation.mutate(sim.link.linkId)}
+                    disabled={unlinkSimulationMutation.isPending}
+                    data-testid={`button-unlink-sim-${sim.simulationId}`}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
         <CardHeader>
           <CardTitle>Usage</CardTitle>
           <CardDescription>
@@ -788,11 +942,52 @@ export default function CMSUnitDetail() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="text-center py-8 text-muted-foreground">
-            <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
-            <p>Reuse tracking coming soon</p>
-            <p className="text-sm">See which modules include this unit</p>
-          </div>
+          {usedInData && (usedInData.modules.length > 0 || usedInData.paths.length > 0) ? (
+            <div className="space-y-4">
+              {usedInData.modules.length > 0 && (
+                <div>
+                  <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+                    <Layers className="h-4 w-4" />
+                    Modules ({usedInData.modules.length})
+                  </h4>
+                  <div className="space-y-1">
+                    {usedInData.modules.map((mod: any) => (
+                      <Link key={mod.moduleId} href={`/cms/modules/${mod.moduleId}`}>
+                        <div className="p-2 border rounded-md hover:bg-accent cursor-pointer">
+                          <p className="text-sm font-medium">{mod.title}</p>
+                          <p className="text-xs text-muted-foreground">{mod.moduleKey}</p>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {usedInData.paths.length > 0 && (
+                <div>
+                  <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+                    <Route className="h-4 w-4" />
+                    Learning Paths ({usedInData.paths.length})
+                  </h4>
+                  <div className="space-y-1">
+                    {usedInData.paths.map((path: any) => (
+                      <Link key={path.pathId} href={`/cms/paths/${path.pathId}`}>
+                        <div className="p-2 border rounded-md hover:bg-accent cursor-pointer">
+                          <p className="text-sm font-medium">{path.title}</p>
+                          <p className="text-xs text-muted-foreground">{path.pathKey}</p>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">
+              <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>Not used in any modules or paths yet</p>
+              <p className="text-sm">Link this unit to modules or paths to see usage here</p>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -907,6 +1102,45 @@ export default function CMSUnitDetail() {
                 data-testid="button-confirm-add-faq"
               >
                 Link FAQ
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showSimulationDialog} onOpenChange={setShowSimulationDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Link Simulation to Unit</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={selectedSimulationId} onValueChange={setSelectedSimulationId}>
+              <SelectTrigger data-testid="select-simulation">
+                <SelectValue placeholder="Select a simulation" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableSimulations.map((sim) => (
+                  <SelectItem key={sim.simulationId} value={sim.simulationId}>
+                    {sim.title} ({sim.simulationType})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {availableSimulations.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                All simulations are already linked or no simulations exist.
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowSimulationDialog(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => linkSimulationMutation.mutate(selectedSimulationId)}
+                disabled={!selectedSimulationId || linkSimulationMutation.isPending}
+                data-testid="button-confirm-link-simulation"
+              >
+                Link Simulation
               </Button>
             </div>
           </div>

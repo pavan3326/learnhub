@@ -39,11 +39,18 @@ import {
   Tag,
   Users,
   X,
+  Route,
+  Image,
+  ListChecks,
+  ShieldCheck,
+  HelpCircle,
+  Sparkles,
 } from "lucide-react";
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 import { CommentsPanel } from "@/components/cms/comments-panel";
 import { SchedulePanel } from "@/components/cms/schedule-panel";
 import { WorkflowActions } from "@/components/workflow-actions";
+import { MediaPicker } from "@/components/cms/media-picker";
 
 interface CMSProduct {
   productId: string;
@@ -52,12 +59,30 @@ interface CMSProduct {
   description: string | null;
   category: string | null;
   thumbnailUrl: string | null;
+  thumbnailAssetId: string | null;
+  learningObjectives: string[];
+  tags: string[];
+  complianceCategory: string | null;
+  validityDays: number | null;
   status: string;
   version: number;
   createdAt: string;
   updatedAt: string | null;
   scheduledPublishAt: string | null;
   scheduledUnpublishAt: string | null;
+}
+
+interface CMSFaq {
+  faqId: string;
+  question: string;
+  answer: string;
+}
+
+interface CMSFeature {
+  featureId: string;
+  featureKey: string;
+  title: string;
+  description: string | null;
 }
 
 interface CMSModule {
@@ -88,6 +113,19 @@ interface CMSRolePersona {
   description: string | null;
 }
 
+interface CMSPath {
+  pathId: string;
+  pathKey: string;
+  title: string;
+  description: string | null;
+  status: string;
+}
+
+interface LinkedPath extends CMSPath {
+  linkId: string;
+  orderIndex: number;
+}
+
 export default function CMSProductDetail() {
   const [, params] = useRoute("/cms/products/:id");
   const productId = params?.id;
@@ -98,7 +136,15 @@ export default function CMSProductDetail() {
   const [selectedTopicId, setSelectedTopicId] = useState<string>("");
   const [showPersonaDialog, setShowPersonaDialog] = useState(false);
   const [selectedPersonaId, setSelectedPersonaId] = useState<string>("");
+  const [showPathDialog, setShowPathDialog] = useState(false);
+  const [selectedPathId, setSelectedPathId] = useState<string>("");
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showFaqDialog, setShowFaqDialog] = useState(false);
+  const [selectedFaqId, setSelectedFaqId] = useState<string>("");
+  const [showFeatureDialog, setShowFeatureDialog] = useState(false);
+  const [selectedFeatureId, setSelectedFeatureId] = useState<string>("");
+  const [newObjective, setNewObjective] = useState("");
+  const [newTag, setNewTag] = useState("");
   const [editForm, setEditForm] = useState({
     title: "",
     productKey: "",
@@ -106,6 +152,8 @@ export default function CMSProductDetail() {
     longDescription: "",
     difficulty: "beginner",
     estimatedDurationMins: "",
+    complianceCategory: "",
+    validityDays: "",
   });
 
   const { data: product, isLoading: loadingProduct } = useQuery<CMSProduct>({
@@ -142,6 +190,46 @@ export default function CMSProductDetail() {
 
   const { data: allPersonas = [] } = useQuery<CMSRolePersona[]>({
     queryKey: ["/api/cms/personas"],
+  });
+
+  const { data: linkedPaths, isLoading: loadingPaths } = useQuery<LinkedPath[]>({
+    queryKey: ["/api/cms/products", productId, "paths"],
+    queryFn: async () => {
+      const res = await fetch(`/api/cms/products/${productId}/paths`);
+      return res.json();
+    },
+    enabled: !!productId,
+  });
+
+  const { data: allPaths } = useQuery<CMSPath[]>({
+    queryKey: ["/api/cms/paths"],
+  });
+
+  // FAQs & Features queries for product link sections
+  const { data: linkedFaqs = [] } = useQuery<CMSFaq[]>({
+    queryKey: ["/api/cms/products", productId, "faqs"],
+    queryFn: async () => {
+      const res = await fetch(`/api/cms/products/${productId}/faqs`);
+      return res.json();
+    },
+    enabled: !!productId,
+  });
+
+  const { data: allFaqs = [] } = useQuery<CMSFaq[]>({
+    queryKey: ["/api/cms/faqs"],
+  });
+
+  const { data: linkedFeatures = [] } = useQuery<CMSFeature[]>({
+    queryKey: ["/api/cms/products", productId, "features"],
+    queryFn: async () => {
+      const res = await fetch(`/api/cms/products/${productId}/features`);
+      return res.json();
+    },
+    enabled: !!productId,
+  });
+
+  const { data: allFeatures = [] } = useQuery<CMSFeature[]>({
+    queryKey: ["/api/cms/features"],
   });
 
   const linkModuleMutation = useMutation({
@@ -233,6 +321,50 @@ export default function CMSProductDetail() {
     },
   });
 
+  const linkPathMutation = useMutation({
+    mutationFn: async (pathId: string) => {
+      const orderIndex = (linkedPaths?.length || 0);
+      return apiRequest("POST", `/api/cms/products/${productId}/paths`, {
+        pathId,
+        orderIndex,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "paths"] });
+      setShowPathDialog(false);
+      setSelectedPathId("");
+      toast({ title: "Path linked successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to link path", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const unlinkPathMutation = useMutation({
+    mutationFn: async (pathId: string) => {
+      return apiRequest("DELETE", `/api/cms/products/${productId}/paths/${pathId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "paths"] });
+      toast({ title: "Path unlinked successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to unlink path", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const reorderPathsMutation = useMutation({
+    mutationFn: async (pathIds: string[]) => {
+      return apiRequest("PUT", `/api/cms/products/${productId}/paths/reorder`, { pathIds });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "paths"] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to reorder", description: error.message, variant: "destructive" });
+    },
+  });
+
   const reorderModulesMutation = useMutation({
     mutationFn: async (moduleIds: string[]) => {
       return apiRequest("PUT", `/api/cms/products/${productId}/modules/reorder`, { moduleIds });
@@ -245,6 +377,50 @@ export default function CMSProductDetail() {
     },
   });
 
+  const linkFaqMutation = useMutation({
+    mutationFn: async (faqId: string) => {
+      return apiRequest("POST", `/api/cms/products/${productId}/faqs`, { faqId, orderIndex: linkedFaqs.length });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "faqs"] });
+      setShowFaqDialog(false);
+      setSelectedFaqId("");
+      toast({ title: "FAQ linked" });
+    },
+  });
+
+  const unlinkFaqMutation = useMutation({
+    mutationFn: async (faqId: string) => {
+      return apiRequest("DELETE", `/api/cms/products/${productId}/faqs/${faqId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "faqs"] });
+      toast({ title: "FAQ removed" });
+    },
+  });
+
+  const linkFeatureMutation = useMutation({
+    mutationFn: async (featureId: string) => {
+      return apiRequest("POST", `/api/cms/products/${productId}/features`, { featureId, orderIndex: linkedFeatures.length });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "features"] });
+      setShowFeatureDialog(false);
+      setSelectedFeatureId("");
+      toast({ title: "Feature linked" });
+    },
+  });
+
+  const unlinkFeatureMutation = useMutation({
+    mutationFn: async (featureId: string) => {
+      return apiRequest("DELETE", `/api/cms/products/${productId}/features/${featureId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "features"] });
+      toast({ title: "Feature removed" });
+    },
+  });
+
   const updateProductMutation = useMutation({
     mutationFn: async (data: typeof editForm) => {
       return apiRequest("PUT", `/api/cms/products/${productId}`, {
@@ -254,6 +430,8 @@ export default function CMSProductDetail() {
         longDescription: data.longDescription || null,
         difficulty: data.difficulty,
         estimatedDurationMins: data.estimatedDurationMins ? parseInt(data.estimatedDurationMins) : null,
+        complianceCategory: data.complianceCategory || null,
+        validityDays: data.validityDays ? parseInt(data.validityDays) : null,
       });
     },
     onSuccess: () => {
@@ -276,9 +454,58 @@ export default function CMSProductDetail() {
         longDescription: (product as any).longDescription || "",
         difficulty: (product as any).difficulty || "beginner",
         estimatedDurationMins: (product as any).estimatedDurationMins?.toString() || "",
+        complianceCategory: (product as any).complianceCategory || "",
+        validityDays: (product as any).validityDays?.toString() || "",
       });
       setShowEditDialog(true);
     }
+  };
+
+  const addObjective = () => {
+    if (!newObjective.trim() || !product) return;
+    const objectives = [...(product.learningObjectives || []), newObjective.trim()];
+    apiRequest("PUT", `/api/cms/products/${productId}`, { learningObjectives: objectives }).then(() => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId] });
+      setNewObjective("");
+      toast({ title: "Objective added" });
+    });
+  };
+
+  const removeObjective = (index: number) => {
+    if (!product) return;
+    const objectives = [...(product.learningObjectives || [])];
+    objectives.splice(index, 1);
+    apiRequest("PUT", `/api/cms/products/${productId}`, { learningObjectives: objectives }).then(() => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId] });
+      toast({ title: "Objective removed" });
+    });
+  };
+
+  const addTag = () => {
+    if (!newTag.trim() || !product) return;
+    const tags = [...(product.tags || []), newTag.trim()];
+    apiRequest("PUT", `/api/cms/products/${productId}`, { tags }).then(() => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId] });
+      setNewTag("");
+      toast({ title: "Tag added" });
+    });
+  };
+
+  const removeTag = (index: number) => {
+    if (!product) return;
+    const tags = [...(product.tags || [])];
+    tags.splice(index, 1);
+    apiRequest("PUT", `/api/cms/products/${productId}`, { tags }).then(() => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId] });
+      toast({ title: "Tag removed" });
+    });
+  };
+
+  const handleThumbnailChange = (value: { url: string; assetId?: string }) => {
+    apiRequest("PUT", `/api/cms/products/${productId}`, { thumbnailAssetId: value.assetId || null }).then(() => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId] });
+      toast({ title: "Thumbnail updated" });
+    });
   };
 
   const moveModule = (index: number, direction: "up" | "down") => {
@@ -291,8 +518,22 @@ export default function CMSProductDetail() {
     reorderModulesMutation.mutate(newOrder.map(m => m.moduleId));
   };
 
+  const movePath = (index: number, direction: "up" | "down") => {
+    if (!linkedPaths) return;
+    const newIndex = direction === "up" ? index - 1 : index + 1;
+    if (newIndex < 0 || newIndex >= linkedPaths.length) return;
+    
+    const newOrder = [...linkedPaths];
+    [newOrder[index], newOrder[newIndex]] = [newOrder[newIndex], newOrder[index]];
+    reorderPathsMutation.mutate(newOrder.map(p => p.pathId));
+  };
+
   const availableModules = allModules?.filter(
     m => !linkedModules?.some(lm => lm.moduleId === m.moduleId)
+  );
+
+  const availablePaths = allPaths?.filter(
+    p => !linkedPaths?.some(lp => lp.pathId === p.pathId)
   );
 
   const availableTopics = allTopics.filter(
@@ -301,6 +542,14 @@ export default function CMSProductDetail() {
 
   const availablePersonas = allPersonas.filter(
     p => !linkedPersonas.some(lp => lp.personaId === p.personaId)
+  );
+
+  const availableFaqs = allFaqs.filter(
+    f => !linkedFaqs.some(lf => lf.faqId === f.faqId)
+  );
+
+  const availableFeatures = allFeatures.filter(
+    f => !linkedFeatures.some(lf => lf.featureId === f.featureId)
   );
 
   if (loadingProduct) {
@@ -388,6 +637,120 @@ export default function CMSProductDetail() {
                 {product.updatedAt ? new Date(product.updatedAt).toLocaleDateString() : "Never"}
               </p>
             </div>
+            {product.complianceCategory && (
+              <div>
+                <label className="text-sm font-medium flex items-center gap-1">
+                  <ShieldCheck className="h-3 w-3" /> Compliance
+                </label>
+                <p className="text-muted-foreground">{product.complianceCategory}</p>
+              </div>
+            )}
+            {product.validityDays && (
+              <div>
+                <label className="text-sm font-medium">Validity</label>
+                <p className="text-muted-foreground">{product.validityDays} days</p>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Thumbnail */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Image className="h-4 w-4" />
+            Thumbnail
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {product.thumbnailUrl ? (
+            <div className="flex items-center gap-4">
+              <img src={product.thumbnailUrl} alt="Thumbnail" className="h-24 w-40 object-cover rounded-lg border" />
+              <MediaPicker
+                value={product.thumbnailAssetId || undefined}
+                onChange={handleThumbnailChange}
+                accept={["image"]}
+                placeholder="Change thumbnail"
+              />
+            </div>
+          ) : (
+            <MediaPicker
+              value={undefined}
+              onChange={handleThumbnailChange}
+              accept={["image"]}
+              placeholder="Upload product thumbnail"
+            />
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Learning Objectives */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ListChecks className="h-4 w-4" />
+            Learning Objectives ({(product.learningObjectives || []).length})
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {(product.learningObjectives || []).length > 0 && (
+            <ul className="space-y-2">
+              {product.learningObjectives.map((obj, i) => (
+                <li key={i} className="flex items-center gap-2 text-sm">
+                  <span className="flex-1">{obj}</span>
+                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeObjective(i)}>
+                    <X className="h-3 w-3" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex gap-2">
+            <Input
+              value={newObjective}
+              onChange={(e) => setNewObjective(e.target.value)}
+              placeholder="Add a learning objective..."
+              onKeyDown={(e) => e.key === "Enter" && addObjective()}
+            />
+            <Button size="sm" onClick={addObjective} disabled={!newObjective.trim()}>
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Tags */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Tag className="h-4 w-4" />
+            Tags ({(product.tags || []).length})
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {(product.tags || []).length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {product.tags.map((tag, i) => (
+                <div key={i} className="flex items-center gap-1">
+                  <Badge variant="outline">{tag}</Badge>
+                  <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => removeTag(i)}>
+                    <X className="h-3 w-3" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex gap-2">
+            <Input
+              value={newTag}
+              onChange={(e) => setNewTag(e.target.value)}
+              placeholder="Add a tag..."
+              onKeyDown={(e) => e.key === "Enter" && addTag()}
+            />
+            <Button size="sm" onClick={addTag} disabled={!newTag.trim()}>
+              <Plus className="h-4 w-4" />
+            </Button>
           </div>
         </CardContent>
       </Card>
@@ -480,6 +843,88 @@ export default function CMSProductDetail() {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Route className="h-5 w-5" />
+              Linked Paths
+            </CardTitle>
+            <CardDescription>
+              Learning paths included in this product. Drag to reorder.
+            </CardDescription>
+          </div>
+          <Button onClick={() => setShowPathDialog(true)} data-testid="button-link-path">
+            <Plus className="h-4 w-4 mr-2" />
+            Link Path
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {loadingPaths ? (
+            <div className="space-y-2">
+              {[...Array(2)].map((_, i) => (
+                <Skeleton key={i} className="h-16" />
+              ))}
+            </div>
+          ) : linkedPaths && linkedPaths.length > 0 ? (
+            <div className="space-y-2">
+              {linkedPaths.sort((a, b) => a.orderIndex - b.orderIndex).map((path, index) => (
+                <div
+                  key={path.linkId}
+                  className="flex items-center gap-3 p-3 border rounded-lg hover-elevate"
+                  data-testid={`linked-path-${path.pathId}`}
+                >
+                  <div className="flex flex-col gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      disabled={index === 0}
+                      onClick={() => movePath(index, "up")}
+                    >
+                      <ChevronUp className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      disabled={index === linkedPaths.length - 1}
+                      onClick={() => movePath(index, "down")}
+                    >
+                      <ChevronDown className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <GripVertical className="h-4 w-4 text-muted-foreground" />
+                  <div className="flex-1">
+                    <div className="font-medium">{path.title}</div>
+                    <div className="text-sm text-muted-foreground">{path.pathKey}</div>
+                  </div>
+                  <StatusBadge status={path.status} />
+                  <Link href={`/cms/paths/${path.pathId}`}>
+                    <Button variant="ghost" size="icon">
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => unlinkPathMutation.mutate(path.pathId)}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">
+              <Route className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No learning paths linked yet</p>
+              <p className="text-sm">Link learning paths to provide structured journeys</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-3">
@@ -543,6 +988,73 @@ export default function CMSProductDetail() {
                       data-testid={`button-remove-persona-${persona.personaId}`}
                     >
                       <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* FAQs & Features */}
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <HelpCircle className="h-4 w-4" />
+              FAQs ({linkedFaqs.length})
+            </CardTitle>
+            <Button size="sm" variant="outline" onClick={() => setShowFaqDialog(true)}>
+              <Plus className="h-3 w-3 mr-1" />
+              Add
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {linkedFaqs.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No FAQs linked</p>
+            ) : (
+              <div className="space-y-2">
+                {linkedFaqs.map((faq) => (
+                  <div key={faq.faqId} className="flex items-start gap-2 p-2 border rounded text-sm">
+                    <div className="flex-1">
+                      <p className="font-medium">{faq.question}</p>
+                      <p className="text-muted-foreground line-clamp-1">{faq.answer}</p>
+                    </div>
+                    <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0" onClick={() => unlinkFaqMutation.mutate(faq.faqId)}>
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Sparkles className="h-4 w-4" />
+              Features ({linkedFeatures.length})
+            </CardTitle>
+            <Button size="sm" variant="outline" onClick={() => setShowFeatureDialog(true)}>
+              <Plus className="h-3 w-3 mr-1" />
+              Add
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {linkedFeatures.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No features linked</p>
+            ) : (
+              <div className="space-y-2">
+                {linkedFeatures.map((feat) => (
+                  <div key={feat.featureId} className="flex items-start gap-2 p-2 border rounded text-sm">
+                    <div className="flex-1">
+                      <p className="font-medium">{feat.title}</p>
+                      {feat.description && <p className="text-muted-foreground line-clamp-1">{feat.description}</p>}
+                    </div>
+                    <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0" onClick={() => unlinkFeatureMutation.mutate(feat.featureId)}>
+                      <X className="h-3 w-3" />
                     </Button>
                   </div>
                 ))}
@@ -699,8 +1211,51 @@ export default function CMSProductDetail() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={showPathDialog} onOpenChange={setShowPathDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Link Learning Path to Product</DialogTitle>
+            <DialogDescription>
+              Select a learning path to add to this product.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={selectedPathId} onValueChange={setSelectedPathId}>
+              <SelectTrigger data-testid="select-path">
+                <SelectValue placeholder="Select a learning path" />
+              </SelectTrigger>
+              <SelectContent>
+                {availablePaths?.map((path) => (
+                  <SelectItem key={path.pathId} value={path.pathId}>
+                    {path.title} ({path.pathKey})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {availablePaths?.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                All learning paths are already linked or no paths exist.
+                <Link href="/cms/paths" className="text-primary ml-1">Create a path first.</Link>
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowPathDialog(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => linkPathMutation.mutate(selectedPathId)}
+                disabled={!selectedPathId || linkPathMutation.isPending}
+                data-testid="button-confirm-link-path"
+              >
+                Link Path
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit Product</DialogTitle>
             <DialogDescription>
@@ -778,6 +1333,27 @@ export default function CMSProductDetail() {
                 />
               </div>
             </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-compliance">Compliance Category</Label>
+                <Input
+                  id="edit-compliance"
+                  value={editForm.complianceCategory}
+                  onChange={(e) => setEditForm({ ...editForm, complianceCategory: e.target.value })}
+                  placeholder="e.g., SOC2, HIPAA"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-validity">Validity (days)</Label>
+                <Input
+                  id="edit-validity"
+                  type="number"
+                  value={editForm.validityDays}
+                  onChange={(e) => setEditForm({ ...editForm, validityDays: e.target.value })}
+                  placeholder="e.g., 365"
+                />
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowEditDialog(false)} data-testid="button-cancel-edit">
@@ -791,6 +1367,70 @@ export default function CMSProductDetail() {
               {updateProductMutation.isPending ? "Saving..." : "Save Changes"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showFaqDialog} onOpenChange={setShowFaqDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Link FAQ</DialogTitle>
+            <DialogDescription>Select an FAQ to link to this product.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={selectedFaqId} onValueChange={setSelectedFaqId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select an FAQ" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableFaqs.map((faq) => (
+                  <SelectItem key={faq.faqId} value={faq.faqId}>
+                    {faq.question}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {availableFaqs.length === 0 && (
+              <p className="text-sm text-muted-foreground">No available FAQs. Create some in the Knowledge page first.</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowFaqDialog(false)}>Cancel</Button>
+              <Button onClick={() => linkFaqMutation.mutate(selectedFaqId)} disabled={!selectedFaqId || linkFaqMutation.isPending}>
+                Link FAQ
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showFeatureDialog} onOpenChange={setShowFeatureDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Link Feature</DialogTitle>
+            <DialogDescription>Select a feature to link to this product.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={selectedFeatureId} onValueChange={setSelectedFeatureId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a feature" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableFeatures.map((feat) => (
+                  <SelectItem key={feat.featureId} value={feat.featureId}>
+                    {feat.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {availableFeatures.length === 0 && (
+              <p className="text-sm text-muted-foreground">No available features. Create some in the Knowledge page first.</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowFeatureDialog(false)}>Cancel</Button>
+              <Button onClick={() => linkFeatureMutation.mutate(selectedFeatureId)} disabled={!selectedFeatureId || linkFeatureMutation.isPending}>
+                Link Feature
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
       </div>

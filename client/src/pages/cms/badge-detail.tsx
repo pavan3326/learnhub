@@ -7,7 +7,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -21,14 +20,17 @@ import {
   Target,
   BookOpen,
   GraduationCap,
+  ImageIcon,
 } from "lucide-react";
 import { StatusWorkflow } from "@/components/cms/status-workflow";
+import { MediaPicker } from "@/components/cms/media-picker";
 
 interface CMSBadge {
   badgeId: string;
   badgeKey: string;
   title: string;
   description: string | null;
+  iconAssetId: string | null;
   status: string;
   createdAt: string;
   updatedAt: string | null;
@@ -42,8 +44,8 @@ interface CMSBadgeRule {
 }
 
 const ruleTypeLabels: Record<string, { label: string; icon: any; description: string; requiresEntityId: boolean }> = {
-  assessment_pass: { label: "Pass Assessment", icon: CheckCircle, description: "Learner must pass a specific assessment", requiresEntityId: false },
-  unit_complete: { label: "Complete Unit", icon: BookOpen, description: "Learner must complete a specific unit", requiresEntityId: false },
+  assessment_pass: { label: "Pass Assessment", icon: CheckCircle, description: "Learner must pass a specific assessment", requiresEntityId: true },
+  unit_complete: { label: "Complete Unit", icon: BookOpen, description: "Learner must complete a specific unit", requiresEntityId: true },
   path_complete: { label: "Complete Path", icon: Target, description: "Learner must complete an entire learning path", requiresEntityId: true },
   product_complete: { label: "Complete Product", icon: GraduationCap, description: "Learner must complete all content in a product", requiresEntityId: true },
 };
@@ -53,6 +55,23 @@ export default function CMSBadgeDetail() {
   const badgeId = params?.id;
   const { toast } = useToast();
   const [isAddRuleOpen, setIsAddRuleOpen] = useState(false);
+
+  const updateBadgeMutation = useMutation({
+    mutationFn: async (data: Record<string, any>) => {
+      return apiRequest("PUT", `/api/cms/badges/${badgeId}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/badges", badgeId] });
+      toast({ title: "Badge updated" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to update", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const handleIconChange = (value: { url: string; assetId?: string }) => {
+    updateBadgeMutation.mutate({ iconAssetId: value.assetId || null });
+  };
   const [newRuleType, setNewRuleType] = useState<string>("");
   const [newRuleEntityId, setNewRuleEntityId] = useState("");
 
@@ -65,6 +84,37 @@ export default function CMSBadgeDetail() {
     queryKey: ["/api/cms/badges", badgeId, "rules"],
     enabled: !!badgeId,
   });
+
+  // Entity lists for rule picker
+  const { data: allAssessments = [] } = useQuery<any[]>({
+    queryKey: ["/api/cms/assessments"],
+    enabled: newRuleType === "assessment_pass",
+  });
+
+  const { data: allUnits = [] } = useQuery<any[]>({
+    queryKey: ["/api/cms/units"],
+    enabled: newRuleType === "unit_complete",
+  });
+
+  const { data: allPaths = [] } = useQuery<any[]>({
+    queryKey: ["/api/cms/paths"],
+    enabled: newRuleType === "path_complete",
+  });
+
+  const { data: allProducts = [] } = useQuery<any[]>({
+    queryKey: ["/api/cms/products"],
+    enabled: newRuleType === "product_complete",
+  });
+
+  const getEntityOptions = () => {
+    switch (newRuleType) {
+      case "assessment_pass": return allAssessments.map((a: any) => ({ id: a.assessmentId, label: a.title }));
+      case "unit_complete": return allUnits.map((u: any) => ({ id: u.unitId, label: u.title }));
+      case "path_complete": return allPaths.map((p: any) => ({ id: p.pathId, label: p.title }));
+      case "product_complete": return allProducts.map((p: any) => ({ id: p.productId, label: p.title }));
+      default: return [];
+    }
+  };
 
   const addRuleMutation = useMutation({
     mutationFn: async (data: { ruleType: string; ruleParams: Record<string, any> }) => {
@@ -98,10 +148,9 @@ export default function CMSBadgeDetail() {
   const handleAddRule = () => {
     if (!newRuleType) return;
     
-    // Check if entity ID is required for this rule type
-    const ruleConfig = ruleTypeLabels[newRuleType];
-    if (ruleConfig?.requiresEntityId && !newRuleEntityId.trim()) {
-      toast({ title: "Entity ID required", description: "This rule type requires a specific entity ID.", variant: "destructive" });
+    // All rule types require an entity ID
+    if (!newRuleEntityId.trim()) {
+      toast({ title: "Entity required", description: "Please select an entity for this rule.", variant: "destructive" });
       return;
     }
     
@@ -206,6 +255,26 @@ export default function CMSBadgeDetail() {
               </p>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ImageIcon className="h-5 w-5" />
+            Badge Icon
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <MediaPicker
+            value={badge.iconAssetId || undefined}
+            onChange={handleIconChange}
+            accept={["image"]}
+            placeholder="Upload badge icon image"
+          />
+          {badge.iconAssetId && (
+            <p className="text-xs text-muted-foreground mt-2">Icon asset linked: {badge.iconAssetId.slice(0, 8)}...</p>
+          )}
         </CardContent>
       </Card>
 
@@ -318,19 +387,25 @@ export default function CMSBadgeDetail() {
             {newRuleType && (
               <div>
                 <label className="text-sm font-medium mb-2 block">
-                  {getEntityIdLabel()} {ruleTypeLabels[newRuleType]?.requiresEntityId ? "(Required)" : "(Optional)"}
+                  {getEntityIdLabel()} (Required)
                 </label>
-                <Input 
-                  value={newRuleEntityId}
-                  onChange={(e) => setNewRuleEntityId(e.target.value)}
-                  placeholder={ruleTypeLabels[newRuleType]?.requiresEntityId ? "Enter ID (required)" : "Leave empty to match any"}
-                  data-testid="input-entity-id"
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  {ruleTypeLabels[newRuleType]?.requiresEntityId 
-                    ? "This rule type requires a specific entity ID to evaluate completion."
-                    : "Leave empty to trigger on any event of this type, or specify a specific ID to require that exact entity."}
-                </p>
+                <Select value={newRuleEntityId} onValueChange={setNewRuleEntityId}>
+                  <SelectTrigger data-testid="select-entity-id">
+                    <SelectValue placeholder={`Select ${getEntityIdLabel().toLowerCase()}`} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {getEntityOptions().map((option: { id: string; label: string }) => (
+                      <SelectItem key={option.id} value={option.id}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {getEntityOptions().length === 0 && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    No entities available. Create the required entity first.
+                  </p>
+                )}
               </div>
             )}
           </div>

@@ -11,13 +11,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, HelpCircle, BookOpen, Sparkles } from "lucide-react";
+import { Plus, HelpCircle, BookOpen, Sparkles, Edit, Trash2 } from "lucide-react";
 import type { CMSFaq, CMSGlossaryTerm, CMSFeature } from "@shared/schema";
 
 export default function CMSKnowledge() {
   const [isFaqOpen, setIsFaqOpen] = useState(false);
   const [isGlossaryOpen, setIsGlossaryOpen] = useState(false);
   const [isFeatureOpen, setIsFeatureOpen] = useState(false);
+  const [editingFaq, setEditingFaq] = useState<CMSFaq | null>(null);
+  const [editingGlossary, setEditingGlossary] = useState<CMSGlossaryTerm | null>(null);
+  const [editingFeature, setEditingFeature] = useState<CMSFeature | null>(null);
   const { toast } = useToast();
 
   const { data: faqs, isLoading: faqsLoading } = useQuery<CMSFaq[]>({
@@ -65,6 +68,70 @@ export default function CMSKnowledge() {
     },
   });
 
+  // Edit mutations
+  const updateFaqMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: { question: string; answer: string } }) => {
+      return await apiRequest("PUT", `/api/cms/faqs/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/faqs"] });
+      setEditingFaq(null);
+      toast({ title: "FAQ updated" });
+    },
+  });
+
+  const deleteFaqMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/cms/faqs/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/faqs"] });
+      toast({ title: "FAQ deleted" });
+    },
+  });
+
+  const updateGlossaryMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: { term: string; definition: string } }) => {
+      return await apiRequest("PUT", `/api/cms/glossary/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/glossary"] });
+      setEditingGlossary(null);
+      toast({ title: "Glossary term updated" });
+    },
+  });
+
+  const deleteGlossaryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/cms/glossary/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/glossary"] });
+      toast({ title: "Glossary term deleted" });
+    },
+  });
+
+  const updateFeatureMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: { title: string; description?: string } }) => {
+      return await apiRequest("PUT", `/api/cms/features/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/features"] });
+      setEditingFeature(null);
+      toast({ title: "Feature updated" });
+    },
+  });
+
+  const deleteFeatureMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/cms/features/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/features"] });
+      toast({ title: "Feature deleted" });
+    },
+  });
+
   const handleFaqCreate = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
@@ -91,6 +158,45 @@ export default function CMSKnowledge() {
       title: formData.get("title") as string,
       featureKey: formData.get("featureKey") as string,
       description: formData.get("description") as string,
+    });
+  };
+
+  const handleFaqUpdate = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!editingFaq) return;
+    const formData = new FormData(e.currentTarget);
+    updateFaqMutation.mutate({
+      id: editingFaq.faqId,
+      data: {
+        question: formData.get("question") as string,
+        answer: formData.get("answer") as string,
+      },
+    });
+  };
+
+  const handleGlossaryUpdate = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!editingGlossary) return;
+    const formData = new FormData(e.currentTarget);
+    updateGlossaryMutation.mutate({
+      id: editingGlossary.termId,
+      data: {
+        term: formData.get("term") as string,
+        definition: formData.get("definition") as string,
+      },
+    });
+  };
+
+  const handleFeatureUpdate = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!editingFeature) return;
+    const formData = new FormData(e.currentTarget);
+    updateFeatureMutation.mutate({
+      id: editingFeature.featureId,
+      data: {
+        title: formData.get("title") as string,
+        description: formData.get("description") as string,
+      },
     });
   };
 
@@ -168,7 +274,17 @@ export default function CMSKnowledge() {
                 <Accordion type="single" collapsible className="w-full">
                   {faqs?.map((faq) => (
                     <AccordionItem key={faq.faqId} value={faq.faqId}>
-                      <AccordionTrigger className="text-left">{faq.question}</AccordionTrigger>
+                      <div className="flex items-center">
+                        <AccordionTrigger className="text-left flex-1">{faq.question}</AccordionTrigger>
+                        <div className="flex gap-1 mr-2">
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setEditingFaq(faq); }}>
+                            <Edit className="h-3 w-3" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); deleteFaqMutation.mutate(faq.faqId); }}>
+                            <Trash2 className="h-3 w-3 text-destructive" />
+                          </Button>
+                        </div>
+                      </div>
                       <AccordionContent>{faq.answer}</AccordionContent>
                     </AccordionItem>
                   ))}
@@ -220,9 +336,19 @@ export default function CMSKnowledge() {
               ) : (
                 <div className="space-y-4">
                   {glossary?.map((term) => (
-                    <div key={term.termId} className="border-b pb-4 last:border-b-0">
-                      <h4 className="font-medium">{term.term}</h4>
-                      <p className="text-sm text-muted-foreground mt-1">{term.definition}</p>
+                    <div key={term.termId} className="flex items-start gap-2 border-b pb-4 last:border-b-0">
+                      <div className="flex-1">
+                        <h4 className="font-medium">{term.term}</h4>
+                        <p className="text-sm text-muted-foreground mt-1">{term.definition}</p>
+                      </div>
+                      <div className="flex gap-1 shrink-0">
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditingGlossary(term)}>
+                          <Edit className="h-3 w-3" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => deleteGlossaryMutation.mutate(term.termId)}>
+                          <Trash2 className="h-3 w-3 text-destructive" />
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -274,8 +400,16 @@ export default function CMSKnowledge() {
                 <div className="grid gap-4 md:grid-cols-2">
                   {features?.map((feature) => (
                     <Card key={feature.featureId} className="hover-elevate">
-                      <CardHeader className="pb-2">
+                      <CardHeader className="pb-2 flex flex-row items-start justify-between gap-2">
                         <CardTitle className="text-base">{feature.title}</CardTitle>
+                        <div className="flex gap-1 shrink-0">
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditingFeature(feature)}>
+                            <Edit className="h-3 w-3" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => deleteFeatureMutation.mutate(feature.featureId)}>
+                            <Trash2 className="h-3 w-3 text-destructive" />
+                          </Button>
+                        </div>
                       </CardHeader>
                       <CardContent>
                         <p className="text-sm text-muted-foreground">{feature.description || "No description"}</p>
@@ -288,6 +422,81 @@ export default function CMSKnowledge() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Edit FAQ Dialog */}
+      <Dialog open={!!editingFaq} onOpenChange={(open) => !open && setEditingFaq(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit FAQ</DialogTitle>
+          </DialogHeader>
+          {editingFaq && (
+            <form onSubmit={handleFaqUpdate} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-question">Question</Label>
+                <Textarea id="edit-question" name="question" required defaultValue={editingFaq.question} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-answer">Answer</Label>
+                <Textarea id="edit-answer" name="answer" required defaultValue={editingFaq.answer} rows={4} />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setEditingFaq(null)}>Cancel</Button>
+                <Button type="submit" disabled={updateFaqMutation.isPending}>Save</Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Glossary Dialog */}
+      <Dialog open={!!editingGlossary} onOpenChange={(open) => !open && setEditingGlossary(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Glossary Term</DialogTitle>
+          </DialogHeader>
+          {editingGlossary && (
+            <form onSubmit={handleGlossaryUpdate} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-term">Term</Label>
+                <Input id="edit-term" name="term" required defaultValue={editingGlossary.term} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-definition">Definition</Label>
+                <Textarea id="edit-definition" name="definition" required defaultValue={editingGlossary.definition} rows={4} />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setEditingGlossary(null)}>Cancel</Button>
+                <Button type="submit" disabled={updateGlossaryMutation.isPending}>Save</Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Feature Dialog */}
+      <Dialog open={!!editingFeature} onOpenChange={(open) => !open && setEditingFeature(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Feature</DialogTitle>
+          </DialogHeader>
+          {editingFeature && (
+            <form onSubmit={handleFeatureUpdate} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-title">Title</Label>
+                <Input id="edit-title" name="title" required defaultValue={editingFeature.title} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-description">Description</Label>
+                <Textarea id="edit-description" name="description" defaultValue={editingFeature.description || ""} rows={4} />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setEditingFeature(null)}>Cancel</Button>
+                <Button type="submit" disabled={updateFeatureMutation.isPending}>Save</Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
       </div>
     </div>
   );
