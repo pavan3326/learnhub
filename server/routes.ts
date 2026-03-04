@@ -4950,6 +4950,87 @@ export async function registerRoutes(
     }
   });
 
+  // ─── Video Watch Progress Routes ──────────────────────────────────────
+  app.get("/api/learner/video-progress/:unitId/:blockIndex", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const progress = await storage.getVideoProgress(userId, req.params.unitId, parseInt(req.params.blockIndex));
+      res.json(progress || null);
+    } catch (error) {
+      console.error("Get video progress error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/learner/video-progress/:unitId/:blockIndex", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const { currentTime, duration, percentWatched, maxReachedTime, playbackSpeed, volume } = req.body;
+      const progress = await storage.upsertVideoProgress({
+        userId,
+        unitId: req.params.unitId,
+        blockIndex: parseInt(req.params.blockIndex),
+        currentTime: Math.round(currentTime || 0),
+        duration: Math.round(duration || 0),
+        percentWatched: Math.round(percentWatched || 0),
+        maxReachedTime: Math.round(maxReachedTime || 0),
+        playbackSpeed: String(playbackSpeed || "1"),
+        volume: String(volume ?? "1"),
+      });
+      res.json(progress);
+    } catch (error) {
+      console.error("Save video progress error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ─── Video Bookmark Routes ────────────────────────────────────────────
+  app.get("/api/learner/video-bookmarks/:unitId/:blockIndex", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const bookmarks = await storage.getVideoBookmarks(userId, req.params.unitId, parseInt(req.params.blockIndex));
+      res.json(bookmarks);
+    } catch (error) {
+      console.error("Get video bookmarks error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/learner/video-bookmarks/:unitId/:blockIndex", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const { timestamp, note } = req.body;
+      const bookmark = await storage.createVideoBookmark({
+        userId,
+        unitId: req.params.unitId,
+        blockIndex: parseInt(req.params.blockIndex),
+        timestamp: Math.round(timestamp || 0),
+        note: note || "",
+      });
+      res.json(bookmark);
+    } catch (error) {
+      console.error("Create video bookmark error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/learner/video-bookmarks/:bookmarkId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const deleted = await storage.deleteVideoBookmark(req.params.bookmarkId, userId);
+      if (!deleted) return res.status(404).json({ error: "Bookmark not found" });
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete video bookmark error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   app.post("/api/learner/units/:unitId/complete", async (req, res) => {
     try {
       const userId = req.headers["x-user-id"] as string;

@@ -41,7 +41,7 @@ import { SchedulePanel } from "@/components/cms/schedule-panel";
 import { RichTextEditor } from "@/components/cms/rich-text-editor";
 import { MediaPicker } from "@/components/cms/media-picker";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Upload, Link2 } from "lucide-react";
+import { Upload, Link2, Captions, X } from "lucide-react";
 
 interface CMSUnit {
   unitId: string;
@@ -244,6 +244,88 @@ function VideoBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: 
         placeholder="Video title (for accessibility)"
         data-testid="input-video-title"
       />
+
+      {/* Caption / Subtitle tracks */}
+      <div className="space-y-2">
+        <label className="text-sm font-medium">Captions / Subtitles (VTT)</label>
+        {(block.contentData.captions || []).map((cap: any, idx: number) => (
+          <div key={idx} className="flex items-center gap-2 text-sm bg-muted/50 rounded px-3 py-2">
+            <Captions className="h-4 w-4 text-muted-foreground shrink-0" />
+            <span className="truncate flex-1">{cap.label || cap.srclang}</span>
+            <span className="text-muted-foreground text-xs">{cap.srclang}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6 shrink-0"
+              onClick={() => {
+                const updated = [...(block.contentData.captions || [])];
+                updated.splice(idx, 1);
+                onUpdate({ ...block.contentData, captions: updated });
+              }}
+            >
+              <X className="h-3 w-3" />
+            </Button>
+          </div>
+        ))}
+        <div className="flex gap-2">
+          <Input
+            placeholder="VTT file URL"
+            id="caption-url-input"
+            className="flex-1"
+          />
+          <Input
+            placeholder="Label (e.g. English)"
+            id="caption-label-input"
+            className="w-32"
+          />
+          <Input
+            placeholder="Lang (en)"
+            id="caption-lang-input"
+            className="w-20"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const urlEl = document.getElementById("caption-url-input") as HTMLInputElement;
+              const labelEl = document.getElementById("caption-label-input") as HTMLInputElement;
+              const langEl = document.getElementById("caption-lang-input") as HTMLInputElement;
+              if (!urlEl?.value) return;
+              const captions = [...(block.contentData.captions || []), {
+                src: urlEl.value,
+                label: labelEl?.value || "Captions",
+                srclang: langEl?.value || "en",
+                default: (block.contentData.captions || []).length === 0,
+              }];
+              onUpdate({ ...block.contentData, captions });
+              urlEl.value = "";
+              if (labelEl) labelEl.value = "";
+              if (langEl) langEl.value = "";
+            }}
+          >
+            Add
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Add .vtt subtitle files for the enhanced video player. Enables transcript panel and captions toggle.
+        </p>
+      </div>
+
+      {/* Anti-skip option */}
+      <div className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          id="allow-skip"
+          checked={block.contentData.allowSkip !== false}
+          onChange={(e) => onUpdate({ ...block.contentData, allowSkip: e.target.checked })}
+          className="rounded border-input"
+        />
+        <label htmlFor="allow-skip" className="text-sm">
+          Allow learners to skip ahead in video
+        </label>
+      </div>
     </div>
   );
 }

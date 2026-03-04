@@ -265,6 +265,12 @@ import {
   type ProductContentRole,
   type InsertProductContentRole,
   type ContentRole,
+  videoWatchProgress,
+  videoBookmarks,
+  type VideoWatchProgress,
+  type InsertVideoWatchProgress,
+  type VideoBookmark,
+  type InsertVideoBookmark,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -338,6 +344,15 @@ export interface IStorage {
   getIssuedBadge(issuedId: string): Promise<IssuedBadge | undefined>;
   hasUserBadge(userId: string, badgeId: string): Promise<boolean>;
   issueBadge(data: InsertIssuedBadge): Promise<IssuedBadge>;
+
+  // Video Watch Progress
+  getVideoProgress(userId: string, unitId: string, blockIndex: number): Promise<VideoWatchProgress | undefined>;
+  upsertVideoProgress(data: InsertVideoWatchProgress): Promise<VideoWatchProgress>;
+
+  // Video Bookmarks
+  getVideoBookmarks(userId: string, unitId: string, blockIndex: number): Promise<VideoBookmark[]>;
+  createVideoBookmark(data: InsertVideoBookmark): Promise<VideoBookmark>;
+  deleteVideoBookmark(bookmarkId: string, userId: string): Promise<boolean>;
 
   // Credential checking
   checkAndIssueCredentials(userId: string, triggerType: string, triggerEntityId: string): Promise<{ certifications: IssuedCertification[]; badges: IssuedBadge[] }>;
@@ -4358,6 +4373,69 @@ export class DatabaseStorage implements IStorage {
         adminConsole: roles.includes('admin'),
       };
     });
+  }
+
+  // ─── Video Watch Progress ─────────────────────────────────────────────
+  async getVideoProgress(userId: string, unitId: string, blockIndex: number): Promise<VideoWatchProgress | undefined> {
+    const result = await db.select().from(videoWatchProgress)
+      .where(and(
+        eq(videoWatchProgress.userId, userId),
+        eq(videoWatchProgress.unitId, unitId),
+        eq(videoWatchProgress.blockIndex, blockIndex)
+      ))
+      .limit(1);
+    return result[0];
+  }
+
+  async upsertVideoProgress(data: InsertVideoWatchProgress): Promise<VideoWatchProgress> {
+    const existing = await this.getVideoProgress(data.userId, data.unitId, data.blockIndex);
+    if (existing) {
+      const [updated] = await db.update(videoWatchProgress)
+        .set({
+          currentTime: data.currentTime,
+          duration: data.duration,
+          percentWatched: data.percentWatched,
+          maxReachedTime: Math.max(existing.maxReachedTime, data.maxReachedTime ?? 0),
+          playbackSpeed: data.playbackSpeed,
+          volume: data.volume,
+          lastWatchedAt: new Date(),
+        } as any)
+        .where(eq(videoWatchProgress.progressId, existing.progressId))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(videoWatchProgress)
+      .values({ ...data, lastWatchedAt: new Date() } as any)
+      .returning();
+    return created;
+  }
+
+  // ─── Video Bookmarks ─────────────────────────────────────────────────
+  async getVideoBookmarks(userId: string, unitId: string, blockIndex: number): Promise<VideoBookmark[]> {
+    return await db.select().from(videoBookmarks)
+      .where(and(
+        eq(videoBookmarks.userId, userId),
+        eq(videoBookmarks.unitId, unitId),
+        eq(videoBookmarks.blockIndex, blockIndex)
+      ))
+      .orderBy(asc(videoBookmarks.timestamp));
+  }
+
+  async createVideoBookmark(data: InsertVideoBookmark): Promise<VideoBookmark> {
+    const [created] = await db.insert(videoBookmarks)
+      .values(data as any)
+      .returning();
+    return created;
+  }
+
+  async deleteVideoBookmark(bookmarkId: string, userId: string): Promise<boolean> {
+    const result = await db.delete(videoBookmarks)
+      .where(and(
+        eq(videoBookmarks.bookmarkId, bookmarkId),
+        eq(videoBookmarks.userId, userId)
+      ))
+      .returning();
+    return result.length > 0;
   }
 }
 

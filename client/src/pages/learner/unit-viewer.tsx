@@ -38,6 +38,7 @@ import {
 import type { Simulation, SimulationUnitLink, CMSProductWithFullContent, CMSProductWithProgress } from "@shared/schema";
 import { celebrateCompletion } from "@/lib/confetti";
 import { NotesPanel } from "@/components/notes-panel";
+import { EnhancedVideoPlayer } from "@/components/video-player";
 
 interface CMSUnitBlock {
   blockId: string;
@@ -148,72 +149,26 @@ function TextBlock({ data }: { data: any }) {
   );
 }
 
-function VideoBlock({ data, onProgress }: { data: any; onProgress?: (percent: number) => void }) {
+function VideoBlock({ data, onProgress, unitId, blockIndex }: { data: any; onProgress?: (percent: number) => void; unitId?: string; blockIndex?: number }) {
   const videoUrl = data?.url || data?.videoUrl || "";
-  const isYouTube = videoUrl.includes("youtube.com") || videoUrl.includes("youtu.be");
-  const isVimeo = videoUrl.includes("vimeo.com");
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [hasReportedComplete, setHasReportedComplete] = useState(false);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !onProgress) return;
-
-    const handleTimeUpdate = () => {
-      if (video.duration > 0) {
-        const percent = (video.currentTime / video.duration) * 100;
-        if (percent >= 90 && !hasReportedComplete) {
-          setHasReportedComplete(true);
-          onProgress(100);
-        }
-      }
-    };
-
-    video.addEventListener("timeupdate", handleTimeUpdate);
-    return () => video.removeEventListener("timeupdate", handleTimeUpdate);
-  }, [onProgress, hasReportedComplete]);
-
-  if (isYouTube) {
-    const videoId = videoUrl.includes("youtu.be")
-      ? videoUrl.split("/").pop()
-      : new URLSearchParams(new URL(videoUrl).search).get("v");
-    return (
-      <div className="aspect-video rounded-lg overflow-hidden">
-        <iframe
-          src={`https://www.youtube.com/embed/${videoId}?enablejsapi=1`}
-          className="w-full h-full"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
-          title={data?.title || "Video"}
-          data-testid="video-youtube"
-        />
-      </div>
-    );
-  }
-
-  if (isVimeo) {
-    const videoId = videoUrl.split("/").pop();
-    return (
-      <div className="aspect-video rounded-lg overflow-hidden">
-        <iframe
-          src={`https://player.vimeo.com/video/${videoId}`}
-          className="w-full h-full"
-          allow="autoplay; fullscreen; picture-in-picture"
-          allowFullScreen
-          title={data?.title || "Video"}
-          data-testid="video-vimeo"
-        />
-      </div>
-    );
-  }
+  const captions = (data?.captions || []).map((c: any) => ({
+    src: c.src || c.url,
+    label: c.label || "Captions",
+    srclang: c.srclang || c.language || "en",
+    default: c.default ?? false,
+  }));
 
   return (
-    <div className="aspect-video rounded-lg overflow-hidden bg-muted flex items-center justify-center">
-      <video ref={videoRef} controls className="w-full h-full" data-testid="video-html5">
-        <source src={videoUrl} />
-        Your browser does not support the video tag.
-      </video>
-    </div>
+    <EnhancedVideoPlayer
+      videoUrl={videoUrl}
+      title={data?.title}
+      captions={captions}
+      unitId={unitId}
+      blockIndex={blockIndex}
+      allowSkip={data?.allowSkip !== false}
+      onProgress={onProgress}
+      completionThreshold={data?.completionThreshold || 90}
+    />
   );
 }
 
@@ -518,14 +473,14 @@ function DocumentBlock({ data }: { data: any }) {
   );
 }
 
-function ContentBlock({ block, onBlockComplete }: { block: CMSUnitBlock; onBlockComplete?: () => void }) {
+function ContentBlock({ block, onBlockComplete, unitId, blockIndex }: { block: CMSUnitBlock; onBlockComplete?: () => void; unitId?: string; blockIndex?: number }) {
   const data = block.contentData;
 
   switch (block.blockType) {
     case "text":
       return <TextBlock data={data} />;
     case "video":
-      return <VideoBlock data={data} onProgress={(percent) => percent >= 100 && onBlockComplete?.()} />;
+      return <VideoBlock data={data} onProgress={(percent) => percent >= 100 && onBlockComplete?.()} unitId={unitId} blockIndex={blockIndex} />;
     case "image":
       return <ImageBlock data={data} />;
     case "file":
@@ -853,9 +808,9 @@ export default function LearnerUnitViewer() {
             </Card>
           ) : (
             <>
-              {sortedBlocks.map((block) => (
+              {sortedBlocks.map((block, idx) => (
                 <div key={block.blockId} data-testid={`block-${block.blockId}`}>
-                  <ContentBlock block={block} onBlockComplete={handleBlockComplete} />
+                  <ContentBlock block={block} onBlockComplete={handleBlockComplete} unitId={unitId} blockIndex={idx} />
                 </div>
               ))}
 

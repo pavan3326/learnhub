@@ -370,3 +370,46 @@
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
 }
+
+/* ─── Plyr Video Player Overrides ───────────────────────────────────────── */
+/* Hide Plyr's default controls since we render our own custom controls */
+.plyr__controls {
+  display: none !important;
+}
+
+.plyr {
+  --plyr-color-main: hsl(var(--primary));
+  --plyr-video-background: transparent;
+  border-radius: 0.5rem;
+}
+
+.plyr__video-wrapper {
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+/* Ensure Plyr doesn't add extra padding or chrome */
+.plyr--video {
+  background: transparent;
+}
+
+.plyr__poster {
+  border-radius: 0.5rem;
+}
+
+/* Dark mode text tracks (captions) styling */
+.dark .plyr ::cue {
+  background: rgba(0, 0, 0, 0.8);
+  color: hsl(var(--foreground));
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+::cue {
+  background: rgba(0, 0, 0, 0.7);
+  color: white;
+  font-size: 1rem;
+  line-height: 1.5;
+  border-radius: 4px;
+  padding: 2px 6px;
+}

@@ -1965,6 +1965,41 @@ export const insertClientUserSchema = createInsertSchema(clientUsers).omit({ id:
 export type InsertClientUser = z.infer<typeof insertClientUserSchema>;
 export type ClientUser = typeof clientUsers.$inferSelect;
 
+// 78) Video Watch Progress - Resume-from-last-position & granular tracking
+export const videoWatchProgress = learnhubSchema.table("video_watch_progress", {
+  progressId: uuid("progress_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  blockIndex: integer("block_index").notNull().default(0),
+  currentTime: integer("current_time").notNull().default(0),      // seconds
+  duration: integer("duration").notNull().default(0),              // seconds
+  percentWatched: integer("percent_watched").notNull().default(0),
+  maxReachedTime: integer("max_reached_time").notNull().default(0), // for anti-skip
+  playbackSpeed: text("playback_speed").default("1"),
+  volume: text("volume").default("1"),
+  lastWatchedAt: timestamp("last_watched_at", { withTimezone: true }).defaultNow(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertVideoWatchProgressSchema = createInsertSchema(videoWatchProgress).omit({ progressId: true, createdAt: true });
+export type InsertVideoWatchProgress = z.infer<typeof insertVideoWatchProgressSchema>;
+export type VideoWatchProgress = typeof videoWatchProgress.$inferSelect;
+
+// 79) Video Bookmarks - Timestamp notes on videos
+export const videoBookmarks = learnhubSchema.table("video_bookmarks", {
+  bookmarkId: uuid("bookmark_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  blockIndex: integer("block_index").notNull().default(0),
+  timestamp: integer("timestamp").notNull(),    // seconds into video
+  note: text("note").default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertVideoBookmarkSchema = createInsertSchema(videoBookmarks).omit({ bookmarkId: true, createdAt: true });
+export type InsertVideoBookmark = z.infer<typeof insertVideoBookmarkSchema>;
+export type VideoBookmark = typeof videoBookmarks.$inferSelect;
+
 // Extended types for user access context
 export interface UserAccessContext {
   userId: string;
