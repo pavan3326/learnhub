@@ -108,6 +108,7 @@ const adminMenu: MenuItem[] = [
   { title: "Reports", icon: BarChart3, url: "/admin/reports", entitlementKey: "analytics" },
   { title: "Audit Logs", icon: FileText, url: "/admin/audit", entitlementKey: "auditLogs" },
   { title: "Settings", icon: Settings, url: "/admin/settings", entitlementKey: "settings" },
+  { title: "Guide", icon: BookMarked, url: "/admin/guide" },
 ];
 
 const cmsMenu: MenuItem[] = [

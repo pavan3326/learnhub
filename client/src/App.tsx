@@ -86,6 +86,7 @@ import CMSUnitEditor from "@/pages/cms/unit-editor";
 import CMSAssessmentDetail from "@/pages/cms/assessment-detail";
 import CMSPathDetail from "@/pages/cms/path-detail";
 import CMSAbout from "@/pages/cms/about";
+import AdminGuide from "@/pages/admin/guide";
 
 function ProtectedRoute({ 
   path, 
@@ -196,6 +197,7 @@ function AuthenticatedRouter() {
             <Route path="/admin/notifications" component={AdminNotifications} />
             <Route path="/admin/integrations" component={AdminIntegrations} />
             <Route path="/admin/audit" component={AuditLog} />
+            <Route path="/admin/guide" component={AdminGuide} />
             <Route path="/admin/settings" component={Settings} />
 
             {/* CMS Routes */}
