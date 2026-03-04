@@ -33,6 +33,15 @@ import {
   ExternalLink,
   Presentation,
   FileSpreadsheet,
+  AlertCircle,
+  Info,
+  AlertTriangle,
+  CheckCircle2,
+  Lightbulb,
+  Music,
+  ChevronsUpDown,
+  LayoutList,
+  Mic,
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
@@ -73,9 +82,13 @@ const blockTypes = [
   { value: "image", label: "Image", icon: Image, description: "Image with caption" },
   { value: "document", label: "Document", icon: Presentation, description: "PDF, PPT, Word docs (inline viewer)" },
   { value: "file", label: "File", icon: Paperclip, description: "Downloadable attachment" },
-  { value: "quiz", label: "Quiz", icon: HelpCircle, description: "Interactive quiz question" },
+  { value: "quiz", label: "Quiz", icon: HelpCircle, description: "Interactive quiz with feedback" },
   { value: "code", label: "Code", icon: Code, description: "Code snippet with syntax highlighting" },
   { value: "embed", label: "Embed", icon: LinkIcon, description: "External content embed" },
+  { value: "callout", label: "Callout", icon: AlertCircle, description: "Info, warning, success, or error box" },
+  { value: "audio", label: "Audio", icon: Music, description: "Audio player with controls" },
+  { value: "accordion", label: "Accordion", icon: ChevronsUpDown, description: "Collapsible sections" },
+  { value: "tabs", label: "Tabs", icon: LayoutList, description: "Tabbed content panels" },
 ];
 
 function BlockTypeIcon({ blockType }: { blockType: string }) {
@@ -428,52 +441,194 @@ function ImageBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: 
 }
 
 function QuizBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
+  const [questionType, setQuestionType] = useState<string>(block.contentData.questionType || "single_choice");
   const [question, setQuestion] = useState(block.contentData.question || "");
   const [options, setOptions] = useState<string[]>(block.contentData.options || ["", "", "", ""]);
   const [correctIndex, setCorrectIndex] = useState<number>(block.contentData.correctIndex ?? 0);
+  const [correctIndices, setCorrectIndices] = useState<number[]>(block.contentData.correctIndices || []);
+  const [explanation, setExplanation] = useState(block.contentData.explanation || "");
+  const [points, setPoints] = useState<number>(block.contentData.points ?? 1);
+  const [allowRetry, setAllowRetry] = useState(block.contentData.allowRetry !== false);
+  const [acceptableAnswers, setAcceptableAnswers] = useState<string[]>(block.contentData.acceptableAnswers || [""]);
+  
+  const syncData = (overrides: Record<string, any> = {}) => {
+    onUpdate({ 
+      questionType, question, options, correctIndex, correctIndices,
+      explanation, points, allowRetry, acceptableAnswers,
+      ...overrides 
+    });
+  };
   
   const handleOptionChange = (index: number, value: string) => {
     const newOptions = [...options];
     newOptions[index] = value;
     setOptions(newOptions);
-    onUpdate({ question, options: newOptions, correctIndex });
+    syncData({ options: newOptions });
+  };
+  
+  const addOption = () => {
+    const newOptions = [...options, ""];
+    setOptions(newOptions);
+    syncData({ options: newOptions });
+  };
+  
+  const removeOption = (index: number) => {
+    if (options.length <= 2) return;
+    const newOptions = options.filter((_, i) => i !== index);
+    setOptions(newOptions);
+    const newCorrectIndex = correctIndex >= newOptions.length ? 0 : correctIndex;
+    const newCorrectIndices = correctIndices.filter(i => i < newOptions.length);
+    setCorrectIndex(newCorrectIndex);
+    setCorrectIndices(newCorrectIndices);
+    syncData({ options: newOptions, correctIndex: newCorrectIndex, correctIndices: newCorrectIndices });
   };
   
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-3">
+        <div className="space-y-1">
+          <label className="text-sm font-medium">Question Type</label>
+          <Select value={questionType} onValueChange={(val) => {
+            setQuestionType(val);
+            if (val === "true_false") {
+              setOptions(["True", "False"]);
+              syncData({ questionType: val, options: ["True", "False"] });
+            } else {
+              syncData({ questionType: val });
+            }
+          }}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="single_choice">Single Choice</SelectItem>
+              <SelectItem value="multi_choice">Multiple Choice</SelectItem>
+              <SelectItem value="true_false">True / False</SelectItem>
+              <SelectItem value="fill_blank">Fill in the Blank</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <label className="text-sm font-medium">Points</label>
+          <Input type="number" min={1} value={points} onChange={(e) => {
+            const v = parseInt(e.target.value) || 1;
+            setPoints(v);
+            syncData({ points: v });
+          }} />
+        </div>
+        <div className="flex items-end gap-2 pb-1">
+          <input type="checkbox" id={`retry-${block.blockId}`} checked={allowRetry} onChange={(e) => {
+            setAllowRetry(e.target.checked);
+            syncData({ allowRetry: e.target.checked });
+          }} className="rounded border-input" />
+          <label htmlFor={`retry-${block.blockId}`} className="text-sm">Allow retry</label>
+        </div>
+      </div>
+      
       <Textarea
         value={question}
         onChange={(e) => {
           setQuestion(e.target.value);
-          onUpdate({ ...block.contentData, question: e.target.value });
+          syncData({ question: e.target.value });
         }}
         placeholder="Enter quiz question..."
-        data-testid="input-quiz-question"
       />
-      <div className="space-y-2">
-        <label className="text-sm font-medium">Options</label>
-        {options.map((opt, idx) => (
-          <div key={idx} className="flex items-center gap-2">
-            <input
-              type="radio"
-              name={`quiz-${block.blockId}`}
-              checked={correctIndex === idx}
-              onChange={() => {
-                setCorrectIndex(idx);
-                onUpdate({ question, options, correctIndex: idx });
-              }}
-              className="h-4 w-4"
-            />
-            <Input
-              value={opt}
-              onChange={(e) => handleOptionChange(idx, e.target.value)}
-              placeholder={`Option ${idx + 1}`}
-              className="flex-1"
-              data-testid={`input-quiz-option-${idx}`}
-            />
-          </div>
-        ))}
-        <p className="text-xs text-muted-foreground">Select the radio button for the correct answer</p>
+      
+      {(questionType === "single_choice" || questionType === "multi_choice" || questionType === "true_false") && (
+        <div className="space-y-2">
+          <label className="text-sm font-medium">
+            Options {questionType === "multi_choice" ? "(check all correct answers)" : "(select the correct answer)"}
+          </label>
+          {options.map((opt, idx) => (
+            <div key={idx} className="flex items-center gap-2">
+              {questionType === "multi_choice" ? (
+                <input
+                  type="checkbox"
+                  checked={correctIndices.includes(idx)}
+                  onChange={(e) => {
+                    const ni = e.target.checked
+                      ? [...correctIndices, idx]
+                      : correctIndices.filter(i => i !== idx);
+                    setCorrectIndices(ni);
+                    syncData({ correctIndices: ni });
+                  }}
+                  className="h-4 w-4 rounded"
+                />
+              ) : (
+                <input
+                  type="radio"
+                  name={`quiz-${block.blockId}`}
+                  checked={correctIndex === idx}
+                  onChange={() => { setCorrectIndex(idx); syncData({ correctIndex: idx }); }}
+                  className="h-4 w-4"
+                />
+              )}
+              <Input
+                value={opt}
+                onChange={(e) => handleOptionChange(idx, e.target.value)}
+                placeholder={`Option ${idx + 1}`}
+                className="flex-1"
+                disabled={questionType === "true_false"}
+              />
+              {questionType !== "true_false" && options.length > 2 && (
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => removeOption(idx)}>
+                  <Trash2 className="h-3 w-3" />
+                </Button>
+              )}
+            </div>
+          ))}
+          {questionType !== "true_false" && (
+            <Button variant="outline" size="sm" onClick={addOption}>
+              <Plus className="h-3 w-3 mr-1" /> Add Option
+            </Button>
+          )}
+        </div>
+      )}
+      
+      {questionType === "fill_blank" && (
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Acceptable Answers (case-insensitive)</label>
+          {acceptableAnswers.map((ans, idx) => (
+            <div key={idx} className="flex items-center gap-2">
+              <Input
+                value={ans}
+                onChange={(e) => {
+                  const na = [...acceptableAnswers];
+                  na[idx] = e.target.value;
+                  setAcceptableAnswers(na);
+                  syncData({ acceptableAnswers: na });
+                }}
+                placeholder={`Acceptable answer ${idx + 1}`}
+                className="flex-1"
+              />
+              {acceptableAnswers.length > 1 && (
+                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => {
+                  const na = acceptableAnswers.filter((_, i) => i !== idx);
+                  setAcceptableAnswers(na);
+                  syncData({ acceptableAnswers: na });
+                }}>
+                  <Trash2 className="h-3 w-3" />
+                </Button>
+              )}
+            </div>
+          ))}
+          <Button variant="outline" size="sm" onClick={() => {
+            const na = [...acceptableAnswers, ""];
+            setAcceptableAnswers(na);
+            syncData({ acceptableAnswers: na });
+          }}>
+            <Plus className="h-3 w-3 mr-1" /> Add Answer Variant
+          </Button>
+          <p className="text-xs text-muted-foreground">Add multiple acceptable spellings or variations of the correct answer.</p>
+        </div>
+      )}
+      
+      <div className="space-y-1">
+        <label className="text-sm font-medium">Explanation (shown after answering)</label>
+        <Textarea
+          value={explanation}
+          onChange={(e) => { setExplanation(e.target.value); syncData({ explanation: e.target.value }); }}
+          placeholder="Explain the correct answer..."
+          className="min-h-[60px]"
+        />
       </div>
     </div>
   );
@@ -482,26 +637,59 @@ function QuizBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (
 function CodeBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
   const [code, setCode] = useState(block.contentData.code || "");
   const [language, setLanguage] = useState(block.contentData.language || "javascript");
+  const [filename, setFilename] = useState(block.contentData.filename || "");
+  const [showLineNumbers, setShowLineNumbers] = useState(block.contentData.showLineNumbers !== false);
   
   return (
     <div className="space-y-3">
-      <Select value={language} onValueChange={(val) => {
-        setLanguage(val);
-        onUpdate({ ...block.contentData, language: val });
-      }}>
-        <SelectTrigger data-testid="select-code-language">
-          <SelectValue placeholder="Select language" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="javascript">JavaScript</SelectItem>
-          <SelectItem value="typescript">TypeScript</SelectItem>
-          <SelectItem value="python">Python</SelectItem>
-          <SelectItem value="html">HTML</SelectItem>
-          <SelectItem value="css">CSS</SelectItem>
-          <SelectItem value="sql">SQL</SelectItem>
-          <SelectItem value="json">JSON</SelectItem>
-        </SelectContent>
-      </Select>
+      <div className="grid grid-cols-3 gap-3">
+        <Select value={language} onValueChange={(val) => {
+          setLanguage(val);
+          onUpdate({ ...block.contentData, language: val });
+        }}>
+          <SelectTrigger>
+            <SelectValue placeholder="Select language" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="javascript">JavaScript</SelectItem>
+            <SelectItem value="typescript">TypeScript</SelectItem>
+            <SelectItem value="python">Python</SelectItem>
+            <SelectItem value="java">Java</SelectItem>
+            <SelectItem value="csharp">C#</SelectItem>
+            <SelectItem value="cpp">C++</SelectItem>
+            <SelectItem value="go">Go</SelectItem>
+            <SelectItem value="rust">Rust</SelectItem>
+            <SelectItem value="ruby">Ruby</SelectItem>
+            <SelectItem value="php">PHP</SelectItem>
+            <SelectItem value="swift">Swift</SelectItem>
+            <SelectItem value="kotlin">Kotlin</SelectItem>
+            <SelectItem value="html">HTML</SelectItem>
+            <SelectItem value="css">CSS</SelectItem>
+            <SelectItem value="sql">SQL</SelectItem>
+            <SelectItem value="json">JSON</SelectItem>
+            <SelectItem value="yaml">YAML</SelectItem>
+            <SelectItem value="xml">XML</SelectItem>
+            <SelectItem value="bash">Bash / Shell</SelectItem>
+            <SelectItem value="powershell">PowerShell</SelectItem>
+            <SelectItem value="markdown">Markdown</SelectItem>
+            <SelectItem value="plaintext">Plain Text</SelectItem>
+          </SelectContent>
+        </Select>
+        <Input
+          value={filename}
+          onChange={(e) => {
+            setFilename(e.target.value);
+            onUpdate({ ...block.contentData, filename: e.target.value });
+          }}
+          placeholder="Filename (e.g., app.tsx)"
+        />
+        <div className="flex items-center gap-2">
+          <input type="checkbox" id={`lines-${block.blockId}`} checked={showLineNumbers}
+            onChange={(e) => { setShowLineNumbers(e.target.checked); onUpdate({ ...block.contentData, showLineNumbers: e.target.checked }); }}
+            className="rounded border-input" />
+          <label htmlFor={`lines-${block.blockId}`} className="text-sm">Line numbers</label>
+        </div>
+      </div>
       <Textarea
         value={code}
         onChange={(e) => {
@@ -510,7 +698,6 @@ function CodeBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (
         }}
         placeholder="Enter code..."
         className="min-h-[200px] font-mono text-sm"
-        data-testid="input-code-content"
       />
     </div>
   );
@@ -798,6 +985,215 @@ function EmbedBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: 
   );
 }
 
+function CalloutBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
+  const [calloutType, setCalloutType] = useState(block.contentData.calloutType || "info");
+  const [title, setTitle] = useState(block.contentData.title || "");
+  const [content, setContent] = useState(block.contentData.content || "");
+  const [collapsible, setCollapsible] = useState(block.contentData.collapsible || false);
+  
+  const typeOptions = [
+    { value: "info", label: "Info", icon: Info, color: "text-blue-500" },
+    { value: "warning", label: "Warning", icon: AlertTriangle, color: "text-amber-500" },
+    { value: "success", label: "Success", icon: CheckCircle2, color: "text-green-500" },
+    { value: "error", label: "Error", icon: AlertCircle, color: "text-red-500" },
+    { value: "tip", label: "Tip", icon: Lightbulb, color: "text-purple-500" },
+  ];
+  
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-3 items-end">
+        <div className="flex-1 space-y-1">
+          <label className="text-sm font-medium">Type</label>
+          <div className="flex gap-2">
+            {typeOptions.map(opt => {
+              const Icon = opt.icon;
+              return (
+                <Button key={opt.value} variant={calloutType === opt.value ? "default" : "outline"} size="sm"
+                  onClick={() => { setCalloutType(opt.value); onUpdate({ ...block.contentData, calloutType: opt.value }); }}
+                  className="gap-1">
+                  <Icon className={`h-4 w-4 ${calloutType !== opt.value ? opt.color : ""}`} />
+                  {opt.label}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="flex items-center gap-2 pb-1">
+          <input type="checkbox" id={`collapsible-${block.blockId}`} checked={collapsible}
+            onChange={(e) => { setCollapsible(e.target.checked); onUpdate({ ...block.contentData, collapsible: e.target.checked }); }}
+            className="rounded border-input" />
+          <label htmlFor={`collapsible-${block.blockId}`} className="text-sm whitespace-nowrap">Collapsible</label>
+        </div>
+      </div>
+      <Input
+        value={title}
+        onChange={(e) => { setTitle(e.target.value); onUpdate({ ...block.contentData, title: e.target.value }); }}
+        placeholder="Callout title (optional)"
+      />
+      <Textarea
+        value={content}
+        onChange={(e) => { setContent(e.target.value); onUpdate({ ...block.contentData, content: e.target.value }); }}
+        placeholder="Callout content..."
+        className="min-h-[80px]"
+      />
+    </div>
+  );
+}
+
+function AudioBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
+  const [url, setUrl] = useState(block.contentData.url || "");
+  const [title, setTitle] = useState(block.contentData.title || "");
+  const [description, setDescription] = useState(block.contentData.description || "");
+  const [sourceType, setSourceType] = useState<"url" | "upload">(block.contentData.sourceType || "upload");
+  const [transcriptUrl, setTranscriptUrl] = useState(block.contentData.transcriptUrl || "");
+  
+  const handleMediaSelect = (value: { url: string; assetId?: string; type: "url" | "asset" }) => {
+    setUrl(value.url);
+    onUpdate({ ...block.contentData, url: value.url, assetId: value.assetId, sourceType: "upload" });
+  };
+  
+  return (
+    <div className="space-y-3">
+      <Tabs value={sourceType} onValueChange={(v) => setSourceType(v as "url" | "upload")}>
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="upload"><Upload className="h-4 w-4 mr-2" />Upload / Library</TabsTrigger>
+          <TabsTrigger value="url"><Link2 className="h-4 w-4 mr-2" />External URL</TabsTrigger>
+        </TabsList>
+        <TabsContent value="upload" className="space-y-3">
+          <MediaPicker
+            value={url ? { url, type: block.contentData.assetId ? "asset" : "url" } : undefined}
+            onChange={handleMediaSelect}
+            accept={["audio"]}
+            title="Select Audio"
+            placeholder="Select or upload an audio file (MP3, WAV, OGG)"
+          />
+        </TabsContent>
+        <TabsContent value="url" className="space-y-3">
+          <Input
+            value={url}
+            onChange={(e) => { setUrl(e.target.value); onUpdate({ ...block.contentData, url: e.target.value, sourceType: "url" }); }}
+            placeholder="Audio URL (https://example.com/audio.mp3)"
+          />
+        </TabsContent>
+      </Tabs>
+      
+      {url && (
+        <div className="rounded-lg border p-3 bg-muted/50">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="p-2 bg-primary/10 rounded-lg"><Mic className="h-5 w-5 text-primary" /></div>
+            <span className="text-sm font-medium truncate flex-1">{title || url.split("/").pop()}</span>
+          </div>
+          <audio src={url} controls className="w-full h-10" />
+        </div>
+      )}
+      
+      <Input value={title}
+        onChange={(e) => { setTitle(e.target.value); onUpdate({ ...block.contentData, title: e.target.value }); }}
+        placeholder="Audio title (for accessibility)" />
+      <Input value={description}
+        onChange={(e) => { setDescription(e.target.value); onUpdate({ ...block.contentData, description: e.target.value }); }}
+        placeholder="Description (optional)" />
+      <Input value={transcriptUrl}
+        onChange={(e) => { setTranscriptUrl(e.target.value); onUpdate({ ...block.contentData, transcriptUrl: e.target.value }); }}
+        placeholder="Transcript file URL (.vtt or .txt, optional)" />
+    </div>
+  );
+}
+
+function AccordionBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
+  const [items, setItems] = useState<{ title: string; content: string }[]>(
+    block.contentData.items || [{ title: "", content: "" }]
+  );
+  const [allowMultiple, setAllowMultiple] = useState(block.contentData.allowMultiple || false);
+  
+  const updateItems = (newItems: { title: string; content: string }[]) => {
+    setItems(newItems);
+    onUpdate({ ...block.contentData, items: newItems, allowMultiple });
+  };
+  
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <label className="text-sm font-medium">Accordion Items</label>
+        <div className="flex items-center gap-2">
+          <input type="checkbox" id={`multi-${block.blockId}`} checked={allowMultiple}
+            onChange={(e) => { setAllowMultiple(e.target.checked); onUpdate({ ...block.contentData, items, allowMultiple: e.target.checked }); }}
+            className="rounded border-input" />
+          <label htmlFor={`multi-${block.blockId}`} className="text-sm">Allow multiple open</label>
+        </div>
+      </div>
+      
+      {items.map((item, idx) => (
+        <Card key={idx} className="border">
+          <CardHeader className="py-2 px-3 flex flex-row items-center justify-between gap-2">
+            <span className="text-sm font-medium text-muted-foreground">Item {idx + 1}</span>
+            {items.length > 1 && (
+              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => updateItems(items.filter((_, i) => i !== idx))}>
+                <Trash2 className="h-3 w-3" />
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent className="py-2 px-3 space-y-2">
+            <Input value={item.title}
+              onChange={(e) => { const n = [...items]; n[idx] = { ...n[idx], title: e.target.value }; updateItems(n); }}
+              placeholder="Section title" />
+            <Textarea value={item.content}
+              onChange={(e) => { const n = [...items]; n[idx] = { ...n[idx], content: e.target.value }; updateItems(n); }}
+              placeholder="Section content (supports basic markdown)" className="min-h-[60px]" />
+          </CardContent>
+        </Card>
+      ))}
+      
+      <Button variant="outline" size="sm" onClick={() => updateItems([...items, { title: "", content: "" }])}>
+        <Plus className="h-3 w-3 mr-1" /> Add Item
+      </Button>
+    </div>
+  );
+}
+
+function TabsBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
+  const [tabs, setTabs] = useState<{ label: string; content: string }[]>(
+    block.contentData.tabs || [{ label: "Tab 1", content: "" }, { label: "Tab 2", content: "" }]
+  );
+  
+  const updateTabs = (newTabs: { label: string; content: string }[]) => {
+    setTabs(newTabs);
+    onUpdate({ ...block.contentData, tabs: newTabs });
+  };
+  
+  return (
+    <div className="space-y-3">
+      <label className="text-sm font-medium">Tab Panels</label>
+      {tabs.map((tab, idx) => (
+        <Card key={idx} className="border">
+          <CardHeader className="py-2 px-3 flex flex-row items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-1">
+              <Badge variant="secondary" className="text-xs">Tab {idx + 1}</Badge>
+              <Input value={tab.label}
+                onChange={(e) => { const n = [...tabs]; n[idx] = { ...n[idx], label: e.target.value }; updateTabs(n); }}
+                placeholder="Tab label" className="h-7 text-sm" />
+            </div>
+            {tabs.length > 2 && (
+              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => updateTabs(tabs.filter((_, i) => i !== idx))}>
+                <Trash2 className="h-3 w-3" />
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent className="py-2 px-3">
+            <Textarea value={tab.content}
+              onChange={(e) => { const n = [...tabs]; n[idx] = { ...n[idx], content: e.target.value }; updateTabs(n); }}
+              placeholder="Tab content (supports basic markdown)" className="min-h-[80px]" />
+          </CardContent>
+        </Card>
+      ))}
+      
+      <Button variant="outline" size="sm" onClick={() => updateTabs([...tabs, { label: `Tab ${tabs.length + 1}`, content: "" }])}>
+        <Plus className="h-3 w-3 mr-1" /> Add Tab
+      </Button>
+    </div>
+  );
+}
+
 function BlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
   switch (block.blockType) {
     case "text":
@@ -816,6 +1212,14 @@ function BlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data
       return <CodeBlockEditor block={block} onUpdate={onUpdate} />;
     case "embed":
       return <EmbedBlockEditor block={block} onUpdate={onUpdate} />;
+    case "callout":
+      return <CalloutBlockEditor block={block} onUpdate={onUpdate} />;
+    case "audio":
+      return <AudioBlockEditor block={block} onUpdate={onUpdate} />;
+    case "accordion":
+      return <AccordionBlockEditor block={block} onUpdate={onUpdate} />;
+    case "tabs":
+      return <TabsBlockEditor block={block} onUpdate={onUpdate} />;
     default:
       return <TextBlockEditor block={block} onUpdate={onUpdate} />;
   }

@@ -413,3 +413,58 @@
   border-radius: 4px;
   padding: 2px 6px;
 }
+
+/* ─── Code Block Syntax Highlighting (highlight.js / lowlight) ──────────── */
+.code-block-container .hljs-keyword,
+.code-block-container .hljs-selector-tag { color: #c678dd; }
+.code-block-container .hljs-string,
+.code-block-container .hljs-attr { color: #98c379; }
+.code-block-container .hljs-number,
+.code-block-container .hljs-literal { color: #d19a66; }
+.code-block-container .hljs-comment,
+.code-block-container .hljs-doctag { color: #5c6370; font-style: italic; }
+.code-block-container .hljs-function,
+.code-block-container .hljs-title { color: #61afef; }
+.code-block-container .hljs-type,
+.code-block-container .hljs-built_in { color: #e5c07b; }
+.code-block-container .hljs-tag { color: #e06c75; }
+.code-block-container .hljs-name { color: #e06c75; }
+.code-block-container .hljs-attribute { color: #d19a66; }
+.code-block-container .hljs-variable,
+.code-block-container .hljs-template-variable { color: #e06c75; }
+.code-block-container .hljs-regexp { color: #98c379; }
+.code-block-container .hljs-symbol { color: #56b6c2; }
+.code-block-container .hljs-meta { color: #61afef; }
+.code-block-container .hljs-params { color: #abb2bf; }
+.code-block-container .hljs-property { color: #e06c75; }
+.code-block-container .hljs-selector-class { color: #d19a66; }
+.code-block-container .hljs-selector-id { color: #61afef; }
+
+/* ─── Audio Player Seek Bar ─────────────────────────────────────────────── */
+.audio-seek-bar {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 3px;
+  outline: none;
+}
+.audio-seek-bar::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: hsl(var(--primary));
+  cursor: pointer;
+  border: 2px solid white;
+  box-shadow: 0 0 4px rgba(0,0,0,0.2);
+}
+.audio-seek-bar::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: hsl(var(--primary));
+  cursor: pointer;
+  border: 2px solid white;
+  box-shadow: 0 0 4px rgba(0,0,0,0.2);
+}

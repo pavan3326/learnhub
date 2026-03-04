@@ -80,6 +80,7 @@
     "express-session": "^1.18.1",
     "framer-motion": "^12.34.5",
     "google-auth-library": "^10.5.0",
+    "hast-util-to-html": "^9.0.5",
     "input-otp": "^1.4.2",
     "jspdf": "^4.2.0",
     "lowlight": "^3.3.0",

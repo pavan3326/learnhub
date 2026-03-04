@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
@@ -34,11 +35,28 @@ import {
   Maximize2,
   MessageSquare,
   StickyNote,
+  Copy,
+  Check,
+  AlertCircle,
+  Info,
+  AlertTriangle,
+  CheckCircle2,
+  Lightbulb,
+  Volume2,
+  VolumeX,
+  Music,
+  ChevronDown,
+  RotateCcw,
+  XCircle,
 } from "lucide-react";
 import type { Simulation, SimulationUnitLink, CMSProductWithFullContent, CMSProductWithProgress } from "@shared/schema";
 import { celebrateCompletion } from "@/lib/confetti";
 import { NotesPanel } from "@/components/notes-panel";
 import { EnhancedVideoPlayer } from "@/components/video-player";
+import { common, createLowlight } from "lowlight";
+import { toHtml } from "hast-util-to-html";
+
+const lowlight = createLowlight(common);
 
 interface CMSUnitBlock {
   blockId: string;
@@ -135,8 +153,14 @@ function BlockTypeIcon({ type }: { type: string }) {
     case "code":
       return <Code className="h-5 w-5" />;
     case "embed":
-      return <Globe className="h-5 w-5" />;
-    default:
+      return <Globe className="h-5 w-5" />;    case "callout":
+      return <AlertCircle className="h-4 w-4" />;
+    case "audio":
+      return <Music className="h-4 w-4" />;
+    case "accordion":
+      return <ChevronDown className="h-4 w-4" />;
+    case "tabs":
+      return <BookOpen className="h-4 w-4" />;    default:
       return <FileText className="h-5 w-5" />;
   }
 }
@@ -188,42 +212,274 @@ function ImageBlock({ data }: { data: any }) {
 }
 
 function QuizBlock({ data }: { data: any }) {
+  const questionType = data?.questionType || "single_choice";
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
+  const [fillAnswer, setFillAnswer] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [isCorrect, setIsCorrect] = useState(false);
+  const [showExplanation, setShowExplanation] = useState(false);
+  const allowRetry = data?.allowRetry !== false;
+  
+  const checkAnswer = () => {
+    let correct = false;
+    if (questionType === "single_choice" || questionType === "true_false") {
+      correct = selectedIndex === (data?.correctIndex ?? 0);
+    } else if (questionType === "multi_choice") {
+      const expected = (data?.correctIndices || []).sort();
+      const actual = [...selectedIndices].sort();
+      correct = expected.length === actual.length && expected.every((v: number, i: number) => v === actual[i]);
+    } else if (questionType === "fill_blank") {
+      const acceptable = (data?.acceptableAnswers || []).map((a: string) => a.trim().toLowerCase());
+      correct = acceptable.includes(fillAnswer.trim().toLowerCase());
+    }
+    setIsCorrect(correct);
+    setSubmitted(true);
+  };
+  
+  const retry = () => {
+    setSelectedIndex(null);
+    setSelectedIndices([]);
+    setFillAnswer("");
+    setSubmitted(false);
+    setIsCorrect(false);
+    setShowExplanation(false);
+  };
+  
+  const canSubmit = questionType === "fill_blank" 
+    ? fillAnswer.trim().length > 0
+    : questionType === "multi_choice" 
+      ? selectedIndices.length > 0 
+      : selectedIndex !== null;
+  
   return (
-    <Card className="border-2 border-primary/20">
+    <Card className={`border-2 transition-colors ${submitted ? (isCorrect ? "border-green-500/50 bg-green-50/30 dark:bg-green-950/20" : "border-red-500/50 bg-red-50/30 dark:bg-red-950/20") : "border-primary/20"}`}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-lg">
           <HelpCircle className="h-5 w-5 text-primary" />
           Knowledge Check
+          {data?.points > 1 && <Badge variant="secondary" className="ml-auto">{data.points} pts</Badge>}
         </CardTitle>
       </CardHeader>
-      <CardContent>
-        <p className="font-medium mb-4">{data?.question || "Quiz question"}</p>
-        <div className="space-y-2">
-          {(data?.options || []).map((option: string, idx: number) => (
-            <div
-              key={idx}
-              className="p-3 rounded-lg border cursor-pointer hover-elevate"
-            >
-              <span className="font-medium mr-2">{String.fromCharCode(65 + idx)}.</span>
-              {option}
-            </div>
-          ))}
+      <CardContent className="space-y-4">
+        <p className="font-medium text-base">{data?.question || "Quiz question"}</p>
+        
+        {(questionType === "single_choice" || questionType === "true_false") && (
+          <div className="space-y-2">
+            {(data?.options || []).map((option: string, idx: number) => {
+              const isSelected = selectedIndex === idx;
+              const isCorrectOption = idx === (data?.correctIndex ?? 0);
+              let optionStyle = "border cursor-pointer hover:bg-accent/50";
+              if (submitted) {
+                if (isCorrectOption) optionStyle = "border-2 border-green-500 bg-green-50 dark:bg-green-950/30";
+                else if (isSelected && !isCorrectOption) optionStyle = "border-2 border-red-500 bg-red-50 dark:bg-red-950/30";
+                else optionStyle = "border opacity-60";
+              } else if (isSelected) {
+                optionStyle = "border-2 border-primary bg-primary/5";
+              }
+              return (
+                <div key={idx}
+                  className={`p-3 rounded-lg transition-all ${optionStyle} ${submitted ? 'pointer-events-none' : ''}`}
+                  onClick={() => !submitted && setSelectedIndex(idx)}>
+                  <div className="flex items-center gap-3">
+                    <span className={`flex items-center justify-center h-7 w-7 rounded-full border-2 text-sm font-bold ${isSelected ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/30"}`}>
+                      {String.fromCharCode(65 + idx)}
+                    </span>
+                    <span className="flex-1">{option}</span>
+                    {submitted && isCorrectOption && <CheckCircle2 className="h-5 w-5 text-green-500" />}
+                    {submitted && isSelected && !isCorrectOption && <XCircle className="h-5 w-5 text-red-500" />}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        
+        {questionType === "multi_choice" && (
+          <div className="space-y-2">
+            {(data?.options || []).map((option: string, idx: number) => {
+              const isSelected = selectedIndices.includes(idx);
+              const isCorrectOption = (data?.correctIndices || []).includes(idx);
+              let optionStyle = "border cursor-pointer hover:bg-accent/50";
+              if (submitted) {
+                if (isCorrectOption && isSelected) optionStyle = "border-2 border-green-500 bg-green-50 dark:bg-green-950/30";
+                else if (isCorrectOption && !isSelected) optionStyle = "border-2 border-amber-500 bg-amber-50 dark:bg-amber-950/30";
+                else if (!isCorrectOption && isSelected) optionStyle = "border-2 border-red-500 bg-red-50 dark:bg-red-950/30";
+                else optionStyle = "border opacity-60";
+              } else if (isSelected) {
+                optionStyle = "border-2 border-primary bg-primary/5";
+              }
+              return (
+                <div key={idx}
+                  className={`p-3 rounded-lg transition-all ${optionStyle} ${submitted ? 'pointer-events-none' : ''}`}
+                  onClick={() => {
+                    if (submitted) return;
+                    setSelectedIndices(prev => prev.includes(idx) ? prev.filter(i => i !== idx) : [...prev, idx]);
+                  }}>
+                  <div className="flex items-center gap-3">
+                    <div className={`flex items-center justify-center h-5 w-5 rounded border-2 text-xs ${isSelected ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/30"}`}>
+                      {isSelected && <Check className="h-3 w-3" />}
+                    </div>
+                    <span className="flex-1">{option}</span>
+                    {submitted && isCorrectOption && <CheckCircle2 className="h-5 w-5 text-green-500" />}
+                    {submitted && !isCorrectOption && isSelected && <XCircle className="h-5 w-5 text-red-500" />}
+                  </div>
+                </div>
+              );
+            })}
+            {!submitted && <p className="text-xs text-muted-foreground">Select all correct answers</p>}
+          </div>
+        )}
+        
+        {questionType === "fill_blank" && (
+          <div className="space-y-2">
+            <Input
+              value={fillAnswer}
+              onChange={(e) => !submitted && setFillAnswer(e.target.value)}
+              placeholder="Type your answer..."
+              disabled={submitted}
+              className={submitted ? (isCorrect ? "border-green-500" : "border-red-500") : ""}
+              onKeyDown={(e) => e.key === "Enter" && canSubmit && !submitted && checkAnswer()}
+            />
+            {submitted && !isCorrect && (
+              <p className="text-sm text-muted-foreground">
+                Correct answer: <strong>{(data?.acceptableAnswers || [])[0]}</strong>
+              </p>
+            )}
+          </div>
+        )}
+        
+        {/* Result & Actions */}
+        <div className="flex items-center gap-3 pt-2">
+          {!submitted ? (
+            <Button onClick={checkAnswer} disabled={!canSubmit}>
+              Check Answer
+            </Button>
+          ) : (
+            <>
+              <div className={`flex items-center gap-2 text-sm font-medium ${isCorrect ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                {isCorrect ? <CheckCircle2 className="h-5 w-5" /> : <XCircle className="h-5 w-5" />}
+                {isCorrect ? "Correct!" : "Incorrect"}
+              </div>
+              {allowRetry && !isCorrect && (
+                <Button variant="outline" size="sm" onClick={retry}>
+                  <RotateCcw className="h-3 w-3 mr-1" /> Try Again
+                </Button>
+              )}
+              {data?.explanation && (
+                <Button variant="ghost" size="sm" onClick={() => setShowExplanation(!showExplanation)}>
+                  {showExplanation ? "Hide" : "Show"} Explanation
+                </Button>
+              )}
+            </>
+          )}
         </div>
+        
+        {showExplanation && data?.explanation && (
+          <div className="p-3 rounded-lg bg-muted/50 border-l-4 border-primary">
+            <p className="text-sm font-medium mb-1">Explanation</p>
+            <p className="text-sm text-muted-foreground">{data.explanation}</p>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
 }
 
 function CodeBlock({ data }: { data: any }) {
+  const [copied, setCopied] = useState(false);
+  const code = data?.code || data?.content || "// Code here";
+  const language = data?.language || "plaintext";
+  const filename = data?.filename || "";
+  const showLineNumbers = data?.showLineNumbers !== false;
+  
+  const highlightedHtml = useMemo(() => {
+    try {
+      const tree = lowlight.highlight(language, code);
+      return toHtml(tree);
+    } catch {
+      try {
+        const tree = lowlight.highlightAuto(code);
+        return toHtml(tree);
+      } catch {
+        return code.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+    }
+  }, [code, language]);
+  
+  const lines = code.split("\n");
+  const lineNumberWidth = String(lines.length).length;
+  
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // fallback
+      const ta = document.createElement("textarea");
+      ta.value = code;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+  
   return (
-    <div className="rounded-lg overflow-hidden">
-      <div className="bg-muted px-4 py-2 flex items-center justify-between border-b">
-        <span className="text-sm font-medium">{data?.language || "Code"}</span>
-        <Button variant="ghost" size="sm">Copy</Button>
+    <div className="rounded-lg overflow-hidden border code-block-container">
+      <div className="bg-zinc-800 dark:bg-zinc-900 px-4 py-2 flex items-center justify-between border-b border-zinc-700">
+        <div className="flex items-center gap-2">
+          <div className="flex gap-1.5">
+            <div className="w-3 h-3 rounded-full bg-red-500/80" />
+            <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
+            <div className="w-3 h-3 rounded-full bg-green-500/80" />
+          </div>
+          {filename && <span className="text-sm text-zinc-400 ml-2 font-mono">{filename}</span>}
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant="secondary" className="text-xs bg-zinc-700 text-zinc-300 hover:bg-zinc-600">
+            {language}
+          </Badge>
+          <Button variant="ghost" size="sm" onClick={handleCopy}
+            className="h-7 px-2 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700">
+            {copied ? <Check className="h-3.5 w-3.5 text-green-400" /> : <Copy className="h-3.5 w-3.5" />}
+            <span className="ml-1 text-xs">{copied ? "Copied!" : "Copy"}</span>
+          </Button>
+        </div>
       </div>
-      <pre className="p-4 bg-muted/50 overflow-x-auto">
-        <code className="text-sm font-mono">{data?.code || data?.content || "// Code here"}</code>
-      </pre>
+      <div className="overflow-x-auto bg-zinc-900 dark:bg-zinc-950">
+        <table className="w-full border-collapse">
+          <tbody>
+            {lines.map((line, idx) => (
+              <tr key={idx} className="hover:bg-white/5">
+                {showLineNumbers && (
+                  <td className="text-right px-3 py-0 select-none text-zinc-600 text-xs font-mono border-r border-zinc-800"
+                    style={{ minWidth: `${lineNumberWidth + 2}ch` }}>
+                    {idx + 1}
+                  </td>
+                )}
+                <td className="px-4 py-0">
+                  <pre className="text-sm font-mono leading-6 text-zinc-200 whitespace-pre m-0">
+                    <code dangerouslySetInnerHTML={{ 
+                      __html: (() => {
+                        try {
+                          const t = lowlight.highlight(language, line);
+                          return toHtml(t);
+                        } catch {
+                          return line.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                        }
+                      })()
+                    }} />
+                  </pre>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -473,6 +729,208 @@ function DocumentBlock({ data }: { data: any }) {
   );
 }
 
+function CalloutBlock({ data }: { data: any }) {
+  const calloutType = data?.calloutType || "info";
+  const title = data?.title || "";
+  const content = data?.content || "";
+  const collapsible = data?.collapsible || false;
+  const [isOpen, setIsOpen] = useState(!collapsible);
+  
+  const config: Record<string, { icon: any; bg: string; border: string; iconColor: string; titleColor: string }> = {
+    info: { icon: Info, bg: "bg-blue-50 dark:bg-blue-950/30", border: "border-blue-400 dark:border-blue-600", iconColor: "text-blue-500", titleColor: "text-blue-800 dark:text-blue-200" },
+    warning: { icon: AlertTriangle, bg: "bg-amber-50 dark:bg-amber-950/30", border: "border-amber-400 dark:border-amber-600", iconColor: "text-amber-500", titleColor: "text-amber-800 dark:text-amber-200" },
+    success: { icon: CheckCircle2, bg: "bg-green-50 dark:bg-green-950/30", border: "border-green-400 dark:border-green-600", iconColor: "text-green-500", titleColor: "text-green-800 dark:text-green-200" },
+    error: { icon: AlertCircle, bg: "bg-red-50 dark:bg-red-950/30", border: "border-red-400 dark:border-red-600", iconColor: "text-red-500", titleColor: "text-red-800 dark:text-red-200" },
+    tip: { icon: Lightbulb, bg: "bg-purple-50 dark:bg-purple-950/30", border: "border-purple-400 dark:border-purple-600", iconColor: "text-purple-500", titleColor: "text-purple-800 dark:text-purple-200" },
+  };
+  
+  const c = config[calloutType] || config.info;
+  const Icon = c.icon;
+  
+  return (
+    <div className={`rounded-lg border-l-4 ${c.border} ${c.bg} overflow-hidden`}>
+      <div className={`flex items-center gap-3 px-4 py-3 ${collapsible ? "cursor-pointer select-none" : ""}`}
+        onClick={() => collapsible && setIsOpen(!isOpen)}>
+        <Icon className={`h-5 w-5 shrink-0 ${c.iconColor}`} />
+        <span className={`font-semibold text-sm flex-1 ${c.titleColor}`}>
+          {title || calloutType.charAt(0).toUpperCase() + calloutType.slice(1)}
+        </span>
+        {collapsible && (
+          <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""} ${c.iconColor}`} />
+        )}
+      </div>
+      {isOpen && content && (
+        <div className="px-4 pb-3 pl-12">
+          <p className="text-sm leading-relaxed text-foreground/80 whitespace-pre-wrap">{content}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AudioBlock({ data }: { data: any }) {
+  const url = data?.url || "";
+  const title = data?.title || "Audio";
+  const description = data?.description || "";
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(1);
+  const [speed, setSpeed] = useState(1);
+  const [isMuted, setIsMuted] = useState(false);
+  
+  const togglePlay = () => {
+    if (!audioRef.current) return;
+    if (isPlaying) { audioRef.current.pause(); }
+    else { audioRef.current.play(); }
+    setIsPlaying(!isPlaying);
+  };
+  
+  const formatTime = (t: number) => {
+    const m = Math.floor(t / 60);
+    const s = Math.floor(t % 60);
+    return `${m}:${s.toString().padStart(2, "0")}`;
+  };
+  
+  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = parseFloat(e.target.value);
+    if (audioRef.current) { audioRef.current.currentTime = val; setCurrentTime(val); }
+  };
+  
+  const cycleSpeed = () => {
+    const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
+    const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+    setSpeed(next);
+    if (audioRef.current) audioRef.current.playbackRate = next;
+  };
+  
+  if (!url) return <div className="p-4 text-muted-foreground text-sm">No audio source provided.</div>;
+  
+  return (
+    <Card className="border overflow-hidden">
+      <audio ref={audioRef} src={url} preload="metadata"
+        onTimeUpdate={() => audioRef.current && setCurrentTime(audioRef.current.currentTime)}
+        onLoadedMetadata={() => audioRef.current && setDuration(audioRef.current.duration)}
+        onEnded={() => setIsPlaying(false)}
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)} />
+      
+      <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-4">
+        <div className="flex items-center gap-4">
+          <Button variant="outline" size="icon" className="h-12 w-12 rounded-full shrink-0" onClick={togglePlay}>
+            {isPlaying ? (
+              <div className="flex gap-0.5">
+                <div className="w-1 h-4 bg-current rounded-sm" />
+                <div className="w-1 h-4 bg-current rounded-sm" />
+              </div>
+            ) : (
+              <Play className="h-5 w-5 ml-0.5" />
+            )}
+          </Button>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <Music className="h-4 w-4 text-primary shrink-0" />
+              <p className="font-medium text-sm truncate">{title}</p>
+            </div>
+            {description && <p className="text-xs text-muted-foreground truncate">{description}</p>}
+          </div>
+        </div>
+      </div>
+      
+      <div className="px-4 py-3 space-y-2">
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-muted-foreground w-10 text-right font-mono">{formatTime(currentTime)}</span>
+          <input type="range" min={0} max={duration || 0} step={0.1} value={currentTime}
+            onChange={handleSeek}
+            className="flex-1 h-1.5 rounded-full appearance-none bg-muted cursor-pointer audio-seek-bar" />
+          <span className="text-xs text-muted-foreground w-10 font-mono">{formatTime(duration)}</span>
+        </div>
+        
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setIsMuted(!isMuted); if (audioRef.current) audioRef.current.muted = !isMuted; }}>
+              {isMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+            </Button>
+            <input type="range" min={0} max={1} step={0.05} value={isMuted ? 0 : volume}
+              onChange={(e) => { const v = parseFloat(e.target.value); setVolume(v); setIsMuted(v === 0); if (audioRef.current) { audioRef.current.volume = v; audioRef.current.muted = v === 0; } }}
+              className="w-20 h-1 rounded-full appearance-none bg-muted cursor-pointer audio-seek-bar" />
+          </div>
+          <Button variant="ghost" size="sm" className="h-7 text-xs font-mono" onClick={cycleSpeed}>
+            {speed}x
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function AccordionBlock({ data }: { data: any }) {
+  const items: { title: string; content: string }[] = data?.items || [];
+  const allowMultiple = data?.allowMultiple || false;
+  const [openIndices, setOpenIndices] = useState<number[]>([]);
+  
+  const toggle = (idx: number) => {
+    if (openIndices.includes(idx)) {
+      setOpenIndices(openIndices.filter(i => i !== idx));
+    } else {
+      setOpenIndices(allowMultiple ? [...openIndices, idx] : [idx]);
+    }
+  };
+  
+  if (items.length === 0) return null;
+  
+  return (
+    <div className="rounded-lg border divide-y">
+      {items.map((item, idx) => {
+        const isOpen = openIndices.includes(idx);
+        return (
+          <div key={idx}>
+            <button className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-accent/50 transition-colors"
+              onClick={() => toggle(idx)}>
+              <span className="font-medium text-sm">{item.title || `Section ${idx + 1}`}</span>
+              <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+            </button>
+            <div className={`overflow-hidden transition-all duration-200 ${isOpen ? "max-h-[2000px] opacity-100" : "max-h-0 opacity-0"}`}>
+              <div className="px-4 pb-4 pt-1">
+                <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">{item.content}</p>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function TabsBlock({ data }: { data: any }) {
+  const tabs: { label: string; content: string }[] = data?.tabs || [];
+  const [activeTab, setActiveTab] = useState(0);
+  
+  if (tabs.length === 0) return null;
+  
+  return (
+    <div className="rounded-lg border overflow-hidden">
+      <div className="flex overflow-x-auto border-b bg-muted/30">
+        {tabs.map((tab, idx) => (
+          <button key={idx}
+            className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors border-b-2 ${
+              activeTab === idx
+                ? "border-primary text-primary bg-background"
+                : "border-transparent text-muted-foreground hover:text-foreground hover:bg-accent/50"
+            }`}
+            onClick={() => setActiveTab(idx)}>
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <div className="p-4">
+        <p className="text-sm leading-relaxed whitespace-pre-wrap">{tabs[activeTab]?.content || ""}</p>
+      </div>
+    </div>
+  );
+}
+
 function ContentBlock({ block, onBlockComplete, unitId, blockIndex }: { block: CMSUnitBlock; onBlockComplete?: () => void; unitId?: string; blockIndex?: number }) {
   const data = block.contentData;
 
@@ -493,6 +951,14 @@ function ContentBlock({ block, onBlockComplete, unitId, blockIndex }: { block: C
       return <CodeBlock data={data} />;
     case "embed":
       return <EmbedBlock data={data} />;
+    case "callout":
+      return <CalloutBlock data={data} />;
+    case "audio":
+      return <AudioBlock data={data} />;
+    case "accordion":
+      return <AccordionBlock data={data} />;
+    case "tabs":
+      return <TabsBlock data={data} />;
     default:
       return (
         <div className="p-4 bg-muted rounded-lg">
