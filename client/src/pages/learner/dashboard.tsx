@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import type { CMSProductWithProgress } from "@shared/schema";
 import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play, Sparkles, Star } from "lucide-react";
 import { PageTransition, StaggerContainer, StaggerItem, FadeIn } from "@/components/motion";
+import { ProductThumbnail } from "@/components/product-thumbnail";
 
 interface DashboardStats {
   totalProducts: number;
@@ -172,10 +173,8 @@ export default function LearnerDashboard() {
                   onClick={() => navigate(`/learn/product/${product.productId}`)}
                   data-testid={`product-card-${product.productId}`}
                 >
-                  <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <Sparkles className="h-12 w-12 text-primary/40" />
-                    </div>
+                  <div className="relative">
+                    <ProductThumbnail title={product.title} thumbnailUrl={(product as any).thumbnailUrl} />
                     <div className="absolute top-2 right-2">
                       <Badge variant="secondary" className="capitalize">
                         {product.difficulty || "All Levels"}
@@ -218,10 +217,8 @@ export default function LearnerDashboard() {
                   onClick={() => navigate(`/learn/product/${product.productId}`)}
                   data-testid={`product-card-${product.productId}`}
                 >
-                  <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <Sparkles className="h-12 w-12 text-primary/40" />
-                    </div>
+                  <div className="relative">
+                    <ProductThumbnail title={product.title} thumbnailUrl={(product as any).thumbnailUrl} />
                     <div className="absolute top-2 right-2">
                       <Badge variant="secondary" className="capitalize">
                         {product.difficulty || "All Levels"}
@@ -266,14 +263,8 @@ export default function LearnerDashboard() {
                   onClick={() => navigate(`/learn/product/${product.productId}`)}
                   data-testid={`recommended-product-${product.productId}`}
                 >
-                  <div className="relative aspect-video bg-gradient-to-br from-amber-500/10 to-primary/5">
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      {product.thumbnailUrl ? (
-                        <img src={product.thumbnailUrl} alt={product.title} className="w-full h-full object-cover" />
-                      ) : (
-                        <Sparkles className="h-12 w-12 text-amber-500/40" />
-                      )}
-                    </div>
+                  <div className="relative">
+                    <ProductThumbnail title={product.title} thumbnailUrl={product.thumbnailUrl} />
                     <div className="absolute top-2 right-2">
                       <Badge variant="secondary" className="capitalize">
                         {product.difficulty || "All Levels"}

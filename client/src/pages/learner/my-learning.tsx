@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import type { CMSProductWithProgress, ProductEnrollmentStatus } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
 import { LayoutGrid, List, ArrowRight, Clock, Sparkles } from "lucide-react";
+import { ProductThumbnail } from "@/components/product-thumbnail";
 import { PageTransition, StaggerContainer, StaggerItem } from "@/components/motion";
 import { useState } from "react";
 
@@ -183,10 +184,8 @@ export default function MyLearning() {
                 onClick={() => navigate(`/learn/product/${product.productId}`)}
                 data-testid={`product-card-${product.productId}`}
               >
-                <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <Sparkles className="h-12 w-12 text-primary/40" />
-                  </div>
+                <div className="relative">
+                  <ProductThumbnail title={product.title} thumbnailUrl={(product as any).thumbnailUrl} />
                   <div className="absolute top-2 right-2">
                     <Badge variant="secondary" className="capitalize">
                       {product.difficulty || "All Levels"}

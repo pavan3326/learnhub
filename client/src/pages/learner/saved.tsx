@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import type { Course, CMSProduct, CMSLearningPath } from "@shared/schema";
 import { Heart, Clock, BookOpen, GraduationCap, Sparkles, Trash2, Bookmark } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
+import { ProductThumbnail } from "@/components/product-thumbnail";
 import { useToast } from "@/hooks/use-toast";
 
 interface WishlistItem {
@@ -151,18 +152,8 @@ export default function SavedItems() {
                       onClick={() => navigate(`/course/${course.id}`)}
                       data-testid={`saved-course-${course.id}`}
                     >
-                      <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
-                        {course.thumbnailUrl ? (
-                          <img
-                            src={course.thumbnailUrl}
-                            alt={course.title}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <BookOpen className="h-12 w-12 text-primary/40" />
-                          </div>
-                        )}
+                      <div className="relative">
+                        <ProductThumbnail title={course.title} thumbnailUrl={course.thumbnailUrl} />
                         {course.category && (
                           <Badge className="absolute top-3 left-3 capitalize">
                             {course.category}
@@ -215,10 +206,8 @@ export default function SavedItems() {
                       onClick={() => navigate(`/learn/product/${product.productId}`)}
                       data-testid={`saved-product-${product.productId}`}
                     >
-                      <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <Sparkles className="h-12 w-12 text-primary/40" />
-                        </div>
+                      <div className="relative">
+                        <ProductThumbnail title={product.title} />
                         <Badge className="absolute top-3 left-3" variant="secondary">
                           <Sparkles className="h-3 w-3 mr-1" />
                           CMS
@@ -266,10 +255,8 @@ export default function SavedItems() {
                       onClick={() => navigate(`/path/${path.pathId}`)}
                       data-testid={`saved-path-${path.pathId}`}
                     >
-                      <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <GraduationCap className="h-12 w-12 text-primary/40" />
-                        </div>
+                      <div className="relative">
+                        <ProductThumbnail title={path.title} />
                         <Badge className="absolute top-3 left-3">
                           Learning Path
                         </Badge>

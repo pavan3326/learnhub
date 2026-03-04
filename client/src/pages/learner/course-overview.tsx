@@ -8,6 +8,7 @@ import { ProgressBar } from "@/components/progress-bar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ProductThumbnail } from "@/components/product-thumbnail";
 import {
   Accordion,
   AccordionContent,
@@ -116,18 +117,8 @@ export default function CourseOverview() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
-            <div className="relative aspect-video rounded-lg overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5">
-              {course.thumbnailUrl ? (
-                <img
-                  src={course.thumbnailUrl}
-                  alt={course.title}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <BookOpen className="h-24 w-24 text-primary/30" />
-                </div>
-              )}
+            <div className="relative aspect-video rounded-lg overflow-hidden">
+              <ProductThumbnail title={course.title} thumbnailUrl={course.thumbnailUrl} iconSize="lg" className="rounded-lg" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
               <div className="absolute bottom-6 left-6 right-6">
                 <StatusChip status={course.status} />

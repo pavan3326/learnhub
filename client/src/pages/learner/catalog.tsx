@@ -24,6 +24,7 @@ import {
 import type { CMSProduct, CMSProductEnrollment } from "@shared/schema";
 import { Search, Clock, BookOpen, Filter, Tags, X, Sparkles, TrendingUp, Users, ArrowUpDown, CalendarPlus } from "lucide-react";
 import { PageTransition, StaggerContainer, StaggerItem } from "@/components/motion";
+import { ProductThumbnail } from "@/components/product-thumbnail";
 import { WishlistButton } from "@/components/wishlist-button";
 import { SkillTags } from "@/components/skill-tags";
 import { MicrolearningBadge } from "@/components/microlearning-badge";
@@ -367,14 +368,8 @@ export default function Catalog() {
                     onClick={() => navigate(`/learn/product/${product.productId}`)}
                     data-testid={`trending-product-${product.productId}`}
                   >
-                    <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        {product.thumbnailUrl ? (
-                          <img src={product.thumbnailUrl} alt={product.title} className="w-full h-full object-cover" />
-                        ) : (
-                          <Sparkles className="h-10 w-10 text-primary/40" />
-                        )}
-                      </div>
+                    <div className="relative">
+                      <ProductThumbnail title={product.title} thumbnailUrl={product.thumbnailUrl} iconSize="sm" />
                       <div className="absolute top-2 right-2">
                         <Badge variant="default" className="gap-1" data-testid={`badge-enrollment-${product.productId}`}>
                           <Users className="h-3 w-3" />
@@ -477,14 +472,8 @@ export default function Catalog() {
                   onClick={() => navigate(`/learn/product/${product.productId}`)}
                   data-testid={`catalog-product-${product.productId}`}
                 >
-                  <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      {product.thumbnailUrl ? (
-                        <img src={product.thumbnailUrl} alt={product.title} className="w-full h-full object-cover" />
-                      ) : (
-                        <Sparkles className="h-12 w-12 text-primary/40" />
-                      )}
-                    </div>
+                  <div className="relative">
+                    <ProductThumbnail title={product.title} thumbnailUrl={product.thumbnailUrl} />
 
                     {(product as any).tags && (product as any).tags.length > 0 && (
                       <SkillTags tags={(product as any).tags} maxTags={3} size="sm" />
