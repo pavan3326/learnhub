@@ -2000,6 +2000,44 @@ export const insertVideoBookmarkSchema = createInsertSchema(videoBookmarks).omit
 export type InsertVideoBookmark = z.infer<typeof insertVideoBookmarkSchema>;
 export type VideoBookmark = typeof videoBookmarks.$inferSelect;
 
+// 80) Document View Progress - Track how much of a document a learner has viewed
+export const documentViewProgress = learnhubSchema.table("document_view_progress", {
+  progressId: uuid("progress_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  blockIndex: integer("block_index").notNull().default(0),
+  currentPage: integer("current_page").notNull().default(1),
+  totalPages: integer("total_pages").notNull().default(0),
+  percentViewed: integer("percent_viewed").notNull().default(0),
+  maxPageReached: integer("max_page_reached").notNull().default(1),
+  pagesViewed: text("pages_viewed").default("[]"),       // JSON array of page numbers
+  lastViewedAt: timestamp("last_viewed_at", { withTimezone: true }).defaultNow(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertDocumentViewProgressSchema = createInsertSchema(documentViewProgress).omit({ progressId: true, createdAt: true });
+export type InsertDocumentViewProgress = z.infer<typeof insertDocumentViewProgressSchema>;
+export type DocumentViewProgress = typeof documentViewProgress.$inferSelect;
+
+// 81) Document Notes - Notes, highlights, and annotations on documents
+export const documentNotes = learnhubSchema.table("document_notes", {
+  noteId: uuid("note_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  blockIndex: integer("block_index").notNull().default(0),
+  pageNumber: integer("page_number"),
+  noteType: text("note_type").notNull().default("note"),    // 'note' | 'highlight' | 'annotation'
+  content: text("content").notNull().default(""),
+  selectedText: text("selected_text"),
+  color: text("color"),                                      // hex color for highlights
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertDocumentNoteSchema = createInsertSchema(documentNotes).omit({ noteId: true, createdAt: true, updatedAt: true });
+export type InsertDocumentNote = z.infer<typeof insertDocumentNoteSchema>;
+export type DocumentNote = typeof documentNotes.$inferSelect;
+
 // Extended types for user access context
 export interface UserAccessContext {
   userId: string;

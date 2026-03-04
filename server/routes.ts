@@ -5031,6 +5031,89 @@ export async function registerRoutes(
     }
   });
 
+  // ─── Document View Progress Routes ────────────────────────────────────
+  app.get("/api/learner/document-progress/:unitId/:blockIndex", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const progress = await storage.getDocumentProgress(userId, req.params.unitId, parseInt(req.params.blockIndex));
+      res.json(progress || null);
+    } catch (error) {
+      console.error("Get document progress error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/learner/document-progress/:unitId/:blockIndex", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const { currentPage, totalPages, percentViewed, maxPageReached, pagesViewed } = req.body;
+      const progress = await storage.upsertDocumentProgress({
+        userId,
+        unitId: req.params.unitId,
+        blockIndex: parseInt(req.params.blockIndex),
+        currentPage: currentPage || 1,
+        totalPages: totalPages || 0,
+        percentViewed: Math.round(percentViewed || 0),
+        maxPageReached: maxPageReached || 1,
+        pagesViewed: JSON.stringify(pagesViewed || []),
+      });
+      res.json(progress);
+    } catch (error) {
+      console.error("Save document progress error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ─── Document Notes Routes ────────────────────────────────────────────
+  app.get("/api/learner/document-notes/:unitId/:blockIndex", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const notes = await storage.getDocumentNotes(userId, req.params.unitId, parseInt(req.params.blockIndex));
+      res.json(notes);
+    } catch (error) {
+      console.error("Get document notes error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/learner/document-notes/:unitId/:blockIndex", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const { content, noteType, pageNumber, selectedText, color } = req.body;
+      const note = await storage.createDocumentNote({
+        userId,
+        unitId: req.params.unitId,
+        blockIndex: parseInt(req.params.blockIndex),
+        content: content || "",
+        noteType: noteType || "note",
+        pageNumber: pageNumber || null,
+        selectedText: selectedText || null,
+        color: color || null,
+      });
+      res.json(note);
+    } catch (error) {
+      console.error("Create document note error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/learner/document-notes/:noteId", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const deleted = await storage.deleteDocumentNote(req.params.noteId, userId);
+      if (!deleted) return res.status(404).json({ error: "Note not found" });
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete document note error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   app.post("/api/learner/units/:unitId/complete", async (req, res) => {
     try {
       const userId = req.headers["x-user-id"] as string;

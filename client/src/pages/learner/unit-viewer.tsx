@@ -53,6 +53,8 @@ import type { Simulation, SimulationUnitLink, CMSProductWithFullContent, CMSProd
 import { celebrateCompletion } from "@/lib/confetti";
 import { NotesPanel } from "@/components/notes-panel";
 import { EnhancedVideoPlayer } from "@/components/video-player";
+import { EnhancedDocumentViewer } from "@/components/document-viewer";
+import { DocumentNotes } from "@/components/document-notes";
 import { common, createLowlight } from "lowlight";
 import { toHtml } from "hast-util-to-html";
 
@@ -544,23 +546,22 @@ function FileBlock({ data }: { data: any }) {
   );
 }
 
-function DocumentBlock({ data }: { data: any }) {
+function DocumentBlock({ data, unitId, blockIndex, userId }: { data: any; unitId?: string; blockIndex?: number; userId?: string }) {
   const url = data?.url || "";
   const title = data?.title || "Document";
   const description = data?.description || "";
+  const fileType = data?.fileType || data?.mimeType || "";
+  const fileName = data?.fileName || data?.originalFilename || data?.name || title || "";
   const assetId = data?.assetId;
+  const [showNotes, setShowNotes] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
   const [assetMetadata, setAssetMetadata] = useState<{ fileName?: string; fileType?: string } | null>(null);
-  const [signedUrl, setSignedUrl] = useState<string | null>(null);
-  const [isLoadingSignedUrl, setIsLoadingSignedUrl] = useState(false);
-  const [signedUrlError, setSignedUrlError] = useState(false);
-  
-  // Fetch asset metadata if not provided in contentData
+
+  // Fetch specific asset metadata if not provided
   useEffect(() => {
     if (assetId && !data?.fileType && !data?.fileName) {
-      fetch(`/api/cms/assets`)
-        .then(res => res.json())
-        .then((assets: any[]) => {
-          const asset = assets.find((a: any) => a.assetId === assetId);
+      apiRequest("GET", `/api/cms/assets/${assetId}`)
+        .then((asset: any) => {
           if (asset) {
             setAssetMetadata({
               fileName: asset.originalFilename || asset.fileName || asset.name,
@@ -568,163 +569,85 @@ function DocumentBlock({ data }: { data: any }) {
             });
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          // Fallback: try the full assets list (legacy support)
+          fetch(`/api/cms/assets`)
+            .then((res) => res.json())
+            .then((assets: any[]) => {
+              const asset = assets.find((a: any) => a.assetId === assetId);
+              if (asset) {
+                setAssetMetadata({
+                  fileName: asset.originalFilename || asset.fileName || asset.name,
+                  fileType: asset.fileType,
+                });
+              }
+            })
+            .catch(() => {});
+        });
     }
   }, [assetId, data?.fileType, data?.fileName]);
-  
-  const fileName = data?.fileName || data?.originalFilename || data?.name || assetMetadata?.fileName || title || "";
-  const fileType = data?.fileType || data?.mimeType || assetMetadata?.fileType || "";
-  
-  const getFileExtension = (fileUrl: string): string => {
-    const parts = fileUrl.split(".");
-    return parts.length > 1 ? parts.pop()?.toLowerCase() || "" : "";
-  };
-  
-  const extensionFromUrl = getFileExtension(url);
-  const extensionFromName = getFileExtension(fileName);
-  const extension = extensionFromUrl || extensionFromName;
-  
-  const pdfMimeTypes = ["application/pdf"];
-  const pptMimeTypes = ["application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation"];
-  const wordMimeTypes = ["application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
-  const excelMimeTypes = ["application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"];
-  
-  const isPDF = extension === "pdf" || pdfMimeTypes.includes(fileType);
-  const isPPT = ["ppt", "pptx"].includes(extension) || pptMimeTypes.includes(fileType);
-  const isWord = ["doc", "docx"].includes(extension) || wordMimeTypes.includes(fileType);
-  const isExcel = ["xls", "xlsx"].includes(extension) || excelMimeTypes.includes(fileType);
-  const isOfficeDoc = isPPT || isWord || isExcel;
-  
-  const isInternalUrl = url.startsWith("/objects/");
-  
-  useEffect(() => {
-    if (isOfficeDoc && isInternalUrl && !signedUrl && !isLoadingSignedUrl) {
-      setIsLoadingSignedUrl(true);
-      apiRequest("POST", "/api/objects/signed-url", { objectPath: url })
-        .then((data: any) => {
-          if (data.signedUrl) {
-            setSignedUrl(data.signedUrl);
-          } else {
-            setSignedUrlError(true);
-          }
-        })
-        .catch(() => setSignedUrlError(true))
-        .finally(() => setIsLoadingSignedUrl(false));
-    }
-  }, [url, isOfficeDoc, isInternalUrl, signedUrl, isLoadingSignedUrl]);
-  
-  const canViewInline = isPDF || (isOfficeDoc && (!isInternalUrl || signedUrl));
-  
-  const getDocumentIcon = () => {
-    if (isPDF) return FileText;
-    if (isPPT) return Presentation;
-    if (isExcel) return FileSpreadsheet;
-    return FileText;
-  };
-  
-  const DocumentIcon = getDocumentIcon();
-  
-  const getViewerUrl = (): string => {
-    if (isPDF) {
-      return url;
-    }
-    if (isOfficeDoc) {
-      const docUrl = signedUrl || url;
-      return `https://docs.google.com/viewer?url=${encodeURIComponent(docUrl)}&embedded=true`;
-    }
-    return "";
-  };
-  
-  const getDocumentType = (): string => {
-    if (isPDF) return "PDF Document";
-    if (isPPT) return "Presentation";
-    if (isWord) return "Word Document";
-    if (isExcel) return "Spreadsheet";
-    return "Document";
-  };
+
+  const effectiveFileType = fileType || assetMetadata?.fileType || "";
+  const effectiveFileName = fileName || assetMetadata?.fileName || "";
+
+  // Get user display name for watermark
+  const watermarkText = userId ? `LearnHub • ${userId.substring(0, 8)}` : undefined;
+
+  if (!url) {
+    return (
+      <Card className="border">
+        <div className="flex flex-col items-center justify-center py-16 px-6 bg-muted/20">
+          <FileText className="h-12 w-12 text-muted-foreground mb-4" />
+          <p className="text-sm text-muted-foreground">No document URL provided</p>
+        </div>
+      </Card>
+    );
+  }
 
   return (
-    <Card className="border">
-      <div className="flex items-center justify-between p-4 border-b bg-muted/30">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-primary/10 rounded-lg">
-            <DocumentIcon className="h-5 w-5 text-primary" />
-          </div>
-          <div>
-            <p className="font-medium">{title}</p>
-            <p className="text-xs text-muted-foreground">{getDocumentType()}</p>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            asChild
-            data-testid="button-download-document"
-          >
-            <a href={url} download target="_blank" rel="noopener noreferrer">
-              <Download className="h-4 w-4 mr-2" />
-              Download
-            </a>
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            asChild
-            aria-label="Open in new tab"
-            data-testid="button-fullscreen-document"
-          >
-            <a href={url} target="_blank" rel="noopener noreferrer">
-              <Maximize2 className="h-4 w-4" />
-            </a>
-          </Button>
-        </div>
-      </div>
+    <Card className="border overflow-hidden" data-testid="document-block">
+      {/* Description bar */}
       {description && (
-        <p className="px-4 py-2 text-sm text-muted-foreground border-b">
+        <p className="px-4 py-2 text-sm text-muted-foreground border-b bg-muted/20">
           {description}
         </p>
       )}
-      {isLoadingSignedUrl ? (
-        <div className="flex items-center justify-center py-16 px-6 bg-muted/20">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          <span className="ml-3 text-muted-foreground">Loading document viewer...</span>
-        </div>
-      ) : canViewInline && !signedUrlError ? (
-        <div className="relative w-full" style={{ height: "70vh", minHeight: "500px" }}>
-          <iframe
-            src={getViewerUrl()}
-            className="absolute inset-0 w-full h-full border-0"
+
+      {/* Main viewer + notes layout */}
+      <div className="flex">
+        {/* Document viewer */}
+        <div className={`flex-1 min-w-0 ${showNotes ? "border-r" : ""}`}>
+          <EnhancedDocumentViewer
+            url={url}
             title={title}
-            data-testid={isPDF ? "document-viewer-pdf" : "document-viewer-office"}
+            description={description}
+            fileType={effectiveFileType}
+            fileName={effectiveFileName}
+            assetId={assetId}
+            unitId={unitId}
+            blockIndex={blockIndex}
+            userId={userId}
+            watermarkText={watermarkText}
+            showNotes={showNotes}
+            onNotesToggle={() => setShowNotes(!showNotes)}
+            onProgressUpdate={(percent) => {
+              // Progress is tracked internally by EnhancedDocumentViewer
+            }}
           />
         </div>
-      ) : (
-        <div className="flex flex-col items-center justify-center py-16 px-6 bg-muted/20">
-          <div className="p-4 bg-muted rounded-full mb-4">
-            <DocumentIcon className="h-12 w-12 text-muted-foreground" />
+
+        {/* Notes sidebar */}
+        {showNotes && unitId && blockIndex !== undefined && (
+          <div className="w-80 flex-shrink-0 bg-background">
+            <DocumentNotes
+              unitId={unitId}
+              blockIndex={blockIndex}
+              currentPage={currentPage}
+              onClose={() => setShowNotes(false)}
+            />
           </div>
-          <h3 className="text-lg font-medium mb-2">View {getDocumentType()}</h3>
-          <p className="text-sm text-muted-foreground text-center max-w-md mb-6">
-            This document can be viewed by downloading it or opening in a new tab. 
-            Click the button below to open the {getDocumentType().toLowerCase()}.
-          </p>
-          <div className="flex gap-3">
-            <Button asChild data-testid="button-open-document-large">
-              <a href={url} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="h-4 w-4 mr-2" />
-                Open Document
-              </a>
-            </Button>
-            <Button variant="outline" asChild data-testid="button-download-document-large">
-              <a href={url} download target="_blank" rel="noopener noreferrer">
-                <Download className="h-4 w-4 mr-2" />
-                Download
-              </a>
-            </Button>
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </Card>
   );
 }
@@ -944,7 +867,7 @@ function ContentBlock({ block, onBlockComplete, unitId, blockIndex }: { block: C
     case "file":
       return <FileBlock data={data} />;
     case "document":
-      return <DocumentBlock data={data} />;
+      return <DocumentBlock data={data} unitId={unitId} blockIndex={blockIndex} />;
     case "quiz":
       return <QuizBlock data={data} />;
     case "code":

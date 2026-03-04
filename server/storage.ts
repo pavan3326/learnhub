@@ -271,6 +271,12 @@ import {
   type InsertVideoWatchProgress,
   type VideoBookmark,
   type InsertVideoBookmark,
+  documentViewProgress,
+  documentNotes,
+  type DocumentViewProgress,
+  type InsertDocumentViewProgress,
+  type DocumentNote,
+  type InsertDocumentNote,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -353,6 +359,15 @@ export interface IStorage {
   getVideoBookmarks(userId: string, unitId: string, blockIndex: number): Promise<VideoBookmark[]>;
   createVideoBookmark(data: InsertVideoBookmark): Promise<VideoBookmark>;
   deleteVideoBookmark(bookmarkId: string, userId: string): Promise<boolean>;
+
+  // Document View Progress
+  getDocumentProgress(userId: string, unitId: string, blockIndex: number): Promise<DocumentViewProgress | undefined>;
+  upsertDocumentProgress(data: InsertDocumentViewProgress): Promise<DocumentViewProgress>;
+
+  // Document Notes
+  getDocumentNotes(userId: string, unitId: string, blockIndex: number): Promise<DocumentNote[]>;
+  createDocumentNote(data: InsertDocumentNote): Promise<DocumentNote>;
+  deleteDocumentNote(noteId: string, userId: string): Promise<boolean>;
 
   // Credential checking
   checkAndIssueCredentials(userId: string, triggerType: string, triggerEntityId: string): Promise<{ certifications: IssuedCertification[]; badges: IssuedBadge[] }>;
@@ -4433,6 +4448,68 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(videoBookmarks.bookmarkId, bookmarkId),
         eq(videoBookmarks.userId, userId)
+      ))
+      .returning();
+    return result.length > 0;
+  }
+
+  // ─── Document View Progress ───────────────────────────────────────────
+  async getDocumentProgress(userId: string, unitId: string, blockIndex: number): Promise<DocumentViewProgress | undefined> {
+    const result = await db.select().from(documentViewProgress)
+      .where(and(
+        eq(documentViewProgress.userId, userId),
+        eq(documentViewProgress.unitId, unitId),
+        eq(documentViewProgress.blockIndex, blockIndex)
+      ))
+      .limit(1);
+    return result[0];
+  }
+
+  async upsertDocumentProgress(data: InsertDocumentViewProgress): Promise<DocumentViewProgress> {
+    const existing = await this.getDocumentProgress(data.userId, data.unitId, data.blockIndex);
+    if (existing) {
+      const [updated] = await db.update(documentViewProgress)
+        .set({
+          currentPage: data.currentPage,
+          totalPages: data.totalPages,
+          percentViewed: data.percentViewed,
+          maxPageReached: Math.max(existing.maxPageReached, data.maxPageReached ?? 1),
+          pagesViewed: data.pagesViewed,
+          lastViewedAt: new Date(),
+        } as any)
+        .where(eq(documentViewProgress.progressId, existing.progressId))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(documentViewProgress)
+      .values({ ...data, lastViewedAt: new Date() } as any)
+      .returning();
+    return created;
+  }
+
+  // ─── Document Notes ───────────────────────────────────────────────────
+  async getDocumentNotes(userId: string, unitId: string, blockIndex: number): Promise<DocumentNote[]> {
+    return await db.select().from(documentNotes)
+      .where(and(
+        eq(documentNotes.userId, userId),
+        eq(documentNotes.unitId, unitId),
+        eq(documentNotes.blockIndex, blockIndex)
+      ))
+      .orderBy(asc(documentNotes.createdAt));
+  }
+
+  async createDocumentNote(data: InsertDocumentNote): Promise<DocumentNote> {
+    const [created] = await db.insert(documentNotes)
+      .values(data as any)
+      .returning();
+    return created;
+  }
+
+  async deleteDocumentNote(noteId: string, userId: string): Promise<boolean> {
+    const result = await db.delete(documentNotes)
+      .where(and(
+        eq(documentNotes.noteId, noteId),
+        eq(documentNotes.userId, userId)
       ))
       .returning();
     return result.length > 0;
