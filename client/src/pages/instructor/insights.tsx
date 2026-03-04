@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { CohortWithStats } from "@shared/schema";
-import { Users, TrendingUp, Clock, BookOpen, AlertTriangle, CheckCircle, Loader2 } from "lucide-react";
+import { Users, TrendingUp, BookOpen, AlertTriangle, Loader2 } from "lucide-react";
 import { useState } from "react";
 import {
   LineChart,
@@ -43,7 +43,7 @@ interface InsightsData {
 export default function InstructorInsights() {
   const [timeRange, setTimeRange] = useState("30days");
 
-  const { data: analytics, isLoading } = useQuery<InsightsData>({
+  const { data: analytics, isLoading, isError } = useQuery<InsightsData>({
     queryKey: ["/api/instructor/analytics", timeRange],
     queryFn: async () => {
       const response = await fetch(`/api/instructor/analytics?timeRange=${timeRange}`);
@@ -67,6 +67,21 @@ export default function InstructorInsights() {
     coursePerformance: [],
     statusDistribution: [],
   };
+
+  if (isError) {
+    return (
+      <div className="flex flex-col h-full">
+        <TopBar title="Insights & Analytics" />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <Card className="p-8 text-center max-w-md">
+            <AlertTriangle className="h-12 w-12 text-destructive mx-auto mb-4" />
+            <h3 className="text-lg font-semibold mb-2">Failed to load analytics</h3>
+            <p className="text-muted-foreground">Please try refreshing the page or contact support.</p>
+          </Card>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-full">

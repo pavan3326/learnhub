@@ -13,9 +13,7 @@ import {
   Users,
   Trophy,
   Clock,
-  BarChart3,
   TrendingUp,
-  Percent,
   MousePointer,
   Eye,
   Layers,
@@ -262,7 +260,7 @@ export default function SimulationAnalyticsPage() {
                         />
                       ))}
                       {heatmapData?.map((point, index) => {
-                        const maxCount = Math.max(...(heatmapData?.map(p => p.count) || [1]));
+                        const maxCount = Math.max(1, ...(heatmapData?.map(p => p.count) || [1]));
                         const intensity = point.count / maxCount;
                         const size = 10 + intensity * 30;
                         return (
@@ -329,7 +327,7 @@ export default function SimulationAnalyticsPage() {
                         <span>{step.pointsValue || 10} pts</span>
                       </div>
                     </div>
-                    <Progress value={75} className="h-2" />
+                    <Progress value={analytics.totalAttempts > 0 ? Math.round((analytics.passRate / 100) * ((index + 1) / simulation.steps.length) * 100) : 0} className="h-2" />
                   </div>
                 ))}
               </div>

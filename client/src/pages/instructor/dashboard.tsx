@@ -24,7 +24,7 @@ interface RecentActivity {
 export default function InstructorDashboard() {
   const [, navigate] = useLocation();
 
-  const { data: stats, isLoading: statsLoading } = useQuery<InstructorStats>({
+  const { data: stats, isLoading: statsLoading, isError: statsError } = useQuery<InstructorStats>({
     queryKey: ["/api/instructor/stats"],
   });
 
@@ -44,6 +44,21 @@ export default function InstructorDashboard() {
       .toUpperCase()
       .slice(0, 2);
   };
+
+  if (statsError) {
+    return (
+      <div className="flex flex-col h-full">
+        <TopBar title="Instructor Dashboard" />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <Card className="p-8 text-center max-w-md">
+            <AlertTriangle className="h-12 w-12 text-destructive mx-auto mb-4" />
+            <h3 className="text-lg font-semibold mb-2">Failed to load dashboard</h3>
+            <p className="text-muted-foreground">Please try refreshing the page or contact support.</p>
+          </Card>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-full">

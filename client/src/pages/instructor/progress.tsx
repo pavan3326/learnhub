@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { TopBar } from "@/components/top-bar";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,8 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Cohort, User } from "@shared/schema";
 import {
+  AlertCircle,
   Users,
   TrendingUp,
   Clock,
@@ -28,6 +28,7 @@ import {
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
+import { apiRequest } from "@/lib/queryClient";
 
 interface LearnerProgress {
   id: string;
@@ -39,95 +40,56 @@ interface LearnerProgress {
   coursesCompleted: number;
   overallProgress: number;
   status: "on_track" | "at_risk" | "overdue" | "completed";
-  lastActivity: Date;
+  lastActivity: string | null;
 }
-
-const mockLearnerProgress: LearnerProgress[] = [
-  {
-    id: "1",
-    name: "Alice Johnson",
-    email: "alice@example.com",
-    cohort: "Sales Team Q1",
-    coursesAssigned: 3,
-    coursesCompleted: 2,
-    overallProgress: 85,
-    status: "on_track",
-    lastActivity: new Date(Date.now() - 1000 * 60 * 30),
-  },
-  {
-    id: "2",
-    name: "Bob Smith",
-    email: "bob@example.com",
-    cohort: "Sales Team Q1",
-    coursesAssigned: 3,
-    coursesCompleted: 1,
-    overallProgress: 45,
-    status: "at_risk",
-    lastActivity: new Date(Date.now() - 1000 * 60 * 60 * 48),
-  },
-  {
-    id: "3",
-    name: "Carol Davis",
-    email: "carol@example.com",
-    cohort: "Engineering Team",
-    coursesAssigned: 2,
-    coursesCompleted: 0,
-    overallProgress: 15,
-    status: "overdue",
-    lastActivity: new Date(Date.now() - 1000 * 60 * 60 * 72),
-  },
-  {
-    id: "4",
-    name: "David Wilson",
-    email: "david@example.com",
-    cohort: "Marketing Team",
-    coursesAssigned: 4,
-    coursesCompleted: 4,
-    overallProgress: 100,
-    status: "completed",
-    lastActivity: new Date(Date.now() - 1000 * 60 * 60 * 2),
-  },
-  {
-    id: "5",
-    name: "Emma Brown",
-    email: "emma@example.com",
-    cohort: "Sales Team Q1",
-    coursesAssigned: 3,
-    coursesCompleted: 3,
-    overallProgress: 100,
-    status: "completed",
-    lastActivity: new Date(Date.now() - 1000 * 60 * 60),
-  },
-];
 
 export default function LearnerProgressPage() {
   const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState("all");
   const [cohortFilter, setCohortFilter] = useState("all");
 
-  const { data: cohorts } = useQuery<Cohort[]>({
-    queryKey: ["/api/instructor/cohorts"],
+  const { data: learners, isLoading, isError } = useQuery<LearnerProgress[]>({
+    queryKey: ["/api/instructor/learner-progress"],
   });
 
-  const filteredLearners = mockLearnerProgress.filter((learner) => {
+  const reminderMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      return apiRequest("POST", `/api/instructor/learners/${userId}/reminder`, {});
+    },
+    onSuccess: (_data, userId) => {
+      const learner = learners?.find(l => l.id === userId);
+      toast({
+        title: "Reminder sent",
+        description: `A reminder notification has been sent to ${learner?.name || "the learner"}.`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Failed to send reminder",
+        description: "Please try again later.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const allLearners = learners || [];
+
+  const filteredLearners = allLearners.filter((learner) => {
     if (statusFilter !== "all" && learner.status !== statusFilter) return false;
     if (cohortFilter !== "all" && learner.cohort !== cohortFilter) return false;
     return true;
   });
 
   const stats = {
-    total: mockLearnerProgress.length,
-    onTrack: mockLearnerProgress.filter((l) => l.status === "on_track").length,
-    atRisk: mockLearnerProgress.filter((l) => l.status === "at_risk").length,
-    overdue: mockLearnerProgress.filter((l) => l.status === "overdue").length,
-    completed: mockLearnerProgress.filter((l) => l.status === "completed").length,
+    total: allLearners.length,
+    onTrack: allLearners.filter((l) => l.status === "on_track").length,
+    atRisk: allLearners.filter((l) => l.status === "at_risk").length,
+    overdue: allLearners.filter((l) => l.status === "overdue").length,
+    completed: allLearners.filter((l) => l.status === "completed").length,
   };
 
   const handleSendReminder = (learner: LearnerProgress) => {
-    toast({
-      title: "Reminder sent",
-      description: `A reminder email has been sent to ${learner.name}.`,
-    });
+    reminderMutation.mutate(learner.id);
   };
 
   const handleExport = () => {
@@ -138,7 +100,7 @@ export default function LearnerProgressPage() {
       l.cohort,
       `${l.overallProgress}%`,
       l.status,
-      l.lastActivity.toISOString(),
+      l.lastActivity || "Never",
     ]);
 
     const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
@@ -241,7 +203,9 @@ export default function LearnerProgressPage() {
       sortable: true,
       render: (learner: LearnerProgress) => (
         <span className="text-sm text-muted-foreground">
-          {formatDistanceToNow(learner.lastActivity, { addSuffix: true })}
+          {learner.lastActivity
+            ? formatDistanceToNow(new Date(learner.lastActivity), { addSuffix: true })
+            : "Never"}
         </span>
       ),
     },
@@ -253,7 +217,7 @@ export default function LearnerProgressPage() {
           variant="ghost"
           size="icon"
           onClick={() => handleSendReminder(learner)}
-          disabled={learner.status === "completed"}
+          disabled={learner.status === "completed" || reminderMutation.isPending}
           data-testid={`button-remind-${learner.id}`}
         >
           <Mail className="h-4 w-4" />
@@ -262,116 +226,155 @@ export default function LearnerProgressPage() {
     },
   ];
 
-  const cohortNames = Array.from(new Set(mockLearnerProgress.map((l) => l.cohort)));
+  const cohortNames = Array.from(new Set(allLearners.map((l) => l.cohort)));
+
+  if (isError) {
+    return (
+      <div className="flex flex-col h-full">
+        <TopBar title="Learner Progress" />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <Card className="p-8 text-center max-w-md">
+            <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
+            <h3 className="text-lg font-semibold mb-2">Failed to load progress data</h3>
+            <p className="text-muted-foreground">Please try refreshing the page or contact support.</p>
+          </Card>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-full">
       <TopBar title="Learner Progress" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          <Card className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <Users className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.total}</p>
-                <p className="text-sm text-muted-foreground">Total Learners</p>
-              </div>
+        {isLoading ? (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-20" />
+              ))}
             </div>
-          </Card>
-          <Card className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-green-100 dark:bg-green-900/30">
-                <TrendingUp className="h-5 w-5 text-green-600 dark:text-green-400" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.onTrack}</p>
-                <p className="text-sm text-muted-foreground">On Track</p>
-              </div>
-            </div>
-          </Card>
-          <Card className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-amber-100 dark:bg-amber-900/30">
-                <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.atRisk}</p>
-                <p className="text-sm text-muted-foreground">At Risk</p>
-              </div>
-            </div>
-          </Card>
-          <Card className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-red-100 dark:bg-red-900/30">
-                <Clock className="h-5 w-5 text-red-600 dark:text-red-400" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.overdue}</p>
-                <p className="text-sm text-muted-foreground">Overdue</p>
-              </div>
-            </div>
-          </Card>
-          <Card className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/30">
-                <CheckCircle2 className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.completed}</p>
-                <p className="text-sm text-muted-foreground">Completed</p>
-              </div>
-            </div>
-          </Card>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[160px]" data-testid="select-status">
-                <Filter className="h-4 w-4 mr-2" />
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="on_track">On Track</SelectItem>
-                <SelectItem value="at_risk">At Risk</SelectItem>
-                <SelectItem value="overdue">Overdue</SelectItem>
-                <SelectItem value="completed">Completed</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={cohortFilter} onValueChange={setCohortFilter}>
-              <SelectTrigger className="w-[180px]" data-testid="select-cohort">
-                <Users className="h-4 w-4 mr-2" />
-                <SelectValue placeholder="Cohort" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Cohorts</SelectItem>
-                {cohortNames.map((name) => (
-                  <SelectItem key={name} value={name}>
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Skeleton className="h-12" />
+            <Skeleton className="h-96" />
           </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+              <Card className="p-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <Users className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold">{stats.total}</p>
+                    <p className="text-sm text-muted-foreground">Total Learners</p>
+                  </div>
+                </div>
+              </Card>
+              <Card className="p-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-green-100 dark:bg-green-900/30">
+                    <TrendingUp className="h-5 w-5 text-green-600 dark:text-green-400" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold">{stats.onTrack}</p>
+                    <p className="text-sm text-muted-foreground">On Track</p>
+                  </div>
+                </div>
+              </Card>
+              <Card className="p-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-amber-100 dark:bg-amber-900/30">
+                    <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold">{stats.atRisk}</p>
+                    <p className="text-sm text-muted-foreground">At Risk</p>
+                  </div>
+                </div>
+              </Card>
+              <Card className="p-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-red-100 dark:bg-red-900/30">
+                    <Clock className="h-5 w-5 text-red-600 dark:text-red-400" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold">{stats.overdue}</p>
+                    <p className="text-sm text-muted-foreground">Overdue</p>
+                  </div>
+                </div>
+              </Card>
+              <Card className="p-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/30">
+                    <CheckCircle2 className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold">{stats.completed}</p>
+                    <p className="text-sm text-muted-foreground">Completed</p>
+                  </div>
+                </div>
+              </Card>
+            </div>
 
-          <Button variant="outline" className="gap-2" onClick={handleExport} data-testid="button-export">
-            <Download className="h-4 w-4" />
-            Export Report
-          </Button>
-        </div>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="w-[160px]" data-testid="select-status">
+                    <Filter className="h-4 w-4 mr-2" />
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    <SelectItem value="on_track">On Track</SelectItem>
+                    <SelectItem value="at_risk">At Risk</SelectItem>
+                    <SelectItem value="overdue">Overdue</SelectItem>
+                    <SelectItem value="completed">Completed</SelectItem>
+                  </SelectContent>
+                </Select>
 
-        <DataTable
-          data={filteredLearners}
-          columns={columns}
-          isLoading={false}
-          searchPlaceholder="Search learners..."
-          testIdPrefix="progress-table"
-        />
+                <Select value={cohortFilter} onValueChange={setCohortFilter}>
+                  <SelectTrigger className="w-[180px]" data-testid="select-cohort">
+                    <Users className="h-4 w-4 mr-2" />
+                    <SelectValue placeholder="Cohort" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Cohorts</SelectItem>
+                    {cohortNames.map((name) => (
+                      <SelectItem key={name} value={name}>
+                        {name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <Button variant="outline" className="gap-2" onClick={handleExport} data-testid="button-export">
+                <Download className="h-4 w-4" />
+                Export Report
+              </Button>
+            </div>
+
+            {allLearners.length === 0 ? (
+              <Card className="p-12 text-center">
+                <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <h3 className="text-lg font-semibold mb-2">No learners found</h3>
+                <p className="text-muted-foreground">
+                  Learner progress will appear here once cohort members are enrolled in courses.
+                </p>
+              </Card>
+            ) : (
+              <DataTable
+                data={filteredLearners}
+                columns={columns}
+                isLoading={false}
+                searchPlaceholder="Search learners..."
+                testIdPrefix="progress-table"
+              />
+            )}
+          </>
+        )}
       </main>
     </div>
   );

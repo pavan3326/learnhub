@@ -20,10 +20,11 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import type { CohortWithStats, UserWithStats, ProgressStatus } from "@shared/schema";
-import { Users, BookOpen, TrendingUp, Mail, Download, CheckCircle } from "lucide-react";
+import { Users, BookOpen, TrendingUp, Mail, Download, AlertCircle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 
 interface CohortLearner extends UserWithStats {
   progress: number;
@@ -38,15 +39,35 @@ export default function CohortDetail() {
   const { toast } = useToast();
   const [isReminderDialogOpen, setIsReminderDialogOpen] = useState(false);
   const [reminderMessage, setReminderMessage] = useState("");
-  const [isSendingReminder, setIsSendingReminder] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
-  const { data: cohort, isLoading: cohortLoading } = useQuery<CohortWithStats>({
+  const { data: cohort, isLoading: cohortLoading, isError: cohortError } = useQuery<CohortWithStats>({
     queryKey: ["/api/instructor/cohorts", id],
   });
 
   const { data: learners, isLoading: learnersLoading } = useQuery<CohortLearner[]>({
     queryKey: ["/api/instructor/cohorts", id, "learners"],
+  });
+
+  const reminderMutation = useMutation({
+    mutationFn: async (data: { cohortId: string; message: string }) => {
+      return apiRequest("POST", `/api/instructor/cohorts/${data.cohortId}/reminder`, { message: data.message });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Reminder sent",
+        description: `Reminder sent to ${learners?.length || 0} learners in ${cohort?.name}.`,
+      });
+      setIsReminderDialogOpen(false);
+      setReminderMessage("");
+    },
+    onError: () => {
+      toast({
+        title: "Failed to send reminder",
+        description: "Please try again later.",
+        variant: "destructive",
+      });
+    },
   });
 
   const getInitials = (name: string) => {
@@ -59,15 +80,8 @@ export default function CohortDetail() {
   };
 
   const handleSendReminder = async () => {
-    setIsSendingReminder(true);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setIsSendingReminder(false);
-    setIsReminderDialogOpen(false);
-    setReminderMessage("");
-    toast({
-      title: "Reminder sent",
-      description: `Reminder sent to ${learners?.length || 0} learners in ${cohort?.name}.`,
-    });
+    if (!id) return;
+    reminderMutation.mutate({ cohortId: id, message: reminderMessage });
   };
 
   const handleExportReport = async () => {
@@ -192,6 +206,21 @@ export default function CohortDetail() {
             ))}
           </div>
           <Skeleton className="h-96" />
+        </main>
+      </div>
+    );
+  }
+
+  if (cohortError) {
+    return (
+      <div className="flex flex-col h-full">
+        <TopBar title="" />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <Card className="p-8 text-center max-w-md">
+            <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
+            <h3 className="text-lg font-semibold mb-2">Failed to load cohort</h3>
+            <p className="text-muted-foreground">Please try refreshing the page or contact support.</p>
+          </Card>
         </main>
       </div>
     );
@@ -323,11 +352,11 @@ export default function CohortDetail() {
               </Button>
               <Button
                 onClick={handleSendReminder}
-                disabled={isSendingReminder}
+                disabled={reminderMutation.isPending}
                 className="gap-2"
                 data-testid="button-confirm-reminder"
               >
-                {isSendingReminder ? (
+                {reminderMutation.isPending ? (
                   "Sending..."
                 ) : (
                   <>

@@ -60,7 +60,7 @@ export default function InstructorGrading() {
   const [gradeScore, setGradeScore] = useState("");
   const [gradeFeedback, setGradeFeedback] = useState("");
 
-  const { data: attempts, isLoading, refetch } = useQuery<AssessmentAttempt[]>({
+  const { data: attempts, isLoading, isError } = useQuery<AssessmentAttempt[]>({
     queryKey: ["/api/instructor/assessment-attempts", statusFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -233,6 +233,21 @@ export default function InstructorGrading() {
 
   const pendingCount = (attempts || []).filter(a => a.status === "submitted").length;
   const gradedCount = (attempts || []).filter(a => a.status === "graded").length;
+
+  if (isError) {
+    return (
+      <div className="flex flex-col h-full">
+        <TopBar title="Grading" />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <Card className="p-8 text-center max-w-md">
+            <AlertTriangle className="h-12 w-12 text-destructive mx-auto mb-4" />
+            <h3 className="text-lg font-semibold mb-2">Failed to load grading data</h3>
+            <p className="text-muted-foreground">Please try refreshing the page or contact support.</p>
+          </Card>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-full">
