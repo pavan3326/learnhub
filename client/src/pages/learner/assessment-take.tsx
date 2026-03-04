@@ -4,7 +4,10 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -150,8 +153,22 @@ export default function AssessmentTake() {
     return () => clearInterval(timer);
   }, [timeLeft]);
 
-  const handleAnswerChange = useCallback((questionId: string, optionId: string) => {
-    const newAnswers = { ...answers, [questionId]: optionId };
+  const handleAnswerChange = useCallback((questionId: string, value: string) => {
+    const newAnswers = { ...answers, [questionId]: value };
+    setAnswers(newAnswers);
+    
+    if (attemptId) {
+      saveAnswersMutation.mutate(newAnswers);
+    }
+  }, [answers, attemptId]);
+
+  const handleMultiSelectToggle = useCallback((questionId: string, optionId: string) => {
+    const current = answers[questionId] ? answers[questionId].split(",") : [];
+    const newSelection = current.includes(optionId)
+      ? current.filter(id => id !== optionId)
+      : [...current, optionId];
+    const value = newSelection.join(",");
+    const newAnswers = { ...answers, [questionId]: value };
     setAnswers(newAnswers);
     
     if (attemptId) {
@@ -254,30 +271,105 @@ export default function AssessmentTake() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <RadioGroup
-              value={answers[currentQuestion.questionId] || ""}
-              onValueChange={(value) => handleAnswerChange(currentQuestion.questionId, value)}
-            >
-              {currentQuestion.options.map((option, optIdx) => (
-                <div 
-                  key={option.optionId} 
-                  className="flex items-center space-x-3 p-3 rounded-lg border hover:bg-muted/50 transition-colors"
-                >
-                  <RadioGroupItem 
-                    value={option.optionId} 
-                    id={option.optionId}
-                    data-testid={`radio-option-${optIdx}`}
-                  />
-                  <Label 
-                    htmlFor={option.optionId} 
-                    className="flex-1 cursor-pointer"
-                    data-testid={`label-option-${optIdx}`}
+            {/* Single Choice / Default */}
+            {(currentQuestion.questionType === "single_choice" || currentQuestion.questionType === "mcq" || 
+              (!["multiple_choice", "multi_select", "true_false", "short_answer", "free_text"].includes(currentQuestion.questionType))) && 
+              currentQuestion.options.length > 0 && (
+              <RadioGroup
+                value={answers[currentQuestion.questionId] || ""}
+                onValueChange={(value) => handleAnswerChange(currentQuestion.questionId, value)}
+              >
+                {currentQuestion.options.map((option, optIdx) => (
+                  <div 
+                    key={option.optionId} 
+                    className="flex items-center space-x-3 p-3 rounded-lg border hover:bg-muted/50 transition-colors"
                   >
-                    {option.optionText}
-                  </Label>
-                </div>
-              ))}
-            </RadioGroup>
+                    <RadioGroupItem 
+                      value={option.optionId} 
+                      id={option.optionId}
+                      data-testid={`radio-option-${optIdx}`}
+                    />
+                    <Label 
+                      htmlFor={option.optionId} 
+                      className="flex-1 cursor-pointer"
+                      data-testid={`label-option-${optIdx}`}
+                    >
+                      {option.optionText}
+                    </Label>
+                  </div>
+                ))}
+              </RadioGroup>
+            )}
+
+            {/* Multiple Choice / Multi-Select */}
+            {(currentQuestion.questionType === "multiple_choice" || currentQuestion.questionType === "multi_select") && (
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground mb-3">Select all that apply</p>
+                {currentQuestion.options.map((option, optIdx) => {
+                  const selectedOptions = answers[currentQuestion.questionId]?.split(",") || [];
+                  const isChecked = selectedOptions.includes(option.optionId);
+                  return (
+                    <div
+                      key={option.optionId}
+                      className={`flex items-center space-x-3 p-3 rounded-lg border hover:bg-muted/50 transition-colors ${isChecked ? "border-primary bg-primary/5" : ""}`}
+                    >
+                      <Checkbox
+                        id={option.optionId}
+                        checked={isChecked}
+                        onCheckedChange={() => handleMultiSelectToggle(currentQuestion.questionId, option.optionId)}
+                        data-testid={`checkbox-option-${optIdx}`}
+                      />
+                      <Label
+                        htmlFor={option.optionId}
+                        className="flex-1 cursor-pointer"
+                        data-testid={`label-option-${optIdx}`}
+                      >
+                        {option.optionText}
+                      </Label>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* True/False */}
+            {currentQuestion.questionType === "true_false" && (
+              <div className="flex gap-4 mt-2">
+                {["True", "False"].map((val) => (
+                  <Button
+                    key={val}
+                    variant={answers[currentQuestion.questionId] === val.toLowerCase() ? "default" : "outline"}
+                    className="flex-1 h-14 text-lg"
+                    onClick={() => handleAnswerChange(currentQuestion.questionId, val.toLowerCase())}
+                    data-testid={`button-tf-${val.toLowerCase()}`}
+                  >
+                    {val}
+                  </Button>
+                ))}
+              </div>
+            )}
+
+            {/* Short Answer / Free Text */}
+            {(currentQuestion.questionType === "short_answer" || currentQuestion.questionType === "free_text") && (
+              <div className="space-y-2">
+                {currentQuestion.questionType === "short_answer" ? (
+                  <Input
+                    placeholder="Type your answer..."
+                    value={answers[currentQuestion.questionId] || ""}
+                    onChange={(e) => handleAnswerChange(currentQuestion.questionId, e.target.value)}
+                    data-testid="input-short-answer"
+                  />
+                ) : (
+                  <Textarea
+                    placeholder="Type your response..."
+                    rows={5}
+                    value={answers[currentQuestion.questionId] || ""}
+                    onChange={(e) => handleAnswerChange(currentQuestion.questionId, e.target.value)}
+                    data-testid="textarea-free-text"
+                  />
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
       )}

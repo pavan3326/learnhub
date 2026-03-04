@@ -54,6 +54,33 @@ async function requireSystemRole(
   }
 }
 
+// XP Point values for completed learning activities
+const XP_POINTS = {
+  unit_complete: 10,
+  assessment_pass: 25,
+  product_complete: 50,
+  path_complete: 75,
+};
+
+// Helper to award XP points and update level
+async function awardXP(userId: string, action: keyof typeof XP_POINTS, storage: any): Promise<void> {
+  try {
+    const points = XP_POINTS[action];
+    if (!points) return;
+    const current = await storage.getUserPoints(userId);
+    if (current) {
+      const newTotal = (current.totalPoints || 0) + points;
+      const newLevel = Math.floor(newTotal / 100) + 1; // Level up every 100 XP
+      const updateData: any = { totalPoints: newTotal, level: newLevel, lastActivityDate: new Date() };
+      if (action === "unit_complete") updateData.lessonsCompleted = (current.lessonsCompleted || 0) + 1;
+      if (action === "product_complete") updateData.coursesCompleted = (current.coursesCompleted || 0) + 1;
+      await storage.updateUserPoints(userId, updateData);
+    }
+  } catch (e) {
+    // Points table row may not exist for this user, silently skip
+  }
+}
+
 // Helper to check and cascade module/product completion when a unit is completed
 async function checkAndUpdateModuleProductCompletion(
   userId: string, 
@@ -103,6 +130,12 @@ async function checkAndUpdateModuleProductCompletion(
         progressPercent: 100,
       });
       console.log(`Auto-completed product ${product.productId} for user ${userId}`);
+      
+      // P1-2 fix: trigger credential check for product_complete
+      await storage.checkAndIssueCredentials(userId, "product_complete", product.productId);
+      
+      // Award XP for product completion
+      await awardXP(userId, "product_complete", storage);
     } else if (!allUnitsComplete) {
       // Update progress percentage
       const progressPercent = Math.round((completedUnits.size / productUnits.length) * 100);
@@ -313,8 +346,16 @@ export async function registerRoutes(
         return res.json([]);
       }
       
-      const courses = await storage.getCoursesWithProgress(targetUserId);
-      res.json(courses.filter(c => c.status === "completed" || c.lastAccessedAt));
+      // Return CMS product enrollments as history (any that have been accessed or completed)
+      const enrollments = await storage.getUserProductEnrollments(targetUserId);
+      const history = enrollments
+        .filter((e: any) => e.enrollmentStatus === "completed" || e.lastAccessedAt)
+        .map((e: any) => ({
+          ...e,
+          status: e.enrollmentStatus,
+          progress: e.progressPercent || 0,
+        }));
+      res.json(history);
     } catch (error) {
       console.error("History error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -4465,9 +4506,51 @@ export async function registerRoutes(
   app.get("/api/learner/cms-products", async (req, res) => {
     try {
       const products = await storage.getPublishedCMSProducts();
-      res.json(products);
+      
+      // Enrich with thumbnail URLs
+      const enriched = await Promise.all(products.map(async (p: any) => {
+        if (p.thumbnailAssetId) {
+          const asset = await storage.getCMSAsset(p.thumbnailAssetId);
+          return { ...p, thumbnailUrl: asset?.url || null };
+        }
+        return { ...p, thumbnailUrl: null };
+      }));
+      
+      res.json(enriched);
     } catch (error) {
       console.error("Published CMS products error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Recommended products - products user has NOT enrolled in
+  app.get("/api/learner/recommended-products", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      
+      const allProducts = await storage.getPublishedCMSProducts();
+      const enrollments = await storage.getUserProductEnrollments(userId);
+      const enrolledIds = new Set(enrollments.map((e: any) => e.productId));
+      
+      const recommended = allProducts
+        .filter((p: any) => !enrolledIds.has(p.productId))
+        .slice(0, 6);
+      
+      // Enrich with thumbnail URLs
+      const enriched = await Promise.all(recommended.map(async (p: any) => {
+        if (p.thumbnailAssetId) {
+          const asset = await storage.getCMSAsset(p.thumbnailAssetId);
+          return { ...p, thumbnailUrl: asset?.url || null };
+        }
+        return { ...p, thumbnailUrl: null };
+      }));
+      
+      res.json(enriched);
+    } catch (error) {
+      console.error("Recommended products error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
@@ -4581,7 +4664,17 @@ export async function registerRoutes(
       if (!product) {
         return res.status(404).json({ error: "Product not found" });
       }
-      res.json(product);
+      
+      // Enrich with FAQs, Features, Topics, Personas, and linked Paths
+      const [faqs, features, topics, personas, paths] = await Promise.all([
+        storage.getProductFaqs(req.params.id),
+        storage.getProductFeatures(req.params.id),
+        storage.getProductTopics(req.params.id),
+        storage.getProductPersonas(req.params.id),
+        storage.getProductPaths(req.params.id),
+      ]);
+      
+      res.json({ ...product, faqs, features, topics, personas, linkedPaths: paths });
     } catch (error) {
       console.error("Get CMS product error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -4606,7 +4699,22 @@ export async function registerRoutes(
       if (!path || path.status !== "published") {
         return res.status(404).json({ error: "Learning path not found" });
       }
-      res.json(path);
+      
+      // Include path assessments for gate markers
+      const pathAssessments = await storage.getPathAssessments(req.params.id);
+      
+      // For authenticated users, check which assessments they've passed
+      const userId = req.headers["x-user-id"] as string;
+      let assessmentResults: Record<string, boolean> = {};
+      if (userId && pathAssessments.length > 0) {
+        for (const pa of pathAssessments) {
+          const attempts = await storage.getAssessmentAttempts(userId, pa.assessmentId);
+          const passed = attempts.some((a: any) => a.status === "passed");
+          assessmentResults[pa.assessmentId] = passed;
+        }
+      }
+      
+      res.json({ ...path, pathAssessments, assessmentResults });
     } catch (error) {
       console.error("Get CMS path error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -4739,10 +4847,11 @@ export async function registerRoutes(
       const { answers } = req.body;
       const result = await storage.submitAssessmentAttempt(req.params.attemptId, answers);
       
-      // If passed, issue any earned credentials
+      // If passed, issue any earned credentials and award XP
       let credentials: { certifications: any[]; badges: any[] } = { certifications: [], badges: [] };
       if (result?.passed) {
         credentials = await storage.checkAndIssueCredentials(userId, "assessment_pass", attempt.assessmentId);
+        await awardXP(userId, "assessment_pass", storage);
       }
       
       res.json({ ...result, credentials });
@@ -4860,11 +4969,26 @@ export async function registerRoutes(
       // Mark unit complete
       const progress = await storage.markUnitComplete(userId, req.params.unitId);
       
-      // Update path progress for any paths containing this unit
-      await storage.updatePathProgressFromUnitCompletion(userId, req.params.unitId);
+      // Award XP for unit completion
+      await awardXP(userId, "unit_complete", storage);
       
-      // Check and issue any earned credentials
+      // Update path progress for any paths containing this unit
+      const completedPathIds = await storage.updatePathProgressFromUnitCompletion(userId, req.params.unitId);
+      
+      // Check and issue any earned credentials for unit completion
       const credentials = await storage.checkAndIssueCredentials(userId, "unit_complete", req.params.unitId);
+      
+      // P1-3 fix: Also check credentials for any paths that just completed
+      for (const pathId of completedPathIds) {
+        const pathCreds = await storage.checkAndIssueCredentials(userId, "path_complete", pathId);
+        credentials.certifications.push(...pathCreds.certifications);
+        credentials.badges.push(...pathCreds.badges);
+        // Award XP for path completion
+        await awardXP(userId, "path_complete", storage);
+      }
+      
+      // Cascade: check and update module/product completion
+      await checkAndUpdateModuleProductCompletion(userId, req.params.unitId, storage);
       
       res.json({ progress, credentials });
     } catch (error) {

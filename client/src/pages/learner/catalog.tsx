@@ -51,6 +51,7 @@ interface CatalogProduct {
   difficulty: string | null;
   estimatedDurationMins: number | null;
   thumbnailAssetId: string | null;
+  thumbnailUrl: string | null;
   createdAt: Date | string | null;
   tags?: string[] | null;
   enrollmentCount?: number;
@@ -366,7 +367,11 @@ export default function Catalog() {
                   >
                     <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <Sparkles className="h-10 w-10 text-primary/40" />
+                        {product.thumbnailUrl ? (
+                          <img src={product.thumbnailUrl} alt={product.title} className="w-full h-full object-cover" />
+                        ) : (
+                          <Sparkles className="h-10 w-10 text-primary/40" />
+                        )}
                       </div>
                       <div className="absolute top-2 right-2">
                         <Badge variant="default" className="gap-1" data-testid={`badge-enrollment-${product.productId}`}>
@@ -472,7 +477,11 @@ export default function Catalog() {
                 >
                   <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-primary/5">
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <Sparkles className="h-12 w-12 text-primary/40" />
+                      {product.thumbnailUrl ? (
+                        <img src={product.thumbnailUrl} alt={product.title} className="w-full h-full object-cover" />
+                      ) : (
+                        <Sparkles className="h-12 w-12 text-primary/40" />
+                      )}
                     </div>
 
                     {(product as any).tags && (product as any).tags.length > 0 && (

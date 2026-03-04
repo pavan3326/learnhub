@@ -21,10 +21,25 @@ import {
   Play,
   Award,
   ChevronRight,
+  ChevronDown,
   GraduationCap,
-  Lock
+  Lock,
+  Route,
+  HelpCircle,
+  Lightbulb,
+  Tag,
+  Users
 } from "lucide-react";
+import { useState } from "react";
 import type { CMSProductWithFullContent, CMSProductWithProgress } from "@shared/schema";
+
+interface EnrichedProduct extends CMSProductWithFullContent {
+  faqs?: Array<{ faqId: string; question: string; answer: string }>;
+  features?: Array<{ featureId: string; title: string; description: string | null }>;
+  topics?: Array<{ topicId: string; topicKey: string; name: string }>;
+  personas?: Array<{ personaId: string; personaKey: string; name: string; description: string | null }>;
+  linkedPaths?: Array<{ pathId: string; title: string; description: string | null; status: string }>;
+}
 
 export default function CMSProductView() {
   const { id } = useParams<{ id: string }>();
@@ -32,7 +47,7 @@ export default function CMSProductView() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: product, isLoading } = useQuery<CMSProductWithFullContent>({
+  const { data: product, isLoading } = useQuery<EnrichedProduct>({
     queryKey: ["/api/learner/cms-products", id],
   });
 
@@ -347,7 +362,136 @@ export default function CMSProductView() {
             </div>
           </Card>
         )}
+
+        {/* Linked Learning Paths */}
+        {product.linkedPaths && product.linkedPaths.length > 0 && (
+          <Card className="p-6">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Route className="h-5 w-5 text-primary" />
+              Learning Paths
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {product.linkedPaths.map((path) => (
+                <Card
+                  key={path.pathId}
+                  className="p-4 cursor-pointer hover:border-primary/50 transition-colors"
+                  onClick={() => navigate(`/learn/paths/${path.pathId}`)}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center shrink-0">
+                      <Route className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{path.title}</p>
+                      {path.description && (
+                        <p className="text-xs text-muted-foreground line-clamp-1">{path.description}</p>
+                      )}
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {/* Topics & Personas */}
+        {((product.topics && product.topics.length > 0) || (product.personas && product.personas.length > 0)) && (
+          <Card className="p-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {product.topics && product.topics.length > 0 && (
+                <div>
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
+                    <Tag className="h-4 w-4" />
+                    Topics
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {product.topics.map((topic) => (
+                      <Badge key={topic.topicId} variant="secondary" className="capitalize">
+                        {topic.name}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {product.personas && product.personas.length > 0 && (
+                <div>
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
+                    <Users className="h-4 w-4" />
+                    Designed For
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {product.personas.map((persona) => (
+                      <Badge key={persona.personaId} variant="outline" className="capitalize" title={persona.description || undefined}>
+                        {persona.name}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </Card>
+        )}
+
+        {/* Features */}
+        {product.features && product.features.length > 0 && (
+          <Card className="p-6">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Lightbulb className="h-5 w-5 text-amber-500" />
+              Key Features
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {product.features.map((feature) => (
+                <div key={feature.featureId} className="flex items-start gap-3">
+                  <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-medium">{feature.title}</p>
+                    {feature.description && (
+                      <p className="text-sm text-muted-foreground">{feature.description}</p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {/* FAQs */}
+        {product.faqs && product.faqs.length > 0 && (
+          <Card className="p-6">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <HelpCircle className="h-5 w-5 text-blue-500" />
+              Frequently Asked Questions
+            </h2>
+            <FAQAccordion faqs={product.faqs} />
+          </Card>
+        )}
       </main>
+    </div>
+  );
+}
+
+function FAQAccordion({ faqs }: { faqs: Array<{ faqId: string; question: string; answer: string }> }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  
+  return (
+    <div className="space-y-2">
+      {faqs.map((faq) => (
+        <div key={faq.faqId} className="border rounded-lg">
+          <button
+            className="w-full flex items-center justify-between p-4 text-left hover:bg-muted/50 transition-colors"
+            onClick={() => setOpenId(openId === faq.faqId ? null : faq.faqId)}
+          >
+            <span className="font-medium pr-4">{faq.question}</span>
+            <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${openId === faq.faqId ? "rotate-180" : ""}`} />
+          </button>
+          {openId === faq.faqId && (
+            <div className="px-4 pb-4 text-sm text-muted-foreground whitespace-pre-wrap">
+              {faq.answer}
+            </div>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

@@ -15,7 +15,7 @@ import { TimeSpentAnalytics } from "@/components/time-spent-analytics";
 import { CertificateShowcase } from "@/components/certificate-showcase";
 import { Badge } from "@/components/ui/badge";
 import type { CMSProductWithProgress } from "@shared/schema";
-import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play, Sparkles } from "lucide-react";
+import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play, Sparkles, Star } from "lucide-react";
 
 interface DashboardStats {
   totalProducts: number;
@@ -29,6 +29,19 @@ export default function LearnerDashboard() {
 
   const { data: enrolledProducts, isLoading: productsLoading } = useQuery<CMSProductWithProgress[]>({
     queryKey: ["/api/learner/product-enrollments"],
+  });
+
+  interface RecommendedProduct {
+    productId: string;
+    title: string;
+    shortDescription: string | null;
+    difficulty: string | null;
+    estimatedDurationMins: number | null;
+    thumbnailUrl: string | null;
+  }
+
+  const { data: recommendedProducts } = useQuery<RecommendedProduct[]>({
+    queryKey: ["/api/learner/recommended-products"],
   });
 
   const stats: DashboardStats = {
@@ -224,6 +237,56 @@ export default function LearnerDashboard() {
                         </span>
                       )}
                       <StatusChip status="not_started" size="sm" />
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {recommendedProducts && recommendedProducts.length > 0 && (
+          <section>
+            <div className="flex items-center gap-2 mb-4">
+              <Star className="h-5 w-5 text-amber-500" />
+              <h2 className="text-xl font-semibold text-foreground">Recommended for You</h2>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {recommendedProducts.map((product) => (
+                <Card
+                  key={product.productId}
+                  className="overflow-hidden hover-elevate cursor-pointer group"
+                  onClick={() => navigate(`/learn/product/${product.productId}`)}
+                  data-testid={`recommended-product-${product.productId}`}
+                >
+                  <div className="relative aspect-video bg-gradient-to-br from-amber-500/10 to-primary/5">
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      {product.thumbnailUrl ? (
+                        <img src={product.thumbnailUrl} alt={product.title} className="w-full h-full object-cover" />
+                      ) : (
+                        <Sparkles className="h-12 w-12 text-amber-500/40" />
+                      )}
+                    </div>
+                    <div className="absolute top-2 right-2">
+                      <Badge variant="secondary" className="capitalize">
+                        {product.difficulty || "All Levels"}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="p-4 space-y-2">
+                    <h3 className="font-medium line-clamp-2 group-hover:text-primary transition-colors">
+                      {product.title}
+                    </h3>
+                    {product.shortDescription && (
+                      <p className="text-sm text-muted-foreground line-clamp-2">{product.shortDescription}</p>
+                    )}
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      {product.estimatedDurationMins && (
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {formatDuration(product.estimatedDurationMins)}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </Card>

@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Search as SearchIcon, BookOpen, Package, FileText, Loader2 } from "lucide-react";
+import { Search as SearchIcon, BookOpen, Package, FileText, Loader2, Route, ClipboardCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 interface SearchResults {
@@ -24,6 +24,16 @@ interface SearchResults {
     unitId: string;
     title: string;
     summary: string | null;
+  }>;
+  paths: Array<{
+    pathId: string;
+    title: string;
+    description: string | null;
+  }>;
+  assessments: Array<{
+    assessmentId: string;
+    title: string;
+    description: string | null;
   }>;
 }
 
@@ -49,7 +59,7 @@ export default function Search() {
   };
 
   const totalResults = results 
-    ? results.courses.length + results.products.length + results.units.length 
+    ? results.courses.length + results.products.length + results.units.length + (results.paths?.length || 0) + (results.assessments?.length || 0)
     : 0;
 
   return (
@@ -100,6 +110,12 @@ export default function Search() {
             </TabsTrigger>
             <TabsTrigger value="units" data-testid="tab-units">
               Units ({results.units.length})
+            </TabsTrigger>
+            <TabsTrigger value="paths" data-testid="tab-paths">
+              Paths ({results.paths?.length || 0})
+            </TabsTrigger>
+            <TabsTrigger value="assessments" data-testid="tab-assessments">
+              Assessments ({results.assessments?.length || 0})
             </TabsTrigger>
           </TabsList>
 
@@ -179,6 +195,48 @@ export default function Search() {
                     ))}
                   </div>
                 )}
+
+                {results.paths && results.paths.length > 0 && (
+                  <div className="space-y-2">
+                    <h3 className="font-semibold flex items-center gap-2">
+                      <Route className="h-4 w-4" />
+                      Learning Paths
+                    </h3>
+                    {results.paths.map((path) => (
+                      <Link key={path.pathId} href={`/learn/paths/${path.pathId}`} data-testid={`link-path-${path.pathId}`}>
+                        <Card className="hover-elevate cursor-pointer" data-testid={`card-path-${path.pathId}`}>
+                          <CardHeader className="py-3">
+                            <CardTitle className="text-base">{path.title}</CardTitle>
+                            {path.description && (
+                              <CardDescription className="line-clamp-2">{path.description}</CardDescription>
+                            )}
+                          </CardHeader>
+                        </Card>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+
+                {results.assessments && results.assessments.length > 0 && (
+                  <div className="space-y-2">
+                    <h3 className="font-semibold flex items-center gap-2">
+                      <ClipboardCheck className="h-4 w-4" />
+                      Assessments
+                    </h3>
+                    {results.assessments.map((assessment) => (
+                      <Link key={assessment.assessmentId} href={`/learn/assessments/${assessment.assessmentId}`} data-testid={`link-assessment-${assessment.assessmentId}`}>
+                        <Card className="hover-elevate cursor-pointer" data-testid={`card-assessment-${assessment.assessmentId}`}>
+                          <CardHeader className="py-3">
+                            <CardTitle className="text-base">{assessment.title}</CardTitle>
+                            {assessment.description && (
+                              <CardDescription className="line-clamp-2">{assessment.description}</CardDescription>
+                            )}
+                          </CardHeader>
+                        </Card>
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </>
             )}
           </TabsContent>
@@ -239,6 +297,44 @@ export default function Search() {
                     )}
                   </CardHeader>
                 </Card>
+              ))
+            )}
+          </TabsContent>
+
+          <TabsContent value="paths" className="space-y-3 mt-4" data-testid="tab-content-paths">
+            {(!results.paths || results.paths.length === 0) ? (
+              <p className="text-muted-foreground text-center py-8">No learning paths found</p>
+            ) : (
+              results.paths.map((path) => (
+                <Link key={path.pathId} href={`/learn/paths/${path.pathId}`} data-testid={`tab-link-path-${path.pathId}`}>
+                  <Card className="hover-elevate cursor-pointer" data-testid={`tab-card-path-${path.pathId}`}>
+                    <CardHeader className="py-3">
+                      <CardTitle className="text-base">{path.title}</CardTitle>
+                      {path.description && (
+                        <CardDescription className="line-clamp-2">{path.description}</CardDescription>
+                      )}
+                    </CardHeader>
+                  </Card>
+                </Link>
+              ))
+            )}
+          </TabsContent>
+
+          <TabsContent value="assessments" className="space-y-3 mt-4" data-testid="tab-content-assessments">
+            {(!results.assessments || results.assessments.length === 0) ? (
+              <p className="text-muted-foreground text-center py-8">No assessments found</p>
+            ) : (
+              results.assessments.map((assessment) => (
+                <Link key={assessment.assessmentId} href={`/learn/assessments/${assessment.assessmentId}`} data-testid={`tab-link-assessment-${assessment.assessmentId}`}>
+                  <Card className="hover-elevate cursor-pointer" data-testid={`tab-card-assessment-${assessment.assessmentId}`}>
+                    <CardHeader className="py-3">
+                      <CardTitle className="text-base">{assessment.title}</CardTitle>
+                      {assessment.description && (
+                        <CardDescription className="line-clamp-2">{assessment.description}</CardDescription>
+                      )}
+                    </CardHeader>
+                  </Card>
+                </Link>
               ))
             )}
           </TabsContent>

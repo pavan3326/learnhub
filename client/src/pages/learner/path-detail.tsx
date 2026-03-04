@@ -1,3 +1,4 @@
+import React from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRoute, Link, useLocation } from "wouter";
 import { TopBar } from "@/components/top-bar";
@@ -16,6 +17,9 @@ import {
   Play,
   Lock,
   BookOpen,
+  ClipboardCheck,
+  ShieldCheck,
+  AlertTriangle,
 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 
@@ -38,6 +42,15 @@ interface CMSLearningPath {
   estimatedDurationMins: number | null;
   status: string;
   units: CMSUnit[];
+  pathAssessments?: Array<{
+    assessmentId: string;
+    title: string;
+    description: string | null;
+    mode: string;
+    requiredPass: boolean;
+    orderIndex: number;
+  }>;
+  assessmentResults?: Record<string, boolean>;
 }
 
 interface UnitProgress {
@@ -95,6 +108,12 @@ export default function LearnerPathDetail() {
 
   const sortedUnitsForStatus = [...(path?.units || [])].sort((a, b) => a.orderIndex - b.orderIndex);
   
+  // Check if any required assessment gates are blocking
+  const requiredGates = path?.pathAssessments?.filter(a => a.requiredPass) || [];
+  const hasUnpassedRequiredGate = requiredGates.some(
+    gate => !path?.assessmentResults?.[gate.assessmentId]
+  );
+
   const getUnitStatus = (unitId: string, index: number): "completed" | "current" | "locked" => {
     const progress = unitProgressMap.get(unitId);
     if (progress?.status === "completed") return "completed";
@@ -104,7 +123,17 @@ export default function LearnerPathDetail() {
     const prevUnit = sortedUnitsForStatus[index - 1];
     if (prevUnit) {
       const prevProgress = unitProgressMap.get(prevUnit.unitId);
-      if (prevProgress?.status === "completed") return "current";
+      if (prevProgress?.status === "completed") {
+        // If there are required assessment gates that aren't passed, lock subsequent units
+        if (hasUnpassedRequiredGate) {
+          // Check if any gate applies before this unit based on orderIndex
+          const gateBeforeThisUnit = requiredGates.find(
+            gate => gate.orderIndex <= index && !path?.assessmentResults?.[gate.assessmentId]
+          );
+          if (gateBeforeThisUnit) return "locked";
+        }
+        return "current";
+      }
     }
     
     return "locked";
@@ -243,9 +272,8 @@ export default function LearnerPathDetail() {
                   const status = getUnitStatus(unit.unitId, index);
                   const progress = unitProgressMap.get(unit.unitId);
 
-                  return (
+                  const unitElement = (
                     <div
-                      key={unit.unitId}
                       className={`flex items-center gap-4 p-4 rounded-lg border transition-colors ${
                         status === "locked"
                           ? "opacity-60 bg-muted/30"
@@ -313,6 +341,77 @@ export default function LearnerPathDetail() {
                         </Button>
                       )}
                     </div>
+                  );
+
+                  // Insert assessment gate markers after this unit if any gate has matching orderIndex
+                  const gatesAfterUnit = (path?.pathAssessments || []).filter(
+                    gate => gate.orderIndex === index + 1
+                  );
+                  
+                  return (
+                    <React.Fragment key={unit.unitId}>
+                      {unitElement}
+                      {gatesAfterUnit.map(gate => {
+                        const passed = path?.assessmentResults?.[gate.assessmentId];
+                        return (
+                          <div
+                            key={`gate-${gate.assessmentId}`}
+                            className={`flex items-center gap-4 p-4 rounded-lg border-2 border-dashed transition-colors ${
+                              passed
+                                ? "border-green-500/50 bg-green-50 dark:bg-green-950/20"
+                                : gate.requiredPass
+                                  ? "border-amber-500/50 bg-amber-50 dark:bg-amber-950/20"
+                                  : "border-blue-500/50 bg-blue-50 dark:bg-blue-950/20"
+                            }`}
+                          >
+                            <div className="flex items-center justify-center w-10 h-10 rounded-full shrink-0">
+                              {passed ? (
+                                <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
+                                  <ShieldCheck className="h-5 w-5 text-green-600" />
+                                </div>
+                              ) : gate.requiredPass ? (
+                                <div className="w-10 h-10 rounded-full bg-amber-500/20 flex items-center justify-center">
+                                  <AlertTriangle className="h-5 w-5 text-amber-600" />
+                                </div>
+                              ) : (
+                                <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center">
+                                  <ClipboardCheck className="h-5 w-5 text-blue-600" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <h4 className="font-medium">
+                                  {gate.title || "Assessment Gate"}
+                                </h4>
+                                <Badge variant={gate.requiredPass ? "destructive" : "secondary"} className="text-xs">
+                                  {gate.requiredPass ? "Required to Pass" : "Optional"}
+                                </Badge>
+                                {passed && (
+                                  <Badge variant="outline" className="text-xs text-green-600 border-green-500">
+                                    Passed
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-sm text-muted-foreground mt-1">
+                                {gate.requiredPass && !passed
+                                  ? "You must pass this assessment to continue to the next units."
+                                  : passed
+                                    ? "Assessment completed successfully."
+                                    : "Complete this assessment to test your knowledge."}
+                              </p>
+                            </div>
+                            <Button
+                              variant={passed ? "outline" : "default"}
+                              size="sm"
+                              onClick={() => navigate(`/learn/assessments/${gate.assessmentId}`)}
+                            >
+                              {passed ? "Review" : "Take Assessment"}
+                            </Button>
+                          </div>
+                        );
+                      })}
+                    </React.Fragment>
                   );
                 })}
               </div>

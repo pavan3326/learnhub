@@ -32,6 +32,7 @@ import {
   FileSpreadsheet,
   Presentation,
   Maximize2,
+  MessageSquare,
 } from "lucide-react";
 import type { Simulation, SimulationUnitLink, CMSProductWithFullContent, CMSProductWithProgress } from "@shared/schema";
 
@@ -775,19 +776,27 @@ export default function LearnerUnitViewer() {
                 </div>
               </div>
             </div>
-            <Button 
-              variant={isUnitCompleted ? "secondary" : "outline"} 
-              onClick={handleMarkComplete}
-              disabled={markCompleteMutation.isPending || isUnitCompleted}
-              data-testid="button-mark-complete"
-            >
-              {markCompleteMutation.isPending ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <CheckCircle className={`h-4 w-4 mr-2 ${isUnitCompleted ? "text-green-500" : ""}`} />
-              )}
-              {isUnitCompleted ? "Completed" : "Mark Complete"}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Link href={`/forums?unitId=${unit.unitId}`}>
+                <Button variant="outline" data-testid="button-discuss">
+                  <MessageSquare className="h-4 w-4 mr-2" />
+                  Discuss
+                </Button>
+              </Link>
+              <Button 
+                variant={isUnitCompleted ? "secondary" : "outline"} 
+                onClick={handleMarkComplete}
+                disabled={markCompleteMutation.isPending || isUnitCompleted}
+                data-testid="button-mark-complete"
+              >
+                {markCompleteMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <CheckCircle className={`h-4 w-4 mr-2 ${isUnitCompleted ? "text-green-500" : ""}`} />
+                )}
+                {isUnitCompleted ? "Completed" : "Mark Complete"}
+              </Button>
+            </div>
           </div>
         </div>
       </div>

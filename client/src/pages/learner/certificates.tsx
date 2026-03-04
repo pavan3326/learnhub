@@ -6,73 +6,81 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { useAuth } from "@/lib/auth-context";
-import type { Enrollment, Course } from "@shared/schema";
 import {
   Award,
   Download,
   Share2,
   Calendar,
-  BookOpen,
+  Shield,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
 } from "lucide-react";
-import { format } from "date-fns";
+import { format, isPast, differenceInDays } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 
-interface Certificate {
-  id: string;
-  courseName: string;
-  courseId: string;
-  completedAt: Date;
+interface IssuedCertificationEnriched {
+  issuedId: string;
+  userId: string;
+  certId: string;
+  issuedAt: string;
+  expiresAt: string | null;
+  certificateNumber: string;
+  triggerType: string;
+  triggerEntityId: string;
+  revokedAt: string | null;
+  revokedReason: string | null;
+  certification: {
+    certId: string;
+    title: string;
+    description: string | null;
+    validityDays: number | null;
+    status: string;
+  } | null;
 }
 
 export default function Certificates() {
   const { user } = useAuth();
   const { toast } = useToast();
 
-  const { data: enrollments, isLoading: enrollmentsLoading } = useQuery<Enrollment[]>({
-    queryKey: ["/api/enrollments", user?.id],
+  const { data: certifications, isLoading } = useQuery<IssuedCertificationEnriched[]>({
+    queryKey: ["/api/learner/certifications"],
     enabled: !!user,
   });
 
-  const { data: courses } = useQuery<Course[]>({
-    queryKey: ["/api/courses"],
-  });
+  const activeCerts = certifications?.filter(c => !c.revokedAt) || [];
+  const expiredCerts = activeCerts.filter(c => c.expiresAt && isPast(new Date(c.expiresAt)));
+  const validCerts = activeCerts.filter(c => !c.expiresAt || !isPast(new Date(c.expiresAt)));
 
-  const completedEnrollments = enrollments?.filter(
-    (e) => e.status === "completed" && e.completedAt
-  ) || [];
-
-  const certificates: Certificate[] = completedEnrollments.map((enrollment) => {
-    const course = courses?.find((c) => c.id === enrollment.courseId);
-    return {
-      id: enrollment.id,
-      courseName: course?.title || "Unknown Course",
-      courseId: enrollment.courseId,
-      completedAt: new Date(enrollment.completedAt!),
-    };
-  });
-
-  const handleDownload = (certificate: Certificate) => {
+  const handleDownload = (cert: IssuedCertificationEnriched) => {
+    const certTitle = cert.certification?.title || "Certificate";
     const certificateContent = `
-CERTIFICATE OF COMPLETION
+═══════════════════════════════════════════════════
+              CERTIFICATE OF COMPLETION
+═══════════════════════════════════════════════════
 
 This is to certify that
 
-${user?.name || "Learner"}
+    ${user?.name || "Learner"}
 
-has successfully completed the course
+has successfully earned the certification
 
-"${certificate.courseName}"
+    "${certTitle}"
 
-on ${format(certificate.completedAt, "MMMM d, yyyy")}
+Certificate Number: ${cert.certificateNumber}
+Issued on: ${format(new Date(cert.issuedAt), "MMMM d, yyyy")}${cert.expiresAt ? `\nValid until: ${format(new Date(cert.expiresAt), "MMMM d, yyyy")}` : "\nNo Expiration"}
+Trigger: ${cert.triggerType?.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase()) || "Manual"}
 
-LearnHub LMS
+═══════════════════════════════════════════════════
+              WealthForce LearnHub LMS
+═══════════════════════════════════════════════════
     `.trim();
 
     const blob = new Blob([certificateContent], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `certificate-${certificate.courseName.replace(/\s+/g, "-").toLowerCase()}.txt`;
+    a.download = `certificate-${cert.certificateNumber}.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -80,16 +88,17 @@ LearnHub LMS
 
     toast({
       title: "Certificate downloaded",
-      description: "Your certificate has been downloaded.",
+      description: `Certificate ${cert.certificateNumber} has been downloaded.`,
     });
   };
 
-  const handleShare = (certificate: Certificate) => {
-    const shareText = `I completed "${certificate.courseName}" on LearnHub on ${format(certificate.completedAt, "MMMM d, yyyy")}!`;
+  const handleShare = (cert: IssuedCertificationEnriched) => {
+    const certTitle = cert.certification?.title || "a certificate";
+    const shareText = `I earned "${certTitle}" on LearnHub! Certificate #${cert.certificateNumber} — Issued ${format(new Date(cert.issuedAt), "MMMM d, yyyy")}`;
     
     if (navigator.share) {
       navigator.share({
-        title: `Certificate: ${certificate.courseName}`,
+        title: `Certificate: ${certTitle}`,
         text: shareText,
       });
     } else {
@@ -101,11 +110,18 @@ LearnHub LMS
     }
   };
 
-  const isLoading = enrollmentsLoading;
+  const getExpiryStatus = (cert: IssuedCertificationEnriched) => {
+    if (!cert.expiresAt) return { label: "No Expiry", variant: "secondary" as const, icon: Shield };
+    const expiryDate = new Date(cert.expiresAt);
+    if (isPast(expiryDate)) return { label: "Expired", variant: "destructive" as const, icon: AlertTriangle };
+    const daysLeft = differenceInDays(expiryDate, new Date());
+    if (daysLeft <= 30) return { label: `${daysLeft}d left`, variant: "outline" as const, icon: Clock };
+    return { label: "Active", variant: "default" as const, icon: CheckCircle2 };
+  };
 
   return (
     <div className="flex flex-col h-full">
-      <TopBar title="Certificates" />
+      <TopBar title="Certifications" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -121,32 +137,32 @@ LearnHub LMS
                     <Award className="h-5 w-5 text-primary" />
                   </div>
                   <div>
-                    <p className="text-2xl font-bold">{certificates.length}</p>
-                    <p className="text-sm text-muted-foreground">Total Certificates</p>
+                    <p className="text-2xl font-bold">{activeCerts.length}</p>
+                    <p className="text-sm text-muted-foreground">Total Certifications</p>
                   </div>
                 </div>
               </Card>
               <Card className="p-4">
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-green-100 dark:bg-green-900/30">
-                    <BookOpen className="h-5 w-5 text-green-600 dark:text-green-400" />
+                    <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400" />
                   </div>
                   <div>
-                    <p className="text-2xl font-bold">{completedEnrollments.length}</p>
-                    <p className="text-sm text-muted-foreground">Courses Completed</p>
+                    <p className="text-2xl font-bold">{validCerts.length}</p>
+                    <p className="text-sm text-muted-foreground">Active & Valid</p>
                   </div>
                 </div>
               </Card>
               <Card className="p-4">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/30">
-                    <Calendar className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                  <div className="p-2 rounded-lg bg-amber-100 dark:bg-amber-900/30">
+                    <Calendar className="h-5 w-5 text-amber-600 dark:text-amber-400" />
                   </div>
                   <div>
                     <p className="text-2xl font-bold">
-                      {certificates.length > 0
+                      {activeCerts.length > 0
                         ? format(
-                            Math.max(...certificates.map((c) => c.completedAt.getTime())),
+                            new Date(Math.max(...activeCerts.map((c) => new Date(c.issuedAt).getTime()))),
                             "MMM yyyy"
                           )
                         : "-"}
@@ -165,62 +181,104 @@ LearnHub LMS
               <Skeleton key={i} className="h-48" />
             ))}
           </div>
-        ) : certificates.length === 0 ? (
+        ) : activeCerts.length === 0 ? (
           <EmptyState
-            title="No certificates yet"
-            description="Complete courses to earn certificates. Your achievements will appear here."
+            title="No certifications yet"
+            description="Complete products, paths, or assessments to earn certifications. Your achievements will appear here."
             actionLabel="Browse Catalog"
             onAction={() => (window.location.href = "/catalog")}
             variant="courses"
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {certificates.map((certificate) => (
-              <Card
-                key={certificate.id}
-                className="overflow-hidden"
-                data-testid={`certificate-${certificate.id}`}
-              >
-                <div className="bg-gradient-to-br from-primary/20 to-primary/5 p-6 text-center border-b">
-                  <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
-                    <Award className="h-8 w-8 text-primary" />
+            {activeCerts.map((cert) => {
+              const expiry = getExpiryStatus(cert);
+              const ExpiryIcon = expiry.icon;
+              return (
+                <Card
+                  key={cert.issuedId}
+                  className="overflow-hidden"
+                  data-testid={`certificate-${cert.issuedId}`}
+                >
+                  <div className="bg-gradient-to-br from-primary/20 to-primary/5 p-6 text-center border-b">
+                    <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
+                      <Award className="h-8 w-8 text-primary" />
+                    </div>
+                    <Badge variant={expiry.variant} className="gap-1">
+                      <ExpiryIcon className="h-3 w-3" />
+                      {expiry.label}
+                    </Badge>
                   </div>
-                  <Badge className="bg-primary/10 text-primary">
-                    Certificate of Completion
-                  </Badge>
-                </div>
-                <div className="p-5">
-                  <h3 className="font-semibold text-lg mb-2 line-clamp-2">
-                    {certificate.courseName}
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Completed on {format(certificate.completedAt, "MMMM d, yyyy")}
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="flex-1 gap-1"
-                      onClick={() => handleDownload(certificate)}
-                      data-testid={`button-download-${certificate.id}`}
-                    >
-                      <Download className="h-4 w-4" />
-                      Download
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1"
-                      onClick={() => handleShare(certificate)}
-                      data-testid={`button-share-${certificate.id}`}
-                    >
-                      <Share2 className="h-4 w-4" />
-                      Share
-                    </Button>
+                  <div className="p-5">
+                    <h3 className="font-semibold text-lg mb-1 line-clamp-2">
+                      {cert.certification?.title || "Certificate"}
+                    </h3>
+                    {cert.certification?.description && (
+                      <p className="text-xs text-muted-foreground mb-2 line-clamp-2">
+                        {cert.certification.description}
+                      </p>
+                    )}
+                    <div className="space-y-1 mb-4">
+                      <p className="text-sm text-muted-foreground">
+                        Issued {format(new Date(cert.issuedAt), "MMM d, yyyy")}
+                      </p>
+                      <p className="text-xs font-mono text-muted-foreground/60">
+                        #{cert.certificateNumber}
+                      </p>
+                      {cert.triggerType && (
+                        <Badge variant="outline" className="text-xs">
+                          {cert.triggerType.replace(/_/g, " ")}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 gap-1"
+                        onClick={() => handleDownload(cert)}
+                        data-testid={`button-download-${cert.issuedId}`}
+                      >
+                        <Download className="h-4 w-4" />
+                        Download
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="gap-1"
+                        onClick={() => handleShare(cert)}
+                        data-testid={`button-share-${cert.issuedId}`}
+                      >
+                        <Share2 className="h-4 w-4" />
+                        Share
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              </Card>
-            ))}
+                </Card>
+              );
+            })}
+          </div>
+        )}
+
+        {expiredCerts.length > 0 && (
+          <div className="space-y-3">
+            <h2 className="text-lg font-semibold text-muted-foreground">Expired Certifications</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {expiredCerts.map(cert => (
+                <Card key={cert.issuedId} className="p-4 opacity-60">
+                  <div className="flex items-center gap-3">
+                    <Award className="h-5 w-5 text-muted-foreground" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{cert.certification?.title}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Expired {cert.expiresAt && format(new Date(cert.expiresAt), "MMM d, yyyy")}
+                      </p>
+                    </div>
+                    <Badge variant="destructive" className="text-xs shrink-0">Expired</Badge>
+                  </div>
+                </Card>
+              ))}
+            </div>
           </div>
         )}
       </main>

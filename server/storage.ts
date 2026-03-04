@@ -325,7 +325,7 @@ export interface IStorage {
   getCMSPathProgress(userId: string, pathId: string): Promise<CMSPathProgress | undefined>;
   getUserPathProgress(userId: string): Promise<CMSPathProgress[]>;
   upsertCMSPathProgress(data: InsertCMSPathProgress): Promise<CMSPathProgress>;
-  updatePathProgressFromUnitCompletion(userId: string, unitId: string): Promise<void>;
+  updatePathProgressFromUnitCompletion(userId: string, unitId: string): Promise<string[]>;
 
   // Issued Certifications
   getIssuedCertifications(userId: string): Promise<IssuedCertification[]>;
@@ -2412,7 +2412,8 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updatePathProgressFromUnitCompletion(userId: string, unitId: string): Promise<void> {
+  async updatePathProgressFromUnitCompletion(userId: string, unitId: string): Promise<string[]> {
+    const completedPathIds: string[] = [];
     // Find all paths containing this unit
     const pathLinks = await db.select().from(cmsLearningPathUnits)
       .where(eq(cmsLearningPathUnits.unitId, unitId));
@@ -2445,7 +2446,12 @@ export class DatabaseStorage implements IStorage {
         progressPercent,
         completedAt: status === "completed" ? new Date() : undefined,
       } as any);
+
+      if (status === "completed") {
+        completedPathIds.push(link.pathId);
+      }
     }
+    return completedPathIds;
   }
 
   // Issued Certifications
@@ -3046,6 +3052,8 @@ export class DatabaseStorage implements IStorage {
     courses: Course[];
     products: CMSProduct[];
     units: CMSLearningUnit[];
+    paths: CMSLearningPath[];
+    assessments: CMSAssessment[];
   }> {
     const searchPattern = `%${query.toLowerCase()}%`;
     
@@ -3064,10 +3072,26 @@ export class DatabaseStorage implements IStorage {
       .where(sql`lower(${cmsLearningUnits.title}) like ${searchPattern} or lower(coalesce(${cmsLearningUnits.summary}, '')) like ${searchPattern}`)
       .limit(10);
 
+    const matchedPaths = await db.select().from(cmsLearningPaths)
+      .where(and(
+        eq(cmsLearningPaths.status, "published"),
+        sql`lower(${cmsLearningPaths.title}) like ${searchPattern} or lower(coalesce(${cmsLearningPaths.description}, '')) like ${searchPattern}`
+      ))
+      .limit(10);
+
+    const matchedAssessments = await db.select().from(cmsAssessments)
+      .where(and(
+        eq(cmsAssessments.status, "published"),
+        sql`lower(${cmsAssessments.title}) like ${searchPattern} or lower(coalesce(${cmsAssessments.description}, '')) like ${searchPattern}`
+      ))
+      .limit(10);
+
     return {
       courses: matchedCourses,
       products: matchedProducts,
       units: matchedUnits,
+      paths: matchedPaths,
+      assessments: matchedAssessments,
     };
   }
 
