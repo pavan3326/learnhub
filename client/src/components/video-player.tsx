@@ -32,8 +32,8 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
-import { VideoTranscript } from "@/components/video-transcript";
-import { VideoBookmarks, type VideoBookmark } from "@/components/video-bookmarks";
+import { VideoTranscript } from "./video-transcript";
+import { VideoBookmarks, type VideoBookmark } from "./video-bookmarks";
 
 // ─── Types ────────────────────────────────────────────────────────────────
 interface VideoPlayerProps {
