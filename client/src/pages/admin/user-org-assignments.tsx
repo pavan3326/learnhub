@@ -106,7 +106,7 @@ export default function UserOrgAssignmentsPage() {
   });
 
   const { data: users } = useQuery<User[]>({
-    queryKey: ["/api/users"],
+    queryKey: ["/api/admin/users"],
   });
 
   const { data: jobRoles } = useQuery<JobRole[]>({
