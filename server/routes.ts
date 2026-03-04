@@ -5549,14 +5549,27 @@ export async function registerRoutes(
     if (!auth) return;
     
     try {
+      const { userId, productId, contentRole } = req.body;
+      
+      if (!userId || !productId || !contentRole) {
+        return res.status(400).json({ error: "userId, productId, and contentRole are required" });
+      }
+      
+      const validRoles = ["owner", "approver", "publisher", "author", "editor", "reviewer", "viewer"];
+      if (!validRoles.includes(contentRole)) {
+        return res.status(400).json({ error: `Invalid content role. Must be one of: ${validRoles.join(", ")}` });
+      }
+      
       const role = await storage.addProductContentRole({
-        ...req.body,
+        userId,
+        productId,
+        contentRole,
         assignedBy: auth.userId,
       });
       res.status(201).json(role);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Add content role error:", error);
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({ error: error.message || "Internal server error" });
     }
   });
 
