@@ -22,6 +22,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { formatDuration } from "@/lib/utils";
 
 interface CMSUnit {
   unitId: string;
@@ -97,14 +98,6 @@ export default function LearnerPathDetail() {
 
   const unitProgressMap = new Map<string, UnitProgress>();
   (unitProgressList || []).forEach((p) => unitProgressMap.set(p.unitId, p));
-
-  const formatDuration = (minutes?: number | null) => {
-    if (!minutes) return null;
-    if (minutes < 60) return `${minutes}m`;
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
-  };
 
   const sortedUnitsForStatus = [...(path?.units || [])].sort((a, b) => a.orderIndex - b.orderIndex);
   
@@ -281,7 +274,7 @@ export default function LearnerPathDetail() {
                       }`}
                       onClick={() => {
                         if (status !== "locked") {
-                          navigate(`/learn/units/${unit.unitId}`);
+                          navigate(`/learn/units/${unit.unitId}?pathId=${pathId}`);
                         }
                       }}
                       data-testid={`unit-item-${unit.unitId}`}
@@ -333,7 +326,7 @@ export default function LearnerPathDetail() {
                           size="sm"
                           onClick={(e) => {
                             e.stopPropagation();
-                            navigate(`/learn/units/${unit.unitId}`);
+                            navigate(`/learn/units/${unit.unitId}?pathId=${pathId}`);
                           }}
                           data-testid={`button-start-unit-${unit.unitId}`}
                         >
@@ -404,7 +397,7 @@ export default function LearnerPathDetail() {
                             <Button
                               variant={passed ? "outline" : "default"}
                               size="sm"
-                              onClick={() => navigate(`/learn/assessments/${gate.assessmentId}`)}
+                              onClick={() => navigate(`/learn/assessments/${gate.assessmentId}/take`)}
                             >
                               {passed ? "Review" : "Take Assessment"}
                             </Button>

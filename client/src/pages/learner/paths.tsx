@@ -29,6 +29,7 @@ import { PageTransition, StaggerContainer, StaggerItem } from "@/components/moti
 import { PathSubscribeButton } from "@/components/path-subscribe-button";
 import { WishlistButton } from "@/components/wishlist-button";
 import { useState, useMemo } from "react";
+import { formatDuration } from "@/lib/utils";
 
 interface CMSLearningPath {
   pathId: string;
@@ -78,14 +79,6 @@ export default function LearnerPaths() {
       return matchesSearch && matchesDifficulty;
     });
   }, [paths, search, difficulty]);
-
-  const formatDuration = (minutes?: number | null) => {
-    if (!minutes) return null;
-    if (minutes < 60) return `${minutes}m`;
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
-  };
 
   const getDifficultyColor = (diff: string | null) => {
     switch (diff?.toLowerCase()) {

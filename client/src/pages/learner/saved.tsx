@@ -10,6 +10,7 @@ import { Heart, Clock, BookOpen, GraduationCap, Sparkles, Trash2, Bookmark } fro
 import { apiRequest } from "@/lib/queryClient";
 import { ProductThumbnail } from "@/components/product-thumbnail";
 import { useToast } from "@/hooks/use-toast";
+import { formatDuration } from "@/lib/utils";
 
 interface WishlistItem {
   wishlistId: string;
@@ -60,14 +61,6 @@ export default function SavedItems() {
       });
     },
   });
-
-  const formatDuration = (minutes?: number | null) => {
-    if (!minutes) return null;
-    if (minutes < 60) return `${minutes}m`;
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
-  };
 
   const getSavedCourses = () => {
     if (!wishlistItems || !allCourses) return [];

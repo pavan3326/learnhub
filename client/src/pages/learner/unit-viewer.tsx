@@ -764,7 +764,7 @@ export default function LearnerUnitViewer() {
     <div className="flex h-screen overflow-hidden" data-testid="learner-unit-viewer">
     <div className="flex-1 min-h-0 bg-background flex flex-col">
       {/* Scroll progress bar */}
-      <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-muted">
+      <div className="sticky top-0 left-0 right-0 z-50 h-1 bg-muted">
         <div
           className="h-full bg-primary transition-all duration-150 ease-out"
           style={{ width: `${scrollProgress}%` }}
@@ -779,11 +779,9 @@ export default function LearnerUnitViewer() {
         <div className="max-w-4xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Link href="/catalog">
-                <Button variant="ghost" size="icon" data-testid="button-back">
+              <Button variant="ghost" size="icon" data-testid="button-back" onClick={() => navigate(productId ? `/learn/product/${productId}` : "/my-learning")}>
                   <ArrowLeft className="h-4 w-4" />
-                </Button>
-              </Link>
+              </Button>
               <div>
                 <h1 className="text-lg font-semibold" data-testid="text-unit-title">{unit.title}</h1>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -836,7 +834,7 @@ export default function LearnerUnitViewer() {
 
       <div 
         ref={scrollAreaRef}
-        className="h-[calc(100vh-80px)] overflow-y-auto"
+        className="h-[calc(100vh-80px)] md:h-[calc(100vh-80px)] pb-16 md:pb-0 overflow-y-auto"
         onScroll={handleScroll}
       >
         <div className="max-w-4xl mx-auto px-6 py-8 space-y-8">
@@ -896,12 +894,13 @@ export default function LearnerUnitViewer() {
                 <ChevronRight className="h-4 w-4 ml-2" />
               </Button>
             ) : (
-              <Link href={productId ? `/courses/${productId}` : "/my-learning"}>
-                <Button data-testid="button-finish-course">
-                  <CheckCircle className="h-4 w-4 mr-2" />
-                  Finish Course
-                </Button>
-              </Link>
+              <Button 
+                onClick={() => navigate(productId ? `/learn/product/${productId}` : "/my-learning")}
+                data-testid="button-finish-course"
+              >
+                <CheckCircle className="h-4 w-4 mr-2" />
+                Finish Course
+              </Button>
             )}
           </div>
         </div>

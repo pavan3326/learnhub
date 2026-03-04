@@ -19,6 +19,7 @@ import type { CMSProductWithProgress } from "@shared/schema";
 import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play, Sparkles, Star } from "lucide-react";
 import { PageTransition, StaggerContainer, StaggerItem, FadeIn } from "@/components/motion";
 import { ProductThumbnail } from "@/components/product-thumbnail";
+import { formatDuration } from "@/lib/utils";
 
 interface DashboardStats {
   totalProducts: number;
@@ -51,7 +52,7 @@ export default function LearnerDashboard() {
     totalProducts: enrolledProducts?.length ?? 0,
     inProgress: enrolledProducts?.filter((p) => p.enrollmentStatus === "in_progress").length ?? 0,
     completed: enrolledProducts?.filter((p) => p.enrollmentStatus === "completed").length ?? 0,
-    overdue: 0,
+    overdue: enrolledProducts?.filter((p) => p.enrollmentStatus === "overdue").length ?? 0,
   };
 
   const inProgressProducts = enrolledProducts?.filter((p) => p.enrollmentStatus === "in_progress") || [];
@@ -60,14 +61,6 @@ export default function LearnerDashboard() {
   const lastAccessedProduct = enrolledProducts
     ?.filter((p) => p.lastAccessedAt)
     .sort((a, b) => new Date(b.lastAccessedAt!).getTime() - new Date(a.lastAccessedAt!).getTime())[0];
-
-  const formatDuration = (minutes?: number | null) => {
-    if (!minutes) return null;
-    if (minutes < 60) return `${minutes}m`;
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
-  };
 
   return (
     <div className="flex flex-col h-full">
@@ -118,13 +111,13 @@ export default function LearnerDashboard() {
                 title="In Progress"
                 value={stats.inProgress}
                 icon={Clock}
-                trend={{ value: 12, isPositive: true }}
+                subtitle={stats.inProgress ? `${stats.inProgress} active` : "None yet"}
               /></StaggerItem>
               <StaggerItem><KPICard
                 title="Completed"
                 value={stats.completed}
                 icon={CheckCircle2}
-                trend={{ value: 8, isPositive: true }}
+                subtitle={stats.completed ? `${Math.round((stats.completed / Math.max(stats.totalProducts, 1)) * 100)}% completion rate` : "Get started!"}
               /></StaggerItem>
               <StaggerItem><KPICard
                 title="Overdue"
@@ -251,9 +244,19 @@ export default function LearnerDashboard() {
 
         {recommendedProducts && recommendedProducts.length > 0 && (
           <section>
-            <div className="flex items-center gap-2 mb-4">
-              <Star className="h-5 w-5 text-amber-500" />
-              <h2 className="text-xl font-semibold text-foreground">Recommended for You</h2>
+            <div className="flex items-center justify-between gap-4 mb-4">
+              <div className="flex items-center gap-2">
+                <Star className="h-5 w-5 text-amber-500" />
+                <h2 className="text-xl font-semibold text-foreground">Recommended for You</h2>
+              </div>
+              <Button
+                variant="ghost"
+                className="gap-1"
+                onClick={() => navigate("/catalog")}
+              >
+                View All
+                <ArrowRight className="h-4 w-4" />
+              </Button>
             </div>
             <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {recommendedProducts.map((product) => (

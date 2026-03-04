@@ -25,6 +25,7 @@ import type { CMSProduct, CMSProductEnrollment } from "@shared/schema";
 import { Search, Clock, BookOpen, Filter, Tags, X, Sparkles, TrendingUp, Users, ArrowUpDown, CalendarPlus } from "lucide-react";
 import { PageTransition, StaggerContainer, StaggerItem } from "@/components/motion";
 import { ProductThumbnail } from "@/components/product-thumbnail";
+import { formatDuration } from "@/lib/utils";
 import { WishlistButton } from "@/components/wishlist-button";
 import { SkillTags } from "@/components/skill-tags";
 import { MicrolearningBadge } from "@/components/microlearning-badge";
@@ -66,6 +67,7 @@ export default function Catalog() {
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState<"default" | "newest" | "popular">("default");
+  const [enrollingProductId, setEnrollingProductId] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { data: cmsProducts, isLoading } = useQuery<CatalogProduct[]>({
@@ -96,9 +98,11 @@ export default function Catalog() {
 
   const enrollMutation = useMutation({
     mutationFn: async (productId: string) => {
+      setEnrollingProductId(productId);
       return apiRequest("POST", "/api/learner/product-enrollments", { productId });
     },
     onSuccess: () => {
+      setEnrollingProductId(null);
       queryClient.invalidateQueries({ queryKey: ["/api/learner/product-enrollments"] });
       queryClient.invalidateQueries({ queryKey: ["/api/learner/stats"] });
       toast({
@@ -107,6 +111,7 @@ export default function Catalog() {
       });
     },
     onError: (error: Error) => {
+      setEnrollingProductId(null);
       toast({
         title: "Enrollment failed",
         description: error.message.includes("Already enrolled") 
@@ -185,14 +190,6 @@ export default function Catalog() {
 
   const isEnrolled = (productId: string) => {
     return enrolledProducts?.some((e) => e.productId === productId) ?? false;
-  };
-
-  const formatDuration = (minutes?: number | null) => {
-    if (!minutes) return null;
-    if (minutes < 60) return `${minutes}m`;
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
   };
 
   const handleEnroll = (e: React.MouseEvent, productId: string) => {
@@ -524,10 +521,10 @@ export default function Catalog() {
                         <Button
                           size="sm"
                           onClick={(e) => handleEnroll(e, product.productId)}
-                          disabled={enrollMutation.isPending}
+                          disabled={enrollingProductId === product.productId}
                           data-testid={`button-enroll-${product.productId}`}
                         >
-                          {enrollMutation.isPending ? "Enrolling..." : "Enroll"}
+                          {enrollingProductId === product.productId ? "Enrolling..." : "Enroll"}
                         </Button>
                       )}
                     </div>

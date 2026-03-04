@@ -21,6 +21,7 @@ import { CourseReviews } from "@/components/course-reviews";
 import { StarRating } from "@/components/star-rating";
 import { PrerequisitesChain } from "@/components/prerequisites-chain";
 import { formatDistanceToNow, format } from "date-fns";
+import { formatDuration } from "@/lib/utils";
 
 const contentTypeIcons: Record<string, typeof FileText> = {
   text: FileText,
@@ -53,14 +54,6 @@ export default function CourseOverview() {
   });
 
   const isEnrolled = enrolledCourses?.some((e) => e.courseId === id) ?? false;
-
-  const formatDuration = (minutes?: number | null) => {
-    if (!minutes) return "—";
-    if (minutes < 60) return `${minutes} min`;
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    return mins > 0 ? `${hours}h ${mins}m` : `${hours} hours`;
-  };
 
   const handleStartCourse = () => {
     if (course?.modules?.[0]?.lessons?.[0]) {

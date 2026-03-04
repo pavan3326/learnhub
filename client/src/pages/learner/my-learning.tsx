@@ -11,8 +11,10 @@ import { Badge } from "@/components/ui/badge";
 import type { CMSProductWithProgress, ProductEnrollmentStatus } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
 import { LayoutGrid, List, ArrowRight, Clock, Sparkles } from "lucide-react";
+import { EmptyState } from "@/components/empty-state";
 import { ProductThumbnail } from "@/components/product-thumbnail";
 import { PageTransition, StaggerContainer, StaggerItem } from "@/components/motion";
+import { formatDuration } from "@/lib/utils";
 import { useState } from "react";
 
 type FilterTab = "all" | ProductEnrollmentStatus;
@@ -176,6 +178,15 @@ export default function MyLearning() {
         </div>
 
         {viewMode === "grid" ? (
+          filteredProducts.length === 0 ? (
+            <EmptyState
+              variant="courses"
+              title={activeTab === "all" ? "No enrolled products" : `No ${activeTab.replace('_', ' ')} products`}
+              description={activeTab === "all" ? "Browse the catalog to find products to enroll in." : "No products match this filter."}
+              actionLabel={activeTab === "all" ? "Browse Catalog" : undefined}
+              onAction={activeTab === "all" ? () => navigate("/catalog") : undefined}
+            />
+          ) : (
           <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredProducts.map((product) => (
               <StaggerItem key={product.productId}>
@@ -217,6 +228,7 @@ export default function MyLearning() {
               </StaggerItem>
             ))}
           </StaggerContainer>
+          )
         ) : (
           <DataTable
             data={filteredProducts.map(p => ({ ...p, id: p.productId }))}

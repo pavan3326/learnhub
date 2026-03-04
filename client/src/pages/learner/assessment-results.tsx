@@ -112,7 +112,7 @@ export default function AssessmentResults() {
         <XCircle className="h-12 w-12 mx-auto mb-4 text-destructive" />
         <h2 className="text-xl font-semibold mb-2">Results Not Available</h2>
         <p className="text-muted-foreground mb-4">Could not load assessment results.</p>
-        <Link href="/dashboard">
+        <Link href="/">
           <Button data-testid="button-back-dashboard">
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Dashboard
@@ -127,7 +127,7 @@ export default function AssessmentResults() {
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6">
       <div className="flex items-center gap-4">
-        <Link href="/dashboard">
+        <Link href="/">
           <Button variant="ghost" size="icon" data-testid="button-back">
             <ArrowLeft className="h-5 w-5" />
           </Button>

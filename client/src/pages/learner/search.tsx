@@ -86,6 +86,10 @@ export default function Search() {
         </Button>
       </div>
 
+      {searchQuery.length === 1 && (
+        <p className="text-xs text-muted-foreground">Type at least 2 characters to search</p>
+      )}
+
       {debouncedQuery && (
         <div className="text-sm text-muted-foreground">
           {isLoading ? (

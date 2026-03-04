@@ -1,11 +1,11 @@
 import { useLocation } from "wouter";
-import { Home, BookOpen, Search, Award, GraduationCap } from "lucide-react";
+import { Home, BookOpen, Search, Award, Heart } from "lucide-react";
 
 const navItems = [
-  { href: "/learn/dashboard", label: "Home", icon: Home },
+  { href: "/", label: "Home", icon: Home },
   { href: "/my-learning", label: "Learning", icon: BookOpen },
   { href: "/search", label: "Search", icon: Search },
-  { href: "/paths", label: "Paths", icon: GraduationCap },
+  { href: "/saved", label: "Saved", icon: Heart },
   { href: "/certificates", label: "Certs", icon: Award },
 ];
 
@@ -13,7 +13,7 @@ export function MobileBottomNav() {
   const [location, navigate] = useLocation();
 
   const isActive = (href: string) => {
-    if (href === "/learn/dashboard") return location === "/" || location === "/learn/dashboard";
+    if (href === "/") return location === "/" || location === "/learn/dashboard";
     return location.startsWith(href);
   };
 

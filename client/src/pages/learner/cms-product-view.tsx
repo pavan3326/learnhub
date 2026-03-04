@@ -32,6 +32,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { CMSProductWithFullContent, CMSProductWithProgress } from "@shared/schema";
+import { ProductThumbnail } from "@/components/product-thumbnail";
+import { formatDuration } from "@/lib/utils";
 
 interface EnrichedProduct extends CMSProductWithFullContent {
   faqs?: Array<{ faqId: string; question: string; answer: string }>;
@@ -75,14 +77,6 @@ export default function CMSProductView() {
       });
     },
   });
-
-  const formatDuration = (minutes?: number | null) => {
-    if (!minutes) return null;
-    if (minutes < 60) return `${minutes} min`;
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    return mins > 0 ? `${hours}h ${mins}m` : `${hours} hours`;
-  };
 
   if (isLoading) {
     return (
@@ -149,8 +143,8 @@ export default function CMSProductView() {
 
         <Card className="p-6 bg-gradient-to-br from-primary/5 to-transparent">
           <div className="flex flex-col md:flex-row md:items-start gap-6">
-            <div className="h-24 w-24 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-              <Sparkles className="h-12 w-12 text-primary" />
+            <div className="h-24 w-24 rounded-xl overflow-hidden shrink-0">
+              <ProductThumbnail title={product.title} className="h-24 w-24" iconSize="md" />
             </div>
             
             <div className="flex-1 space-y-4">
@@ -375,7 +369,7 @@ export default function CMSProductView() {
                 <Card
                   key={path.pathId}
                   className="p-4 cursor-pointer hover:border-primary/50 transition-colors"
-                  onClick={() => navigate(`/learn/paths/${path.pathId}`)}
+                  onClick={() => navigate(`/path/${path.pathId}`)}
                 >
                   <div className="flex items-center gap-3">
                     <div className="h-10 w-10 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center shrink-0">
