@@ -489,7 +489,7 @@ export default function UserOrgAssignmentsPage() {
                       <SelectContent>
                         {cmsProducts?.map((product) => (
                           <SelectItem key={product.productId} value={product.productId}>
-                            {product.name}
+                            {product.title}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -663,7 +663,7 @@ export default function UserOrgAssignmentsPage() {
                       <SelectContent>
                         {cmsProducts?.map((product) => (
                           <SelectItem key={product.productId} value={product.productId}>
-                            {product.name}
+                            {product.title}
                           </SelectItem>
                         ))}
                       </SelectContent>
