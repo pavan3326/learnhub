@@ -84,6 +84,7 @@ import CMSUnitDetail from "@/pages/cms/unit-detail";
 import CMSUnitEditor from "@/pages/cms/unit-editor";
 import CMSAssessmentDetail from "@/pages/cms/assessment-detail";
 import CMSPathDetail from "@/pages/cms/path-detail";
+import CMSAbout from "@/pages/cms/about";
 
 function ProtectedRoute({ 
   path, 
@@ -213,6 +214,7 @@ function AuthenticatedRouter() {
             <Route path="/cms/knowledge" component={CMSKnowledge} />
             <Route path="/cms/workflow" component={CMSWorkflow} />
             <Route path="/cms/settings" component={CMSSettings} />
+            <Route path="/cms/about" component={CMSAbout} />
 
             {/* Root route - must be after all specific routes */}
             <Route path="/" component={LearnerDashboard} />

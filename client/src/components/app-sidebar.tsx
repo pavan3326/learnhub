@@ -123,6 +123,7 @@ const cmsMenu: MenuItem[] = [
   { title: "Media Library", icon: ImageIcon, url: "/cms/media", entitlementKey: "media" },
   { title: "Taxonomy", icon: Tags, url: "/cms/taxonomy", entitlementKey: "taxonomy" },
   { title: "Analytics", icon: BarChart3, url: "/cms/analytics", entitlementKey: "analytics" },
+  { title: "Guide", icon: BookMarked, url: "/cms/about" },
 ];
 
 type ExtendedRole = UserRole | "cms";
