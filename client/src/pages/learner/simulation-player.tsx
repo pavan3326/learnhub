@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
+import { celebrateCompletion } from "@/lib/confetti";
 import {
   ArrowLeft,
   ArrowRight,
@@ -106,6 +107,7 @@ export default function SimulationPlayer() {
         percentage: data.percentageScore || 0,
         passed: data.passed || false,
       });
+      if (data.passed) celebrateCompletion();
       toast({
         title: data.passed ? "Congratulations!" : "Simulation Complete",
         description: data.passed 

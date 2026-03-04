@@ -4,6 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { MessageSquare, Users, Clock, ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TopBar } from "@/components/top-bar";
+import { PageTransition, StaggerContainer, StaggerItem } from "@/components/motion";
 
 interface DiscussionForum {
   forumId: string;
@@ -23,19 +25,23 @@ export default function Forums() {
 
   if (isLoading) {
     return (
-      <div className="p-4 md:p-6 space-y-4">
-        <Skeleton className="h-8 w-48" />
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-40" />
-          ))}
+      <div className="flex flex-col h-full">
+        <TopBar title="Forums" />
+        <div className="p-4 md:p-6 space-y-4 overflow-auto">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-40" />
+            ))}
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
+    <div className="flex flex-col h-full">
+      <TopBar title="Forums" />
+      <PageTransition className="p-4 md:p-6 space-y-6 overflow-auto flex-1">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold" data-testid="text-forums-title">Discussion Forums</h1>
@@ -54,9 +60,10 @@ export default function Forums() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <StaggerContainer className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {forums.map((forum) => (
-            <Link key={forum.forumId} href={`/forums/${forum.forumId}`} data-testid={`link-forum-${forum.forumId}`}>
+            <StaggerItem key={forum.forumId}>
+            <Link href={`/forums/${forum.forumId}`} data-testid={`link-forum-${forum.forumId}`}>
               <Card className="hover-elevate cursor-pointer h-full" data-testid={`card-forum-${forum.forumId}`}>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2" data-testid={`text-forum-title-${forum.forumId}`}>
@@ -80,9 +87,11 @@ export default function Forums() {
                 </CardContent>
               </Card>
             </Link>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerContainer>
       )}
+      </PageTransition>
     </div>
   );
 }

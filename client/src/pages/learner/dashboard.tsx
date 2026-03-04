@@ -13,9 +13,11 @@ import { LeaderboardWidget } from "@/components/leaderboard-widget";
 import { LearningCalendar } from "@/components/learning-calendar";
 import { TimeSpentAnalytics } from "@/components/time-spent-analytics";
 import { CertificateShowcase } from "@/components/certificate-showcase";
+import { StreakWidget } from "@/components/streak-widget";
 import { Badge } from "@/components/ui/badge";
 import type { CMSProductWithProgress } from "@shared/schema";
 import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play, Sparkles, Star } from "lucide-react";
+import { PageTransition, StaggerContainer, StaggerItem, FadeIn } from "@/components/motion";
 
 interface DashboardStats {
   totalProducts: number;
@@ -71,7 +73,9 @@ export default function LearnerDashboard() {
       <TopBar title="Dashboard" />
       
       <main className="flex-1 overflow-auto p-6 space-y-8">
+        <PageTransition>
         {lastAccessedProduct && (
+          <FadeIn>
           <Card className="p-6 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent border-primary/20" data-testid="continue-learning-card">
             <div className="flex flex-col md:flex-row md:items-center gap-6">
               <div className="flex-1 space-y-3">
@@ -93,42 +97,43 @@ export default function LearnerDashboard() {
               </Button>
             </div>
           </Card>
+          </FadeIn>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {productsLoading ? (
             Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-32" />
+              <StaggerItem key={i}><Skeleton className="h-32" /></StaggerItem>
             ))
           ) : (
             <>
-              <KPICard
+              <StaggerItem><KPICard
                 title="Total Products"
                 value={stats.totalProducts}
                 icon={BookOpen}
                 subtitle="Enrolled products"
-              />
-              <KPICard
+              /></StaggerItem>
+              <StaggerItem><KPICard
                 title="In Progress"
                 value={stats.inProgress}
                 icon={Clock}
                 trend={{ value: 12, isPositive: true }}
-              />
-              <KPICard
+              /></StaggerItem>
+              <StaggerItem><KPICard
                 title="Completed"
                 value={stats.completed}
                 icon={CheckCircle2}
                 trend={{ value: 8, isPositive: true }}
-              />
-              <KPICard
+              /></StaggerItem>
+              <StaggerItem><KPICard
                 title="Overdue"
                 value={stats.overdue}
                 icon={AlertTriangle}
                 subtitle={stats.overdue ? "Needs attention" : "All caught up!"}
-              />
+              /></StaggerItem>
             </>
           )}
-        </div>
+        </StaggerContainer>
 
         <section>
           <div className="flex items-center justify-between gap-4 mb-4">
@@ -159,11 +164,11 @@ export default function LearnerDashboard() {
               onAction={() => navigate("/catalog")}
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {inProgressProducts.slice(0, 3).map((product) => (
+                <StaggerItem key={product.productId}>
                 <Card
-                  key={product.productId}
-                  className="overflow-hidden hover-elevate cursor-pointer group"
+                  className="overflow-hidden hover-elevate cursor-pointer group transition-shadow hover:shadow-lg"
                   onClick={() => navigate(`/learn/product/${product.productId}`)}
                   data-testid={`product-card-${product.productId}`}
                 >
@@ -196,19 +201,20 @@ export default function LearnerDashboard() {
                     </div>
                   </div>
                 </Card>
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerContainer>
           )}
         </section>
 
         {notStartedProducts.length > 0 && (
           <section>
             <h2 className="text-xl font-semibold text-foreground mb-4">Not Started</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {notStartedProducts.map((product) => (
+                <StaggerItem key={product.productId}>
                 <Card
-                  key={product.productId}
-                  className="overflow-hidden hover-elevate cursor-pointer group"
+                  className="overflow-hidden hover-elevate cursor-pointer group transition-shadow hover:shadow-lg"
                   onClick={() => navigate(`/learn/product/${product.productId}`)}
                   data-testid={`product-card-${product.productId}`}
                 >
@@ -240,8 +246,9 @@ export default function LearnerDashboard() {
                     </div>
                   </div>
                 </Card>
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerContainer>
           </section>
         )}
 
@@ -251,11 +258,11 @@ export default function LearnerDashboard() {
               <Star className="h-5 w-5 text-amber-500" />
               <h2 className="text-xl font-semibold text-foreground">Recommended for You</h2>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {recommendedProducts.map((product) => (
+                <StaggerItem key={product.productId}>
                 <Card
-                  key={product.productId}
-                  className="overflow-hidden hover-elevate cursor-pointer group"
+                  className="overflow-hidden hover-elevate cursor-pointer group transition-shadow hover:shadow-lg"
                   onClick={() => navigate(`/learn/product/${product.productId}`)}
                   data-testid={`recommended-product-${product.productId}`}
                 >
@@ -290,16 +297,20 @@ export default function LearnerDashboard() {
                     </div>
                   </div>
                 </Card>
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerContainer>
           </section>
         )}
 
         <section>
           <h2 className="text-xl font-semibold text-foreground mb-4">Your Learning Stats</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <StreakWidget />
             <TimeSpentAnalytics />
             <BadgesSection />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
             <CertificateShowcase />
           </div>
         </section>
@@ -311,6 +322,7 @@ export default function LearnerDashboard() {
             <LeaderboardWidget />
           </div>
         </section>
+        </PageTransition>
       </main>
     </div>
   );

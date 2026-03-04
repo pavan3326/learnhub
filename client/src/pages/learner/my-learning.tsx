@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import type { CMSProductWithProgress, ProductEnrollmentStatus } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
 import { LayoutGrid, List, ArrowRight, Clock, Sparkles } from "lucide-react";
+import { PageTransition, StaggerContainer, StaggerItem } from "@/components/motion";
 import { useState } from "react";
 
 type FilterTab = "all" | ProductEnrollmentStatus;
@@ -132,6 +133,7 @@ export default function MyLearning() {
       <TopBar title="My Learning" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
+        <PageTransition>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as FilterTab)}>
             <TabsList>
@@ -156,6 +158,7 @@ export default function MyLearning() {
               size="icon"
               onClick={() => setViewMode("grid")}
               data-testid="button-view-grid"
+              aria-label="Grid view"
             >
               <LayoutGrid className="h-4 w-4" />
             </Button>
@@ -164,6 +167,7 @@ export default function MyLearning() {
               size="icon"
               onClick={() => setViewMode("list")}
               data-testid="button-view-list"
+              aria-label="List view"
             >
               <List className="h-4 w-4" />
             </Button>
@@ -171,11 +175,11 @@ export default function MyLearning() {
         </div>
 
         {viewMode === "grid" ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredProducts.map((product) => (
+              <StaggerItem key={product.productId}>
               <Card
-                key={product.productId}
-                className="overflow-hidden hover-elevate cursor-pointer group"
+                className="overflow-hidden hover-elevate cursor-pointer group transition-shadow hover:shadow-lg"
                 onClick={() => navigate(`/learn/product/${product.productId}`)}
                 data-testid={`product-card-${product.productId}`}
               >
@@ -211,8 +215,9 @@ export default function MyLearning() {
                   </div>
                 </div>
               </Card>
+              </StaggerItem>
             ))}
-          </div>
+          </StaggerContainer>
         ) : (
           <DataTable
             data={filteredProducts.map(p => ({ ...p, id: p.productId }))}
@@ -223,6 +228,7 @@ export default function MyLearning() {
             testIdPrefix="products-table"
           />
         )}
+        </PageTransition>
       </main>
     </div>
   );

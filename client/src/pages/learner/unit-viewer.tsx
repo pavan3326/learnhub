@@ -33,8 +33,11 @@ import {
   Presentation,
   Maximize2,
   MessageSquare,
+  StickyNote,
 } from "lucide-react";
 import type { Simulation, SimulationUnitLink, CMSProductWithFullContent, CMSProductWithProgress } from "@shared/schema";
+import { celebrateCompletion } from "@/lib/confetti";
+import { NotesPanel } from "@/components/notes-panel";
 
 interface CMSUnitBlock {
   blockId: string;
@@ -618,6 +621,7 @@ export default function LearnerUnitViewer() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/learner/unit-progress"] });
       queryClient.invalidateQueries({ queryKey: ["/api/learner/product-enrollments"] });
+      celebrateCompletion();
       toast({
         title: "Unit completed!",
         description: "Your progress has been saved.",
@@ -636,6 +640,8 @@ export default function LearnerUnitViewer() {
   const [hasReachedBottom, setHasReachedBottom] = useState(false);
   const [timeSpent, setTimeSpent] = useState(0);
   const [contentIsShort, setContentIsShort] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [showNotes, setShowNotes] = useState(false);
   const autoCompleteTriggered = useRef(false);
   const MIN_TIME_FOR_COMPLETION = 10;
   const MIN_TIME_FOR_SHORT_CONTENT = 30;
@@ -652,6 +658,7 @@ export default function LearnerUnitViewer() {
     setHasReachedBottom(false);
     setTimeSpent(0);
     setContentIsShort(false);
+    setScrollProgress(0);
     autoCompleteTriggered.current = false;
   }, [unitId]);
 
@@ -671,8 +678,12 @@ export default function LearnerUnitViewer() {
   }, [unit]);
 
   const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
-    if (hasReachedBottom || isUnitCompleted) return;
     const target = e.currentTarget;
+    const scrollable = target.scrollHeight - target.clientHeight;
+    if (scrollable > 0) {
+      setScrollProgress(Math.min(100, (target.scrollTop / scrollable) * 100));
+    }
+    if (hasReachedBottom || isUnitCompleted) return;
     const scrolledToBottom = target.scrollHeight - target.scrollTop <= target.clientHeight + 100;
     if (scrolledToBottom) {
       setHasReachedBottom(true);
@@ -750,7 +761,20 @@ export default function LearnerUnitViewer() {
   const sortedBlocks = [...(unit.blocks || [])].sort((a, b) => a.orderIndex - b.orderIndex);
 
   return (
-    <div className="min-h-screen bg-background" data-testid="learner-unit-viewer">
+    <div className="flex h-screen overflow-hidden" data-testid="learner-unit-viewer">
+    <div className="flex-1 min-h-0 bg-background flex flex-col">
+      {/* Scroll progress bar */}
+      <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-muted">
+        <div
+          className="h-full bg-primary transition-all duration-150 ease-out"
+          style={{ width: `${scrollProgress}%` }}
+          role="progressbar"
+          aria-valuenow={Math.round(scrollProgress)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Reading progress"
+        />
+      </div>
       <div className="sticky top-0 bg-background/95 backdrop-blur border-b z-10">
         <div className="max-w-4xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
@@ -777,6 +801,15 @@ export default function LearnerUnitViewer() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <Button
+                variant={showNotes ? "secondary" : "outline"}
+                onClick={() => setShowNotes(!showNotes)}
+                data-testid="button-notes"
+                aria-label="Toggle notes panel"
+              >
+                <StickyNote className="h-4 w-4 mr-2" />
+                Notes
+              </Button>
               <Link href={`/forums?unitId=${unit.unitId}`}>
                 <Button variant="outline" data-testid="button-discuss">
                   <MessageSquare className="h-4 w-4 mr-2" />
@@ -873,6 +906,8 @@ export default function LearnerUnitViewer() {
           </div>
         </div>
       </div>
+    </div>
+    {unitId && <NotesPanel unitId={unitId} isOpen={showNotes} onClose={() => setShowNotes(false)} />}
     </div>
   );
 }

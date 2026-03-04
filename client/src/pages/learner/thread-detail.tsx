@@ -10,6 +10,8 @@ import { useState } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
+import { TopBar } from "@/components/top-bar";
+import { PageTransition } from "@/components/motion";
 
 interface DiscussionThread {
   threadId: string;
@@ -106,10 +108,12 @@ export default function ThreadDetail() {
   };
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
+    <div className="flex flex-col h-full">
+      <TopBar title="Discussion" />
+      <PageTransition className="p-4 md:p-6 space-y-6 overflow-auto flex-1">
       <div className="flex items-center gap-4">
         <Link href={`/forums/${thread.forumId}`}>
-          <Button variant="ghost" size="icon" data-testid="button-back-forum">
+          <Button variant="ghost" size="icon" data-testid="button-back-forum" aria-label="Back to forum">
             <ArrowLeft className="h-4 w-4" />
           </Button>
         </Link>
@@ -215,6 +219,7 @@ export default function ThreadDetail() {
           </div>
         )}
       </div>
+      </PageTransition>
     </div>
   );
 }

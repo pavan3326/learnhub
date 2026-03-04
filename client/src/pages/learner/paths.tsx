@@ -25,6 +25,7 @@ import {
   CheckCircle,
   Heart,
 } from "lucide-react";
+import { PageTransition, StaggerContainer, StaggerItem } from "@/components/motion";
 import { PathSubscribeButton } from "@/components/path-subscribe-button";
 import { WishlistButton } from "@/components/wishlist-button";
 import { useState, useMemo } from "react";
@@ -104,6 +105,7 @@ export default function LearnerPaths() {
       <TopBar title="Learning Paths" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
+        <PageTransition>
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-8">
             <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
@@ -159,7 +161,7 @@ export default function LearnerPaths() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {filteredPaths.map((path) => {
                 const progress = progressMap.get(path.pathId);
                 const isStarted = progress && progress.completedUnits > 0;
@@ -167,9 +169,9 @@ export default function LearnerPaths() {
                   progress && progress.percentComplete === 100;
 
                 return (
+                  <StaggerItem key={path.pathId}>
                   <Card
-                    key={path.pathId}
-                    className="overflow-hidden hover-elevate cursor-pointer group"
+                    className="overflow-hidden hover-elevate cursor-pointer group transition-shadow hover:shadow-lg"
                     onClick={() => navigate(`/path/${path.pathId}`)}
                     data-testid={`path-card-${path.pathId}`}
                   >
@@ -264,11 +266,13 @@ export default function LearnerPaths() {
                       </div>
                     </CardContent>
                   </Card>
+                  </StaggerItem>
                 );
               })}
-            </div>
+            </StaggerContainer>
           )}
         </div>
+        </PageTransition>
       </main>
     </div>
   );

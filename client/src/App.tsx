@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { AppSidebar } from "@/components/app-sidebar";
+import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 
 import LoginPage from "@/pages/login";
 import NotFound from "@/pages/not-found";
@@ -128,8 +129,14 @@ function AuthenticatedRouter() {
   return (
     <SidebarProvider>
       <div className="flex h-screen w-full overflow-hidden">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-2 focus:left-2 focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
         <AppSidebar />
-        <div className="flex-1 flex flex-col min-h-0 min-w-0">
+        <div id="main-content" className="flex-1 flex flex-col min-h-0 min-w-0" role="main">
           <Switch>
             {/* Learner Routes - accessible to all authenticated users */}
             <Route path="/learn/dashboard" component={LearnerDashboard} />
@@ -221,6 +228,7 @@ function AuthenticatedRouter() {
             <Route component={NotFound} />
           </Switch>
         </div>
+        <MobileBottomNav />
       </div>
     </SidebarProvider>
   );

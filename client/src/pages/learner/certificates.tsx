@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { format, isPast, differenceInDays } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { PageTransition, StaggerContainer, StaggerItem } from "@/components/motion";
 
 interface IssuedCertificationEnriched {
   issuedId: string;
@@ -53,42 +54,106 @@ export default function Certificates() {
   const validCerts = activeCerts.filter(c => !c.expiresAt || !isPast(new Date(c.expiresAt)));
 
   const handleDownload = (cert: IssuedCertificationEnriched) => {
+    const { jsPDF } = require("jspdf") as typeof import("jspdf");
+    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const w = doc.internal.pageSize.getWidth();
+    const h = doc.internal.pageSize.getHeight();
     const certTitle = cert.certification?.title || "Certificate";
-    const certificateContent = `
-═══════════════════════════════════════════════════
-              CERTIFICATE OF COMPLETION
-═══════════════════════════════════════════════════
+    const userName = user?.name || "Learner";
+    const issuedDate = format(new Date(cert.issuedAt), "MMMM d, yyyy");
+    const expiryText = cert.expiresAt
+      ? `Valid until: ${format(new Date(cert.expiresAt), "MMMM d, yyyy")}`
+      : "No Expiration";
 
-This is to certify that
+    // Background
+    doc.setFillColor(248, 250, 252);
+    doc.rect(0, 0, w, h, "F");
 
-    ${user?.name || "Learner"}
+    // Border decorations
+    doc.setDrawColor(59, 130, 246);
+    doc.setLineWidth(2);
+    doc.rect(10, 10, w - 20, h - 20);
+    doc.setLineWidth(0.5);
+    doc.rect(14, 14, w - 28, h - 28);
 
-has successfully earned the certification
+    // Corner accents
+    const accentSize = 20;
+    doc.setFillColor(59, 130, 246);
+    [[14, 14], [w - 14 - accentSize, 14], [14, h - 14 - accentSize], [w - 14 - accentSize, h - 14 - accentSize]].forEach(([x, y]) => {
+      doc.triangle(x, y, x + accentSize, y, x, y + accentSize, "F");
+    });
 
-    "${certTitle}"
+    // Header
+    doc.setFontSize(14);
+    doc.setTextColor(100, 116, 139);
+    doc.text("WEALTHFORCE LEARNHUB", w / 2, 35, { align: "center" });
 
-Certificate Number: ${cert.certificateNumber}
-Issued on: ${format(new Date(cert.issuedAt), "MMMM d, yyyy")}${cert.expiresAt ? `\nValid until: ${format(new Date(cert.expiresAt), "MMMM d, yyyy")}` : "\nNo Expiration"}
-Trigger: ${cert.triggerType?.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase()) || "Manual"}
+    // Award icon placeholder
+    doc.setFontSize(28);
+    doc.setTextColor(59, 130, 246);
+    doc.text("\u2605", w / 2, 50, { align: "center" });
 
-═══════════════════════════════════════════════════
-              WealthForce LearnHub LMS
-═══════════════════════════════════════════════════
-    `.trim();
+    // Title
+    doc.setFontSize(32);
+    doc.setTextColor(30, 41, 59);
+    doc.text("CERTIFICATE OF COMPLETION", w / 2, 65, { align: "center" });
 
-    const blob = new Blob([certificateContent], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `certificate-${cert.certificateNumber}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    // Decorative line
+    doc.setDrawColor(59, 130, 246);
+    doc.setLineWidth(1);
+    doc.line(w / 2 - 50, 70, w / 2 + 50, 70);
+
+    // "This is to certify that"
+    doc.setFontSize(12);
+    doc.setTextColor(100, 116, 139);
+    doc.text("This is to certify that", w / 2, 82, { align: "center" });
+
+    // Name
+    doc.setFontSize(26);
+    doc.setTextColor(30, 41, 59);
+    doc.text(userName, w / 2, 96, { align: "center" });
+
+    // Underline name
+    const nameWidth = doc.getTextWidth(userName);
+    doc.setDrawColor(59, 130, 246);
+    doc.setLineWidth(0.5);
+    doc.line(w / 2 - nameWidth / 2, 99, w / 2 + nameWidth / 2, 99);
+
+    // "has successfully completed"  
+    doc.setFontSize(12);
+    doc.setTextColor(100, 116, 139);
+    doc.text("has successfully earned the certification", w / 2, 112, { align: "center" });
+
+    // Certification title
+    doc.setFontSize(20);
+    doc.setTextColor(59, 130, 246);
+    doc.text(`"${certTitle}"`, w / 2, 126, { align: "center" });
+
+    // Details row
+    doc.setFontSize(10);
+    doc.setTextColor(100, 116, 139);
+    const detailsY = 145;
+    doc.text(`Certificate #: ${cert.certificateNumber}`, w / 2 - 60, detailsY, { align: "center" });
+    doc.text(`Issued: ${issuedDate}`, w / 2, detailsY, { align: "center" });
+    doc.text(expiryText, w / 2 + 60, detailsY, { align: "center" });
+
+    // Signature line
+    doc.setDrawColor(148, 163, 184);
+    doc.setLineWidth(0.3);
+    doc.line(w / 2 - 35, 165, w / 2 + 35, 165);
+    doc.setFontSize(9);
+    doc.text("Authorized Signature", w / 2, 170, { align: "center" });
+
+    // Footer
+    doc.setFontSize(8);
+    doc.setTextColor(148, 163, 184);
+    doc.text("Verify at learnhub.wealthforce.ai | Powered by WealthForce LearnHub LMS", w / 2, h - 20, { align: "center" });
+
+    doc.save(`certificate-${cert.certificateNumber}.pdf`);
 
     toast({
       title: "Certificate downloaded",
-      description: `Certificate ${cert.certificateNumber} has been downloaded.`,
+      description: `Certificate ${cert.certificateNumber} has been downloaded as PDF.`,
     });
   };
 
@@ -124,6 +189,7 @@ Trigger: ${cert.triggerType?.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperC
       <TopBar title="Certifications" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
+        <PageTransition>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {isLoading ? (
             Array.from({ length: 3 }).map((_, i) => (
@@ -281,6 +347,7 @@ Trigger: ${cert.triggerType?.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperC
             </div>
           </div>
         )}
+        </PageTransition>
       </main>
     </div>
   );

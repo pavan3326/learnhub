@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { CMSProduct, CMSProductEnrollment } from "@shared/schema";
 import { Search, Clock, BookOpen, Filter, Tags, X, Sparkles, TrendingUp, Users, ArrowUpDown, CalendarPlus } from "lucide-react";
+import { PageTransition, StaggerContainer, StaggerItem } from "@/components/motion";
 import { WishlistButton } from "@/components/wishlist-button";
 import { SkillTags } from "@/components/skill-tags";
 import { MicrolearningBadge } from "@/components/microlearning-badge";
@@ -203,6 +204,7 @@ export default function Catalog() {
       <TopBar title="Product Catalog" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
+        <PageTransition>
         <div className="flex flex-col md:flex-row gap-4">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -464,14 +466,14 @@ export default function Catalog() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {sortedProducts.map((product) => {
               const enrolled = isEnrolled(product.productId);
               
               return (
+                <StaggerItem key={product.productId}>
                 <Card
-                  key={product.productId}
-                  className="overflow-hidden hover-elevate cursor-pointer group"
+                  className="overflow-hidden hover-elevate cursor-pointer group transition-shadow hover:shadow-lg"
                   onClick={() => navigate(`/learn/product/${product.productId}`)}
                   data-testid={`catalog-product-${product.productId}`}
                 >
@@ -542,10 +544,12 @@ export default function Catalog() {
                     </div>
                   </div>
                 </Card>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerContainer>
         )}
+        </PageTransition>
       </main>
     </div>
   );

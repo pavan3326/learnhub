@@ -14,6 +14,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
+import { TopBar } from "@/components/top-bar";
+import { PageTransition } from "@/components/motion";
 
 interface DiscussionForum {
   forumId: string;
@@ -107,11 +109,13 @@ export default function ForumDetail() {
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
+    <div className="flex flex-col h-full">
+      <TopBar title="Forum" />
+      <PageTransition className="p-4 md:p-6 space-y-6 overflow-auto flex-1">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link href="/forums">
-            <Button variant="ghost" size="icon" data-testid="button-back-forums">
+            <Button variant="ghost" size="icon" data-testid="button-back-forums" aria-label="Back to forums">
               <ArrowLeft className="h-4 w-4" />
             </Button>
           </Link>
@@ -229,6 +233,7 @@ export default function ForumDetail() {
           ))}
         </div>
       )}
+      </PageTransition>
     </div>
   );
 }

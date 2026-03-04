@@ -1,11 +1,14 @@
 import { useRoute, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/lib/auth-context";
+import { celebrateCompletion } from "@/lib/confetti";
+import { PageTransition } from "@/components/motion";
 import { 
   ArrowLeft, 
   CheckCircle2, 
@@ -76,6 +79,13 @@ export default function AssessmentResults() {
     },
     enabled: !!attemptId && !!user,
   });
+
+  // Celebrate when passed
+  useEffect(() => {
+    if (data?.attempt?.passed) {
+      celebrateCompletion();
+    }
+  }, [data?.attempt?.passed]);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
