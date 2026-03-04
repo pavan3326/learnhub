@@ -6,9 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { MessageSquare, ArrowLeft, Plus, Eye, MessageCircle, Clock, Pin } from "lucide-react";
+import { MessageSquare, ArrowLeft, Plus, Eye, MessageCircle, Clock, Pin, Search } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -16,6 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { TopBar } from "@/components/top-bar";
 import { PageTransition } from "@/components/motion";
+import { formatDistanceToNow } from "date-fns";
 
 interface DiscussionForum {
   forumId: string;
@@ -44,6 +45,7 @@ export default function ForumDetail() {
   const forumId = params?.forumId;
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [threadSearch, setThreadSearch] = useState("");
 
   const form = useForm({
     defaultValues: {
@@ -188,8 +190,21 @@ export default function ForumDetail() {
           </CardContent>
         </Card>
       ) : (
+        <>
+        <div className="relative max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search threads..."
+            value={threadSearch}
+            onChange={(e) => setThreadSearch(e.target.value)}
+            className="pl-10"
+            data-testid="input-search-threads"
+          />
+        </div>
         <div className="space-y-3">
-          {threads.map((thread) => (
+          {threads
+            .filter((t) => !threadSearch || t.title.toLowerCase().includes(threadSearch.toLowerCase()) || t.content.toLowerCase().includes(threadSearch.toLowerCase()))
+            .map((thread) => (
             <Link key={thread.threadId} href={`/threads/${thread.threadId}`} data-testid={`link-thread-${thread.threadId}`}>
               <Card className="hover-elevate cursor-pointer" data-testid={`card-thread-${thread.threadId}`}>
                 <CardContent className="p-4">
@@ -220,10 +235,15 @@ export default function ForumDetail() {
                           <MessageCircle className="h-3 w-3" />
                           {thread.replyCount}
                         </span>
-                        <span className="flex items-center gap-1">
+                        <span className="flex items-center gap-1" title={new Date(thread.createdAt).toLocaleString()}>
                           <Clock className="h-3 w-3" />
-                          {new Date(thread.createdAt).toLocaleDateString()}
+                          {formatDistanceToNow(new Date(thread.createdAt), { addSuffix: true })}
                         </span>
+                        {thread.lastReplyAt && (
+                          <span className="text-primary" title={new Date(thread.lastReplyAt).toLocaleString()}>
+                            Last reply {formatDistanceToNow(new Date(thread.lastReplyAt), { addSuffix: true })}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -232,6 +252,7 @@ export default function ForumDetail() {
             </Link>
           ))}
         </div>
+        </>
       )}
       </PageTransition>
     </div>

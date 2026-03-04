@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Search as SearchIcon, BookOpen, Package, FileText, Loader2, Route, ClipboardCheck } from "lucide-react";
+import { Search as SearchIcon, BookOpen, Package, FileText, Loader2, Route, ClipboardCheck, Clock, X, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 interface SearchResults {
@@ -40,27 +40,63 @@ interface SearchResults {
 export default function Search() {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("recentSearches") || "[]");
+    } catch { return []; }
+  });
+
+  // Auto-debounce: search triggers automatically after 400ms of typing
+  useEffect(() => {
+    if (searchQuery.trim().length < 2) {
+      setDebouncedQuery("");
+      return;
+    }
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim());
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Save to recent searches when debounced query changes
+  useEffect(() => {
+    if (debouncedQuery.length >= 2) {
+      setRecentSearches((prev) => {
+        const updated = [debouncedQuery, ...prev.filter((s) => s !== debouncedQuery)].slice(0, 8);
+        localStorage.setItem("recentSearches", JSON.stringify(updated));
+        return updated;
+      });
+    }
+  }, [debouncedQuery]);
+
+  const clearRecentSearches = () => {
+    setRecentSearches([]);
+    localStorage.removeItem("recentSearches");
+  };
 
   const { data: results, isLoading, isFetching } = useQuery<SearchResults>({
     queryKey: [`/api/search?q=${encodeURIComponent(debouncedQuery)}`],
     enabled: debouncedQuery.length >= 2,
   });
 
-  const handleSearch = () => {
-    if (searchQuery.trim().length >= 2) {
-      setDebouncedQuery(searchQuery.trim());
-    }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
-      handleSearch();
-    }
-  };
-
   const totalResults = results 
     ? results.courses.length + results.products.length + results.units.length + (results.paths?.length || 0) + (results.assessments?.length || 0)
     : 0;
+
+  // Highlight matching terms in text
+  const highlightMatch = (text: string) => {
+    if (!debouncedQuery || debouncedQuery.length < 2) return text;
+    try {
+      const escapedQuery = debouncedQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(`(${escapedQuery})`, "gi");
+      const parts = text.split(regex);
+      return parts.map((part, i) =>
+        regex.test(part) ? <mark key={i} className="bg-yellow-200 dark:bg-yellow-800 rounded px-0.5">{part}</mark> : part
+      );
+    } catch {
+      return text;
+    }
+  };
 
   return (
     <div className="p-4 md:p-6 space-y-6">
@@ -69,21 +105,30 @@ export default function Search() {
         <p className="text-muted-foreground">Find courses, products, and learning content</p>
       </div>
 
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search for courses, products, or content..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={handleKeyDown}
-            className="pl-10"
-            data-testid="input-search"
-          />
-        </div>
-        <Button onClick={handleSearch} disabled={searchQuery.length < 2} data-testid="button-search">
-          {isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : "Search"}
-        </Button>
+      <div className="relative">
+        <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          placeholder="Start typing to search courses, products, and content..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="pl-10 pr-10"
+          data-testid="input-search"
+          autoFocus
+        />
+        {searchQuery && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+            onClick={() => { setSearchQuery(""); setDebouncedQuery(""); }}
+            data-testid="button-clear-search"
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        )}
+        {isFetching && (
+          <Loader2 className="absolute right-10 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
+        )}
       </div>
 
       {searchQuery.length === 1 && (
@@ -143,13 +188,13 @@ export default function Search() {
                         <Card className="hover-elevate cursor-pointer" data-testid={`card-course-${course.id}`}>
                           <CardHeader className="py-3">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <CardTitle className="text-base" data-testid={`text-course-title-${course.id}`}>{course.title}</CardTitle>
+                              <CardTitle className="text-base" data-testid={`text-course-title-${course.id}`}>{highlightMatch(course.title)}</CardTitle>
                               {course.category && (
                                 <Badge variant="secondary">{course.category}</Badge>
                               )}
                             </div>
                             {course.description && (
-                              <CardDescription className="line-clamp-2">{course.description}</CardDescription>
+                              <CardDescription className="line-clamp-2">{highlightMatch(course.description)}</CardDescription>
                             )}
                           </CardHeader>
                         </Card>
@@ -168,9 +213,9 @@ export default function Search() {
                       <Link key={product.productId} href={`/learn/product/${product.productId}`} data-testid={`link-product-${product.productId}`}>
                         <Card className="hover-elevate cursor-pointer" data-testid={`card-product-${product.productId}`}>
                           <CardHeader className="py-3">
-                            <CardTitle className="text-base" data-testid={`text-product-title-${product.productId}`}>{product.title}</CardTitle>
+                            <CardTitle className="text-base" data-testid={`text-product-title-${product.productId}`}>{highlightMatch(product.title)}</CardTitle>
                             {product.shortDescription && (
-                              <CardDescription className="line-clamp-2">{product.shortDescription}</CardDescription>
+                              <CardDescription className="line-clamp-2">{highlightMatch(product.shortDescription)}</CardDescription>
                             )}
                           </CardHeader>
                         </Card>
@@ -189,9 +234,9 @@ export default function Search() {
                       <Link key={unit.unitId} href={`/learn/units/${unit.unitId}`} data-testid={`link-unit-${unit.unitId}`}>
                         <Card className="hover-elevate cursor-pointer" data-testid={`card-unit-${unit.unitId}`}>
                           <CardHeader className="py-3">
-                            <CardTitle className="text-base" data-testid={`text-unit-title-${unit.unitId}`}>{unit.title}</CardTitle>
+                            <CardTitle className="text-base" data-testid={`text-unit-title-${unit.unitId}`}>{highlightMatch(unit.title)}</CardTitle>
                             {unit.summary && (
-                              <CardDescription className="line-clamp-2">{unit.summary}</CardDescription>
+                              <CardDescription className="line-clamp-2">{highlightMatch(unit.summary)}</CardDescription>
                             )}
                           </CardHeader>
                         </Card>
@@ -210,9 +255,9 @@ export default function Search() {
                       <Link key={path.pathId} href={`/learn/paths/${path.pathId}`} data-testid={`link-path-${path.pathId}`}>
                         <Card className="hover-elevate cursor-pointer" data-testid={`card-path-${path.pathId}`}>
                           <CardHeader className="py-3">
-                            <CardTitle className="text-base">{path.title}</CardTitle>
+                            <CardTitle className="text-base">{highlightMatch(path.title)}</CardTitle>
                             {path.description && (
-                              <CardDescription className="line-clamp-2">{path.description}</CardDescription>
+                              <CardDescription className="line-clamp-2">{highlightMatch(path.description)}</CardDescription>
                             )}
                           </CardHeader>
                         </Card>
@@ -231,9 +276,9 @@ export default function Search() {
                       <Link key={assessment.assessmentId} href={`/learn/assessments/${assessment.assessmentId}`} data-testid={`link-assessment-${assessment.assessmentId}`}>
                         <Card className="hover-elevate cursor-pointer" data-testid={`card-assessment-${assessment.assessmentId}`}>
                           <CardHeader className="py-3">
-                            <CardTitle className="text-base">{assessment.title}</CardTitle>
+                            <CardTitle className="text-base">{highlightMatch(assessment.title)}</CardTitle>
                             {assessment.description && (
-                              <CardDescription className="line-clamp-2">{assessment.description}</CardDescription>
+                              <CardDescription className="line-clamp-2">{highlightMatch(assessment.description)}</CardDescription>
                             )}
                           </CardHeader>
                         </Card>
@@ -346,15 +391,50 @@ export default function Search() {
       )}
 
       {!debouncedQuery && (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <SearchIcon className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium">Start Searching</h3>
-            <p className="text-muted-foreground text-center mt-2">
-              Enter at least 2 characters to search across all content
-            </p>
-          </CardContent>
-        </Card>
+        <div className="space-y-6">
+          {recentSearches.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Clock className="h-4 w-4" />
+                    Recent Searches
+                  </CardTitle>
+                  <Button variant="ghost" size="sm" onClick={clearRecentSearches} data-testid="button-clear-recent">
+                    Clear
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <div className="flex flex-wrap gap-2">
+                  {recentSearches.map((term, i) => (
+                    <Badge
+                      key={i}
+                      variant="secondary"
+                      className="cursor-pointer hover:bg-accent transition-colors"
+                      onClick={() => setSearchQuery(term)}
+                      data-testid={`recent-search-${i}`}
+                    >
+                      <SearchIcon className="h-3 w-3 mr-1" />
+                      {term}
+                    </Badge>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <Sparkles className="h-12 w-12 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-medium">Search Everything</h3>
+              <p className="text-muted-foreground text-center mt-2 max-w-md">
+                Search across courses, products, learning units, paths, and assessments.
+                Results appear automatically as you type.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
       )}
     </div>
   );

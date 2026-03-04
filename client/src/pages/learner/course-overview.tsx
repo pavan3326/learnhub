@@ -16,10 +16,11 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import type { CourseWithProgress, ModuleWithLessons, LessonWithProgress } from "@shared/schema";
-import { Clock, Calendar, Play, CheckCircle2, Lock, BookOpen, FileText, Video, FileQuestion, Star } from "lucide-react";
+import { Clock, Calendar, Play, CheckCircle2, Lock, BookOpen, FileText, Video, FileQuestion, Star, Users, Tag, GraduationCap } from "lucide-react";
 import { CourseReviews } from "@/components/course-reviews";
 import { StarRating } from "@/components/star-rating";
 import { PrerequisitesChain } from "@/components/prerequisites-chain";
+import { Badge } from "@/components/ui/badge";
 import { formatDistanceToNow, format } from "date-fns";
 import { formatDuration } from "@/lib/utils";
 
@@ -118,13 +119,13 @@ export default function CourseOverview() {
                 <h1 className="text-3xl font-bold text-white mt-3" data-testid="course-title">
                   {course.title}
                 </h1>
-                <div className="flex items-center gap-4 mt-3 text-white/80">
+                <div className="flex items-center gap-4 mt-3 text-white/80 flex-wrap">
                   <div className="flex items-center gap-1.5">
                     <Clock className="h-4 w-4" />
                     <span>{formatDuration(course.duration)}</span>
                   </div>
                   {course.modules && (
-                    <span>{course.modules.length} modules</span>
+                    <span>{course.modules.length} modules • {course.modules.reduce((sum, m) => sum + (m.lessons?.length || 0), 0)} lessons</span>
                   )}
                   {course.level && (
                     <span className="capitalize">{course.level}</span>
@@ -144,6 +145,39 @@ export default function CourseOverview() {
             </div>
 
             <PrerequisitesChain courseId={id!} />
+
+            {/* What you'll learn section */}
+            {course.modules && course.modules.length > 0 && (
+              <Card className="p-6">
+                <h2 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                  <GraduationCap className="h-5 w-5 text-primary" />
+                  What you'll learn
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {course.modules.map((module) => (
+                    <div key={module.id} className="flex items-start gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 shrink-0" />
+                      <span className="text-sm text-muted-foreground">{module.title}</span>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+
+            {/* Skills / Tags */}
+            {(course as any).skills && (course as any).skills.length > 0 && (
+              <Card className="p-6">
+                <h2 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                  <Tag className="h-5 w-5 text-primary" />
+                  Skills you'll gain
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {((course as any).skills as string[]).map((skill: string, i: number) => (
+                    <Badge key={i} variant="secondary">{skill}</Badge>
+                  ))}
+                </div>
+              </Card>
+            )}
 
             {course.description && (
               <Card className="p-6">
@@ -248,6 +282,27 @@ export default function CourseOverview() {
                 <Play className="h-5 w-5" />
                 {hasStarted ? "Continue Learning" : "Start Course"}
               </Button>
+
+              {/* Social proof */}
+              {(course as any).enrolledCount > 0 && (
+                <div className="flex items-center justify-center gap-2 mt-3 text-sm text-muted-foreground">
+                  <Users className="h-4 w-4" />
+                  <span>{((course as any).enrolledCount || 0).toLocaleString()} learners enrolled</span>
+                </div>
+              )}
+
+              {/* Instructor info */}
+              {(course as any).instructorName && (
+                <div className="flex items-center gap-3 mt-4 p-3 rounded-lg bg-muted/50">
+                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                    <GraduationCap className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium">{(course as any).instructorName}</p>
+                    <p className="text-xs text-muted-foreground">Instructor</p>
+                  </div>
+                </div>
+              )}
 
               <div className="mt-6 space-y-4">
                 {course.dueDate && (

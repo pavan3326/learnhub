@@ -2,10 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { MessageSquare, Users, Clock, ChevronRight } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { MessageSquare, Users, Clock, ChevronRight, Search } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 import { TopBar } from "@/components/top-bar";
 import { PageTransition, StaggerContainer, StaggerItem } from "@/components/motion";
+import { useState } from "react";
+import { formatDistanceToNow } from "date-fns";
 
 interface DiscussionForum {
   forumId: string;
@@ -16,12 +20,20 @@ interface DiscussionForum {
   isActive: boolean;
   sortOrder: number;
   createdAt: string;
+  threadCount?: number;
+  lastActivityAt?: string | null;
 }
 
 export default function Forums() {
+  const [searchQuery, setSearchQuery] = useState("");
   const { data: forums, isLoading } = useQuery<DiscussionForum[]>({
     queryKey: ["/api/forums"],
   });
+
+  const filteredForums = forums?.filter((forum) =>
+    !searchQuery || forum.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (forum.description && forum.description.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
 
   if (isLoading) {
     return (
@@ -49,7 +61,18 @@ export default function Forums() {
         </div>
       </div>
 
-      {!forums || forums.length === 0 ? (
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          placeholder="Search forums..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="pl-10"
+          data-testid="input-search-forums"
+        />
+      </div>
+
+      {!filteredForums || filteredForums.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
             <MessageSquare className="h-12 w-12 text-muted-foreground mb-4" />
@@ -61,7 +84,7 @@ export default function Forums() {
         </Card>
       ) : (
         <StaggerContainer className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {forums.map((forum) => (
+          {filteredForums.map((forum) => (
             <StaggerItem key={forum.forumId}>
             <Link href={`/forums/${forum.forumId}`} data-testid={`link-forum-${forum.forumId}`}>
               <Card className="hover-elevate cursor-pointer h-full" data-testid={`card-forum-${forum.forumId}`}>
@@ -78,9 +101,19 @@ export default function Forums() {
                 </CardHeader>
                 <CardContent>
                   <div className="flex items-center justify-between text-sm text-muted-foreground">
-                    <div className="flex items-center gap-1">
-                      <Users className="h-4 w-4" />
-                      <span>Community</span>
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1">
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        <span>{forum.threadCount ?? 0} threads</span>
+                      </div>
+                      {forum.lastActivityAt && (
+                        <div className="flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5" />
+                          <span title={new Date(forum.lastActivityAt).toLocaleString()}>
+                            {formatDistanceToNow(new Date(forum.lastActivityAt), { addSuffix: true })}
+                          </span>
+                        </div>
+                      )}
                     </div>
                     <ChevronRight className="h-4 w-4" />
                   </div>

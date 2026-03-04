@@ -6194,6 +6194,46 @@ export async function registerRoutes(
     }
   });
 
+  // Upvote a reply
+  app.post("/api/replies/:replyId/upvote", async (req, res) => {
+    try {
+      const { replyId } = req.params;
+      await db.execute(sql`UPDATE learnhub.discussion_replies SET upvote_count = upvote_count + 1 WHERE reply_id = ${replyId}`);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Upvote error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Edit a reply
+  app.patch("/api/replies/:replyId", async (req, res) => {
+    try {
+      const { replyId } = req.params;
+      const { content } = req.body;
+      if (!content) {
+        return res.status(400).json({ error: "Content required" });
+      }
+      await db.execute(sql`UPDATE learnhub.discussion_replies SET content = ${content}, updated_at = NOW() WHERE reply_id = ${replyId}`);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Edit reply error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete a reply
+  app.delete("/api/replies/:replyId", async (req, res) => {
+    try {
+      const { replyId } = req.params;
+      await db.execute(sql`DELETE FROM learnhub.discussion_replies WHERE reply_id = ${replyId}`);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete reply error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Content Versioning routes
   app.get("/api/cms/:entityType/:entityId/versions", async (req, res) => {
     try {

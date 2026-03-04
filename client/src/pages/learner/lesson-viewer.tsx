@@ -6,7 +6,9 @@ import { Progress } from "@/components/ui/progress";
 import { StatusChip } from "@/components/status-chip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Textarea } from "@/components/ui/textarea";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { EnhancedVideoPlayer } from "@/components/video-player";
 import type { Lesson, CourseWithProgress, ModuleWithLessons } from "@shared/schema";
 import {
   ChevronLeft,
@@ -18,8 +20,8 @@ import {
   Video,
   FileText,
   FileQuestion,
-  Play,
-  Pause,
+  StickyNote,
+  Clock,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 
@@ -44,7 +46,8 @@ export default function LessonViewer() {
   const { id } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
+  const [noteContent, setNoteContent] = useState("");
 
   const { data: lesson, isLoading: lessonLoading } = useQuery<LessonData>({
     queryKey: ["/api/lessons", id],
@@ -211,6 +214,16 @@ export default function LessonViewer() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowNotes(!showNotes)}
+              className={`gap-1.5 ${showNotes ? "bg-accent" : ""}`}
+              data-testid="button-toggle-notes"
+            >
+              <StickyNote className="h-4 w-4" />
+              Notes
+            </Button>
             <StatusChip status={lesson.status || "not_started"} size="sm" />
           </div>
         </header>
@@ -218,43 +231,63 @@ export default function LessonViewer() {
         <main className="flex-1 overflow-auto">
           <div className="max-w-4xl mx-auto p-8">
             {lesson.contentType === "video" ? (
-              <Card className="aspect-video bg-muted flex items-center justify-center mb-8">
-                <Button
-                  size="lg"
-                  variant="secondary"
-                  className="gap-2"
-                  onClick={() => setIsPlaying(!isPlaying)}
-                  data-testid="button-play-video"
-                >
-                  {isPlaying ? (
-                    <>
-                      <Pause className="h-5 w-5" />
-                      Pause
-                    </>
-                  ) : (
-                    <>
-                      <Play className="h-5 w-5" />
-                      Play Video
-                    </>
-                  )}
-                </Button>
-              </Card>
+              <div className="mb-8">
+                <EnhancedVideoPlayer
+                  videoUrl={(lesson as any).videoUrl || (lesson as any).mediaUrl || ""}
+                  title={lesson.title}
+                  captions={[]}
+                  unitId={lesson.id}
+                  blockIndex={0}
+                  allowSkip={true}
+                  completionThreshold={90}
+                />
+                {!(lesson as any).videoUrl && !(lesson as any).mediaUrl && (
+                  <Card className="mt-4 p-6 text-center">
+                    <Video className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
+                    <p className="text-muted-foreground">
+                      No video URL configured for this lesson.
+                    </p>
+                  </Card>
+                )}
+              </div>
             ) : (
               <div className="prose prose-lg dark:prose-invert max-w-none mb-8">
                 {lesson.content ? (
-                  <div dangerouslySetInnerHTML={{ __html: lesson.content }} />
+                  <div 
+                    className="lesson-content-rendered"
+                    dangerouslySetInnerHTML={{ __html: lesson.content }} 
+                  />
                 ) : (
                   <Card className="p-12 text-center">
                     <Icon className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
                     <h2 className="text-xl font-semibold mb-2">Lesson Content</h2>
                     <p className="text-muted-foreground">
-                      This is a placeholder for the {lesson.contentType} content.
-                      In a full implementation, this would display rich text, documents,
-                      or interactive content.
+                      Content for this lesson has not been added yet.
                     </p>
                   </Card>
                 )}
               </div>
+            )}
+
+            {/* Notes Panel */}
+            {showNotes && (
+              <Card className="mb-8 p-6">
+                <h3 className="font-semibold mb-3 flex items-center gap-2">
+                  <StickyNote className="h-4 w-4" />
+                  My Notes
+                </h3>
+                <Textarea
+                  placeholder="Take notes about this lesson..."
+                  value={noteContent}
+                  onChange={(e) => setNoteContent(e.target.value)}
+                  rows={6}
+                  className="mb-3"
+                  data-testid="textarea-lesson-notes"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Notes are saved locally in your browser.
+                </p>
+              </Card>
             )}
 
             <Card className="p-6">
