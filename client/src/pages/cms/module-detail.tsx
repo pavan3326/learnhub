@@ -45,7 +45,7 @@ interface CMSModule {
   moduleKey: string;
   title: string;
   description: string | null;
-  estimatedDuration: number | null;
+  estimatedDurationMins: number | null;
   status: string;
   version: number;
   createdAt: string;
@@ -184,7 +184,7 @@ export default function CMSModuleDetail() {
         title: module.title || "",
         moduleKey: module.moduleKey || "",
         shortDescription: (module as any).shortDescription || "",
-        estimatedDurationMins: module.estimatedDuration?.toString() || "",
+        estimatedDurationMins: module.estimatedDurationMins?.toString() || "",
       });
       setShowEditDialog(true);
     }
@@ -274,7 +274,7 @@ export default function CMSModuleDetail() {
             <div>
               <label className="text-sm font-medium">Est. Duration</label>
               <p className="text-muted-foreground">
-                {module.estimatedDuration ? `${module.estimatedDuration} min` : "Not set"}
+                {module.estimatedDurationMins ? `${module.estimatedDurationMins} min` : "Not set"}
               </p>
             </div>
             <div>
