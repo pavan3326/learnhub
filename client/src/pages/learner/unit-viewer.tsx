@@ -891,13 +891,45 @@ function ContentBlock({ block, onBlockComplete, unitId, blockIndex }: { block: C
   }
 }
 
+// Helper: derive a human-readable step label from a content block
+function getStepLabel(block: CMSUnitBlock, index: number): string {
+  const data = block.contentData;
+  if (data?.title) return data.title;
+  const typeLabels: Record<string, string> = {
+    text: "Reading",
+    video: "Video",
+    image: "Visual",
+    file: "Resource",
+    document: "Document",
+    quiz: "Knowledge Check",
+    code: "Code Example",
+    embed: "Interactive",
+    callout: "Key Point",
+    audio: "Audio",
+    accordion: "Explore",
+    tabs: "Reference",
+  };
+  return typeLabels[block.blockType] || `Step ${index + 1}`;
+}
+
+// Persistence helper: store completed steps per unit in localStorage
+function getPersistedSteps(unitId: string): number[] {
+  try {
+    const raw = localStorage.getItem(`unit-steps-${unitId}`);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+function persistSteps(unitId: string, steps: number[]) {
+  try { localStorage.setItem(`unit-steps-${unitId}`, JSON.stringify(steps)); } catch {}
+}
+
 export default function LearnerUnitViewer() {
   const [, params] = useRoute("/learn/units/:id");
   const unitId = params?.id;
   const [, navigate] = useLocation();
   const searchString = useSearch();
   const { toast } = useToast();
-  
+
   const searchParams = new URLSearchParams(searchString);
   const productId = searchParams.get("productId");
 
@@ -933,21 +965,17 @@ export default function LearnerUnitViewer() {
     const units: { unitId: string; title: string; moduleTitle: string }[] = [];
     for (const mod of product.modules) {
       if (mod.units) {
-        for (const unit of mod.units) {
-          units.push({ 
-            unitId: unit.unitId, 
-            title: unit.title, 
-            moduleTitle: mod.title 
-          });
+        for (const u of mod.units) {
+          units.push({ unitId: u.unitId, title: u.title, moduleTitle: mod.title });
         }
       }
     }
     return units;
   }, [product]);
 
-  const currentIndex = allUnits.findIndex(u => u.unitId === unitId);
-  const prevUnit = currentIndex > 0 ? allUnits[currentIndex - 1] : null;
-  const nextUnit = currentIndex < allUnits.length - 1 ? allUnits[currentIndex + 1] : null;
+  const currentUnitIndex = allUnits.findIndex(u => u.unitId === unitId);
+  const prevUnit = currentUnitIndex > 0 ? allUnits[currentUnitIndex - 1] : null;
+  const nextUnit = currentUnitIndex < allUnits.length - 1 ? allUnits[currentUnitIndex + 1] : null;
 
   const updateEnrollmentMutation = useMutation({
     mutationFn: async ({ enrollmentId, status }: { enrollmentId: string; status: string }) => {
@@ -966,122 +994,126 @@ export default function LearnerUnitViewer() {
       queryClient.invalidateQueries({ queryKey: ["/api/learner/unit-progress"] });
       queryClient.invalidateQueries({ queryKey: ["/api/learner/product-enrollments"] });
       celebrateCompletion();
-      toast({
-        title: "Unit completed!",
-        description: "Your progress has been saved.",
-      });
+      toast({ title: "Unit completed!", description: "All steps finished. Your progress has been saved." });
     },
     onError: () => {
-      toast({
-        title: "Failed to mark complete",
-        description: "Please try again.",
-        variant: "destructive",
-      });
+      toast({ title: "Failed to mark complete", description: "Please try again.", variant: "destructive" });
     },
   });
 
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
-  const [hasReachedBottom, setHasReachedBottom] = useState(false);
-  const [timeSpent, setTimeSpent] = useState(0);
-  const [contentIsShort, setContentIsShort] = useState(false);
-  const [scrollProgress, setScrollProgress] = useState(0);
-  const [showNotes, setShowNotes] = useState(false);
-  const autoCompleteTriggered = useRef(false);
-  const MIN_TIME_FOR_COMPLETION = 10;
-  const MIN_TIME_FOR_SHORT_CONTENT = 30;
-
-  useEffect(() => {
-    if (isUnitCompleted) return;
-    const timer = setInterval(() => {
-      setTimeSpent(prev => prev + 1);
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [isUnitCompleted]);
-
-  useEffect(() => {
-    setHasReachedBottom(false);
-    setTimeSpent(0);
-    setContentIsShort(false);
-    setScrollProgress(0);
-    autoCompleteTriggered.current = false;
-  }, [unitId]);
-
-  useEffect(() => {
-    const checkContentHeight = () => {
-      const container = scrollAreaRef.current;
-      if (container) {
-        const isShort = container.scrollHeight <= container.clientHeight + 50;
-        setContentIsShort(isShort);
-        if (isShort) {
-          setHasReachedBottom(true);
-        }
-      }
-    };
-    const timer = setTimeout(checkContentHeight, 500);
-    return () => clearTimeout(timer);
+  // --- Step-by-step state ---
+  const sortedBlocks = useMemo(() => {
+    return [...(unit?.blocks || [])].sort((a, b) => a.orderIndex - b.orderIndex);
   }, [unit]);
 
-  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
-    const target = e.currentTarget;
-    const scrollable = target.scrollHeight - target.clientHeight;
-    if (scrollable > 0) {
-      setScrollProgress(Math.min(100, (target.scrollTop / scrollable) * 100));
-    }
-    if (hasReachedBottom || isUnitCompleted) return;
-    const scrolledToBottom = target.scrollHeight - target.scrollTop <= target.clientHeight + 100;
-    if (scrolledToBottom) {
-      setHasReachedBottom(true);
-    }
-  }, [hasReachedBottom, isUnitCompleted]);
+  // Build step list: each block is a step; simulations become a final step if present
+  const hasSimulations = linkedSimulations.length > 0;
+  const totalSteps = sortedBlocks.length + (hasSimulations ? 1 : 0);
 
+  const [currentStep, setCurrentStep] = useState(0);
+  const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set());
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [showNotes, setShowNotes] = useState(false);
+  const autoCompleteTriggered = useRef(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // Load persisted step completion when unit changes
   useEffect(() => {
-    const timeThreshold = contentIsShort ? MIN_TIME_FOR_SHORT_CONTENT : MIN_TIME_FOR_COMPLETION;
+    if (unitId) {
+      setCurrentStep(0);
+      autoCompleteTriggered.current = false;
+      if (isUnitCompleted) {
+        // If unit is already complete, mark all steps done
+        setCompletedSteps(new Set(Array.from({ length: totalSteps }, (_, i) => i)));
+      } else {
+        const persisted = getPersistedSteps(unitId);
+        setCompletedSteps(new Set(persisted));
+      }
+    }
+  }, [unitId, isUnitCompleted, totalSteps]);
+
+  // Persist completed steps
+  useEffect(() => {
+    if (unitId && completedSteps.size > 0) {
+      persistSteps(unitId, Array.from(completedSteps));
+    }
+  }, [completedSteps, unitId]);
+
+  // Auto-complete unit when all steps are done
+  useEffect(() => {
     if (
-      hasReachedBottom && 
-      timeSpent >= timeThreshold && 
-      !isUnitCompleted && 
+      totalSteps > 0 &&
+      completedSteps.size >= totalSteps &&
+      !isUnitCompleted &&
       !autoCompleteTriggered.current &&
       !markCompleteMutation.isPending
     ) {
       autoCompleteTriggered.current = true;
       markCompleteMutation.mutate();
     }
-  }, [hasReachedBottom, timeSpent, isUnitCompleted, markCompleteMutation.isPending, contentIsShort]);
+  }, [completedSteps.size, totalSteps, isUnitCompleted, markCompleteMutation.isPending]);
 
-  const handleBlockComplete = useCallback(() => {
-    if (!isUnitCompleted && !autoCompleteTriggered.current && !markCompleteMutation.isPending) {
-      autoCompleteTriggered.current = true;
-      markCompleteMutation.mutate();
-    }
-  }, [isUnitCompleted, markCompleteMutation.isPending]);
-
+  // Enroll user on first visit
   useEffect(() => {
     if (enrollment && enrollment.enrollmentStatus === "not_started") {
-      updateEnrollmentMutation.mutate({ 
-        enrollmentId: enrollment.enrollmentId, 
-        status: "in_progress" 
-      });
+      updateEnrollmentMutation.mutate({ enrollmentId: enrollment.enrollmentId, status: "in_progress" });
     }
   }, [enrollment?.enrollmentId, enrollment?.enrollmentStatus]);
 
-  const handleNavigate = (targetUnitId: string) => {
-    const params = productId ? `?productId=${productId}` : "";
-    navigate(`/learn/units/${targetUnitId}${params}`);
+  const markStepComplete = useCallback((stepIndex: number) => {
+    setCompletedSteps(prev => {
+      const next = new Set(prev);
+      next.add(stepIndex);
+      return next;
+    });
+  }, []);
+
+  const handleCompleteAndNext = useCallback(() => {
+    markStepComplete(currentStep);
+    if (currentStep < totalSteps - 1) {
+      setCurrentStep(currentStep + 1);
+      contentRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [currentStep, totalSteps, markStepComplete]);
+
+  const goToStep = useCallback((step: number) => {
+    setCurrentStep(step);
+    contentRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const handleNavigateUnit = (targetUnitId: string) => {
+    const p = productId ? `?productId=${productId}` : "";
+    navigate(`/learn/units/${targetUnitId}${p}`);
   };
 
-  const handleMarkComplete = () => {
-    if (!autoCompleteTriggered.current) {
+  const handleManualComplete = () => {
+    // Mark all steps complete
+    const allDone = new Set(Array.from({ length: totalSteps }, (_, i) => i));
+    setCompletedSteps(allDone);
+    if (!autoCompleteTriggered.current && !markCompleteMutation.isPending) {
       autoCompleteTriggered.current = true;
       markCompleteMutation.mutate();
     }
   };
 
+  // Handle video/quiz block-level completion callbacks
+  const handleBlockComplete = useCallback(() => {
+    markStepComplete(currentStep);
+  }, [currentStep, markStepComplete]);
+
   if (isLoading) {
     return (
-      <div className="p-6 space-y-6 max-w-4xl mx-auto">
-        <Skeleton className="h-10 w-3/4" />
-        <Skeleton className="h-6 w-1/2" />
-        <Skeleton className="h-[400px] w-full" />
+      <div className="flex h-screen">
+        <div className="w-72 border-r p-4 space-y-3">
+          <Skeleton className="h-8 w-full" />
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-10 w-full" />
+          ))}
+        </div>
+        <div className="flex-1 p-8">
+          <Skeleton className="h-10 w-3/4 mb-4" />
+          <Skeleton className="h-[400px] w-full" />
+        </div>
       </div>
     );
   }
@@ -1093,164 +1125,334 @@ export default function LearnerUnitViewer() {
         <h2 className="text-xl font-semibold mb-2">Content Not Available</h2>
         <p className="text-muted-foreground mb-4">This content is not published or doesn't exist.</p>
         <Link href="/catalog">
-          <Button>
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Catalog
-          </Button>
+          <Button><ArrowLeft className="h-4 w-4 mr-2" />Back to Catalog</Button>
         </Link>
       </div>
     );
   }
 
-  const sortedBlocks = [...(unit.blocks || [])].sort((a, b) => a.orderIndex - b.orderIndex);
+  // Single block or no blocks: fall through to simple view
+  const isSingleStep = totalSteps <= 1;
+  const completionPercent = totalSteps > 0 ? Math.round((completedSteps.size / totalSteps) * 100) : 0;
+  const isCurrentStepDone = completedSteps.has(currentStep);
+  const isLastStep = currentStep === totalSteps - 1;
+  const isSimulationStep = hasSimulations && currentStep === sortedBlocks.length;
+  const currentBlock = !isSimulationStep ? sortedBlocks[currentStep] : null;
 
   return (
     <div className="flex h-screen overflow-hidden" data-testid="learner-unit-viewer">
-    <div className="flex-1 min-h-0 bg-background flex flex-col">
-      {/* Scroll progress bar */}
-      <div className="sticky top-0 left-0 right-0 z-50 h-1 bg-muted">
-        <div
-          className="h-full bg-primary transition-all duration-150 ease-out"
-          style={{ width: `${scrollProgress}%` }}
-          role="progressbar"
-          aria-valuenow={Math.round(scrollProgress)}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="Reading progress"
-        />
-      </div>
-      <div className="sticky top-0 bg-background/95 backdrop-blur border-b z-10">
-        <div className="max-w-4xl mx-auto px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Button variant="ghost" size="icon" data-testid="button-back" onClick={() => navigate(productId ? `/learn/product/${productId}` : "/my-learning")}>
+      {/* ── Step Sidebar ── */}
+      {!isSingleStep && (
+        <div className={`${sidebarOpen ? "w-72" : "w-0"} transition-all duration-200 flex-shrink-0 border-r bg-muted/30 overflow-hidden`}>
+          <div className="w-72 h-full flex flex-col">
+            {/* Sidebar header */}
+            <div className="p-4 border-b">
+              <div className="flex items-center gap-2 mb-3">
+                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(productId ? `/learn/product/${productId}` : "/my-learning")}>
                   <ArrowLeft className="h-4 w-4" />
-              </Button>
-              <div>
-                <h1 className="text-lg font-semibold" data-testid="text-unit-title">{unit.title}</h1>
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Badge variant="outline">{unit.unitType}</Badge>
-                  {unit.difficulty && (
-                    <Badge variant="outline" className="capitalize">{unit.difficulty}</Badge>
-                  )}
-                  {unit.estimatedDuration && (
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      {unit.estimatedDuration} min
-                    </span>
-                  )}
+                </Button>
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-sm font-semibold truncate">{unit.title}</h2>
+                  <p className="text-xs text-muted-foreground">{completedSteps.size}/{totalSteps} steps</p>
                 </div>
               </div>
+              <Progress value={completionPercent} className="h-2" />
+              <p className="text-xs text-muted-foreground mt-1 text-right">{completionPercent}% complete</p>
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant={showNotes ? "secondary" : "outline"}
-                onClick={() => setShowNotes(!showNotes)}
-                data-testid="button-notes"
-                aria-label="Toggle notes panel"
-              >
-                <StickyNote className="h-4 w-4 mr-2" />
-                Notes
-              </Button>
-              <Link href={`/forums?unitId=${unit.unitId}`}>
-                <Button variant="outline" data-testid="button-discuss">
-                  <MessageSquare className="h-4 w-4 mr-2" />
-                  Discuss
-                </Button>
-              </Link>
-              <Button 
-                variant={isUnitCompleted ? "secondary" : "outline"} 
-                onClick={handleMarkComplete}
-                disabled={markCompleteMutation.isPending || isUnitCompleted}
-                data-testid="button-mark-complete"
-              >
-                {markCompleteMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <CheckCircle className={`h-4 w-4 mr-2 ${isUnitCompleted ? "text-green-500" : ""}`} />
+
+            {/* Step list */}
+            <ScrollArea className="flex-1">
+              <div className="p-2 space-y-1">
+                {sortedBlocks.map((block, idx) => {
+                  const isDone = completedSteps.has(idx);
+                  const isActive = currentStep === idx;
+                  return (
+                    <button
+                      key={block.blockId}
+                      onClick={() => goToStep(idx)}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all text-sm
+                        ${isActive 
+                          ? "bg-primary/10 border border-primary/30 text-primary font-medium" 
+                          : isDone 
+                            ? "hover:bg-accent/50 text-muted-foreground" 
+                            : "hover:bg-accent/50"
+                        }`}
+                    >
+                      <div className={`flex items-center justify-center h-7 w-7 rounded-full shrink-0 text-xs font-bold transition-colors
+                        ${isDone 
+                          ? "bg-green-500 text-white" 
+                          : isActive 
+                            ? "bg-primary text-primary-foreground" 
+                            : "bg-muted border-2 border-muted-foreground/20 text-muted-foreground"
+                        }`}>
+                        {isDone ? <CheckCircle className="h-4 w-4" /> : idx + 1}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className={`truncate ${isDone ? "line-through opacity-70" : ""}`}>
+                          {getStepLabel(block, idx)}
+                        </p>
+                        <p className="text-xs text-muted-foreground capitalize">{block.blockType}</p>
+                      </div>
+                      <BlockTypeIcon type={block.blockType} />
+                    </button>
+                  );
+                })}
+                {hasSimulations && (
+                  <button
+                    onClick={() => goToStep(sortedBlocks.length)}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all text-sm
+                      ${currentStep === sortedBlocks.length 
+                        ? "bg-primary/10 border border-primary/30 text-primary font-medium" 
+                        : completedSteps.has(sortedBlocks.length) 
+                          ? "hover:bg-accent/50 text-muted-foreground" 
+                          : "hover:bg-accent/50"
+                      }`}
+                  >
+                    <div className={`flex items-center justify-center h-7 w-7 rounded-full shrink-0 text-xs font-bold transition-colors
+                      ${completedSteps.has(sortedBlocks.length)
+                        ? "bg-green-500 text-white"
+                        : currentStep === sortedBlocks.length
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted border-2 border-muted-foreground/20 text-muted-foreground"
+                      }`}>
+                      {completedSteps.has(sortedBlocks.length) ? <CheckCircle className="h-4 w-4" /> : sortedBlocks.length + 1}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="truncate">Simulations</p>
+                      <p className="text-xs text-muted-foreground">{linkedSimulations.length} interactive</p>
+                    </div>
+                    <Target className="h-5 w-5" />
+                  </button>
                 )}
-                {isUnitCompleted ? "Completed" : "Mark Complete"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
+              </div>
+            </ScrollArea>
 
-      <div 
-        ref={scrollAreaRef}
-        className="h-[calc(100vh-80px)] md:h-[calc(100vh-80px)] pb-16 md:pb-0 overflow-y-auto"
-        onScroll={handleScroll}
-      >
-        <div className="max-w-4xl mx-auto px-6 py-8 space-y-8">
-          {unit.description && (
-            <div className="bg-muted/50 rounded-lg p-4">
-              <p className="text-muted-foreground">{unit.description}</p>
-            </div>
-          )}
-
-          {sortedBlocks.length === 0 && linkedSimulations.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                <p className="text-muted-foreground">No content blocks in this unit yet.</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <>
-              {sortedBlocks.map((block, idx) => (
-                <div key={block.blockId} data-testid={`block-${block.blockId}`}>
-                  <ContentBlock block={block} onBlockComplete={handleBlockComplete} unitId={unitId} blockIndex={idx} />
-                </div>
-              ))}
-
-              {linkedSimulations.length > 0 && (
-                <div className="space-y-4" data-testid="simulations-section">
-                  <div className="flex items-center gap-2">
-                    <Target className="h-5 w-5 text-primary" />
-                    <h2 className="text-lg font-semibold">Interactive Simulations</h2>
-                  </div>
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {linkedSimulations.map((sim) => (
-                      <SimulationCard key={sim.simulationId} simulation={sim} />
-                    ))}
-                  </div>
+            {/* Unit navigation at bottom */}
+            <div className="p-3 border-t space-y-2">
+              {isUnitCompleted && (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 text-sm">
+                  <CheckCircle className="h-4 w-4 shrink-0" />
+                  <span className="font-medium">Unit Complete</span>
                 </div>
               )}
-            </>
-          )}
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" className="flex-1 text-xs" disabled={!prevUnit}
+                  onClick={() => prevUnit && handleNavigateUnit(prevUnit.unitId)}>
+                  <ChevronLeft className="h-3 w-3 mr-1" />Prev Unit
+                </Button>
+                <Button variant="outline" size="sm" className="flex-1 text-xs" disabled={!nextUnit}
+                  onClick={() => nextUnit && handleNavigateUnit(nextUnit.unitId)}>
+                  Next Unit<ChevronRight className="h-3 w-3 ml-1" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
-          <div className="flex items-center justify-between pt-8 border-t">
-            <Button 
-              variant="outline" 
-              disabled={!prevUnit}
-              onClick={() => prevUnit && handleNavigate(prevUnit.unitId)}
-              data-testid="button-previous-unit"
-            >
-              <ChevronLeft className="h-4 w-4 mr-2" />
-              {prevUnit ? prevUnit.title : "Previous"}
-            </Button>
-            {nextUnit ? (
-              <Button 
-                onClick={() => handleNavigate(nextUnit.unitId)}
-                data-testid="button-next-unit"
-              >
-                {nextUnit.title}
-                <ChevronRight className="h-4 w-4 ml-2" />
-              </Button>
-            ) : (
-              <Button 
-                onClick={() => navigate(productId ? `/learn/product/${productId}` : "/my-learning")}
-                data-testid="button-finish-course"
-              >
-                <CheckCircle className="h-4 w-4 mr-2" />
-                Finish Course
-              </Button>
+      {/* ── Main Content ── */}
+      <div className="flex-1 min-h-0 bg-background flex flex-col">
+        {/* Top bar */}
+        <div className="sticky top-0 bg-background/95 backdrop-blur border-b z-10">
+          <div className="max-w-4xl mx-auto px-6 py-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                {!isSingleStep && (
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSidebarOpen(!sidebarOpen)}
+                    aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}>
+                    {sidebarOpen ? <ChevronLeft className="h-4 w-4" /> : <BookOpen className="h-4 w-4" />}
+                  </Button>
+                )}
+                {isSingleStep && (
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(productId ? `/learn/product/${productId}` : "/my-learning")}>
+                    <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                )}
+                <div>
+                  <h1 className="text-lg font-semibold" data-testid="text-unit-title">{unit.title}</h1>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    {!isSingleStep && (
+                      <span className="font-medium text-foreground">
+                        Step {currentStep + 1} of {totalSteps}
+                      </span>
+                    )}
+                    <Badge variant="outline" className="text-xs">{unit.unitType}</Badge>
+                    {unit.estimatedDuration && (
+                      <span className="flex items-center gap-1 text-xs">
+                        <Clock className="h-3 w-3" />
+                        {unit.estimatedDuration} min
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button variant={showNotes ? "secondary" : "outline"} size="sm"
+                  onClick={() => setShowNotes(!showNotes)} data-testid="button-notes">
+                  <StickyNote className="h-4 w-4 mr-1" />Notes
+                </Button>
+                <Link href={`/forums?unitId=${unit.unitId}`}>
+                  <Button variant="outline" size="sm" data-testid="button-discuss">
+                    <MessageSquare className="h-4 w-4 mr-1" />Discuss
+                  </Button>
+                </Link>
+                <Button variant={isUnitCompleted ? "secondary" : "outline"} size="sm"
+                  onClick={handleManualComplete}
+                  disabled={markCompleteMutation.isPending || isUnitCompleted}
+                  data-testid="button-mark-complete">
+                  {markCompleteMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                  ) : (
+                    <CheckCircle className={`h-4 w-4 mr-1 ${isUnitCompleted ? "text-green-500" : ""}`} />
+                  )}
+                  {isUnitCompleted ? "Completed" : "Complete Unit"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Step progress dots (for multi-step) */}
+        {!isSingleStep && (
+          <div className="border-b bg-muted/20">
+            <div className="max-w-4xl mx-auto px-6 py-2">
+              <div className="flex items-center gap-1 overflow-x-auto">
+                {Array.from({ length: totalSteps }).map((_, idx) => (
+                  <button key={idx} onClick={() => goToStep(idx)}
+                    className={`h-2 rounded-full transition-all flex-shrink-0 ${
+                      idx === currentStep
+                        ? "w-8 bg-primary"
+                        : completedSteps.has(idx)
+                          ? "w-2 bg-green-500"
+                          : "w-2 bg-muted-foreground/20"
+                    }`}
+                    aria-label={`Go to step ${idx + 1}`}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Step content */}
+        <div ref={contentRef} className="flex-1 overflow-y-auto">
+          <div className="max-w-4xl mx-auto px-6 py-8">
+            {/* Step title card */}
+            {!isSingleStep && currentBlock && (
+              <div className="flex items-center gap-3 mb-6">
+                <div className="p-2.5 rounded-xl bg-primary/10">
+                  <BlockTypeIcon type={currentBlock.blockType} />
+                </div>
+                <div>
+                  <h2 className="text-xl font-semibold">{getStepLabel(currentBlock, currentStep)}</h2>
+                  <p className="text-sm text-muted-foreground capitalize">{currentBlock.blockType} content</p>
+                </div>
+                {isCurrentStepDone && (
+                  <Badge className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 ml-auto">
+                    <CheckCircle className="h-3 w-3 mr-1" />Completed
+                  </Badge>
+                )}
+              </div>
             )}
+
+            {/* Render current block or simulation step */}
+            {isSimulationStep ? (
+              <div className="space-y-4" data-testid="simulations-section">
+                <div className="flex items-center gap-2 mb-4">
+                  <Target className="h-5 w-5 text-primary" />
+                  <h2 className="text-lg font-semibold">Interactive Simulations</h2>
+                </div>
+                <div className="grid gap-4 md:grid-cols-2">
+                  {linkedSimulations.map((sim) => (
+                    <SimulationCard key={sim.simulationId} simulation={sim} />
+                  ))}
+                </div>
+              </div>
+            ) : currentBlock ? (
+              <div data-testid={`block-${currentBlock.blockId}`}>
+                <ContentBlock
+                  block={currentBlock}
+                  onBlockComplete={handleBlockComplete}
+                  unitId={unitId}
+                  blockIndex={currentStep}
+                />
+              </div>
+            ) : (
+              <Card>
+                <CardContent className="py-12 text-center">
+                  <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                  <p className="text-muted-foreground">No content blocks in this unit yet.</p>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Bottom navigation */}
+            <div className="mt-10 pt-6 border-t">
+              {!isSingleStep ? (
+                <div className="flex items-center justify-between">
+                  <Button variant="outline" disabled={currentStep === 0}
+                    onClick={() => goToStep(currentStep - 1)} data-testid="button-prev-step">
+                    <ChevronLeft className="h-4 w-4 mr-2" />Previous
+                  </Button>
+
+                  <div className="flex items-center gap-3">
+                    {!isCurrentStepDone && (
+                      <Button variant="secondary" onClick={() => markStepComplete(currentStep)}
+                        data-testid="button-mark-step-done">
+                        <CheckCircle className="h-4 w-4 mr-2" />Mark Done
+                      </Button>
+                    )}
+                    {isLastStep ? (
+                      completedSteps.size >= totalSteps ? (
+                        nextUnit ? (
+                          <Button onClick={() => handleNavigateUnit(nextUnit.unitId)} data-testid="button-next-unit">
+                            Next Unit<ChevronRight className="h-4 w-4 ml-2" />
+                          </Button>
+                        ) : (
+                          <Button onClick={() => navigate(productId ? `/learn/product/${productId}` : "/my-learning")}
+                            data-testid="button-finish-course">
+                            <CheckCircle className="h-4 w-4 mr-2" />Finish Course
+                          </Button>
+                        )
+                      ) : (
+                        <Button onClick={handleCompleteAndNext} data-testid="button-complete-step">
+                          Complete Step<CheckCircle className="h-4 w-4 ml-2" />
+                        </Button>
+                      )
+                    ) : (
+                      <Button onClick={handleCompleteAndNext} data-testid="button-next-step">
+                        {isCurrentStepDone ? "Next" : "Complete & Next"}
+                        <ChevronRight className="h-4 w-4 ml-2" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                // Single step: show unit navigation
+                <div className="flex items-center justify-between">
+                  <Button variant="outline" disabled={!prevUnit}
+                    onClick={() => prevUnit && handleNavigateUnit(prevUnit.unitId)} data-testid="button-previous-unit">
+                    <ChevronLeft className="h-4 w-4 mr-2" />{prevUnit ? prevUnit.title : "Previous"}
+                  </Button>
+                  {nextUnit ? (
+                    <Button onClick={() => handleNavigateUnit(nextUnit.unitId)} data-testid="button-next-unit">
+                      {nextUnit.title}<ChevronRight className="h-4 w-4 ml-2" />
+                    </Button>
+                  ) : (
+                    <Button onClick={() => navigate(productId ? `/learn/product/${productId}` : "/my-learning")}
+                      data-testid="button-finish-course">
+                      <CheckCircle className="h-4 w-4 mr-2" />Finish Course
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
-    </div>
-    {unitId && <NotesPanel unitId={unitId} isOpen={showNotes} onClose={() => setShowNotes(false)} />}
+
+      {/* Notes panel */}
+      {unitId && <NotesPanel unitId={unitId} isOpen={showNotes} onClose={() => setShowNotes(false)} />}
     </div>
   );
 }
