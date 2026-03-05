@@ -277,6 +277,12 @@ import {
   type InsertDocumentViewProgress,
   type DocumentNote,
   type InsertDocumentNote,
+  scormPackages,
+  scormRuntimeData,
+  type ScormPackage,
+  type InsertScormPackage,
+  type ScormRuntimeData,
+  type InsertScormRuntimeData,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -368,6 +374,16 @@ export interface IStorage {
   getDocumentNotes(userId: string, unitId: string, blockIndex: number): Promise<DocumentNote[]>;
   createDocumentNote(data: InsertDocumentNote): Promise<DocumentNote>;
   deleteDocumentNote(noteId: string, userId: string): Promise<boolean>;
+
+  // SCORM Packages
+  createScormPackage(data: InsertScormPackage): Promise<ScormPackage>;
+  getScormPackage(packageId: string): Promise<ScormPackage | undefined>;
+  getScormPackageByAssetId(assetId: string): Promise<ScormPackage | undefined>;
+  updateScormPackage(packageId: string, data: Partial<ScormPackage>): Promise<ScormPackage | undefined>;
+
+  // SCORM Runtime Data
+  getScormRuntimeData(userId: string, unitId: string, packageId: string): Promise<ScormRuntimeData | undefined>;
+  upsertScormRuntimeData(data: InsertScormRuntimeData): Promise<ScormRuntimeData>;
 
   // Credential checking
   checkAndIssueCredentials(userId: string, triggerType: string, triggerEntityId: string): Promise<{ certifications: IssuedCertification[]; badges: IssuedBadge[] }>;
@@ -4513,6 +4529,55 @@ export class DatabaseStorage implements IStorage {
       ))
       .returning();
     return result.length > 0;
+  }
+
+  // ==================== SCORM ====================
+
+  async createScormPackage(data: InsertScormPackage): Promise<ScormPackage> {
+    const [created] = await db.insert(scormPackages).values(data as any).returning();
+    return created;
+  }
+
+  async getScormPackage(packageId: string): Promise<ScormPackage | undefined> {
+    const [pkg] = await db.select().from(scormPackages).where(eq(scormPackages.packageId, packageId));
+    return pkg;
+  }
+
+  async getScormPackageByAssetId(assetId: string): Promise<ScormPackage | undefined> {
+    const [pkg] = await db.select().from(scormPackages).where(eq(scormPackages.assetId, assetId));
+    return pkg;
+  }
+
+  async updateScormPackage(packageId: string, data: Partial<ScormPackage>): Promise<ScormPackage | undefined> {
+    const [updated] = await db.update(scormPackages)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(scormPackages.packageId, packageId))
+      .returning();
+    return updated;
+  }
+
+  async getScormRuntimeData(userId: string, unitId: string, packageId: string): Promise<ScormRuntimeData | undefined> {
+    const [data] = await db.select().from(scormRuntimeData)
+      .where(and(
+        eq(scormRuntimeData.userId, userId),
+        eq(scormRuntimeData.unitId, unitId),
+        eq(scormRuntimeData.packageId, packageId)
+      ));
+    return data;
+  }
+
+  async upsertScormRuntimeData(data: InsertScormRuntimeData): Promise<ScormRuntimeData> {
+    // Try to find existing
+    const existing = await this.getScormRuntimeData(data.userId, data.unitId, data.packageId);
+    if (existing) {
+      const [updated] = await db.update(scormRuntimeData)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(scormRuntimeData.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(scormRuntimeData).values(data as any).returning();
+    return created;
   }
 }
 

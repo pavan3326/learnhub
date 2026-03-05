@@ -48,6 +48,7 @@ import {
   ChevronDown,
   RotateCcw,
   XCircle,
+  Package,
 } from "lucide-react";
 import type { Simulation, SimulationUnitLink, CMSProductWithFullContent, CMSProductWithProgress } from "@shared/schema";
 import { celebrateCompletion } from "@/lib/confetti";
@@ -55,6 +56,7 @@ import { NotesPanel } from "@/components/notes-panel";
 import { EnhancedVideoPlayer } from "@/components/video-player";
 import { EnhancedDocumentViewer } from "@/components/document-viewer";
 import { DocumentNotes } from "@/components/document-notes";
+import { ScormPlayer } from "@/components/scorm-player";
 import { common, createLowlight } from "lowlight";
 import { toHtml } from "hast-util-to-html";
 
@@ -882,6 +884,14 @@ function ContentBlock({ block, onBlockComplete, unitId, blockIndex }: { block: C
       return <AccordionBlock data={data} />;
     case "tabs":
       return <TabsBlock data={data} />;
+    case "scorm":
+      return data?.packageId && unitId ? (
+        <ScormPlayer packageId={data.packageId} unitId={unitId} onComplete={onBlockComplete} />
+      ) : (
+        <div className="p-4 bg-muted rounded-lg">
+          <p className="text-muted-foreground">SCORM package not configured</p>
+        </div>
+      );
     default:
       return (
         <div className="p-4 bg-muted rounded-lg">
@@ -908,6 +918,7 @@ function getStepLabel(block: CMSUnitBlock, index: number): string {
     audio: "Audio",
     accordion: "Explore",
     tabs: "Reference",
+    scorm: "SCORM Content",
   };
   return typeLabels[block.blockType] || `Step ${index + 1}`;
 }

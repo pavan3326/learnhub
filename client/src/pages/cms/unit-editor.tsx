@@ -42,6 +42,8 @@ import {
   ChevronsUpDown,
   LayoutList,
   Mic,
+  Package,
+  Loader2,
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
@@ -89,6 +91,7 @@ const blockTypes = [
   { value: "audio", label: "Audio", icon: Music, description: "Audio player with controls" },
   { value: "accordion", label: "Accordion", icon: ChevronsUpDown, description: "Collapsible sections" },
   { value: "tabs", label: "Tabs", icon: LayoutList, description: "Tabbed content panels" },
+  { value: "scorm", label: "SCORM Package", icon: Package, description: "SCORM 1.2 interactive content" },
 ];
 
 function BlockTypeIcon({ blockType }: { blockType: string }) {
@@ -957,6 +960,132 @@ function DocumentBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdat
   );
 }
 
+function ScormBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
+  const { toast } = useToast();
+  const [processing, setProcessing] = useState(false);
+  const [packageInfo, setPackageInfo] = useState<{
+    packageId: string;
+    title: string | null;
+    scormVersion: string;
+    totalSlides: number | null;
+    launchUrl: string;
+    status: string;
+  } | null>(block.contentData.packageId ? {
+    packageId: block.contentData.packageId,
+    title: block.contentData.scormTitle || null,
+    scormVersion: block.contentData.scormVersion || "1.2",
+    totalSlides: block.contentData.totalSlides || null,
+    launchUrl: block.contentData.launchUrl || "",
+    status: "ready",
+  } : null);
+
+  const handleMediaSelect = async (value: { url: string; assetId?: string; type: "url" | "asset"; fileName?: string }) => {
+    if (!value.assetId) {
+      toast({ title: "Error", description: "SCORM packages must be uploaded as assets", variant: "destructive" });
+      return;
+    }
+
+    setProcessing(true);
+    try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      try {
+        const stored = localStorage.getItem("lms_user");
+        if (stored) {
+          const u = JSON.parse(stored);
+          if (u.id) headers["x-user-id"] = u.id;
+        }
+      } catch {}
+
+      const res = await fetch(`/api/cms/scorm/process/${value.assetId}`, {
+        method: "POST",
+        headers,
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(errText || "Failed to process SCORM package");
+      }
+
+      const pkg = await res.json();
+
+      setPackageInfo({
+        packageId: pkg.packageId,
+        title: pkg.title,
+        scormVersion: pkg.scormVersion,
+        totalSlides: pkg.totalSlides,
+        launchUrl: pkg.launchUrl,
+        status: pkg.status,
+      });
+
+      onUpdate({
+        ...block.contentData,
+        url: value.url,
+        assetId: value.assetId,
+        packageId: pkg.packageId,
+        scormTitle: pkg.title,
+        scormVersion: pkg.scormVersion,
+        totalSlides: pkg.totalSlides,
+        launchUrl: pkg.launchUrl,
+      });
+
+      toast({ title: "SCORM Processed", description: `${pkg.title || "Package"} ready (${pkg.scormVersion})` });
+    } catch (err: any) {
+      toast({ title: "Processing Failed", description: err.message, variant: "destructive" });
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="p-3 bg-purple-50 dark:bg-purple-950/30 rounded-md border border-purple-200 dark:border-purple-800">
+        <p className="text-sm text-purple-700 dark:text-purple-300">
+          Upload a SCORM 1.2 zip package. The package will be extracted and validated automatically.
+        </p>
+      </div>
+
+      <MediaPicker
+        value={block.contentData.url ? { url: block.contentData.url, type: "asset", assetId: block.contentData.assetId } : undefined}
+        onChange={handleMediaSelect}
+        accept={["scorm"]}
+        title="Select SCORM Package"
+        placeholder="Upload or select a SCORM zip package"
+      />
+
+      {processing && (
+        <div className="flex items-center gap-2 p-3 border rounded-md bg-muted/50">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          <span className="text-sm text-muted-foreground">Processing SCORM package...</span>
+        </div>
+      )}
+
+      {packageInfo && !processing && (
+        <div className="p-3 border rounded-md bg-muted/50 space-y-2">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-primary/10 rounded-lg">
+              <Package className="h-6 w-6 text-primary" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-medium text-sm truncate">{packageInfo.title || "SCORM Package"}</p>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span>SCORM {packageInfo.scormVersion}</span>
+                {packageInfo.totalSlides && (
+                  <>
+                    <span>•</span>
+                    <span>{packageInfo.totalSlides} slides</span>
+                  </>
+                )}
+                <span>•</span>
+                <span className="text-green-600">Ready</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function EmbedBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
   const [url, setUrl] = useState(block.contentData.url || "");
   const [title, setTitle] = useState(block.contentData.title || "");
@@ -1220,6 +1349,8 @@ function BlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data
       return <AccordionBlockEditor block={block} onUpdate={onUpdate} />;
     case "tabs":
       return <TabsBlockEditor block={block} onUpdate={onUpdate} />;
+    case "scorm":
+      return <ScormBlockEditor block={block} onUpdate={onUpdate} />;
     default:
       return <TextBlockEditor block={block} onUpdate={onUpdate} />;
   }

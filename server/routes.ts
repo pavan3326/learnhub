@@ -5,6 +5,8 @@ import express from "express";
 import path from "path";
 import { storage } from "./storage";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { extractScormPackage, getScormContentPath, getScormFileMimeType } from "./scorm-processor";
+import * as fs from "fs";
 import { db } from "./db";
 import { sql, eq, and, desc } from "drizzle-orm";
 import { validateStatusChange, getUserCapabilities, getAvailableTransitions, getProductQuickPublishMode } from "./workflow";
@@ -7830,6 +7832,356 @@ export async function registerRoutes(
       res.json({ canComplete });
     } catch (error) {
       console.error("Check unit completion error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ==================== SCORM ROUTES ====================
+
+  // Process a SCORM zip asset: extract, parse manifest, store metadata
+  app.post("/api/cms/scorm/process/:assetId", async (req, res) => {
+    try {
+      const actorId = req.headers["x-user-id"] as string;
+      if (!actorId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      // Check permissions
+      const permissions = await storage.getUserCMSPermissions(actorId);
+      const systemRoles = await storage.getUserSystemRoles(actorId);
+      const hasAccess = permissions.includes("manage_assets") ||
+        systemRoles.some(r => ["admin", "bu_admin", "author"].includes(r));
+      if (!hasAccess) {
+        return res.status(403).json({ error: "Insufficient permissions" });
+      }
+
+      const { assetId } = req.params;
+
+      // Check if already processed
+      const existing = await storage.getScormPackageByAssetId(assetId);
+      if (existing && existing.status === "ready") {
+        return res.json(existing);
+      }
+
+      // Get the asset
+      const asset = await storage.getCMSAsset(assetId);
+      if (!asset) {
+        return res.status(404).json({ error: "Asset not found" });
+      }
+
+      // Download the zip file
+      let zipBuffer: Buffer;
+      const assetUrl = asset.url;
+
+      if (assetUrl.startsWith("/storage/") || assetUrl.startsWith("./storage/")) {
+        // Local file
+        const localPath = assetUrl.startsWith("/storage/")
+          ? path.join("./storage", assetUrl.slice("/storage/".length))
+          : assetUrl;
+        if (!fs.existsSync(localPath)) {
+          return res.status(404).json({ error: "Asset file not found on disk" });
+        }
+        zipBuffer = fs.readFileSync(localPath);
+      } else if (assetUrl.startsWith("http")) {
+        // Remote URL - fetch it
+        const response = await fetch(assetUrl);
+        if (!response.ok) {
+          return res.status(502).json({ error: "Failed to download SCORM package" });
+        }
+        const arrayBuffer = await response.arrayBuffer();
+        zipBuffer = Buffer.from(arrayBuffer);
+      } else {
+        return res.status(400).json({ error: "Unsupported asset URL format" });
+      }
+
+      // Create initial package record
+      let pkg = existing;
+      if (!pkg) {
+        pkg = await storage.createScormPackage({
+          assetId,
+          launchUrl: "",
+          extractedPath: "",
+          status: "processing",
+          processedBy: actorId,
+        });
+      } else {
+        await storage.updateScormPackage(pkg.packageId, { status: "processing", errorMessage: null });
+      }
+
+      try {
+        // Extract and parse
+        const { extractedPath, manifest } = await extractScormPackage(zipBuffer);
+
+        // Update package record with manifest data
+        const updated = await storage.updateScormPackage(pkg.packageId, {
+          title: manifest.title,
+          description: manifest.description,
+          scormVersion: manifest.scormVersion,
+          launchUrl: manifest.launchUrl,
+          extractedPath,
+          manifestData: manifest as any,
+          status: "ready",
+        });
+
+        res.json(updated);
+      } catch (extractError: any) {
+        await storage.updateScormPackage(pkg.packageId, {
+          status: "error",
+          errorMessage: extractError.message,
+        });
+        return res.status(422).json({ error: `SCORM processing failed: ${extractError.message}` });
+      }
+    } catch (error) {
+      console.error("SCORM process error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get SCORM package info
+  app.get("/api/cms/scorm/package/:packageId", async (req, res) => {
+    try {
+      const pkg = await storage.getScormPackage(req.params.packageId);
+      if (!pkg) {
+        return res.status(404).json({ error: "SCORM package not found" });
+      }
+      res.json(pkg);
+    } catch (error) {
+      console.error("Get SCORM package error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get SCORM package by asset ID
+  app.get("/api/cms/scorm/by-asset/:assetId", async (req, res) => {
+    try {
+      const pkg = await storage.getScormPackageByAssetId(req.params.assetId);
+      if (!pkg) {
+        return res.status(404).json({ error: "SCORM package not found for this asset" });
+      }
+      res.json(pkg);
+    } catch (error) {
+      console.error("Get SCORM package by asset error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Serve extracted SCORM content files
+  app.get("/api/scorm-content/:packageId/*", async (req, res) => {
+    try {
+      const { packageId } = req.params;
+      const filePath = req.params[0] || ""; // everything after packageId/
+
+      const pkg = await storage.getScormPackage(packageId);
+      if (!pkg || pkg.status !== "ready") {
+        return res.status(404).json({ error: "SCORM package not found or not ready" });
+      }
+
+      const basePath = getScormContentPath(pkg.extractedPath);
+      const fullPath = path.join(basePath, filePath);
+
+      // Security: prevent path traversal
+      const resolvedBase = path.resolve(basePath);
+      const resolvedFull = path.resolve(fullPath);
+      if (!resolvedFull.startsWith(resolvedBase)) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      if (!fs.existsSync(resolvedFull) || fs.statSync(resolvedFull).isDirectory()) {
+        return res.status(404).json({ error: "File not found" });
+      }
+
+      const mimeType = getScormFileMimeType(resolvedFull);
+      res.setHeader("Content-Type", mimeType);
+      res.setHeader("Cache-Control", "public, max-age=3600");
+
+      // Allow iframe embedding
+      res.removeHeader("X-Frame-Options");
+      res.setHeader("Content-Security-Policy", "frame-ancestors *");
+
+      const stream = fs.createReadStream(resolvedFull);
+      stream.pipe(res);
+    } catch (error) {
+      console.error("Serve SCORM content error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // SCORM Runtime: Initialize session / resume
+  app.post("/api/learner/scorm/:unitId/initialize", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const { unitId } = req.params;
+      const { packageId } = req.body;
+
+      if (!packageId) {
+        return res.status(400).json({ error: "packageId is required" });
+      }
+
+      // Get or create runtime data
+      let runtimeData = await storage.getScormRuntimeData(userId, unitId, packageId);
+
+      if (!runtimeData) {
+        runtimeData = await storage.upsertScormRuntimeData({
+          userId,
+          unitId,
+          packageId,
+          lessonStatus: "not attempted",
+          lessonLocation: "",
+          totalTime: "0000:00:00",
+          cmiData: {},
+        });
+      }
+
+      res.json({
+        runtimeData,
+        isResume: runtimeData.lessonStatus !== "not attempted",
+      });
+    } catch (error) {
+      console.error("SCORM initialize error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // SCORM Runtime: Save CMI data (commit)
+  app.post("/api/learner/scorm/:unitId/commit", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const { unitId } = req.params;
+      const { packageId, cmiData } = req.body;
+
+      if (!packageId) {
+        return res.status(400).json({ error: "packageId is required" });
+      }
+
+      // Extract key CMI fields
+      const updateData: any = {
+        userId,
+        unitId,
+        packageId,
+        cmiData: cmiData || {},
+      };
+
+      if (cmiData) {
+        if (cmiData["cmi.core.lesson_status"]) updateData.lessonStatus = cmiData["cmi.core.lesson_status"];
+        if (cmiData["cmi.core.lesson_location"]) updateData.lessonLocation = cmiData["cmi.core.lesson_location"];
+        if (cmiData["cmi.core.score.raw"] !== undefined) updateData.scoreRaw = parseInt(cmiData["cmi.core.score.raw"]);
+        if (cmiData["cmi.core.score.max"] !== undefined) updateData.scoreMax = parseInt(cmiData["cmi.core.score.max"]);
+        if (cmiData["cmi.core.score.min"] !== undefined) updateData.scoreMin = parseInt(cmiData["cmi.core.score.min"]);
+        if (cmiData["cmi.core.total_time"]) updateData.totalTime = cmiData["cmi.core.total_time"];
+        if (cmiData["cmi.core.session_time"]) updateData.sessionTime = cmiData["cmi.core.session_time"];
+        if (cmiData["cmi.suspend_data"]) updateData.suspendData = cmiData["cmi.suspend_data"];
+      }
+
+      const updated = await storage.upsertScormRuntimeData(updateData);
+      res.json(updated);
+    } catch (error) {
+      console.error("SCORM commit error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // SCORM Runtime: Finish session (end + trigger completion)
+  app.post("/api/learner/scorm/:unitId/finish", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const { unitId } = req.params;
+      const { packageId, cmiData } = req.body;
+
+      if (!packageId) {
+        return res.status(400).json({ error: "packageId is required" });
+      }
+
+      // Save final data
+      const updateData: any = {
+        userId,
+        unitId,
+        packageId,
+        cmiData: cmiData || {},
+      };
+
+      if (cmiData) {
+        if (cmiData["cmi.core.lesson_status"]) updateData.lessonStatus = cmiData["cmi.core.lesson_status"];
+        if (cmiData["cmi.core.lesson_location"]) updateData.lessonLocation = cmiData["cmi.core.lesson_location"];
+        if (cmiData["cmi.core.score.raw"] !== undefined) updateData.scoreRaw = parseInt(cmiData["cmi.core.score.raw"]);
+        if (cmiData["cmi.core.total_time"]) updateData.totalTime = cmiData["cmi.core.total_time"];
+        if (cmiData["cmi.core.session_time"]) updateData.sessionTime = cmiData["cmi.core.session_time"];
+        if (cmiData["cmi.suspend_data"]) updateData.suspendData = cmiData["cmi.suspend_data"];
+      }
+
+      const updated = await storage.upsertScormRuntimeData(updateData);
+
+      // Map SCORM completion to LearnHub unit completion
+      const lessonStatus = cmiData?.["cmi.core.lesson_status"] || updated.lessonStatus;
+      let unitCompleted = false;
+
+      if (lessonStatus === "completed" || lessonStatus === "passed") {
+        try {
+          // Mark unit complete using existing infrastructure
+          await storage.upsertUnitProgress({
+            userId,
+            unitId,
+            status: "completed",
+            completedAt: new Date(),
+          });
+
+          // Cascade to module/product completion
+          await checkAndUpdateModuleProductCompletion(userId, unitId);
+
+          // Award XP
+          await awardXP(userId, "unit_complete", storage);
+
+          // Check credentials
+          await storage.checkAndIssueCredentials(userId, "unit_complete", unitId);
+
+          unitCompleted = true;
+        } catch (completionError) {
+          console.error("SCORM completion cascade error:", completionError);
+          // Don't fail the finish call for completion cascade errors
+        }
+      }
+
+      res.json({
+        runtimeData: updated,
+        unitCompleted,
+        lessonStatus,
+      });
+    } catch (error) {
+      console.error("SCORM finish error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get SCORM runtime data for a learner
+  app.get("/api/learner/scorm/:unitId/data", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const { unitId } = req.params;
+      const { packageId } = req.query;
+
+      if (!packageId) {
+        return res.status(400).json({ error: "packageId query param is required" });
+      }
+
+      const data = await storage.getScormRuntimeData(userId, unitId, packageId as string);
+      res.json(data || null);
+    } catch (error) {
+      console.error("Get SCORM runtime data error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

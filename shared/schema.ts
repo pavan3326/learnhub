@@ -372,9 +372,9 @@ export interface AdminStats {
 // CMS Types
 export type CMSStatus = "draft" | "in_review" | "published" | "archived";
 export type TenantStatus = "active" | "suspended";
-export type UnitType = "reading" | "video" | "interactive" | "lab" | "quiz" | "assignment";
+export type UnitType = "reading" | "video" | "interactive" | "lab" | "quiz" | "assignment" | "scorm";
 export type DifficultyLevel = "beginner" | "intermediate" | "advanced";
-export type BlockType = "rich_text" | "text" | "video" | "file" | "callout" | "code" | "external_link" | "image" | "document" | "quiz" | "embed" | "audio" | "accordion" | "tabs";
+export type BlockType = "rich_text" | "text" | "video" | "file" | "callout" | "code" | "external_link" | "image" | "document" | "quiz" | "embed" | "audio" | "accordion" | "tabs" | "scorm";
 export type UnlockRule = "none" | "after_prev_complete" | "date_based" | "prereq_based";
 export type CompletionRule = "view_only" | "mark_complete" | "assessment_required" | "pass_required";
 export type AssessmentType = "quiz" | "exam" | "survey";
@@ -2037,6 +2037,56 @@ export const documentNotes = learnhubSchema.table("document_notes", {
 export const insertDocumentNoteSchema = createInsertSchema(documentNotes).omit({ noteId: true, createdAt: true, updatedAt: true });
 export type InsertDocumentNote = z.infer<typeof insertDocumentNoteSchema>;
 export type DocumentNote = typeof documentNotes.$inferSelect;
+
+// ==================== SCORM PACKAGES ====================
+
+export type ScormVersion = "1.2" | "2004";
+
+// 50) SCORM Packages - Processed SCORM zip metadata
+export const scormPackages = learnhubSchema.table("scorm_packages", {
+  packageId: uuid("package_id").primaryKey().default(sql`gen_random_uuid()`),
+  assetId: uuid("asset_id").notNull().references(() => cmsAssets.assetId),
+  title: text("title"),
+  description: text("description"),
+  scormVersion: text("scorm_version").$type<ScormVersion>().default("1.2"),
+  launchUrl: text("launch_url").notNull(),
+  extractedPath: text("extracted_path").notNull(),
+  manifestData: jsonb("manifest_data").default({}),
+  totalSlides: integer("total_slides"),
+  estimatedDurationMins: integer("estimated_duration_mins"),
+  processedBy: uuid("processed_by").references(() => users.id),
+  status: text("status").$type<"processing" | "ready" | "error">().default("processing"),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertScormPackageSchema = createInsertSchema(scormPackages).omit({ packageId: true, createdAt: true, updatedAt: true });
+export type InsertScormPackage = z.infer<typeof insertScormPackageSchema>;
+export type ScormPackage = typeof scormPackages.$inferSelect;
+
+// 51) SCORM Runtime Data - Per-learner CMI data for SCORM sessions
+export const scormRuntimeData = learnhubSchema.table("scorm_runtime_data", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  packageId: uuid("package_id").notNull().references(() => scormPackages.packageId),
+  lessonStatus: text("lesson_status").default("not attempted"),
+  lessonLocation: text("lesson_location"),
+  scoreRaw: integer("score_raw"),
+  scoreMax: integer("score_max").default(100),
+  scoreMin: integer("score_min").default(0),
+  totalTime: text("total_time").default("0000:00:00"),
+  sessionTime: text("session_time"),
+  suspendData: text("suspend_data"),
+  cmiData: jsonb("cmi_data").default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertScormRuntimeDataSchema = createInsertSchema(scormRuntimeData).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertScormRuntimeData = z.infer<typeof insertScormRuntimeDataSchema>;
+export type ScormRuntimeData = typeof scormRuntimeData.$inferSelect;
 
 // Extended types for user access context
 export interface UserAccessContext {
