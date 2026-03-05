@@ -246,6 +246,7 @@ export function getScormFileMimeType(filePath: string): string {
     ".mp4": "video/mp4",
     ".webm": "video/webm",
     ".ogg": "audio/ogg",
+    ".opus": "audio/opus",
     ".wav": "audio/wav",
     ".woff": "font/woff",
     ".woff2": "font/woff2",
