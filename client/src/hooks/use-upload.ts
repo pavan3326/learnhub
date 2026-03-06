@@ -179,9 +179,14 @@ export function useUpload(options: UseUploadOptions = {}) {
       }
 
       const data = await response.json();
+      // Uppy AwsS3 plugin requires absolute URLs (uses new URL())
+      let uploadURL = data.uploadURL;
+      if (uploadURL.startsWith("/")) {
+        uploadURL = `${window.location.origin}${uploadURL}`;
+      }
       return {
         method: "PUT",
-        url: data.uploadURL,
+        url: uploadURL,
         headers: { "Content-Type": file.type || "application/octet-stream" },
       };
     },

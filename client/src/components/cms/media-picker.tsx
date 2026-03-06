@@ -152,12 +152,17 @@ export function MediaPicker({
       }),
     });
     const data = await res.json();
+    // Uppy AwsS3 plugin requires absolute URLs (uses new URL())
+    let uploadURL = data.uploadURL as string;
+    if (uploadURL.startsWith("/")) {
+      uploadURL = `${window.location.origin}${uploadURL}`;
+    }
     // Store the object path for later use (keyed by the upload URL without query params)
-    const uploadUrlBase = (data.uploadURL as string).split("?")[0];
+    const uploadUrlBase = uploadURL.split("?")[0];
     objectPathMap.set(uploadUrlBase, data.objectPath as string);
     return {
       method: "PUT" as const,
-      url: data.uploadURL as string,
+      url: uploadURL,
       headers: { "Content-Type": file.type },
     };
   };
