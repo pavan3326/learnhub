@@ -49,18 +49,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleDemoLogin = async (role: "learner" | "instructor" | "admin") => {
-    setError(null);
-    setIsLoading(true);
-    try {
-      await login(`demo_${role}`, "demo123");
-    } catch (err) {
-      setError("Demo login failed. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-primary/5 p-4">
       <div className="w-full max-w-md space-y-6">
@@ -136,43 +124,7 @@ export default function LoginPage() {
               </form>
             </Form>
 
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-card px-2 text-muted-foreground">
-                  Or continue with demo
-                </span>
-              </div>
-            </div>
 
-            <div className="grid grid-cols-3 gap-3">
-              <Button
-                variant="outline"
-                onClick={() => handleDemoLogin("learner")}
-                disabled={isLoading}
-                data-testid="button-demo-learner"
-              >
-                Learner
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => handleDemoLogin("instructor")}
-                disabled={isLoading}
-                data-testid="button-demo-instructor"
-              >
-                Instructor
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => handleDemoLogin("admin")}
-                disabled={isLoading}
-                data-testid="button-demo-admin"
-              >
-                Admin
-              </Button>
-            </div>
           </CardContent>
         </Card>
 
