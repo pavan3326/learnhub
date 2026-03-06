@@ -66,8 +66,8 @@ export default function LearnerDashboard() {
     <div className="flex flex-col h-full">
       <TopBar title="Dashboard" />
       
-      <main className="flex-1 overflow-auto p-6 space-y-8">
-        <PageTransition>
+      <main className="flex-1 overflow-auto p-6">
+        <PageTransition className="space-y-8">
         {lastAccessedProduct && (
           <FadeIn>
           <Card className="p-6 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent border-primary/20" data-testid="continue-learning-card">
