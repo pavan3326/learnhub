@@ -7873,7 +7873,17 @@ export async function registerRoutes(
       let zipBuffer: Buffer;
       const assetUrl = asset.url;
 
-      if (assetUrl.startsWith("/storage/") || assetUrl.startsWith("./storage/")) {
+      if (assetUrl.startsWith("/objects/")) {
+        // Object storage path — read via internal request to serve route
+        // Build a full URL to our own server to reuse the object serving logic
+        const internalUrl = `http://127.0.0.1:${process.env.PORT || 5000}${assetUrl}`;
+        const response = await fetch(internalUrl);
+        if (!response.ok) {
+          return res.status(502).json({ error: "Failed to read SCORM package from object storage" });
+        }
+        const arrayBuffer = await response.arrayBuffer();
+        zipBuffer = Buffer.from(arrayBuffer);
+      } else if (assetUrl.startsWith("/storage/") || assetUrl.startsWith("./storage/")) {
         // Local file
         const localPath = assetUrl.startsWith("/storage/")
           ? path.join("./storage", assetUrl.slice("/storage/".length))

@@ -170,7 +170,9 @@ export class ObjectStorageService {
       return process.env.S3_BUCKET_NAME || "";
     }
     if (STORAGE_PROVIDER === "gcs") {
-      return process.env.GCS_BUCKET_NAME || "";
+      // Return with leading slash for consistency with parseObjectPath
+      const bucket = process.env.GCS_BUCKET_NAME || "";
+      return bucket.startsWith("/") ? bucket : `/${bucket}`;
     }
     
     const dir = process.env.PRIVATE_OBJECT_DIR || "";
