@@ -10,11 +10,13 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -24,6 +26,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { ObjectUploader } from "@/components/ObjectUploader";
 import { useAuth } from "@/lib/auth-context";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -41,10 +53,12 @@ import {
   Search,
   FolderPlus,
   Folder,
+  FolderInput,
   ChevronRight,
   Eye,
   Download,
   Edit2,
+  Pencil,
   X,
 } from "lucide-react";
 
@@ -124,6 +138,13 @@ export default function CMSMedia() {
   const [folderPath, setFolderPath] = useState<CMSAssetFolder[]>([]);
   const [showNewFolderDialog, setShowNewFolderDialog] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
+  const [renamingFolder, setRenamingFolder] = useState<CMSAssetFolder | null>(null);
+  const [renameFolderName, setRenameFolderName] = useState("");
+  const [deletingFolder, setDeletingFolder] = useState<CMSAssetFolder | null>(null);
+  const [movingAsset, setMovingAsset] = useState<CMSAsset | null>(null);
+  const [moveTargetFolderId, setMoveTargetFolderId] = useState<string>("__root__");
+  const [renamingAsset, setRenamingAsset] = useState(false);
+  const [renameAssetName, setRenameAssetName] = useState("");
 
   const { data: assets, isLoading: loadingAssets } = useQuery<CMSAsset[]>({
     queryKey: ["/api/cms/assets", categoryFilter, currentFolderId],
@@ -186,6 +207,78 @@ export default function CMSMedia() {
     onError: (error: Error) => {
       toast({ title: "Failed to create folder", description: error.message, variant: "destructive" });
     },
+  });
+
+  const renameFolderMutation = useMutation({
+    mutationFn: async ({ folderId, name }: { folderId: string; name: string }) => {
+      return apiRequest("PATCH", `/api/cms/asset-folders/${folderId}`, { name });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/asset-folders"] });
+      setRenamingFolder(null);
+      setRenameFolderName("");
+      toast({ title: "Folder renamed successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to rename folder", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteFolderMutation = useMutation({
+    mutationFn: async (folderId: string) => {
+      return apiRequest("DELETE", `/api/cms/asset-folders/${folderId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/asset-folders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/assets"] });
+      setDeletingFolder(null);
+      toast({ title: "Folder deleted", description: "Assets and subfolders moved to root." });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to delete folder", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const moveAssetMutation = useMutation({
+    mutationFn: async ({ assetId, folderId }: { assetId: string; folderId: string | null }) => {
+      return apiRequest("PATCH", `/api/cms/assets/${assetId}`, { folderId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/assets"] });
+      setMovingAsset(null);
+      setMoveTargetFolderId("__root__");
+      toast({ title: "Asset moved successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to move asset", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const renameAssetMutation = useMutation({
+    mutationFn: async ({ assetId, name }: { assetId: string; name: string }) => {
+      return apiRequest("PATCH", `/api/cms/assets/${assetId}`, { name });
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/assets"] });
+      setRenamingAsset(false);
+      if (selectedAsset) {
+        setSelectedAsset({ ...selectedAsset, name: variables.name });
+      }
+      toast({ title: "Asset renamed successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to rename asset", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Fetch all folders for the move-to-folder picker
+  const { data: allFolders } = useQuery<CMSAssetFolder[]>({
+    queryKey: ["/api/cms/asset-folders/all"],
+    queryFn: async () => {
+      const res = await fetch("/api/cms/asset-folders/all");
+      return res.json();
+    },
+    enabled: !!movingAsset,
   });
 
   const handleUploadComplete = async (result: { successful?: Array<{ uploadURL?: string; size?: number; name?: string; type?: string; meta?: Record<string, unknown> }> }) => {
@@ -397,10 +490,40 @@ export default function CMSMedia() {
               {folders.map((folder) => (
                 <Card
                   key={folder.folderId}
-                  className="hover-elevate cursor-pointer"
+                  className="hover-elevate cursor-pointer group relative"
                   onClick={() => navigateToFolder(folder)}
                   data-testid={`folder-${folder.folderId}`}
                 >
+                  <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                        <Button variant="ghost" size="icon" className="h-7 w-7">
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={(e) => {
+                          e.stopPropagation();
+                          setRenamingFolder(folder);
+                          setRenameFolderName(folder.name);
+                        }}>
+                          <Pencil className="h-4 w-4 mr-2" />
+                          Rename
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="text-destructive"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeletingFolder(folder);
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                   <CardContent className="p-4 flex flex-col items-center justify-center aspect-square">
                     <Folder className="h-12 w-12 text-muted-foreground mb-2" />
                     <span className="text-sm font-medium text-center truncate w-full">
@@ -419,10 +542,47 @@ export default function CMSMedia() {
                 return (
                   <Card
                     key={asset.assetId}
-                    className="hover-elevate cursor-pointer overflow-hidden"
+                    className="hover-elevate cursor-pointer overflow-hidden group relative"
                     onClick={() => setSelectedAsset(asset)}
                     data-testid={`asset-${asset.assetId}`}
                   >
+                    <div className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                          <Button variant="secondary" size="icon" className="h-7 w-7 shadow-sm">
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start">
+                          <DropdownMenuItem onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedAsset(asset);
+                          }}>
+                            <Eye className="h-4 w-4 mr-2" />
+                            View Details
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={(e) => {
+                            e.stopPropagation();
+                            setMovingAsset(asset);
+                            setMoveTargetFolderId(asset.folderId || "__root__");
+                          }}>
+                            <FolderInput className="h-4 w-4 mr-2" />
+                            Move to Folder
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            className="text-destructive"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteAssetMutation.mutate(asset.assetId);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                     <div className="aspect-square relative bg-muted flex items-center justify-center">
                       {asset.category === "image" ? (
                         <img
@@ -513,6 +673,15 @@ export default function CMSMedia() {
                                 <Eye className="h-4 w-4 mr-2" />
                                 View Details
                               </DropdownMenuItem>
+                              <DropdownMenuItem onClick={(e) => {
+                                e.stopPropagation();
+                                setMovingAsset(asset);
+                                setMoveTargetFolderId(asset.folderId || "__root__");
+                              }}>
+                                <FolderInput className="h-4 w-4 mr-2" />
+                                Move to Folder
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 className="text-destructive"
                                 onClick={(e) => {
@@ -579,9 +748,56 @@ export default function CMSMedia() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-medium">Name</label>
-                  <p className="text-muted-foreground">
-                    {selectedAsset.name || selectedAsset.originalFilename || "Untitled"}
-                  </p>
+                  {renamingAsset ? (
+                    <div className="flex items-center gap-2 mt-1">
+                      <Input
+                        value={renameAssetName}
+                        onChange={(e) => setRenameAssetName(e.target.value)}
+                        className="h-8 text-sm"
+                        autoFocus
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && renameAssetName.trim()) {
+                            renameAssetMutation.mutate({ assetId: selectedAsset.assetId, name: renameAssetName.trim() });
+                          } else if (e.key === "Escape") {
+                            setRenamingAsset(false);
+                          }
+                        }}
+                      />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-8 px-2"
+                        onClick={() => {
+                          if (renameAssetName.trim()) {
+                            renameAssetMutation.mutate({ assetId: selectedAsset.assetId, name: renameAssetName.trim() });
+                          }
+                        }}
+                        disabled={renameAssetMutation.isPending}
+                      >
+                        Save
+                      </Button>
+                      <Button size="sm" variant="ghost" className="h-8 px-2" onClick={() => setRenamingAsset(false)}>
+                        <X className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1">
+                      <p className="text-muted-foreground">
+                        {selectedAsset.name || selectedAsset.originalFilename || "Untitled"}
+                      </p>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        onClick={() => {
+                          setRenamingAsset(true);
+                          setRenameAssetName(selectedAsset.name || selectedAsset.originalFilename || "");
+                        }}
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label className="text-sm font-medium">Category</label>
@@ -632,14 +848,27 @@ export default function CMSMedia() {
                 )}
               </div>
               <div className="flex justify-between pt-4">
-                <Button
-                  variant="destructive"
-                  onClick={() => deleteAssetMutation.mutate(selectedAsset.assetId)}
-                  data-testid="button-delete-asset"
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Delete Asset
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    variant="destructive"
+                    onClick={() => deleteAssetMutation.mutate(selectedAsset.assetId)}
+                    data-testid="button-delete-asset"
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setMovingAsset(selectedAsset);
+                      setMoveTargetFolderId(selectedAsset.folderId || "__root__");
+                    }}
+                    data-testid="button-move-asset"
+                  >
+                    <FolderInput className="h-4 w-4 mr-2" />
+                    Move
+                  </Button>
+                </div>
                 <a href={selectedAsset.url} download target="_blank" rel="noopener noreferrer">
                   <Button variant="outline" data-testid="button-download">
                     <Download className="h-4 w-4 mr-2" />
@@ -665,6 +894,9 @@ export default function CMSMedia() {
                 onChange={(e) => setNewFolderName(e.target.value)}
                 placeholder="Enter folder name..."
                 data-testid="input-folder-name"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleCreateFolder();
+                }}
               />
             </div>
             <div className="flex justify-end gap-2">
@@ -677,6 +909,125 @@ export default function CMSMedia() {
                 data-testid="button-create-folder"
               >
                 Create Folder
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Rename Folder Dialog */}
+      <Dialog open={!!renamingFolder} onOpenChange={(v) => { if (!v) setRenamingFolder(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rename Folder</DialogTitle>
+            <DialogDescription>Enter a new name for "{renamingFolder?.name}"</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Input
+              value={renameFolderName}
+              onChange={(e) => setRenameFolderName(e.target.value)}
+              placeholder="Folder name..."
+              autoFocus
+              data-testid="input-rename-folder"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && renameFolderName.trim() && renamingFolder) {
+                  renameFolderMutation.mutate({ folderId: renamingFolder.folderId, name: renameFolderName.trim() });
+                }
+              }}
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setRenamingFolder(null)}>Cancel</Button>
+              <Button
+                onClick={() => {
+                  if (renamingFolder && renameFolderName.trim()) {
+                    renameFolderMutation.mutate({ folderId: renamingFolder.folderId, name: renameFolderName.trim() });
+                  }
+                }}
+                disabled={!renameFolderName.trim() || renameFolderMutation.isPending}
+                data-testid="button-rename-folder-confirm"
+              >
+                Rename
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Folder Confirmation */}
+      <AlertDialog open={!!deletingFolder} onOpenChange={(v) => { if (!v) setDeletingFolder(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete folder "{deletingFolder?.name}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will delete the folder. Any assets and subfolders inside will be moved to the root level.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (deletingFolder) {
+                  deleteFolderMutation.mutate(deletingFolder.folderId);
+                }
+              }}
+              data-testid="button-delete-folder-confirm"
+            >
+              Delete Folder
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Move Asset to Folder Dialog */}
+      <Dialog open={!!movingAsset} onOpenChange={(v) => { if (!v) { setMovingAsset(null); setMoveTargetFolderId("__root__"); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Move Asset</DialogTitle>
+            <DialogDescription>
+              Select a destination folder for "{movingAsset?.name || movingAsset?.originalFilename || "Untitled"}"
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={moveTargetFolderId} onValueChange={setMoveTargetFolderId}>
+              <SelectTrigger data-testid="select-move-folder">
+                <SelectValue placeholder="Select folder..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__root__">
+                  <span className="flex items-center gap-2">
+                    <Folder className="h-4 w-4" />
+                    Root (no folder)
+                  </span>
+                </SelectItem>
+                {allFolders?.map((f) => (
+                  <SelectItem key={f.folderId} value={f.folderId}>
+                    <span className="flex items-center gap-2">
+                      <Folder className="h-4 w-4" />
+                      {f.path === "/" ? f.name : `${f.path.replace(/^\//, "")}/${f.name}`}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => { setMovingAsset(null); setMoveTargetFolderId("__root__"); }}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  if (movingAsset) {
+                    moveAssetMutation.mutate({
+                      assetId: movingAsset.assetId,
+                      folderId: moveTargetFolderId === "__root__" ? null : moveTargetFolderId,
+                    });
+                  }
+                }}
+                disabled={moveAssetMutation.isPending}
+                data-testid="button-move-asset-confirm"
+              >
+                <FolderInput className="h-4 w-4 mr-2" />
+                Move Here
               </Button>
             </div>
           </div>

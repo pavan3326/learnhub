@@ -1,4 +1,4 @@
-import { eq, and, desc, sql, asc, inArray, count, gte, lte } from "drizzle-orm";
+import { eq, and, desc, sql, asc, inArray, count, gte, lte, isNull } from "drizzle-orm";
 import { db } from "./db";
 import { aggregateEntitlements, type RoleEntitlements } from "@shared/entitlements";
 import type { SystemRole } from "@shared/schema";
@@ -2254,11 +2254,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // CMS Assets & Folders
-  async getCMSAssets(category?: string, folderId?: string): Promise<CMSAsset[]> {
+  async getCMSAssets(category?: string, folderId?: string, showRootOnly?: boolean): Promise<CMSAsset[]> {
     let query = db.select().from(cmsAssets);
     const conditions = [];
     if (category) conditions.push(eq(cmsAssets.category, category as any));
-    if (folderId) conditions.push(eq(cmsAssets.folderId, folderId));
+    if (folderId) {
+      conditions.push(eq(cmsAssets.folderId, folderId));
+    } else if (showRootOnly) {
+      conditions.push(isNull(cmsAssets.folderId));
+    }
     
     if (conditions.length > 0) {
       return await query.where(and(...conditions)).orderBy(desc(cmsAssets.createdAt));
@@ -2292,7 +2296,41 @@ export class DatabaseStorage implements IStorage {
         .where(eq(cmsAssetFolders.parentFolderId, parentFolderId))
         .orderBy(cmsAssetFolders.name);
     }
+    // Root level: only folders with no parent
+    return await db.select().from(cmsAssetFolders)
+      .where(isNull(cmsAssetFolders.parentFolderId))
+      .orderBy(cmsAssetFolders.name);
+  }
+
+  async getCMSAssetFolder(folderId: string): Promise<CMSAssetFolder | undefined> {
+    const [folder] = await db.select().from(cmsAssetFolders)
+      .where(eq(cmsAssetFolders.folderId, folderId));
+    return folder;
+  }
+
+  async getAllCMSAssetFolders(): Promise<CMSAssetFolder[]> {
     return await db.select().from(cmsAssetFolders).orderBy(cmsAssetFolders.name);
+  }
+
+  async updateCMSAssetFolder(folderId: string, data: Partial<CMSAssetFolder>): Promise<CMSAssetFolder | undefined> {
+    const [updated] = await db.update(cmsAssetFolders)
+      .set(data)
+      .where(eq(cmsAssetFolders.folderId, folderId))
+      .returning();
+    return updated;
+  }
+
+  async deleteCMSAssetFolder(folderId: string): Promise<void> {
+    // Move any assets in this folder to root (null folderId)
+    await db.update(cmsAssets)
+      .set({ folderId: null, updatedAt: new Date() })
+      .where(eq(cmsAssets.folderId, folderId));
+    // Move any child folders to root (null parentFolderId)
+    await db.update(cmsAssetFolders)
+      .set({ parentFolderId: null })
+      .where(eq(cmsAssetFolders.parentFolderId, folderId));
+    // Delete the folder
+    await db.delete(cmsAssetFolders).where(eq(cmsAssetFolders.folderId, folderId));
   }
 
   async createCMSAssetFolder(folder: InsertCMSAssetFolder): Promise<CMSAssetFolder> {

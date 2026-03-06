@@ -4640,7 +4640,11 @@ export async function registerRoutes(
   app.get("/api/cms/assets", async (req, res) => {
     try {
       const { category, folderId } = req.query;
-      const assets = await storage.getCMSAssets(category as string | undefined, folderId as string | undefined);
+      const assets = await storage.getCMSAssets(
+        category as string | undefined,
+        folderId as string | undefined,
+        !folderId // showRootOnly when no folderId provided
+      );
       res.json(assets);
     } catch (error) {
       console.error("Get CMS assets error:", error);
@@ -4790,6 +4794,72 @@ export async function registerRoutes(
       res.status(201).json(folder);
     } catch (error) {
       console.error("Create asset folder error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Rename asset folder
+  app.patch("/api/cms/asset-folders/:id", async (req, res) => {
+    try {
+      const actorId = req.headers["x-user-id"] as string;
+      if (!actorId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const permissions = await storage.getUserCMSPermissions(actorId);
+      const systemRoles = await storage.getUserSystemRoles(actorId);
+      const hasAssetAccess = permissions.includes("manage_assets") || 
+        systemRoles.some(r => ["admin", "bu_admin", "author"].includes(r));
+      if (!hasAssetAccess) {
+        return res.status(403).json({ error: "Insufficient permissions to manage assets" });
+      }
+      const { name } = req.body;
+      if (!name) {
+        return res.status(400).json({ error: "name is required" });
+      }
+      const updated = await storage.updateCMSAssetFolder(req.params.id, { name });
+      if (!updated) {
+        return res.status(404).json({ error: "Folder not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Rename asset folder error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete asset folder (moves contents to root)
+  app.delete("/api/cms/asset-folders/:id", async (req, res) => {
+    try {
+      const actorId = req.headers["x-user-id"] as string;
+      if (!actorId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const permissions = await storage.getUserCMSPermissions(actorId);
+      const systemRoles = await storage.getUserSystemRoles(actorId);
+      const hasAssetAccess = permissions.includes("manage_assets") || 
+        systemRoles.some(r => ["admin", "bu_admin", "author"].includes(r));
+      if (!hasAssetAccess) {
+        return res.status(403).json({ error: "Insufficient permissions to manage assets" });
+      }
+      const folder = await storage.getCMSAssetFolder(req.params.id);
+      if (!folder) {
+        return res.status(404).json({ error: "Folder not found" });
+      }
+      await storage.deleteCMSAssetFolder(req.params.id);
+      res.json({ message: "Folder deleted successfully" });
+    } catch (error) {
+      console.error("Delete asset folder error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get all folders (flat list for move-to-folder picker)
+  app.get("/api/cms/asset-folders/all", async (req, res) => {
+    try {
+      const folders = await storage.getAllCMSAssetFolders();
+      res.json(folders);
+    } catch (error) {
+      console.error("Get all asset folders error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
