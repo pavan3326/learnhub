@@ -3951,13 +3951,39 @@ export class DatabaseStorage implements IStorage {
       .where(eq(cmsProductEnrollments.userId, userId))
       .orderBy(desc(cmsProductEnrollments.enrolledAt));
 
-    return enrolledProducts.map(ep => {
+    // Fetch all unit progress for this user once
+    const allUnitProgress = await this.getUserUnitProgress(userId);
+    const completedUnitIds = new Set(
+      allUnitProgress.filter((p: any) => p.status === "completed").map((p: any) => p.unitId)
+    );
+
+    const results: CMSProductWithProgress[] = [];
+
+    for (const ep of enrolledProducts) {
       const toISOStr = (val: Date | string | null | undefined): string | null => {
         if (!val) return null;
         if (val instanceof Date) return val.toISOString();
         return String(val);
       };
-      return {
+
+      // Get product structure: modules and units
+      const prodModLinks = await db.select().from(cmsProductModules)
+        .where(eq(cmsProductModules.productId, ep.product.productId))
+        .orderBy(asc(cmsProductModules.orderIndex));
+
+      let totalUnitCount = 0;
+      let completedUnitCount = 0;
+      for (const pmLink of prodModLinks) {
+        const muLinks = await db.select().from(cmsModuleUnits)
+          .where(eq(cmsModuleUnits.moduleId, pmLink.moduleId));
+        totalUnitCount += muLinks.length;
+        completedUnitCount += muLinks.filter(mu => completedUnitIds.has(mu.unitId)).length;
+      }
+
+      // Compute live progress percentage from unit completions
+      const liveProgress = totalUnitCount > 0 ? Math.round((completedUnitCount / totalUnitCount) * 100) : (ep.enrollment.progress || 0);
+
+      results.push({
         productId: ep.product.productId,
         productKey: ep.product.productKey,
         title: ep.product.title,
@@ -3968,15 +3994,20 @@ export class DatabaseStorage implements IStorage {
         thumbnailAssetId: ep.product.thumbnailAssetId,
         enrollmentId: ep.enrollment.enrollmentId,
         enrollmentStatus: ep.enrollment.status as ProductEnrollmentStatus,
-        progress: ep.enrollment.progress || 0,
+        progress: liveProgress,
         enrolledAt: toISOStr(ep.enrollment.enrolledAt),
         startedAt: toISOStr(ep.enrollment.startedAt),
         completedAt: toISOStr(ep.enrollment.completedAt),
         dueDate: toISOStr(ep.enrollment.dueDate),
         lastAccessedAt: toISOStr(ep.enrollment.lastAccessedAt),
         score: ep.enrollment.score,
-      };
-    });
+        moduleCount: prodModLinks.length,
+        unitCount: totalUnitCount,
+        completedUnits: completedUnitCount,
+      });
+    }
+
+    return results;
   }
 
   async enrollUserInProduct(userId: string, productId: string, assignedBy?: string): Promise<CMSProductEnrollment> {

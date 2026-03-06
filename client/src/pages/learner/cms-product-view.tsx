@@ -30,10 +30,17 @@ import {
   Tag,
   Users
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import type { CMSProductWithFullContent, CMSProductWithProgress } from "@shared/schema";
 import { ProductThumbnail } from "@/components/product-thumbnail";
 import { formatDuration } from "@/lib/utils";
+
+interface UnitProgressItem {
+  unitId: string;
+  status: string;
+  progressPercent: number;
+  completedAt?: string;
+}
 
 interface EnrichedProduct extends CMSProductWithFullContent {
   faqs?: Array<{ faqId: string; question: string; answer: string }>;
@@ -57,8 +64,28 @@ export default function CMSProductView() {
     queryKey: ["/api/learner/product-enrollments"],
   });
 
+  const { data: unitProgressData } = useQuery<UnitProgressItem[]>({
+    queryKey: ["/api/learner/unit-progress"],
+  });
+
   const enrollment = enrollments?.find(e => e.productId === id);
   const isEnrolled = !!enrollment;
+
+  // Build a set of completed unit IDs for quick lookup
+  const completedUnitIds = useMemo(() => {
+    const s = new Set<string>();
+    unitProgressData?.forEach(p => {
+      if (p.status === "completed") s.add(p.unitId);
+    });
+    return s;
+  }, [unitProgressData]);
+
+  // Build a map of unit progress for richer display
+  const unitProgressMap = useMemo(() => {
+    const m = new Map<string, UnitProgressItem>();
+    unitProgressData?.forEach(p => m.set(p.unitId, p));
+    return m;
+  }, [unitProgressData]);
 
   const enrollMutation = useMutation({
     mutationFn: () => apiRequest("POST", "/api/learner/product-enrollments", { productId: id }),
@@ -261,6 +288,20 @@ export default function CMSProductView() {
                           {module.shortDescription}
                         </p>
                       )}
+                      {/* Module-level progress bar */}
+                      {isEnrolled && module.units && module.units.length > 0 && (() => {
+                        const moduleUnits: string[] = module.units.map((u: any) => u.unitId);
+                        const completedInModule = moduleUnits.filter(uid => completedUnitIds.has(uid)).length;
+                        const modulePercent = moduleUnits.length > 0 ? Math.round((completedInModule / moduleUnits.length) * 100) : 0;
+                        return (
+                          <div className="flex items-center gap-3 mt-2">
+                            <ProgressBar value={modulePercent} className="max-w-xs" size="sm" />
+                            <span className="text-xs text-muted-foreground whitespace-nowrap">
+                              {completedInModule}/{moduleUnits.length} units
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       {module.difficulty && (
@@ -280,11 +321,14 @@ export default function CMSProductView() {
                     {module.units.map((unit: any, unitIndex: number) => {
                       const UnitIcon = getUnitIcon(unit.contentType);
                       const canAccess = isEnrolled;
+                      const unitDone = completedUnitIds.has(unit.unitId);
+                      const unitProg = unitProgressMap.get(unit.unitId);
+                      const unitInProgress = unitProg && unitProg.status === "in_progress";
                       
                       return (
                         <Card
                           key={unit.unitId}
-                          className={`group ${canAccess ? 'hover-elevate cursor-pointer' : 'opacity-75'}`}
+                          className={`group ${canAccess ? 'hover-elevate cursor-pointer' : 'opacity-75'} ${unitDone ? 'border-green-300 dark:border-green-800' : ''}`}
                           onClick={() => canAccess && navigate(`/learn/units/${unit.unitId}?productId=${id}`)}
                           data-testid={`unit-card-${unit.unitId}`}
                         >
@@ -295,6 +339,11 @@ export default function CMSProductView() {
                             {!canAccess && (
                               <div className="absolute top-2 right-2">
                                 <Lock className="h-4 w-4 text-muted-foreground" />
+                              </div>
+                            )}
+                            {unitDone && (
+                              <div className="absolute top-2 right-2">
+                                <CheckCircle2 className="h-5 w-5 text-green-500" />
                               </div>
                             )}
                             <div className="absolute bottom-2 left-2 flex items-center gap-1">
@@ -318,14 +367,26 @@ export default function CMSProductView() {
                               </p>
                             )}
                             <div className="flex items-center justify-between pt-1">
-                              {unit.estimatedDurationMins ? (
-                                <span className="text-xs text-muted-foreground flex items-center gap-1">
-                                  <Clock className="h-3 w-3" />
-                                  {formatDuration(unit.estimatedDurationMins)}
-                                </span>
-                              ) : (
-                                <span />
-                              )}
+                              <div className="flex items-center gap-2">
+                                {unit.estimatedDurationMins ? (
+                                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                    <Clock className="h-3 w-3" />
+                                    {formatDuration(unit.estimatedDurationMins)}
+                                  </span>
+                                ) : (
+                                  <span />
+                                )}
+                                {unitDone && (
+                                  <Badge variant="outline" className="text-xs text-green-600 border-green-300">
+                                    Done
+                                  </Badge>
+                                )}
+                                {unitInProgress && !unitDone && (
+                                  <Badge variant="outline" className="text-xs text-blue-600 border-blue-300">
+                                    {unitProg.progressPercent}%
+                                  </Badge>
+                                )}
+                              </div>
                               {canAccess && (
                                 <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
                               )}

@@ -8,9 +8,9 @@ import { registerObjectStorageRoutes } from "./replit_integrations/object_storag
 import { extractScormPackage, getScormContentPath, getScormFileMimeType } from "./scorm-processor";
 import * as fs from "fs";
 import { db } from "./db";
-import { sql, eq, and, desc } from "drizzle-orm";
+import { sql, eq, and, desc, asc, inArray } from "drizzle-orm";
 import { validateStatusChange, getUserCapabilities, getAvailableTransitions, getProductQuickPublishMode } from "./workflow";
-import { notifications } from "@shared/schema";
+import { notifications, cmsModuleUnits, cmsProductModules } from "@shared/schema";
 import type { CMSStatus } from "@shared/schema";
 
 // Authorization middleware types
@@ -88,64 +88,85 @@ async function awardXP(userId: string, action: keyof typeof XP_POINTS, storage: 
 async function checkAndUpdateModuleProductCompletion(
   userId: string, 
   unitId: string, 
-  storage: any
+  storageRef?: any
 ): Promise<void> {
-  // Find which products/modules contain this unit
-  const products = await storage.getCMSProductsWithStructure();
-  
-  for (const product of products) {
-    // Check if user is enrolled in this product
-    const enrollments = await storage.getUserProductEnrollments(userId);
-    const enrollment = enrollments.find((e: any) => e.productId === product.productId);
+  const s = storageRef || storage;
+
+  // 1. Find which modules contain this unit via link table
+  const moduleUnitLinks = await db.select().from(cmsModuleUnits)
+    .where(eq(cmsModuleUnits.unitId, unitId));
+
+  if (moduleUnitLinks.length === 0) return;
+
+  const moduleIds = moduleUnitLinks.map(l => l.moduleId);
+
+  // 2. Find which products contain those modules via link table
+  const productModuleLinks = await db.select().from(cmsProductModules)
+    .where(inArray(cmsProductModules.moduleId, moduleIds));
+
+  if (productModuleLinks.length === 0) return;
+
+  const productIds = [...new Set(productModuleLinks.map(l => l.productId))];
+
+  // 3. Get user's enrollments in these products
+  const allEnrollments = await s.getCMSProductEnrollments(userId);
+
+  // Get user's completed units (fetch once for efficiency)
+  const userProgress = await s.getUserUnitProgress(userId);
+  const completedUnitIds = new Set(
+    userProgress
+      .filter((p: any) => p.status === "completed")
+      .map((p: any) => p.unitId)
+  );
+
+  for (const productId of productIds) {
+    const enrollment = allEnrollments.find((e: any) => e.productId === productId);
     if (!enrollment) continue;
-    
-    // Get all units in this product
+
+    // Get all modules for this product
+    const prodModLinks = await db.select().from(cmsProductModules)
+      .where(eq(cmsProductModules.productId, productId))
+      .orderBy(asc(cmsProductModules.orderIndex));
+
+    // Get all units for this product
     const productUnits: string[] = [];
-    if (product.modules) {
-      for (const mod of product.modules) {
-        if (mod.units) {
-          for (const unit of mod.units) {
-            productUnits.push(unit.unitId);
-          }
-        }
+    for (const pmLink of prodModLinks) {
+      const muLinks = await db.select().from(cmsModuleUnits)
+        .where(eq(cmsModuleUnits.moduleId, pmLink.moduleId));
+      for (const mu of muLinks) {
+        productUnits.push(mu.unitId);
       }
     }
-    
-    // Check if this unit belongs to this product
-    if (!productUnits.includes(unitId)) continue;
-    
-    // Get user's progress for all units in this product
-    const userProgress = await storage.getUserUnitProgress(userId);
-    const completedUnits = new Set(
-      userProgress
-        .filter((p: any) => p.status === "completed")
-        .map((p: any) => p.unitId)
-    );
-    
-    // Check if all units in the product are complete
-    const allUnitsComplete = productUnits.every(uid => completedUnits.has(uid));
-    
-    if (allUnitsComplete && enrollment.enrollmentStatus !== "completed") {
-      // Update enrollment to completed
-      await storage.updateCMSProductEnrollment(enrollment.enrollmentId, {
-        enrollmentStatus: "completed",
+
+    if (productUnits.length === 0) continue;
+
+    // Count completed units in this product
+    const completedInProduct = productUnits.filter(uid => completedUnitIds.has(uid)).length;
+    const allUnitsComplete = completedInProduct === productUnits.length;
+
+    const progressPercent = Math.round((completedInProduct / productUnits.length) * 100);
+
+    if (allUnitsComplete && enrollment.status !== "completed") {
+      // Auto-complete product enrollment
+      await s.updateCMSProductEnrollment(enrollment.enrollmentId, {
+        status: "completed",
         completedAt: new Date(),
-        progressPercent: 100,
+        progress: 100,
       });
-      console.log(`Auto-completed product ${product.productId} for user ${userId}`);
-      
-      // P1-2 fix: trigger credential check for product_complete
-      await storage.checkAndIssueCredentials(userId, "product_complete", product.productId);
-      
+      console.log(`Auto-completed product ${productId} for user ${userId}`);
+
+      // Trigger credential check for product_complete
+      await s.checkAndIssueCredentials(userId, "product_complete", productId);
+
       // Award XP for product completion
-      await awardXP(userId, "product_complete", storage);
+      await awardXP(userId, "product_complete", s);
     } else if (!allUnitsComplete) {
       // Update progress percentage
-      const progressPercent = Math.round((completedUnits.size / productUnits.length) * 100);
-      if (progressPercent !== enrollment.progressPercent) {
-        await storage.updateCMSProductEnrollment(enrollment.enrollmentId, {
-          progressPercent,
-          enrollmentStatus: progressPercent > 0 ? "in_progress" : "not_started",
+      const currentStatus = progressPercent > 0 ? "in_progress" : "not_started";
+      if (progressPercent !== (enrollment.progress || 0) || enrollment.status !== currentStatus) {
+        await s.updateCMSProductEnrollment(enrollment.enrollmentId, {
+          progress: progressPercent,
+          status: currentStatus,
         });
       }
     }
@@ -8254,7 +8275,7 @@ export async function registerRoutes(
           });
 
           // Cascade to module/product completion
-          await checkAndUpdateModuleProductCompletion(userId, unitId);
+          await checkAndUpdateModuleProductCompletion(userId, unitId, storage);
 
           // Award XP
           await awardXP(userId, "unit_complete", storage);

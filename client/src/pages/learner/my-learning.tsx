@@ -211,6 +211,11 @@ export default function MyLearning() {
                     {product.shortDescription || "No description available"}
                   </p>
                   <ProgressBar value={product.progress} showLabel />
+                  {product.completedUnits !== undefined && product.unitCount !== undefined && product.unitCount > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      {product.completedUnits}/{product.unitCount} units completed
+                    </p>
+                  )}
                   <div className="flex items-center justify-between text-sm text-muted-foreground">
                     {product.estimatedDurationMins && (
                       <span className="flex items-center gap-1">
