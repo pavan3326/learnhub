@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
+import { BadgeCelebrationModal } from "@/components/badge-celebration";
 import { 
   ArrowLeft, 
   ArrowRight, 
@@ -66,6 +67,7 @@ export default function AssessmentTake() {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [earnedCredentials, setEarnedCredentials] = useState<{ badges: any[]; certifications: any[] } | null>(null);
 
   const { data: assessment, isLoading: loadingAssessment } = useQuery<Assessment>({
     queryKey: ["/api/learner/assessments", assessmentId],
@@ -112,7 +114,16 @@ export default function AssessmentTake() {
     mutationFn: async () => {
       return await apiRequest("POST", `/api/learner/attempts/${attemptId}/submit`, { answers });
     },
-    onSuccess: () => {
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/badges"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/credentials"] });
+
+      // Check for earned credentials
+      const creds = data?.credentials;
+      if (creds && (creds.badges?.length > 0 || creds.certifications?.length > 0)) {
+        setEarnedCredentials(creds);
+      }
+
       toast({
         title: "Assessment Submitted",
         description: "Your answers have been submitted successfully.",
@@ -415,6 +426,12 @@ export default function AssessmentTake() {
           </span>
         </div>
       )}
+
+      {/* Badge/Certification celebration modal */}
+      <BadgeCelebrationModal
+        credentials={earnedCredentials}
+        onClose={() => setEarnedCredentials(null)}
+      />
     </div>
   );
 }

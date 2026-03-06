@@ -52,6 +52,7 @@ import {
 } from "lucide-react";
 import type { Simulation, SimulationUnitLink, CMSProductWithFullContent, CMSProductWithProgress } from "@shared/schema";
 import { celebrateCompletion } from "@/lib/confetti";
+import { BadgeCelebrationModal } from "@/components/badge-celebration";
 import { NotesPanel } from "@/components/notes-panel";
 import { EnhancedVideoPlayer } from "@/components/video-player";
 import { EnhancedDocumentViewer } from "@/components/document-viewer";
@@ -1012,6 +1013,7 @@ export default function LearnerUnitViewer() {
   const [, navigate] = useLocation();
   const searchString = useSearch();
   const { toast } = useToast();
+  const [earnedCredentials, setEarnedCredentials] = useState<{ badges: any[]; certifications: any[] } | null>(null);
 
   const searchParams = new URLSearchParams(searchString);
   const productId = searchParams.get("productId");
@@ -1078,10 +1080,19 @@ export default function LearnerUnitViewer() {
     mutationFn: async () => {
       return apiRequest("POST", `/api/learner/unit-progress/${unitId}`, { status: "completed", progressPercent: 100 });
     },
-    onSuccess: () => {
+    onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/learner/unit-progress"] });
       queryClient.invalidateQueries({ queryKey: ["/api/learner/product-enrollments"] });
-      celebrateCompletion();
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/badges"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/credentials"] });
+
+      // Show badge/cert celebration modal if credentials were earned
+      const creds = data?.credentials;
+      if (creds && (creds.badges?.length > 0 || creds.certifications?.length > 0)) {
+        setEarnedCredentials(creds);
+      } else {
+        celebrateCompletion();
+      }
       toast({ title: "Unit completed!", description: "All steps finished. Your progress has been saved." });
     },
     onError: (error) => {
@@ -1607,6 +1618,12 @@ export default function LearnerUnitViewer() {
 
       {/* Notes panel */}
       {unitId && <NotesPanel unitId={unitId} isOpen={showNotes} onClose={() => setShowNotes(false)} />}
+
+      {/* Badge/Certification celebration modal */}
+      <BadgeCelebrationModal
+        credentials={earnedCredentials}
+        onClose={() => setEarnedCredentials(null)}
+      />
     </div>
   );
 }

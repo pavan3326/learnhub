@@ -5140,6 +5140,28 @@ export async function registerRoutes(
       if (result?.passed) {
         credentials = await storage.checkAndIssueCredentials(userId, "assessment_pass", attempt.assessmentId);
         await awardXP(userId, "assessment_pass", storage);
+
+        // Enrich badges with details for client toast
+        if (credentials.badges.length > 0) {
+          const enrichedBadges = await Promise.all(
+            credentials.badges.map(async (ib: any) => {
+              const badge = await storage.getCMSBadge(ib.badgeId);
+              return { ...ib, badge };
+            })
+          );
+          credentials.badges = enrichedBadges;
+        }
+
+        // Enrich certifications with details
+        if (credentials.certifications.length > 0) {
+          const enrichedCerts = await Promise.all(
+            credentials.certifications.map(async (ic: any) => {
+              const cert = await storage.getCMSCertification(ic.certId);
+              return { ...ic, certification: cert };
+            })
+          );
+          credentials.certifications = enrichedCerts;
+        }
       }
       
       res.json({ ...result, credentials });
@@ -5221,17 +5243,59 @@ export async function registerRoutes(
         ...(status === "completed" ? { completedAt: new Date() } : {}),
       } as any);
       
-      // Cascading completion: check if module and product are now complete
+      let credentials: { certifications: any[]; badges: any[] } = { certifications: [], badges: [] };
+      
+      // On completion: cascade, award XP, check badge/cert rules
       if (status === "completed") {
         try {
           await checkAndUpdateModuleProductCompletion(userId, unitId, storage);
         } catch (cascadeError) {
           console.error("Cascade completion error:", cascadeError);
-          // Don't fail the request if cascading fails
+        }
+
+        try {
+          // Award XP for unit completion
+          await awardXP(userId, "unit_complete", storage);
+
+          // Check and issue credentials (badges & certifications) based on rules
+          credentials = await storage.checkAndIssueCredentials(userId, "unit_complete", unitId);
+
+          // Update path progress and check path-level credentials
+          const completedPathIds = await storage.updatePathProgressFromUnitCompletion(userId, unitId);
+          for (const pathId of completedPathIds) {
+            const pathCreds = await storage.checkAndIssueCredentials(userId, "path_complete", pathId);
+            credentials.certifications.push(...pathCreds.certifications);
+            credentials.badges.push(...pathCreds.badges);
+            await awardXP(userId, "path_complete", storage);
+          }
+
+          // Enrich issued badges with badge details for the client
+          if (credentials.badges.length > 0) {
+            const enrichedBadges = await Promise.all(
+              credentials.badges.map(async (ib: any) => {
+                const badge = await storage.getCMSBadge(ib.badgeId);
+                return { ...ib, badge };
+              })
+            );
+            credentials.badges = enrichedBadges;
+          }
+
+          // Enrich issued certifications with cert details
+          if (credentials.certifications.length > 0) {
+            const enrichedCerts = await Promise.all(
+              credentials.certifications.map(async (ic: any) => {
+                const cert = await storage.getCMSCertification(ic.certId);
+                return { ...ic, certification: cert };
+              })
+            );
+            credentials.certifications = enrichedCerts;
+          }
+        } catch (credentialError) {
+          console.error("Credential/XP error:", credentialError);
         }
       }
       
-      res.json(progress);
+      res.json({ ...progress, credentials });
     } catch (error) {
       console.error("Update unit progress error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -5441,6 +5505,26 @@ export async function registerRoutes(
       
       // Cascade: check and update module/product completion
       await checkAndUpdateModuleProductCompletion(userId, req.params.unitId, storage);
+
+      // Enrich credentials with details for client
+      if (credentials.badges.length > 0) {
+        const enrichedBadges = await Promise.all(
+          credentials.badges.map(async (ib: any) => {
+            const badge = await storage.getCMSBadge(ib.badgeId);
+            return { ...ib, badge };
+          })
+        );
+        credentials.badges = enrichedBadges;
+      }
+      if (credentials.certifications.length > 0) {
+        const enrichedCerts = await Promise.all(
+          credentials.certifications.map(async (ic: any) => {
+            const cert = await storage.getCMSCertification(ic.certId);
+            return { ...ic, certification: cert };
+          })
+        );
+        credentials.certifications = enrichedCerts;
+      }
       
       res.json({ progress, credentials });
     } catch (error) {
