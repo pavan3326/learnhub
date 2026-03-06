@@ -991,7 +991,7 @@ function getStepLabel(block: CMSUnitBlock, index: number): string {
     audio: "Audio",
     accordion: "Explore",
     tabs: "Reference",
-    scorm: "SCORM Content",
+    scorm: "Interactive Content",
   };
   return typeLabels[block.blockType] || `Step ${index + 1}`;
 }

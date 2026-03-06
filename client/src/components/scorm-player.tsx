@@ -13,7 +13,6 @@ import {
   CheckCircle,
   AlertCircle,
   Loader2,
-  Package,
 } from "lucide-react";
 import { ScormRuntime } from "@/lib/scorm-runtime";
 
@@ -243,10 +242,6 @@ export function ScormPlayer({ packageId, unitId, onComplete }: ScormPlayerProps)
       {/* Toolbar */}
       <div className="flex items-center justify-between px-4 py-2 border-b bg-muted/30">
         <div className="flex items-center gap-3">
-          <Package className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm font-medium truncate max-w-[300px]">
-            {scormPackage.title || "SCORM Content"}
-          </span>
           <Badge variant={status.variant} className="text-xs">
             {status.label}
           </Badge>
