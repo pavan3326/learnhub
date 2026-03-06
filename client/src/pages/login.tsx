@@ -25,6 +25,8 @@ import {
   Trophy,
   Sparkles,
   ArrowRight,
+  Target,
+  Layers,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { motion, AnimatePresence } from "framer-motion";
@@ -41,34 +43,24 @@ const floatingIcons = [
   { Icon: BookOpen, x: "15%", y: "20%", delay: 0, size: 28 },
   { Icon: Award, x: "75%", y: "15%", delay: 1.2, size: 24 },
   { Icon: Brain, x: "60%", y: "70%", delay: 0.6, size: 26 },
-  { Icon: Trophy, x: "25%", y: "75%", delay: 1.8, size: 22 },
+  { Icon: Target, x: "25%", y: "75%", delay: 1.8, size: 22 },
   { Icon: TrendingUp, x: "80%", y: "45%", delay: 2.4, size: 20 },
-  { Icon: Sparkles, x: "40%", y: "35%", delay: 0.3, size: 18 },
+  { Icon: Layers, x: "40%", y: "35%", delay: 0.3, size: 18 },
 ];
 
-/* ── Stats for the hero panel ── */
-const stats = [
-  { label: "Active Learners", value: "12,000+", icon: Users },
-  { label: "Courses", value: "500+", icon: BookOpen },
-  { label: "Completion Rate", value: "98%", icon: TrendingUp },
-];
-
-/* ── Rotating testimonials ── */
-const testimonials = [
+/* ── Platform highlights for the hero panel ── */
+const highlights = [
   {
-    quote: "LearnHub transformed our onboarding — new hires ramp up 3× faster.",
-    author: "Sarah Chen",
-    role: "VP of People Operations",
+    text: "Structured product academies with multi-format content — video, SCORM, documents, simulations, and more.",
+    label: "Content Engine",
   },
   {
-    quote: "The learning paths keep our team certified and ahead of compliance.",
-    author: "Michael Torres",
-    role: "Director of Training",
+    text: "Certifications, badges, and gamified progress tracking to drive engagement across every team.",
+    label: "Credentialing",
   },
   {
-    quote: "Engagement scores went through the roof after we rolled this out.",
-    author: "Priya Kapoor",
-    role: "Chief Learning Officer",
+    text: "Four purpose-built consoles — Learner, Instructor, Admin, and CMS — with role-based access control.",
+    label: "Enterprise Ready",
   },
 ];
 
@@ -76,7 +68,8 @@ export default function LoginPage() {
   const { login } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [testimonialIdx, setTestimonialIdx] = useState(0);
+  const [highlightIdx, setHighlightIdx] = useState(0);
+  const [stats, setStats] = useState({ productAcademies: 0, learningPaths: 0, certifications: 0 });
 
   const form = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
@@ -86,13 +79,21 @@ export default function LoginPage() {
     },
   });
 
-  /* Rotate testimonials every 5s */
+  /* Rotate highlights every 5s */
   useEffect(() => {
     const timer = setInterval(
-      () => setTestimonialIdx((i) => (i + 1) % testimonials.length),
+      () => setHighlightIdx((i) => (i + 1) % highlights.length),
       5000
     );
     return () => clearInterval(timer);
+  }, []);
+
+  /* Fetch live stats */
+  useEffect(() => {
+    fetch("/api/public/stats")
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data) setStats(data); })
+      .catch(() => {});
   }, []);
 
   const onSubmit = async (data: LoginFormData) => {
@@ -145,7 +146,7 @@ export default function LoginPage() {
             </div>
             <span className="text-xl font-bold tracking-tight">LearnHub</span>
           </div>
-          <p className="text-sm text-white/60 ml-14">Enterprise Learning Platform</p>
+          <p className="text-sm text-white/60 ml-14">Capability Development Platform for IntellectAI</p>
         </motion.div>
 
         {/* Center: Headline + Testimonial */}
@@ -157,51 +158,48 @@ export default function LoginPage() {
         >
           <div className="space-y-3">
             <h2 className="text-3xl xl:text-4xl font-bold leading-tight">
-              Empower your workforce
+              Build capability across
               <br />
-              with smarter learning.
+              IntellectAI teams.
             </h2>
             <p className="text-base text-white/70 max-w-md leading-relaxed">
-              Deliver engaging courses, track progress in real time, and drive
-              measurable outcomes across your entire organisation.
+              Product academies, learning paths, interactive simulations,
+              assessments, and certifications — all in one platform.
             </p>
           </div>
 
-          {/* Testimonial carousel */}
+          {/* Highlight carousel */}
           <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 border border-white/10 max-w-md">
             <AnimatePresence mode="wait">
               <motion.div
-                key={testimonialIdx}
+                key={highlightIdx}
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -20 }}
                 transition={{ duration: 0.4 }}
               >
-                <p className="text-sm leading-relaxed italic text-white/90 mb-3">
-                  "{testimonials[testimonialIdx].quote}"
+                <p className="text-sm leading-relaxed text-white/90 mb-3">
+                  {highlights[highlightIdx].text}
                 </p>
                 <div className="flex items-center gap-2">
-                  <div className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center text-xs font-semibold">
-                    {testimonials[testimonialIdx].author
-                      .split(" ")
-                      .map((n) => n[0])
-                      .join("")}
+                  <div className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center">
+                    <Sparkles className="h-4 w-4 text-white/80" />
                   </div>
                   <div>
-                    <p className="text-sm font-medium">{testimonials[testimonialIdx].author}</p>
-                    <p className="text-xs text-white/50">{testimonials[testimonialIdx].role}</p>
+                    <p className="text-sm font-medium">{highlights[highlightIdx].label}</p>
+                    <p className="text-xs text-white/50">Platform Feature</p>
                   </div>
                 </div>
               </motion.div>
             </AnimatePresence>
             {/* Dots */}
             <div className="flex gap-1.5 mt-4">
-              {testimonials.map((_, idx) => (
+              {highlights.map((_, idx) => (
                 <button
                   key={idx}
-                  onClick={() => setTestimonialIdx(idx)}
+                  onClick={() => setHighlightIdx(idx)}
                   className={`h-1.5 rounded-full transition-all duration-300 ${
-                    idx === testimonialIdx ? "w-6 bg-white/80" : "w-1.5 bg-white/30"
+                    idx === highlightIdx ? "w-6 bg-white/80" : "w-1.5 bg-white/30"
                   }`}
                 />
               ))}
@@ -216,7 +214,11 @@ export default function LoginPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.5 }}
         >
-          {stats.map(({ label, value, icon: StatIcon }, i) => (
+          {[
+            { label: "Product Academies", value: stats.productAcademies, icon: BookOpen },
+            { label: "Learning Paths", value: stats.learningPaths, icon: TrendingUp },
+            { label: "Certifications", value: stats.certifications, icon: Award },
+          ].map(({ label, value, icon: StatIcon }, i) => (
             <div key={i} className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-lg bg-white/10 flex items-center justify-center">
                 <StatIcon className="h-5 w-5 text-white/70" />
@@ -238,8 +240,8 @@ export default function LoginPage() {
           </div>
           <span className="text-lg font-bold tracking-tight">LearnHub</span>
         </div>
-        <p className="text-xl font-semibold mt-3">Empower your workforce with smarter learning.</p>
-        <p className="text-sm text-white/60 mt-1">Enterprise Learning Platform</p>
+        <p className="text-xl font-semibold mt-3">Build capability across IntellectAI teams.</p>
+        <p className="text-sm text-white/60 mt-1">Capability Development Platform</p>
       </div>
 
       {/* ─── Right Form Panel ─── */}
