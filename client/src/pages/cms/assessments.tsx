@@ -211,13 +211,13 @@ export default function CMSAssessments() {
 
         {/* Import Assessment Dialog */}
         <Dialog open={isImportOpen} onOpenChange={(open) => { setIsImportOpen(open); if (!open) { setImportFile(null); setImportPreview(null); } }}>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="max-w-lg max-h-[85vh] flex flex-col">
             <DialogHeader>
               <DialogTitle>Import Assessment from JSON</DialogTitle>
             </DialogHeader>
             {importPreview && (
-              <div className="space-y-4">
-                <div className="rounded-md border p-4 space-y-2">
+              <div className="space-y-4 flex-1 min-h-0 flex flex-col">
+                <div className="rounded-md border p-4 space-y-2 flex-1 min-h-0 overflow-auto">
                   <p className="text-sm"><span className="font-medium">Title:</span> {importPreview.title}</p>
                   {importPreview.description && <p className="text-sm text-muted-foreground">{importPreview.description}</p>}
                   <div className="flex gap-4 text-xs text-muted-foreground">
@@ -228,18 +228,15 @@ export default function CMSAssessments() {
                   </div>
                   {importPreview.questions && (
                     <div className="mt-2 space-y-1">
-                      {importPreview.questions.slice(0, 5).map((q: any, i: number) => (
+                      {importPreview.questions.map((q: any, i: number) => (
                         <p key={i} className="text-xs text-muted-foreground truncate">
                           {i + 1}. [{q.type}] {q.question?.substring(0, 80)}
                         </p>
                       ))}
-                      {importPreview.questions.length > 5 && (
-                        <p className="text-xs text-muted-foreground">...and {importPreview.questions.length - 5} more</p>
-                      )}
                     </div>
                   )}
                 </div>
-                <div className="flex justify-end gap-2">
+                <div className="flex justify-end gap-2 shrink-0 pt-2">
                   <Button variant="outline" onClick={() => { setIsImportOpen(false); setImportFile(null); setImportPreview(null); }}>
                     Cancel
                   </Button>
