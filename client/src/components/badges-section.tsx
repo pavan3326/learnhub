@@ -14,6 +14,7 @@ interface IssuedBadge {
     title: string;
     description: string | null;
     badgeKey: string;
+    iconUrl?: string | null;
   } | null;
 }
 
@@ -98,6 +99,7 @@ export function BadgesSection() {
             const badgeKey = ib.badge?.badgeKey || "default";
             const IconComponent = badgeIcons[badgeKey] || badgeIcons.default;
             const colorClass = badgeColors[badgeKey] || badgeColors.default;
+            const iconUrl = ib.badge?.iconUrl;
             return (
               <div
                 key={ib.issuedId}
@@ -105,7 +107,15 @@ export function BadgesSection() {
                 data-testid={`badge-${ib.badgeId}`}
                 title={ib.badge?.description || ""}
               >
-                <IconComponent className="h-4 w-4" />
+                {iconUrl ? (
+                  <img
+                    src={iconUrl}
+                    alt={ib.badge?.title || "Badge"}
+                    className="h-5 w-5 rounded-full object-cover"
+                  />
+                ) : (
+                  <IconComponent className="h-4 w-4" />
+                )}
                 <span className="text-sm font-medium">{ib.badge?.title || "Badge"}</span>
               </div>
             );

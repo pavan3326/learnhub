@@ -13,6 +13,7 @@ interface EarnedBadge {
     title: string;
     description: string | null;
     badgeKey: string;
+    iconUrl?: string | null;
   } | null;
 }
 
@@ -128,17 +129,28 @@ export function BadgeCelebrationModal({
               const badgeKey = ib.badge?.badgeKey || "default";
               const IconComponent = badgeIcons[badgeKey] || badgeIcons.default;
               const gradient = badgeColors[badgeKey] || badgeColors.default;
+              const iconUrl = ib.badge?.iconUrl;
               return (
                 <div
                   key={ib.issuedId || ib.badgeId}
                   className="flex items-center gap-4 p-4 rounded-xl border bg-card shadow-sm"
                   data-testid={`earned-badge-${ib.badgeId}`}
                 >
-                  <div
-                    className={`w-14 h-14 rounded-full bg-gradient-to-br ${gradient} flex items-center justify-center flex-shrink-0 shadow-md`}
-                  >
-                    <IconComponent className="h-7 w-7 text-white" />
-                  </div>
+                  {iconUrl ? (
+                    <div className="w-14 h-14 rounded-full flex-shrink-0 shadow-md overflow-hidden ring-2 ring-amber-400/50">
+                      <img
+                        src={iconUrl}
+                        alt={ib.badge?.title || "Badge"}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      className={`w-14 h-14 rounded-full bg-gradient-to-br ${gradient} flex items-center justify-center flex-shrink-0 shadow-md`}
+                    >
+                      <IconComponent className="h-7 w-7 text-white" />
+                    </div>
+                  )}
                   <div className="text-left flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <Award className="h-4 w-4 text-amber-500" />

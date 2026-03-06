@@ -5631,11 +5631,18 @@ export async function registerRoutes(
         return res.json([]); // graceful fallback
       }
       
-      // Enrich with badge details
+      // Enrich with badge details + icon URLs
       const enriched = await Promise.all(badges.map(async (ib) => {
         try {
           const badge = await storage.getCMSBadge(ib.badgeId);
-          return { ...ib, badge: badge || null };
+          let iconUrl: string | null = null;
+          if (badge?.iconAssetId) {
+            try {
+              const asset = await storage.getCMSAsset(badge.iconAssetId);
+              iconUrl = asset?.url || null;
+            } catch { /* ignore */ }
+          }
+          return { ...ib, badge: badge ? { ...badge, iconUrl } : null };
         } catch {
           return { ...ib, badge: null };
         }
@@ -5669,7 +5676,14 @@ export async function registerRoutes(
       
       const enrichedBadges = await Promise.all(badges.map(async (ib) => {
         const badge = await storage.getCMSBadge(ib.badgeId);
-        return { ...ib, badge };
+        let iconUrl: string | null = null;
+        if (badge?.iconAssetId) {
+          try {
+            const asset = await storage.getCMSAsset(badge.iconAssetId);
+            iconUrl = asset?.url || null;
+          } catch { /* ignore */ }
+        }
+        return { ...ib, badge: badge ? { ...badge, iconUrl } : null };
       }));
       
       res.json({ certifications: enrichedCerts, badges: enrichedBadges });
