@@ -50,24 +50,24 @@ import { useToast } from "@/hooks/use-toast";
 
 interface UserOrgAssignment {
   id: string;
-  assignment_id: string;
-  user_id: string;
-  org_id: string | null;
-  business_unit_id: string | null;
-  product_id: string | null;
-  job_role: string | null;
-  job_title: string | null;
-  is_primary: boolean;
-  assigned_at: string;
-  assigned_by: string | null;
+  assignmentId: string;
+  userId: string;
+  orgId: string | null;
+  businessUnitId: string | null;
+  productId: string | null;
+  jobRole: string | null;
+  jobTitle: string | null;
+  isPrimary: boolean;
+  assignedAt: string;
+  assignedBy: string | null;
   username: string;
   email: string;
-  user_name: string | null;
-  org_name: string | null;
-  org_key: string | null;
-  bu_name: string | null;
-  bu_key: string | null;
-  product_name: string | null;
+  userName: string | null;
+  orgName: string | null;
+  orgKey: string | null;
+  buName: string | null;
+  buKey: string | null;
+  productName: string | null;
 }
 
 interface JobRole {
@@ -122,10 +122,10 @@ export default function UserOrgAssignmentsPage() {
   });
 
   const filteredAssignments = allAssignments?.filter(a => {
-    if (filterOrgId !== "all" && a.org_id !== filterOrgId) return false;
-    if (filterUserId !== "all" && a.user_id !== filterUserId) return false;
+    if (filterOrgId !== "all" && a.orgId !== filterOrgId) return false;
+    if (filterUserId !== "all" && a.userId !== filterUserId) return false;
     return true;
-  }).map(a => ({ ...a, id: a.assignment_id }));
+  }).map(a => ({ ...a, id: a.assignmentId }));
 
   const createMutation = useMutation({
     mutationFn: async (data: AssignmentForm) => {
@@ -144,7 +144,7 @@ export default function UserOrgAssignmentsPage() {
 
   const editMutation = useMutation({
     mutationFn: async (data: Partial<AssignmentForm>) => {
-      return apiRequest("PUT", `/api/admin/user-org-assignments/${selectedAssignment?.assignment_id}`, data);
+      return apiRequest("PUT", `/api/admin/user-org-assignments/${selectedAssignment?.assignmentId}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/user-org-assignments"] });
@@ -159,7 +159,7 @@ export default function UserOrgAssignmentsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("DELETE", `/api/admin/user-org-assignments/${selectedAssignment?.assignment_id}`);
+      return apiRequest("DELETE", `/api/admin/user-org-assignments/${selectedAssignment?.assignmentId}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/user-org-assignments"] });
@@ -180,13 +180,13 @@ export default function UserOrgAssignmentsPage() {
   const editForm = useForm<Partial<AssignmentForm>>({
     resolver: zodResolver(assignmentSchema.partial()),
     values: selectedAssignment ? {
-      userId: selectedAssignment.user_id,
-      orgId: selectedAssignment.org_id,
-      businessUnitId: selectedAssignment.business_unit_id,
-      productId: selectedAssignment.product_id,
-      jobRole: selectedAssignment.job_role,
-      jobTitle: selectedAssignment.job_title,
-      isPrimary: selectedAssignment.is_primary ?? false,
+      userId: selectedAssignment.userId,
+      orgId: selectedAssignment.orgId,
+      businessUnitId: selectedAssignment.businessUnitId,
+      productId: selectedAssignment.productId,
+      jobRole: selectedAssignment.jobRole,
+      jobTitle: selectedAssignment.jobTitle,
+      isPrimary: selectedAssignment.isPrimary ?? false,
     } : undefined,
   });
 
@@ -219,8 +219,8 @@ export default function UserOrgAssignmentsPage() {
           </div>
           <div>
             <div className="font-medium flex items-center gap-2">
-              {row.user_name || row.username}
-              {row.is_primary && <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />}
+              {row.userName || row.username}
+              {row.isPrimary && <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />}
             </div>
             <div className="text-sm text-muted-foreground">{row.email}</div>
           </div>
@@ -229,56 +229,56 @@ export default function UserOrgAssignmentsPage() {
     },
     {
       header: "Organization",
-      key: "org_name" as const,
+      key: "orgName" as const,
       sortable: true,
       render: (row: UserOrgAssignment) => (
         <div className="flex items-center gap-2">
           <Building2 className="h-4 w-4 text-muted-foreground" />
-          <span>{row.org_name || "-"}</span>
+          <span>{row.orgName || "-"}</span>
         </div>
       ),
     },
     {
       header: "Business Unit",
-      key: "bu_name" as const,
+      key: "buName" as const,
       sortable: true,
       render: (row: UserOrgAssignment) => (
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 text-muted-foreground" />
-          <span>{row.bu_name || "-"}</span>
+          <span>{row.buName || "-"}</span>
         </div>
       ),
     },
     {
       header: "Product",
-      key: "product_name" as const,
+      key: "productName" as const,
       sortable: true,
-      render: (row: UserOrgAssignment) => row.product_name || "-",
+      render: (row: UserOrgAssignment) => row.productName || "-",
     },
     {
       header: "Job Role",
-      key: "job_role" as const,
+      key: "jobRole" as const,
       sortable: true,
       render: (row: UserOrgAssignment) => (
         <div className="flex items-center gap-2">
           <Briefcase className="h-4 w-4 text-muted-foreground" />
-          <span>{getJobRoleLabel(row.job_role)}</span>
+          <span>{getJobRoleLabel(row.jobRole)}</span>
         </div>
       ),
     },
     {
       header: "Job Title",
-      key: "job_title" as const,
+      key: "jobTitle" as const,
       sortable: true,
-      render: (row: UserOrgAssignment) => row.job_title || "-",
+      render: (row: UserOrgAssignment) => row.jobTitle || "-",
     },
     {
       header: "Assigned",
-      key: "assigned_at" as const,
+      key: "assignedAt" as const,
       sortable: true,
       render: (row: UserOrgAssignment) => (
         <span className="text-muted-foreground text-sm">
-          {row.assigned_at ? formatDistanceToNow(new Date(row.assigned_at), { addSuffix: true }) : "-"}
+          {row.assignedAt ? formatDistanceToNow(new Date(row.assignedAt), { addSuffix: true }) : "-"}
         </span>
       ),
     },
@@ -290,13 +290,13 @@ export default function UserOrgAssignmentsPage() {
       render: (row: UserOrgAssignment) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" data-testid={`button-actions-${row.assignment_id}`}>
+            <Button variant="ghost" size="icon" data-testid={`button-actions-${row.assignmentId}`}>
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem
-              data-testid={`menu-edit-${row.assignment_id}`}
+              data-testid={`menu-edit-${row.assignmentId}`}
               onClick={() => {
                 setSelectedAssignment(row);
                 setIsEditDialogOpen(true);
@@ -306,7 +306,7 @@ export default function UserOrgAssignmentsPage() {
               Edit
             </DropdownMenuItem>
             <DropdownMenuItem
-              data-testid={`menu-delete-${row.assignment_id}`}
+              data-testid={`menu-delete-${row.assignmentId}`}
               className="text-destructive"
               onClick={() => {
                 setSelectedAssignment(row);
@@ -766,7 +766,7 @@ export default function UserOrgAssignmentsPage() {
             <AlertDialogDescription>
               Are you sure you want to remove the assignment for{" "}
               <strong>{selectedAssignment?.username}</strong> from{" "}
-              <strong>{selectedAssignment?.org_name || "unspecified organization"}</strong>?
+              <strong>{selectedAssignment?.orgName || "unspecified organization"}</strong>?
               This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>

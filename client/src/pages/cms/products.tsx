@@ -26,11 +26,11 @@ const statusColors: Record<CMSStatus, string> = {
 };
 
 interface AuthorableProduct {
-  cmsProductId: string;
-  businessUnitId: number | null;
-  productTitle: string;
-  contentRole: string;
-  accessLevel: string;
+  productId: string;
+  businessUnitId: string | null;
+  title: string;
+  productKey: string;
+  [key: string]: any;
 }
 
 export default function CMSProducts() {
@@ -56,7 +56,7 @@ export default function CMSProducts() {
     const isAdmin = user?.consoleAccess?.adminConsole === true;
     if (isAdmin) return allProducts;
     
-    const authorableIds = new Set(authorableProducts.map(p => p.cmsProductId));
+    const authorableIds = new Set(authorableProducts.map(p => p.productId));
     return allProducts.filter(p => authorableIds.has(p.productId));
   }, [allProducts, authorableProducts, user?.consoleAccess?.adminConsole]);
 

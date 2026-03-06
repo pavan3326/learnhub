@@ -189,7 +189,7 @@ async function requireProductAuthorization(
   
   // Check if user has content role for this product
   const authorableProducts = await storage.getProductsUserCanAuthor(authResult.userId);
-  const hasAccess = authorableProducts.some(p => (p.productId || p.product_id) === productId);
+  const hasAccess = authorableProducts.some(p => p.productId === productId);
   
   if (!hasAccess) {
     res.status(403).json({ error: "No access to this product" });
@@ -5991,7 +5991,26 @@ export async function registerRoutes(
         ${userId ? sql`WHERE uoa.user_id = ${userId}` : sql``}
         ORDER BY u.username, o.name, bu.name
       `);
-      res.json(result.rows);
+      res.json((result.rows as any[]).map(r => ({
+        assignmentId: r.assignment_id,
+        userId: r.user_id,
+        orgId: r.org_id,
+        businessUnitId: r.business_unit_id,
+        productId: r.product_id,
+        jobRole: r.job_role,
+        jobTitle: r.job_title,
+        isPrimary: r.is_primary,
+        assignedAt: r.assigned_at,
+        assignedBy: r.assigned_by,
+        username: r.username,
+        email: r.email,
+        userName: r.user_name,
+        orgName: r.org_name,
+        orgKey: r.org_key,
+        buName: r.bu_name,
+        buKey: r.bu_key,
+        productName: r.product_name,
+      })));
     } catch (error) {
       console.error("Get user org assignments error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -6142,73 +6161,6 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       console.error("Remove system role error:", error);
-      res.status(500).json({ error: "Internal server error" });
-    }
-  });
-
-  // =============================================
-  // Admin - User Org Assignment Management
-  // =============================================
-
-  // Get all user org assignments
-  app.get("/api/admin/org-assignments", async (req, res) => {
-    const auth = await requireSystemRole(req, res, ['admin']);
-    if (!auth) return;
-    
-    try {
-      const userId = req.query.userId as string | undefined;
-      const assignments = await storage.getUserOrgAssignments(userId);
-      res.json(assignments);
-    } catch (error) {
-      console.error("Get org assignments error:", error);
-      res.status(500).json({ error: "Internal server error" });
-    }
-  });
-
-  // Create user org assignment
-  app.post("/api/admin/org-assignments", async (req, res) => {
-    const auth = await requireSystemRole(req, res, ['admin']);
-    if (!auth) return;
-    
-    try {
-      const assignment = await storage.createUserOrgAssignment({
-        ...req.body,
-        assignedBy: auth.userId,
-      });
-      res.status(201).json(assignment);
-    } catch (error) {
-      console.error("Create org assignment error:", error);
-      res.status(500).json({ error: "Internal server error" });
-    }
-  });
-
-  // Update user org assignment
-  app.put("/api/admin/org-assignments/:assignmentId", async (req, res) => {
-    const auth = await requireSystemRole(req, res, ['admin']);
-    if (!auth) return;
-    
-    try {
-      const assignment = await storage.updateUserOrgAssignment(req.params.assignmentId, req.body);
-      if (!assignment) {
-        return res.status(404).json({ error: "Assignment not found" });
-      }
-      res.json(assignment);
-    } catch (error) {
-      console.error("Update org assignment error:", error);
-      res.status(500).json({ error: "Internal server error" });
-    }
-  });
-
-  // Delete user org assignment
-  app.delete("/api/admin/org-assignments/:assignmentId", async (req, res) => {
-    const auth = await requireSystemRole(req, res, ['admin']);
-    if (!auth) return;
-    
-    try {
-      await storage.deleteUserOrgAssignment(req.params.assignmentId);
-      res.status(204).send();
-    } catch (error) {
-      console.error("Delete org assignment error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

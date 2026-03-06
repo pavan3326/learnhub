@@ -56,10 +56,10 @@ type AddRoleForm = z.infer<typeof addRoleSchema>;
 
 interface UserSystemRoleWithDetails {
   id: string;
-  user_id: string;
-  system_role: SystemRole;
-  granted_at: string;
-  granted_by: string | null;
+  userId: string;
+  systemRole: SystemRole;
+  grantedAt: string;
+  grantedBy: string | null;
   username: string;
   email: string;
 }
@@ -118,7 +118,7 @@ export default function UserRolesPage() {
 
   const filteredRoles = filterRole === "all" 
     ? systemRoles 
-    : systemRoles?.filter(r => r.system_role === filterRole);
+    : systemRoles?.filter(r => r.systemRole === filterRole);
 
   const getRoleBadgeVariant = (role: SystemRole): "default" | "secondary" | "destructive" | "outline" => {
     switch (role) {
@@ -148,23 +148,23 @@ export default function UserRolesPage() {
     },
     {
       header: "System Role",
-      key: "system_role" as const,
+      key: "systemRole" as const,
       render: (row: UserSystemRoleWithDetails) => {
-        const RoleIcon = getRoleIcon(row.system_role);
+        const RoleIcon = getRoleIcon(row.systemRole);
         return (
-          <Badge variant={getRoleBadgeVariant(row.system_role)} className="gap-1">
+          <Badge variant={getRoleBadgeVariant(row.systemRole)} className="gap-1">
             <RoleIcon className="h-3 w-3" />
-            {row.system_role}
+            {row.systemRole}
           </Badge>
         );
       },
     },
     {
       header: "Granted",
-      key: "granted_at" as const,
+      key: "grantedAt" as const,
       render: (row: UserSystemRoleWithDetails) => (
         <span className="text-muted-foreground text-sm">
-          {row.granted_at ? new Date(row.granted_at).toLocaleDateString() : "N/A"}
+          {row.grantedAt ? new Date(row.grantedAt).toLocaleDateString() : "N/A"}
         </span>
       ),
     },
@@ -176,7 +176,7 @@ export default function UserRolesPage() {
           variant="ghost"
           size="sm"
           onClick={() => {
-            setSelectedRole({ userId: row.user_id, username: row.username, role: row.system_role });
+            setSelectedRole({ userId: row.userId, username: row.username, role: row.systemRole });
             setIsRemoveDialogOpen(true);
           }}
           className="text-destructive hover:text-destructive"
@@ -191,7 +191,7 @@ export default function UserRolesPage() {
 
   const roleCounts = SYSTEM_ROLES.map(role => ({
     ...role,
-    count: systemRoles?.filter(r => r.system_role === role.value).length || 0,
+    count: systemRoles?.filter(r => r.systemRole === role.value).length || 0,
   }));
 
   return (

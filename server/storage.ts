@@ -4216,31 +4216,29 @@ export class DatabaseStorage implements IStorage {
       // Check if user is at BU level - can author all BU products
       const orgAssignment = await this.getUserOrgAssignment(userId);
       if (orgAssignment?.businessUnitId) {
-        const buProducts = await db.execute(sql`
-          SELECT * FROM learnhub.cms_products 
-          WHERE business_unit_id = ${orgAssignment.businessUnitId}
-        `);
-        return buProducts.rows as any[];
+        const buProducts = await db.select().from(cmsProducts)
+          .where(eq(cmsProducts.businessUnitId, orgAssignment.businessUnitId));
+        return buProducts;
       }
       
       // Check if user is at Org level - can author all org products
       if (orgAssignment?.orgId) {
-        const orgProducts = await db.execute(sql`
-          SELECT p.* FROM learnhub.cms_products p
-          JOIN learnhub.business_units bu ON p.business_unit_id = bu.bu_id
-          WHERE bu.org_id = ${orgAssignment.orgId}
-        `);
-        return orgProducts.rows as any[];
+        const orgBUs = await db.select().from(businessUnits)
+          .where(eq(businessUnits.orgId, orgAssignment.orgId));
+        const buIds = orgBUs.map(bu => bu.buId);
+        if (buIds.length === 0) return [];
+        const orgProducts = await db.select().from(cmsProducts)
+          .where(inArray(cmsProducts.businessUnitId, buIds));
+        return orgProducts;
       }
       
       return [];
     }
 
     // Return products where user has explicit content roles
-    const products = await db.execute(sql`
-      SELECT * FROM learnhub.cms_products WHERE product_id = ANY(${productIds}::uuid[])
-    `);
-    return products.rows as any[];
+    const products = await db.select().from(cmsProducts)
+      .where(inArray(cmsProducts.productId, productIds));
+    return products;
   }
 
   // ========================================
@@ -4336,7 +4334,15 @@ export class DatabaseStorage implements IStorage {
       JOIN learnhub.users u ON usr.user_id = u.id
       ORDER BY u.username, usr.system_role
     `);
-    return result.rows as any[];
+    return (result.rows as any[]).map(r => ({
+      id: r.id,
+      userId: r.user_id,
+      systemRole: r.system_role,
+      grantedAt: r.granted_at,
+      grantedBy: r.granted_by,
+      username: r.username,
+      email: r.email,
+    }));
   }
 
   async getUserSystemRolesById(userId: string): Promise<UserSystemRole[]> {
@@ -4344,14 +4350,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async addUserSystemRole(data: InsertUserSystemRole): Promise<UserSystemRole> {
-    // Check if role already exists
-    const existing = await db.execute(sql`
-      SELECT * FROM learnhub.user_system_roles 
-      WHERE user_id = ${data.userId}::uuid AND system_role = ${data.systemRole}
-      LIMIT 1
-    `);
-    if ((existing.rows as any[]).length > 0) {
-      return existing.rows[0] as UserSystemRole;
+    // Check if role already exists using Drizzle ORM for consistent camelCase
+    const existing = await db.select().from(userSystemRoles)
+      .where(and(
+        eq(userSystemRoles.userId, data.userId),
+        eq(userSystemRoles.systemRole, data.systemRole)
+      ))
+      .limit(1);
+    if (existing.length > 0) {
+      return existing[0];
     }
     const result = await db.insert(userSystemRoles).values(data as any).returning();
     return result[0];
@@ -4412,16 +4419,16 @@ export class DatabaseStorage implements IStorage {
   }
 
   async addProductContentRole(data: InsertProductContentRole): Promise<ProductContentRole> {
-    // Check if role already exists
-    const existing = await db.execute(sql`
-      SELECT * FROM learnhub.product_content_roles 
-      WHERE user_id = ${data.userId}::uuid 
-        AND product_id = ${data.productId}::uuid 
-        AND content_role = ${data.contentRole}
-      LIMIT 1
-    `);
-    if ((existing.rows as any[]).length > 0) {
-      return existing.rows[0] as ProductContentRole;
+    // Check if role already exists using Drizzle ORM for consistent camelCase
+    const existing = await db.select().from(productContentRoles)
+      .where(and(
+        eq(productContentRoles.userId, data.userId),
+        eq(productContentRoles.productId, data.productId),
+        eq(productContentRoles.contentRole, data.contentRole)
+      ))
+      .limit(1);
+    if (existing.length > 0) {
+      return existing[0];
     }
     const result = await db.insert(productContentRoles).values(data as any).returning();
     return result[0];
