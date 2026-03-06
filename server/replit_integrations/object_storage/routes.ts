@@ -122,33 +122,56 @@ export function registerObjectStorageRoutes(app: Express): void {
   });
 
   /**
-   * Local file upload endpoint.
+   * Server-proxied file upload endpoint.
    * 
    * PUT /api/local-upload/:objectId
    * 
-   * When STORAGE_PROVIDER=local, the presigned URL points here.
+   * When STORAGE_PROVIDER=local or gcs, the upload URL points here.
    * Uppy sends the file as a raw binary PUT body.
-   * The file is saved to LOCAL_STORAGE_PATH/uploads/:objectId
+   * - For local: saves to LOCAL_STORAGE_PATH/uploads/:objectId
+   * - For GCS: uploads to GCS bucket via server-side client (avoids CORS)
    */
   app.put("/api/local-upload/:objectId",
     express.raw({ type: () => true, limit: "200mb" }),
     async (req, res) => {
       try {
         const objectId = req.params.objectId;
-        const storagePath = process.env.LOCAL_STORAGE_PATH || "./storage";
-        const uploadDir = path.join(storagePath, "uploads");
+        const storageProvider = process.env.STORAGE_PROVIDER || "replit";
+        const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body);
+        const contentType = req.headers["content-type"] || "application/octet-stream";
 
-        // Ensure upload directory exists
-        if (!fs.existsSync(uploadDir)) {
-          fs.mkdirSync(uploadDir, { recursive: true });
+        if (storageProvider === "gcs") {
+          // Upload to GCS bucket server-side
+          const { Storage } = require("@google-cloud/storage");
+          const gcsClient = new Storage({
+            projectId: process.env.GCS_PROJECT_ID,
+            keyFilename: process.env.GCS_KEY_FILE,
+          });
+          const bucketName = process.env.GCS_BUCKET_NAME;
+          if (!bucketName) {
+            return res.status(500).json({ error: "GCS_BUCKET_NAME not configured" });
+          }
+          const bucket = gcsClient.bucket(bucketName);
+          const file = bucket.file(`uploads/${objectId}`);
+          await file.save(buffer, {
+            contentType,
+            resumable: false,
+          });
+          console.log(`Uploaded ${objectId} to GCS bucket ${bucketName} (${buffer.length} bytes)`);
+        } else {
+          // Save to local filesystem
+          const storagePath = process.env.LOCAL_STORAGE_PATH || "./storage";
+          const uploadDir = path.join(storagePath, "uploads");
+          if (!fs.existsSync(uploadDir)) {
+            fs.mkdirSync(uploadDir, { recursive: true });
+          }
+          const filePath = path.join(uploadDir, objectId);
+          fs.writeFileSync(filePath, buffer);
         }
-
-        const filePath = path.join(uploadDir, objectId);
-        fs.writeFileSync(filePath, Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body));
 
         res.status(200).json({ success: true, objectId });
       } catch (error) {
-        console.error("Local upload error:", error);
+        console.error("Upload error:", error);
         res.status(500).json({ error: "Failed to save uploaded file" });
       }
     }

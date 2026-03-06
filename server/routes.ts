@@ -4663,8 +4663,17 @@ export async function registerRoutes(
       if (!url || !resolvedMimeType) {
         return res.status(400).json({ error: "url and mimeType (or fileType) are required" });
       }
+      
+      // Normalize proxy upload URLs to object paths
+      let normalizedUrl = url;
+      if (normalizedUrl?.startsWith("/api/local-upload/")) {
+        const objectId = normalizedUrl.slice("/api/local-upload/".length);
+        normalizedUrl = `/objects/uploads/${objectId}`;
+      }
+      
       const asset = await storage.createCMSAsset({
         ...req.body,
+        url: normalizedUrl,
         fileType: resolvedMimeType,
         uploadedBy: actorId
       });

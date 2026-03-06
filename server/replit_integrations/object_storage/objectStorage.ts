@@ -273,8 +273,10 @@ export class ObjectStorageService {
   async getObjectEntityUploadURL(): Promise<string> {
     const objectId = randomUUID();
     
-    if (STORAGE_PROVIDER === "local") {
-      // For local storage, return a local upload endpoint
+    if (STORAGE_PROVIDER === "local" || STORAGE_PROVIDER === "gcs") {
+      // For local and GCS storage, proxy uploads through the server
+      // to avoid CORS issues with direct browser-to-GCS uploads.
+      // The /api/local-upload route handles saving to the correct backend.
       return `/api/local-upload/${objectId}`;
     }
     
@@ -347,12 +349,13 @@ export class ObjectStorageService {
   normalizeObjectEntityPath(
     rawPath: string,
   ): string {
+    // Handle proxy upload URLs for local and GCS: /api/local-upload/<uuid> → /objects/uploads/<uuid>
+    if (rawPath.startsWith("/api/local-upload/")) {
+      const objectId = rawPath.slice("/api/local-upload/".length);
+      return `/objects/uploads/${objectId}`;
+    }
+    
     if (STORAGE_PROVIDER === "local") {
-      // Handle local upload URLs: /api/local-upload/<uuid> → /objects/uploads/<uuid>
-      if (rawPath.startsWith("/api/local-upload/")) {
-        const objectId = rawPath.slice("/api/local-upload/".length);
-        return `/objects/uploads/${objectId}`;
-      }
       if (rawPath.startsWith(LOCAL_STORAGE_PATH)) {
         return `/objects/${rawPath.slice(LOCAL_STORAGE_PATH.length + 1)}`;
       }

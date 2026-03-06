@@ -190,7 +190,12 @@ export default function CMSMedia() {
     const files = result.successful || [];
     for (const file of files) {
       if (file.uploadURL) {
-        const storageUrl = file.uploadURL.split("?")[0];
+        let storageUrl = file.uploadURL.split("?")[0];
+        // Normalize proxy upload URLs to object paths
+        if (storageUrl.startsWith("/api/local-upload/")) {
+          const objectId = storageUrl.slice("/api/local-upload/".length);
+          storageUrl = `/objects/uploads/${objectId}`;
+        }
         const fileType = (file.meta?.type as string) || "application/octet-stream";
         await createAssetMutation.mutateAsync({
           url: storageUrl,
