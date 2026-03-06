@@ -23,7 +23,8 @@ import {
   CheckCircle2, 
   AlertCircle,
   FileQuestion,
-  Send
+  Send,
+  Loader2
 } from "lucide-react";
 
 interface Question {
@@ -227,11 +228,25 @@ export default function AssessmentTake() {
     return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
 
-  if (loadingAssessment) {
+  if (loadingAssessment || startAttemptMutation.isPending || (!attemptId && assessment)) {
     return (
-      <div className="p-6 max-w-4xl mx-auto space-y-6">
-        <Skeleton className="h-8 w-1/2" />
-        <Skeleton className="h-[400px] w-full" />
+      <div className="p-6 max-w-4xl mx-auto flex flex-col items-center justify-center min-h-[60vh] space-y-6">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+        <div className="text-center space-y-2">
+          <h2 className="text-xl font-semibold">
+            {loadingAssessment ? "Loading Assessment..." : "Preparing Your Questions..."}
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            {loadingAssessment
+              ? "Fetching assessment details, please wait."
+              : "Setting up your attempt and loading questions."}
+          </p>
+        </div>
+        <div className="w-64 space-y-3">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-3/4 mx-auto" />
+          <Skeleton className="h-4 w-1/2 mx-auto" />
+        </div>
       </div>
     );
   }
@@ -248,6 +263,29 @@ export default function AssessmentTake() {
             Back to Catalog
           </Button>
         </Link>
+      </div>
+    );
+  }
+
+  if (startAttemptMutation.isError) {
+    return (
+      <div className="p-6 max-w-4xl mx-auto flex flex-col items-center justify-center min-h-[60vh] space-y-4">
+        <AlertCircle className="h-12 w-12 text-destructive" />
+        <div className="text-center space-y-2">
+          <h2 className="text-xl font-semibold">Failed to Start Assessment</h2>
+          <p className="text-muted-foreground text-sm">
+            {(startAttemptMutation.error as any)?.message || "Something went wrong. Please try again."}
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <Button variant="outline" onClick={() => setLocation("/catalog")}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Catalog
+          </Button>
+          <Button onClick={() => startAttemptMutation.mutate()}>
+            Retry
+          </Button>
+        </div>
       </div>
     );
   }
