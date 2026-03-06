@@ -252,7 +252,7 @@ export default function Search() {
                       Learning Paths
                     </h3>
                     {results.paths.map((path) => (
-                      <Link key={path.pathId} href={`/learn/paths/${path.pathId}`} data-testid={`link-path-${path.pathId}`}>
+                      <Link key={path.pathId} href={`/path/${path.pathId}`} data-testid={`link-path-${path.pathId}`}>
                         <Card className="hover-elevate cursor-pointer" data-testid={`card-path-${path.pathId}`}>
                           <CardHeader className="py-3">
                             <CardTitle className="text-base">{highlightMatch(path.title)}</CardTitle>
@@ -355,7 +355,7 @@ export default function Search() {
               <p className="text-muted-foreground text-center py-8">No learning paths found</p>
             ) : (
               results.paths.map((path) => (
-                <Link key={path.pathId} href={`/learn/paths/${path.pathId}`} data-testid={`tab-link-path-${path.pathId}`}>
+                <Link key={path.pathId} href={`/path/${path.pathId}`} data-testid={`tab-link-path-${path.pathId}`}>
                   <Card className="hover-elevate cursor-pointer" data-testid={`tab-card-path-${path.pathId}`}>
                     <CardHeader className="py-3">
                       <CardTitle className="text-base">{path.title}</CardTitle>

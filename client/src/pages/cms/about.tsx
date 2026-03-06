@@ -388,7 +388,6 @@ export default function CMSAbout() {
                     { icon: ImageIcon, label: "Media Library", desc: "Digital asset management", href: "/cms/media", color: "bg-emerald-500" },
                     { icon: Tags, label: "Taxonomy", desc: "Topics, skills & personas", href: "/cms/taxonomy", color: "bg-teal-500" },
                     { icon: HelpCircle, label: "Knowledge Base", desc: "FAQs, glossary & features", href: "/cms/knowledge", color: "bg-cyan-500" },
-                    { icon: BarChart3, label: "Analytics", desc: "Content performance", href: "/cms/analytics", color: "bg-sky-500" },
                   ].map((item) => (
                     <a
                       key={item.label}

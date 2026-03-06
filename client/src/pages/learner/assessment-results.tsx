@@ -259,7 +259,7 @@ export default function AssessmentResults() {
       </Card>
 
       <div className="flex justify-between">
-        <Link href="/dashboard">
+        <Link href="/learn/dashboard">
           <Button variant="outline" data-testid="button-back-dashboard">
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Dashboard
