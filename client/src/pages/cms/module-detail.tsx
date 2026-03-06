@@ -253,7 +253,7 @@ export default function CMSModuleDetail() {
           <Edit className="h-4 w-4 mr-2" />
           Edit Module
         </Button>
-        <Button variant="outline" data-testid="button-preview">
+        <Button variant="outline" data-testid="button-preview" onClick={() => toast({ title: "Preview", description: "Preview modules by opening a product that contains this module in learner view." })}>
           <Eye className="h-4 w-4 mr-2" />
           Preview
         </Button>

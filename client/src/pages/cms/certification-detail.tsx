@@ -5,6 +5,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -59,6 +62,7 @@ export default function CMSCertificationDetail() {
   const certId = params?.id;
   const { toast } = useToast();
   const [isAddRuleOpen, setIsAddRuleOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
   const updateCertMutation = useMutation({
     mutationFn: async (data: Record<string, any>) => {
@@ -227,11 +231,53 @@ export default function CMSCertificationDetail() {
           </div>
           <p className="text-muted-foreground">{cert.certKey}</p>
         </div>
-        <Button variant="outline" data-testid="button-edit">
+        <Button variant="outline" data-testid="button-edit" onClick={() => setIsEditOpen(true)}>
           <Edit className="h-4 w-4 mr-2" />
           Edit Certification
         </Button>
       </div>
+
+      {/* Edit Certification Dialog */}
+      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Certification</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            const formData = new FormData(e.currentTarget);
+            updateCertMutation.mutate({
+              title: formData.get("title") as string,
+              certKey: formData.get("certKey") as string,
+              description: formData.get("description") as string || null,
+              validityDays: parseInt(formData.get("validityDays") as string) || null,
+            }, { onSuccess: () => setIsEditOpen(false) });
+          }} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-title">Title</Label>
+              <Input id="edit-title" name="title" defaultValue={cert.title} required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-certKey">Certification Key</Label>
+              <Input id="edit-certKey" name="certKey" defaultValue={cert.certKey} required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-validityDays">Validity (days)</Label>
+              <Input id="edit-validityDays" name="validityDays" type="number" defaultValue={cert.validityDays ?? ""} placeholder="365" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-description">Description</Label>
+              <Textarea id="edit-description" name="description" defaultValue={cert.description || ""} />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsEditOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={updateCertMutation.isPending}>
+                {updateCertMutation.isPending ? "Saving..." : "Save Changes"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Card>
         <CardHeader>

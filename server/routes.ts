@@ -1843,7 +1843,20 @@ export async function registerRoutes(
       // Only admins can delete products
       const authResult = await requireSystemRole(req, res, ['admin']);
       if (!authResult) return;
-      
+
+      const product = await storage.getCMSProduct(id);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+
+      // Check for active enrollments
+      const deps = await storage.getProductDependencies(id);
+      if (deps.enrollmentCount > 0 && product.status === "published") {
+        return res.status(409).json({
+          error: `Cannot delete published product: ${deps.enrollmentCount} learner(s) are enrolled. Unpublish the product first or remove enrollments.`,
+        });
+      }
+
       const deleted = await storage.deleteCMSProduct(id);
       if (!deleted) {
         return res.status(404).json({ error: "Product not found" });
@@ -2209,6 +2222,17 @@ export async function registerRoutes(
       // Only admins can delete modules
       const authResult = await requireSystemRole(req, res, ['admin']);
       if (!authResult) return;
+
+      const module = await storage.getCMSModule(id);
+      if (!module) {
+        return res.status(404).json({ error: "Module not found" });
+      }
+
+      if (module.status === "published") {
+        return res.status(409).json({
+          error: "Cannot delete a published module. Unpublish it first before deleting.",
+        });
+      }
       
       const deleted = await storage.deleteCMSModule(id);
       if (!deleted) {
@@ -2395,6 +2419,19 @@ export async function registerRoutes(
       // Only admins can delete units
       const authResult = await requireSystemRole(req, res, ['admin']);
       if (!authResult) return;
+
+      const unit = await storage.getCMSLearningUnit(id);
+      if (!unit) {
+        return res.status(404).json({ error: "Unit not found" });
+      }
+
+      // Check dependencies
+      const deps = await storage.getUnitDependencies(id);
+      if (deps.progressCount > 0 && unit.status === "published") {
+        return res.status(409).json({
+          error: `Cannot delete published unit: ${deps.progressCount} learner(s) have progress on this unit. Unpublish it first.`,
+        });
+      }
       
       const deleted = await storage.deleteCMSLearningUnit(id);
       if (!deleted) {
@@ -3192,6 +3229,19 @@ export async function registerRoutes(
       // Require admin role to delete paths
       const authResult = await requireSystemRole(req, res, ['admin']);
       if (!authResult) return;
+
+      const path = await storage.getCMSLearningPath(id);
+      if (!path) {
+        return res.status(404).json({ error: "Path not found" });
+      }
+
+      // Check dependencies
+      const deps = await storage.getPathDependencies(id);
+      if (deps.progressCount > 0 && path.status === "published") {
+        return res.status(409).json({
+          error: `Cannot delete published path: ${deps.progressCount} learner(s) have progress on this path. Unpublish it first.`,
+        });
+      }
       
       const deleted = await storage.deleteCMSLearningPath(id);
       if (!deleted) {
@@ -3481,6 +3531,19 @@ export async function registerRoutes(
       // Require admin role to delete
       const authResult = await requireSystemRole(req, res, ['admin']);
       if (!authResult) return;
+
+      const assessment = await storage.getCMSAssessment(id);
+      if (!assessment) {
+        return res.status(404).json({ error: "Assessment not found" });
+      }
+
+      // Check dependencies
+      const deps = await storage.getAssessmentDependencies(id);
+      if (deps.attemptCount > 0 && assessment.status === "published") {
+        return res.status(409).json({
+          error: `Cannot delete published assessment: ${deps.attemptCount} attempt(s) have been recorded. Unpublish it first.`,
+        });
+      }
       
       const deleted = await storage.deleteCMSAssessment(id);
       if (!deleted) {
@@ -4587,6 +4650,136 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error) {
       console.error("Delete badge rule error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete badge
+  app.delete("/api/cms/badges/:id", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+
+      const { id } = req.params;
+      const badge = await storage.getCMSBadge(id);
+      if (!badge) {
+        return res.status(404).json({ error: "Badge not found" });
+      }
+
+      // Check for issued badges
+      const deps = await storage.getBadgeDependencies(id);
+      if (deps.issuedCount > 0) {
+        return res.status(409).json({
+          error: `Cannot delete badge: ${deps.issuedCount} learner(s) have been awarded this badge. Remove issued badges first.`,
+        });
+      }
+
+      const deleted = await storage.deleteCMSBadge(id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Badge not found" });
+      }
+      res.json({ message: "Badge deleted" });
+    } catch (error) {
+      console.error("Delete CMS badge error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete certification
+  app.delete("/api/cms/certifications/:id", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+
+      const { id } = req.params;
+      const cert = await storage.getCMSCertification(id);
+      if (!cert) {
+        return res.status(404).json({ error: "Certification not found" });
+      }
+
+      // Check for issued certifications
+      const deps = await storage.getCertificationDependencies(id);
+      if (deps.issuedCount > 0) {
+        return res.status(409).json({
+          error: `Cannot delete certification: ${deps.issuedCount} learner(s) have been issued this certification. Remove issued certifications first.`,
+        });
+      }
+
+      const deleted = await storage.deleteCMSCertification(id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Certification not found" });
+      }
+      res.json({ message: "Certification deleted" });
+    } catch (error) {
+      console.error("Delete CMS certification error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete topic
+  app.delete("/api/cms/topics/:id", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+
+      const deleted = await storage.deleteCMSTopic(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Topic not found" });
+      }
+      res.json({ message: "Topic deleted" });
+    } catch (error) {
+      console.error("Delete CMS topic error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete skill
+  app.delete("/api/cms/skills/:id", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+
+      const deleted = await storage.deleteCMSSkill(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Skill not found" });
+      }
+      res.json({ message: "Skill deleted" });
+    } catch (error) {
+      console.error("Delete CMS skill error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete persona
+  app.delete("/api/cms/personas/:id", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+
+      const deleted = await storage.deleteCMSRolePersona(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Persona not found" });
+      }
+      res.json({ message: "Persona deleted" });
+    } catch (error) {
+      console.error("Delete CMS persona error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete skill category
+  app.delete("/api/cms/skill-categories/:id", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+
+      const deleted = await storage.deleteCMSSkillCategory(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Skill category not found" });
+      }
+      res.json({ message: "Skill category deleted" });
+    } catch (error) {
+      console.error("Delete CMS skill category error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

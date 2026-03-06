@@ -916,9 +916,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteCMSProduct(productId: string): Promise<boolean> {
+    // Clean up all join tables referencing this product
     await db.delete(cmsProductModules).where(eq(cmsProductModules.productId, productId));
+    await db.delete(cmsProductPaths).where(eq(cmsProductPaths.productId, productId));
+    await db.delete(cmsProductTopics).where(eq(cmsProductTopics.productId, productId));
+    await db.delete(cmsProductPersonas).where(eq(cmsProductPersonas.productId, productId));
+    await db.delete(cmsProductFaqs).where(eq(cmsProductFaqs.productId, productId));
+    await db.delete(cmsProductFeatures).where(eq(cmsProductFeatures.productId, productId));
+    await db.delete(cmsProductEnrollments).where(eq(cmsProductEnrollments.productId, productId));
     const result = await db.delete(cmsProducts).where(eq(cmsProducts.productId, productId)).returning();
     return result.length > 0;
+  }
+
+  async getProductDependencies(productId: string): Promise<{ enrollmentCount: number }> {
+    const enrolled = await db.select({ count: count() }).from(cmsProductEnrollments).where(eq(cmsProductEnrollments.productId, productId));
+    return { enrollmentCount: enrolled[0]?.count ?? 0 };
   }
 
   async getCMSProductWithModules(productId: string): Promise<CMSProductWithModules | undefined> {
@@ -1044,10 +1056,30 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteCMSLearningUnit(unitId: string): Promise<boolean> {
+    // Clean up all join tables referencing this unit
     await db.delete(cmsModuleUnits).where(eq(cmsModuleUnits.unitId, unitId));
     await db.delete(cmsUnitBlocks).where(eq(cmsUnitBlocks.unitId, unitId));
+    await db.delete(cmsLearningPathUnits).where(eq(cmsLearningPathUnits.unitId, unitId));
+    await db.delete(cmsUnitAssessments).where(eq(cmsUnitAssessments.unitId, unitId));
+    await db.delete(cmsUnitSkills).where(eq(cmsUnitSkills.unitId, unitId));
+    await db.delete(cmsUnitTopics).where(eq(cmsUnitTopics.unitId, unitId));
+    await db.delete(cmsUnitFaqs).where(eq(cmsUnitFaqs.unitId, unitId));
+    await db.delete(cmsUnitPrerequisites).where(eq(cmsUnitPrerequisites.unitId, unitId));
+    await db.delete(cmsUnitPrerequisites).where(eq(cmsUnitPrerequisites.prerequisiteUnitId, unitId));
+    await db.delete(cmsUnitProgress).where(eq(cmsUnitProgress.unitId, unitId));
     const result = await db.delete(cmsLearningUnits).where(eq(cmsLearningUnits.unitId, unitId)).returning();
     return result.length > 0;
+  }
+
+  async getUnitDependencies(unitId: string): Promise<{ progressCount: number; moduleCount: number; pathCount: number }> {
+    const progress = await db.select({ count: count() }).from(cmsUnitProgress).where(eq(cmsUnitProgress.unitId, unitId));
+    const modules = await db.select({ count: count() }).from(cmsModuleUnits).where(eq(cmsModuleUnits.unitId, unitId));
+    const paths = await db.select({ count: count() }).from(cmsLearningPathUnits).where(eq(cmsLearningPathUnits.unitId, unitId));
+    return {
+      progressCount: progress[0]?.count ?? 0,
+      moduleCount: modules[0]?.count ?? 0,
+      pathCount: paths[0]?.count ?? 0,
+    };
   }
 
   // CMS Product-Module Links
@@ -1201,9 +1233,22 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteCMSLearningPath(pathId: string): Promise<boolean> {
+    // Clean up all join tables referencing this path
     await db.delete(cmsLearningPathUnits).where(eq(cmsLearningPathUnits.pathId, pathId));
+    await db.delete(cmsPathAssessments).where(eq(cmsPathAssessments.pathId, pathId));
+    await db.delete(cmsProductPaths).where(eq(cmsProductPaths.pathId, pathId));
+    await db.delete(cmsPathProgress).where(eq(cmsPathProgress.pathId, pathId));
     const result = await db.delete(cmsLearningPaths).where(eq(cmsLearningPaths.pathId, pathId)).returning();
     return result.length > 0;
+  }
+
+  async getPathDependencies(pathId: string): Promise<{ progressCount: number; productCount: number }> {
+    const progress = await db.select({ count: count() }).from(cmsPathProgress).where(eq(cmsPathProgress.pathId, pathId));
+    const products = await db.select({ count: count() }).from(cmsProductPaths).where(eq(cmsProductPaths.pathId, pathId));
+    return {
+      progressCount: progress[0]?.count ?? 0,
+      productCount: products[0]?.count ?? 0,
+    };
   }
 
   async getPathUnits(pathId: string): Promise<any[]> {
@@ -1322,10 +1367,31 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteCMSAssessment(assessmentId: string): Promise<boolean> {
+    // Clean up question options for all questions in this assessment
+    const questions = await db.select({ questionId: cmsAssessmentQuestions.questionId })
+      .from(cmsAssessmentQuestions)
+      .where(eq(cmsAssessmentQuestions.assessmentId, assessmentId));
+    for (const q of questions) {
+      await db.delete(cmsQuestionOptions).where(eq(cmsQuestionOptions.questionId, q.questionId));
+    }
+    // Clean up all join tables
     await db.delete(cmsAssessmentQuestions).where(eq(cmsAssessmentQuestions.assessmentId, assessmentId));
     await db.delete(cmsUnitAssessments).where(eq(cmsUnitAssessments.assessmentId, assessmentId));
+    await db.delete(cmsPathAssessments).where(eq(cmsPathAssessments.assessmentId, assessmentId));
+    await db.delete(assessmentAttempts).where(eq(assessmentAttempts.assessmentId, assessmentId));
     const result = await db.delete(cmsAssessments).where(eq(cmsAssessments.assessmentId, assessmentId)).returning();
     return result.length > 0;
+  }
+
+  async getAssessmentDependencies(assessmentId: string): Promise<{ attemptCount: number; unitCount: number; pathCount: number }> {
+    const attempts = await db.select({ count: count() }).from(assessmentAttempts).where(eq(assessmentAttempts.assessmentId, assessmentId));
+    const units = await db.select({ count: count() }).from(cmsUnitAssessments).where(eq(cmsUnitAssessments.assessmentId, assessmentId));
+    const paths = await db.select({ count: count() }).from(cmsPathAssessments).where(eq(cmsPathAssessments.assessmentId, assessmentId));
+    return {
+      attemptCount: attempts[0]?.count ?? 0,
+      unitCount: units[0]?.count ?? 0,
+      pathCount: paths[0]?.count ?? 0,
+    };
   }
 
   // CMS Unit-Assessment Links
@@ -1879,6 +1945,17 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
+  async deleteCMSCertification(certId: string): Promise<boolean> {
+    await db.delete(cmsCertificationRules).where(eq(cmsCertificationRules.certId, certId));
+    const result = await db.delete(cmsCertifications).where(eq(cmsCertifications.certId, certId)).returning();
+    return result.length > 0;
+  }
+
+  async getCertificationDependencies(certId: string): Promise<{ issuedCount: number }> {
+    const issued = await db.select({ count: count() }).from(issuedCertifications).where(eq(issuedCertifications.certId, certId));
+    return { issuedCount: issued[0]?.count ?? 0 };
+  }
+
   // CMS Badges
   async getCMSBadges(): Promise<CMSBadge[]> {
     return await db.select().from(cmsBadges).orderBy(desc(cmsBadges.createdAt));
@@ -1899,6 +1976,17 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
+  async deleteCMSBadge(badgeId: string): Promise<boolean> {
+    await db.delete(cmsBadgeRules).where(eq(cmsBadgeRules.badgeId, badgeId));
+    const result = await db.delete(cmsBadges).where(eq(cmsBadges.badgeId, badgeId)).returning();
+    return result.length > 0;
+  }
+
+  async getBadgeDependencies(badgeId: string): Promise<{ issuedCount: number }> {
+    const issued = await db.select({ count: count() }).from(issuedBadges).where(eq(issuedBadges.badgeId, badgeId));
+    return { issuedCount: issued[0]?.count ?? 0 };
+  }
+
   // CMS Taxonomy - Topics
   async getCMSTopics(): Promise<CMSTopic[]> {
     return await db.select().from(cmsTopics).orderBy(cmsTopics.name);
@@ -1915,6 +2003,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteCMSTopic(topicId: string): Promise<boolean> {
+    // Clean up join tables first
+    await db.delete(cmsProductTopics).where(eq(cmsProductTopics.topicId, topicId));
+    await db.delete(cmsUnitTopics).where(eq(cmsUnitTopics.topicId, topicId));
     const result = await db.delete(cmsTopics).where(eq(cmsTopics.topicId, topicId)).returning();
     return result.length > 0;
   }
@@ -1935,6 +2026,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteCMSSkill(skillId: string): Promise<boolean> {
+    // Clean up join tables first
+    await db.delete(cmsUnitSkills).where(eq(cmsUnitSkills.skillId, skillId));
     const result = await db.delete(cmsSkills).where(eq(cmsSkills.skillId, skillId)).returning();
     return result.length > 0;
   }
@@ -1949,6 +2042,13 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
+  async deleteCMSSkillCategory(categoryId: string): Promise<boolean> {
+    // Unlink skills from this category but don't delete them
+    await db.update(cmsSkills).set({ categoryId: null }).where(eq(cmsSkills.categoryId, categoryId));
+    const result = await db.delete(cmsSkillCategories).where(eq(cmsSkillCategories.categoryId, categoryId)).returning();
+    return result.length > 0;
+  }
+
   // CMS Taxonomy - Role Personas
   async getCMSRolePersonas(): Promise<CMSRolePersona[]> {
     return await db.select().from(cmsRolePersonas).orderBy(cmsRolePersonas.name);
@@ -1957,6 +2057,13 @@ export class DatabaseStorage implements IStorage {
   async createCMSRolePersona(persona: InsertCMSRolePersona): Promise<CMSRolePersona> {
     const result = await db.insert(cmsRolePersonas).values(persona as any).returning();
     return result[0];
+  }
+
+  async deleteCMSRolePersona(personaId: string): Promise<boolean> {
+    // Clean up join tables first
+    await db.delete(cmsProductPersonas).where(eq(cmsProductPersonas.personaId, personaId));
+    const result = await db.delete(cmsRolePersonas).where(eq(cmsRolePersonas.personaId, personaId)).returning();
+    return result.length > 0;
   }
 
   // CMS Knowledge - FAQs

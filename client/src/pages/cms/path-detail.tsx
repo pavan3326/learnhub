@@ -292,7 +292,7 @@ export default function CMSPathDetail() {
           <Edit className="h-4 w-4 mr-2" />
           Edit Path
         </Button>
-        <Button variant="outline" data-testid="button-preview">
+        <Button variant="outline" data-testid="button-preview" onClick={() => toast({ title: "Preview", description: "Preview paths by opening a product that contains this path in learner view." })}>
           <Eye className="h-4 w-4 mr-2" />
           Preview
         </Button>

@@ -601,7 +601,7 @@ export default function CMSProductDetail() {
           <Edit className="h-4 w-4 mr-2" />
           Edit Product
         </Button>
-        <Button variant="outline" data-testid="button-preview">
+        <Button variant="outline" data-testid="button-preview" onClick={() => window.open(`/learn/product/${productId}`, '_blank')}>
           <Eye className="h-4 w-4 mr-2" />
           Preview
         </Button>

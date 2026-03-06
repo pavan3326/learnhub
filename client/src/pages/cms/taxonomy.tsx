@@ -9,10 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Tags, Target, Users, FolderTree } from "lucide-react";
+import { Plus, Tags, Target, Users, FolderTree, X } from "lucide-react";
 import type { CMSTopic, CMSSkill, CMSRolePersona, CMSSkillCategory } from "@shared/schema";
 
 export default function CMSTaxonomy() {
@@ -80,6 +81,34 @@ export default function CMSTaxonomy() {
       setIsCategoryOpen(false);
       toast({ title: "Skill category created" });
     },
+  });
+
+  const deleteTopicMutation = useMutation({
+    mutationFn: async (id: string) => apiRequest("DELETE", `/api/cms/topics/${id}`),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/cms/topics"] }); toast({ title: "Topic deleted" }); },
+    onError: (error: Error) => { toast({ title: "Error deleting topic", description: error.message, variant: "destructive" }); },
+  });
+
+  const deleteSkillMutation = useMutation({
+    mutationFn: async (id: string) => apiRequest("DELETE", `/api/cms/skills/${id}`),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/cms/skills"] }); toast({ title: "Skill deleted" }); },
+    onError: (error: Error) => { toast({ title: "Error deleting skill", description: error.message, variant: "destructive" }); },
+  });
+
+  const deletePersonaMutation = useMutation({
+    mutationFn: async (id: string) => apiRequest("DELETE", `/api/cms/personas/${id}`),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/cms/personas"] }); toast({ title: "Persona deleted" }); },
+    onError: (error: Error) => { toast({ title: "Error deleting persona", description: error.message, variant: "destructive" }); },
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: async (id: string) => apiRequest("DELETE", `/api/cms/skill-categories/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/skill-categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/skills"] });
+      toast({ title: "Skill category deleted" });
+    },
+    onError: (error: Error) => { toast({ title: "Error deleting category", description: error.message, variant: "destructive" }); },
   });
 
   const handleTopicCreate = (e: React.FormEvent<HTMLFormElement>) => {
@@ -203,9 +232,28 @@ export default function CMSTaxonomy() {
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {topics?.map((topic) => (
-                    <Badge key={topic.topicId} variant="secondary" className="py-1.5 px-3">
-                      {topic.name}
-                    </Badge>
+                    <AlertDialog key={topic.topicId}>
+                      <Badge variant="secondary" className="py-1.5 px-3 gap-1">
+                        {topic.name}
+                        <AlertDialogTrigger asChild>
+                          <button className="ml-1 rounded-full hover:bg-muted-foreground/20 p-0.5">
+                            <X className="h-3 w-3" />
+                          </button>
+                        </AlertDialogTrigger>
+                      </Badge>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete Topic</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Are you sure you want to delete "{topic.name}"? It will be unlinked from all products and units that reference it.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => deleteTopicMutation.mutate(topic.topicId)}>Delete</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
                   ))}
                 </div>
               )}
@@ -264,9 +312,28 @@ export default function CMSTaxonomy() {
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {skills?.map((skill) => (
-                    <Badge key={skill.skillId} variant="outline" className="py-1.5 px-3">
-                      {skill.name}
-                    </Badge>
+                    <AlertDialog key={skill.skillId}>
+                      <Badge variant="outline" className="py-1.5 px-3 gap-1">
+                        {skill.name}
+                        <AlertDialogTrigger asChild>
+                          <button className="ml-1 rounded-full hover:bg-muted-foreground/20 p-0.5">
+                            <X className="h-3 w-3" />
+                          </button>
+                        </AlertDialogTrigger>
+                      </Badge>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete Skill</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Are you sure you want to delete "{skill.name}"? It will be unlinked from all units that reference it.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => deleteSkillMutation.mutate(skill.skillId)}>Delete</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
                   ))}
                 </div>
               )}
@@ -317,8 +384,27 @@ export default function CMSTaxonomy() {
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {personas?.map((persona) => (
                     <Card key={persona.personaId} className="hover-elevate">
-                      <CardHeader className="pb-2">
+                      <CardHeader className="pb-2 flex flex-row items-start justify-between">
                         <CardTitle className="text-base">{persona.name}</CardTitle>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive">
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete Persona</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Are you sure you want to delete "{persona.name}"? It will be unlinked from all products that reference it.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => deletePersonaMutation.mutate(persona.personaId)}>Delete</AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
                       </CardHeader>
                       <CardContent>
                         <p className="text-sm text-muted-foreground">{persona.description || "No description"}</p>
@@ -370,11 +456,30 @@ export default function CMSTaxonomy() {
                 <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                   {skillCategories?.map((cat) => (
                     <Card key={cat.categoryId} className="hover-elevate">
-                      <CardHeader className="pb-2">
+                      <CardHeader className="pb-2 flex flex-row items-start justify-between">
                         <CardTitle className="text-base flex items-center gap-2">
                           <FolderTree className="h-4 w-4" />
                           {cat.name}
                         </CardTitle>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive">
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete Skill Category</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Are you sure you want to delete "{cat.name}"? Skills in this category will remain but become uncategorized.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => deleteCategoryMutation.mutate(cat.categoryId)}>Delete</AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
                       </CardHeader>
                       <CardContent>
                         <p className="text-xs text-muted-foreground">{cat.categoryKey}</p>

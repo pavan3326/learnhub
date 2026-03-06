@@ -4,6 +4,9 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -55,6 +58,7 @@ export default function CMSBadgeDetail() {
   const badgeId = params?.id;
   const { toast } = useToast();
   const [isAddRuleOpen, setIsAddRuleOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
   const updateBadgeMutation = useMutation({
     mutationFn: async (data: Record<string, any>) => {
@@ -223,11 +227,48 @@ export default function CMSBadgeDetail() {
           </div>
           <p className="text-muted-foreground">{badge.badgeKey}</p>
         </div>
-        <Button variant="outline" data-testid="button-edit">
+        <Button variant="outline" data-testid="button-edit" onClick={() => setIsEditOpen(true)}>
           <Edit className="h-4 w-4 mr-2" />
           Edit Badge
         </Button>
       </div>
+
+      {/* Edit Badge Dialog */}
+      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Badge</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            const formData = new FormData(e.currentTarget);
+            updateBadgeMutation.mutate({
+              title: formData.get("title") as string,
+              badgeKey: formData.get("badgeKey") as string,
+              description: formData.get("description") as string || null,
+            }, { onSuccess: () => setIsEditOpen(false) });
+          }} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-title">Title</Label>
+              <Input id="edit-title" name="title" defaultValue={badge.title} required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-badgeKey">Badge Key</Label>
+              <Input id="edit-badgeKey" name="badgeKey" defaultValue={badge.badgeKey} required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-description">Description</Label>
+              <Textarea id="edit-description" name="description" defaultValue={badge.description || ""} />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsEditOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={updateBadgeMutation.isPending}>
+                {updateBadgeMutation.isPending ? "Saving..." : "Save Changes"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Card>
         <CardHeader>
