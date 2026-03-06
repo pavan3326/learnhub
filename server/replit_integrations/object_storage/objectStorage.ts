@@ -346,6 +346,11 @@ export class ObjectStorageService {
     rawPath: string,
   ): string {
     if (STORAGE_PROVIDER === "local") {
+      // Handle local upload URLs: /api/local-upload/<uuid> → /objects/uploads/<uuid>
+      if (rawPath.startsWith("/api/local-upload/")) {
+        const objectId = rawPath.slice("/api/local-upload/".length);
+        return `/objects/uploads/${objectId}`;
+      }
       if (rawPath.startsWith(LOCAL_STORAGE_PATH)) {
         return `/objects/${rawPath.slice(LOCAL_STORAGE_PATH.length + 1)}`;
       }

@@ -1,0 +1,731 @@
+{
+  "title": "MF Part 1 Foundations and Ecosystem",
+  "slides": [
+    {
+      "id": "037e4950-ab55-4f95-9d5f-395c8f5f00ba",
+      "index": 0,
+      "image": "slides/slide_1.jpg",
+      "audio": "audio/slide_1.mp3",
+      "script": "Welcome to this specialized masterclass on building world-class mutual fund platforms in India. This course is a deep-dive technical blueprint designed specifically for the product managers, architects, and engineers who are building the next generation of Indian Fintech. We aren't just talking about finance; we are bridging the gap between abstract domain knowledge and hard-coded platform engineering. In a market like India, where retail participation through SIPs is exploding, building a robust platform requires more than just a slick UI. It requires a deep understanding of the underlying plumbing. Over the next several sessions, we will traverse the entire landscape—starting with high-level SEBI mandates and moving into the intricate details of RTA data feeds, 11 PM NAV updates, and complex tax compliance logic like LTCG. Whether you are scaling a mass-market retail app or architecting an enterprise-grade wealth management engine, this curriculum will equip your team to make confident, precise decisions. In this masterclass, we treat the Indian financial regulatory environment not as a hurdle, but as a framework for engineering excellence. Precision is non-negotiable; a single error in calculating a portfolio’s valuation or misinterpreting a cut-off time can have massive consequences. By the end of this course, you will know how to build the systems that power millions of investors.",
+      "caption": "",
+      "duration": 96.99096
+    },
+    {
+      "id": "8ddc71be-9fab-4b37-9e62-5314f4d432ed",
+      "index": 1,
+      "image": "slides/slide_2.jpg",
+      "audio": "audio/slide_2.mp3",
+      "script": "To help you navigate this complexity, we’ve structured our curriculum into eight progressive units, following a 'Core-to-Edge' narrative. In today's session, we’ll focus on the first three units. Unit 1 establishes our domain fundamentals—the math, the rules, and the asset class taxonomy. Unit 2 maps the ecosystem, focusing on the critical role of RTAs like CAMS and KFintech—this is the 'plumbing' where data movement, API integrations, and file-based exchanges live. Unit 3 dives into customer segmentation, exploring the specific onboarding rules for NRIs, Minors, and HUFs, and how these affect your database schema. The remaining units—4 through 8—will move into deep implementation. We will cover the full transaction lifecycle, from order placement to settlement, and the critical 'reverse feed' processing that ensures your platform's records match the RTA's 'golden copy.' We’ll also explore performance analytics, looking at how to calculate XIRR at scale, and finally, the nuances of Indian taxation. Every module is designed to give you the domain depth required for robust system design. We want to move you away from viewing these as isolated features and toward viewing them as an integrated, compliant ecosystem. By understanding the end-to-end flow, you can architect systems that are both scalable and resilient to regulatory shifts.",
+      "caption": "",
+      "duration": 98.27096
+    },
+    {
+      "id": "1e50826d-ef60-4725-a0e7-7b5afb32c207",
+      "index": 2,
+      "image": "slides/slide_3.jpg",
+      "audio": "audio/slide_3.mp3",
+      "script": "We begin with Unit 1: Introduction to the Mutual Fund Domain. The goal here is to establish a rock-solid baseline of how mutual funds are actually structured in India. We’ll be looking at the asset class taxonomy defined by SEBI—ranging from Large Cap equity funds to Liquid debt funds. As a builder, you need to understand these categories because they dictate your system’s validation logic. Different fund types have different risk profiles, minimum investment amounts, and even different cut-off times for same-day NAV. You aren't just building a database; you’re building a system that must enforce compliance in real-time. For example, your platform needs to know if a fund is 'Open-ended' or 'Closed-ended' to determine if a sell order is allowed. We will also explore the overarching regulatory frameworks of SEBI and AMFI that govern every interaction your platform facilitates. These bodies define everything from riskometer displays to exact disclaimer wording. Before we look at APIs or cloud infrastructure, we have to understand the 'source of truth' that defines what a fund is and how it behaves. This domain knowledge is the foundation of your technical architecture. By mastering these fundamentals, you ensure your product and engineering teams are speaking the same language as the regulators.",
+      "caption": "",
+      "duration": 103.35096
+    },
+    {
+      "id": "8e11ec15-3046-40b3-a9e0-c3a4f4b13b8c",
+      "index": 3,
+      "image": "slides/slide_4.jpg",
+      "audio": "audio/slide_4.mp3",
+      "script": "At its heart, a mutual fund operates on the 'Pooling Principle': aggregating capital from thousands of investors into a single corpus managed by an Asset Management Company. But for platform engineers, the most critical metric is the Net Asset Value, or NAV. NAV isn't just a 'price'; it’s your 'North Star' data point. Mathematically, it's the Total Assets minus Total Liabilities, divided by Total Outstanding Units. Note that liabilities include the Total Expense Ratio, or TER. This is why 'Direct' plans always have a higher NAV than 'Regular' plans—they have lower expenses. From an engineering standpoint, remember that NAV is highly time-sensitive. It is typically announced after the markets close—often as late as 11 PM for equity funds—and is ingested via daily feed files from RTAs. Your system must be architected to handle these late-night data bursts accurately. You need to ensure the correct historical NAV is applied to every order based on the transaction’s timestamp and specific regulatory cut-off rules. If a user invests 10,000 Rupees, your engine uses the NAV to calculate units for their folio. If your NAV ingestion fails or applies the wrong day's price, your entire valuation engine and user trust will crumble. Understanding NAV nuances is the most important task for a fintech engineer.",
+      "caption": "",
+      "duration": 94.39096
+    },
+    {
+      "id": "bb40e6a1-1c19-46cf-888a-49997d8a33d0",
+      "index": 4,
+      "image": "slides/slide_5.jpg",
+      "audio": "audio/slide_5.mp3",
+      "script": "From a system architecture perspective, fund structures define how your database handles unit capital and journal entries. Open-ended funds represent a dynamic state. Since they are available for purchase and redemption every business day, your platform must support daily liquidity. Units are constantly created or extinguished based on investor flows, requiring a robust valuation engine to reconcile units against the latest NAV. Engineers must also build conditional 'withdrawability' logic for ELSS funds, which carry a mandatory three-year lock-in at the folio level. On the flip side, close-ended funds introduce the New Fund Offer, or NFO, workflow. Here, your system must manage specific subscription windows, handle allotment logic post-closure, and integrate with exchange feeds for secondary market trading. Finally, consider management styles. Active funds require high-performance tracking against benchmarks in your UI to justify their expense ratios. However, the surge in passive funds—like Index funds and ETFs—is the critical technical trend. These require your platform to handle massive scale while monitoring 'tracking error,' the delta between the index and the fund. Whether managing an NFO or a daily SIP into a Nifty 50 Index fund, your platform must be architected to support these four distinct operational lifecycles without friction.",
+      "caption": "",
+      "duration": 89.510956
+    },
+    {
+      "id": "0bd06138-aab4-4225-906a-f27fd7ad1fc7",
+      "index": 5,
+      "image": "slides/slide_6.jpg",
+      "audio": "audio/slide_6.mp3",
+      "script": "SEBI’s standardization of the mutual fund taxonomy acts as your platform's master data schema. These categories aren't just UI filters; they dictate backend logic. Equity funds require a 65% domestic equity threshold, impacting how your system displays 'Risk-o-meters.' Debt funds, however, present a unique engineering challenge post-2023. Due to tax law changes, your engine must calculate gains at the individual’s slab rate rather than using indexation. This means your platform must store user tax brackets to provide accurate projections. One of the most critical technical nuances is the Liquid Fund exception. While most funds have a 3:00 PM cut-off, Liquid funds require your system to sync, validate, and process transactions by 1:30 PM. Missing this window is a compliance failure that can result in financial loss for HNI and Corporate clients. Finally, thematic and sectoral funds demand advanced discovery features. Your platform shouldn't just list them; it should offer sector-based overlap analysis. For instance, if a user holds a Banking ETF and a Financial Services fund, your backend should calculate concentration risk to warn of over-exposure. Every asset class in this taxonomy represents a unique set of conditional logic in your codebase, requiring precise mapping for regulatory compliance.",
+      "caption": "",
+      "duration": 88.99096
+    },
+    {
+      "id": "94987ea9-ec24-4273-be03-80a598b84ff7",
+      "index": 6,
+      "image": "slides/slide_7.jpg",
+      "audio": "audio/slide_7.mp3",
+      "script": "Your platform exists within a dual-layered regulatory architecture that serves as your functional specification. SEBI, the apex regulator, is the source of the 'Circulars' that dictate everything from KYC workflows to caps on Total Expense Ratios. The recent Execution Only Platform framework adds new compliance layers for fee structures. Operationally, AMFI is your primary data hub. Your platform must integrate with AMFI’s feeds to validate ARN, or AMFI Registration Numbers, for every distributor-tagged transaction. If an ARN is suspended and your system processes the trade, you face significant audit risk. Furthermore, every scheme on your platform will likely have two flavors: Direct and Regular. This is a massive data modeling challenge. Direct plans have no commissions and higher NAVs, while Regular plans include distributor payouts. For every single scheme, your engine must maintain separate NAV series, separate ISINs, and separate folio logic. Accurate plan-tagging is a non-negotiable requirement. Ensuring that an investor who selects a Direct plan is never accidentally routed into a Regular plan is the cornerstone of platform integrity. If your data model fails here, you aren't just dealing with a bug; you are dealing with a regulatory breach that compromises the fiduciary trust of your users.",
+      "caption": "",
+      "duration": 99.150955
+    },
+    {
+      "id": "ecbaf351-8036-44e8-8e44-ba222391df12",
+      "index": 7,
+      "image": "slides/slide_8.jpg",
+      "audio": "audio/slide_8.mp3",
+      "script": "We have established the foundational 'what' and 'how'—the structures, taxonomies, and regulatory rules. Now, as we transition into Unit 2, we move to the 'who.' This is where we map the 'Mutual Fund Constellation,' shifting focus from internal logic to the external infrastructure that powers the ecosystem. In the coming slides, we will dive deep into the roles of 'manufacturers'—the Asset Management Companies—and the crucial 'plumbing' provided by Registrar and Transfer Agents, or RTAs, like CAMS and KFintech. For a platform engineer, these are your primary API and file-transfer partners. We will also explore the role of settlement houses and transaction aggregators, such as BSE Star MF or NSE NMF, which bridge your platform and the clearing corporations. Understanding these participants is key to designing resilient API integrations and efficient file-handling systems. We will discuss the 'File vs. API' debate and how to handle the 11 PM NAV updates that arrive from these entities. This timing is critical; your ingestion engine must be ready to process this data for the next day's valuation. By the end of this unit, you will understand how to architect a system that is deeply and reliably integrated into the heart of India’s financial grid.",
+      "caption": "",
+      "duration": 93.03096
+    },
+    {
+      "id": "c61b6a96-6a90-46e5-b7f0-2b6b3a56ec63",
+      "index": 8,
+      "image": "slides/slide_9.jpg",
+      "audio": "audio/slide_9.mp3",
+      "script": "When we talk about fund manufacturers in India, we look at the 44 registered Asset Management Companies, or AMCs. For a platform builder, the AMC is your primary source for \"Master Data.\" This goes beyond fund names; it includes ISINs, fact sheets, and critical corporate actions like dividends—known as IDCW—or mergers. Legally, every mutual fund is structured as a Trust under the Indian Trusts Act. The AMC is merely the contracted manager, overseen by Trustees. Why does this matter for engineers? It means units are held in the user's name under the Trust, not on the AMC’s balance sheet. This \"Trust Architecture\" provides insolvency protection for investors. From a data modeling perspective, you must distinguish between the AMC—the management entity—and the Scheme—the actual trust-held asset. Think of the AMC as a service provider and the Scheme as the database record. This separation allows you to handle scenarios where a scheme moves from one AMC to another—like the transition of L&T Mutual Fund to HSBC—without disrupting fundamental ownership records. Your master data table needs to support these parent-child relationships between AMCs and individual schemes. Ensuring this logic is robust is the first step in building a compliant, scalable fintech platform in India’s highly regulated market.",
+      "caption": "",
+      "duration": 95.03096
+    },
+    {
+      "id": "2eec8e32-9393-4411-a4b6-00a754f47337",
+      "index": 9,
+      "image": "slides/slide_10.jpg",
+      "audio": "audio/slide_10.mp3",
+      "script": "If AMCs are the manufacturers, the Registrars and Transfer Agents—or RTAs—are the operational backbone and the \"Golden Copy\" of the industry. In India, this is a duopoly: CAMS and KFintech. Between them, they manage the definitive record of every investor folio, unit balance, and transaction. For a platform builder, integrating with both is non-negotiable. CAMS handles roughly 60% of the market, while KFintech covers the rest. From an engineering perspective, you are building two distinct pipelines. Each RTA has proprietary API specifications and legacy WBR flat-file formats for daily reconciliation. These files contain \"Transaction Feeds\" and \"Folio Master Feeds\" that serve as your only source of truth. Your backend must ingest these diverse formats—often arriving late at night after NAV updates—and normalize them into a clean portfolio view. You must account for edge cases where an RTA rejects a transaction due to validation failures. Think of the RTAs as the primary database of record your platform must synchronize with. This isn't just a simple sync; it’s a high-stakes reconciliation where you must ensure the P&L and fractional unit balances you show users are accurate to the fourth decimal point, matching the RTA's records exactly to avoid any potential compliance audits.",
+      "caption": "",
+      "duration": 32.63096
+    },
+    {
+      "id": "176f66db-31f8-4b05-bd8f-5ed07edd124a",
+      "index": 10,
+      "image": "slides/slide_11.jpg",
+      "audio": "audio/slide_11.mp3",
+      "script": "To simplify the \"plumbing,\" many platforms choose not to build 44 individual connections to AMCs. Instead, they use Transaction Hubs like BSE StAR MF or NSE NMF II. These exchange-hosted platforms act as routing engines. They handle the complexity of payment collection via net banking or UPI and route orders to the respective RTA. For a new fintech, using an exchange hub significantly reduces time-to-market. However, there is a technical trade-off: you must build logic to reconcile \"Exchange Order IDs\" against the final \"RTA Folio Numbers\" that arrive via reverse feeds later. Your state machine must track an order from \"Payment Initiated\" to \"Exchange Accepted\" to \"RTA Confirmed.\" Furthermore, we have MF Central—a joint venture between CAMS and KFintech. For product managers, MF Central is a goldmine for data enrichment. It provides a unified, RTA-agnostic view of an investor’s entire history across the ecosystem. Integrating with such reference sources is how you build \"Consolidated Portfolio\" features that show a user funds they bought years ago elsewhere. Your engineering team needs to treat MF Central APIs as the authoritative source for fetching legacy holdings. This ensures your platform offers a comprehensive wealth management experience rather than just a simple, isolated transaction engine.",
+      "caption": "",
+      "duration": 103.190956
+    },
+    {
+      "id": "e924d35b-16ec-403b-acd7-b260a1598bef",
+      "index": 11,
+      "image": "slides/slide_12.jpg",
+      "audio": "audio/slide_12.mp3",
+      "script": "Finally, how you architect your platform depends on your regulatory license. If you build for Mutual Fund Distributors, your system must track AMFI Registration Numbers and support commission-tracking for \"Regular\" plans. If building for Investment Advisors, your logic must strictly enforce \"Direct\" plans and include fee-billing modules, as RIAs cannot earn commissions. There is also the \"Execution Only Platform\" framework, the newest SEBI category for digital interfaces. Beyond the license, you must decide on the \"Holding Mode.\" Statement of Account, or SoA, is the industry default, where the RTA maintains the digital record. Alternatively, you can support Demat mode, where units are held in NSDL or CDSL accounts. While Demat offers a unified view alongside stocks, it adds technical complexity. You will need to integrate with Depository Participant APIs for unit crediting and redemption. This choice dictates your core engine's logic for everything from nominee updates to corporate actions. In SoA mode, the RTA handles tax withholding and dividend payouts directly, whereas in Demat, the depository and clearing corporation play a central role in the settlement cycle. Your platform must be flexible enough to handle these downstream operational differences without fracturing the user experience for the end investor.",
+      "caption": "",
+      "duration": 89.71096
+    },
+    {
+      "id": "4557f7bf-ee80-4684-b5e7-fca2faa87616",
+      "index": 12,
+      "image": "slides/slide_13.jpg",
+      "audio": "audio/slide_13.mp3",
+      "script": "Welcome to Unit 3. Up to this point, we have focused heavily on the invisible 'plumbing' of the mutual fund ecosystem—the NAVs, the RTAs, and the complex regulatory bodies that keep the gears turning behind the scenes. Now, we shift our focus to the most dynamic part of the system: the investor. For a platform engineer or product manager, an investor is far more than just a user entry in a database. They are a complex state machine defined by tax residency, legal capacity, and regulatory documentation. In this unit, we will explore Customer Segmentation and Ownership Holding Patterns. Accurately classifying your users at the very first touchpoint is the foundation of a compliant onboarding experience. Think of this as the 'Identity Layer' of your platform architecture. If you mis-categorize an investor here, it creates a waterfall of errors downstream. For instance, a mis-flagged residency status can lead to failed KYC submissions, rejected bank mandates, or even worse, incorrect Tax Deducted at Source—or TDS—calculations on redemptions. This isn't just a UI dropdown choice; it's a backend validation rule that dictates which investment products are visible and which payment gateways can be triggered. We will look at how to build robust systems that handle the nuances of Individuals, Non-Resident Indians, and Corporate entities, mapping these legal definitions directly into your database schema and API payloads.",
+      "caption": "",
+      "duration": 96.35096
+    },
+    {
+      "id": "d9e27a65-fa9f-4b75-97f9-ec1a441f8a0f",
+      "index": 13,
+      "image": "slides/slide_14.jpg",
+      "audio": "audio/slide_14.mp3",
+      "script": "Let’s start with the primary distinction in the Indian market: Resident Indians versus Non-Resident Indians. Resident Indians are your baseline profile. For these users, your technical workflow is optimized for speed and high-concurrency. You will integrate digital PAN verification via NSDL or UTI APIs, Aadhaar-based eKYC, and bank account verification using a 'penny drop' API, where you deposit one rupee to fetch the account holder's name for a match. However, when you move to NRIs, the logic becomes significantly more complex due to FEMA—the Foreign Exchange Management Act. Your system must distinguish between NRE accounts, which hold foreign currency and allow full repatriation of funds, and NRO accounts, which are for Indian-sourced income and have strict repatriation limits. From a platform perspective, you must tag these account types at the folio level to ensure redemption proceeds are routed back to the correct account type. Sending NRO funds to an NRE account will trigger a bank rejection and a massive reconciliation nightmare for your operations team. Additionally, your onboarding logic must include 'FATCA' and 'CRS' compliance checks. FATCA is the reason many Indian platforms choose to restrict investors residing in the US and Canada. The reporting overhead and legal liabilities are often too high for a standard MVP. Your code needs a robust geo-blocking layer to filter these users before they even start the KYC process.",
+      "caption": "",
+      "duration": 21.070957
+    },
+    {
+      "id": "4fff6b15-601f-4a83-a59a-2a24098ab14a",
+      "index": 14,
+      "image": "slides/slide_15.jpg",
+      "audio": "audio/slide_15.mp3",
+      "script": "Beyond the standard individual, your platform must account for specialized profiles that require unique business logic. Take Seafarers, or Mariners, for example. They are a specialized sub-category of NRIs, but their eligibility is tied to a specific document: the Continuous Discharge Certificate or CDC. Your document upload module must have a conditional branch to capture this for mariner profiles to ensure FEMA compliance. Then there are Minors. Designing for minors is a classic 'state machine' challenge. They can only invest through a guardian, and your system must strictly forbid joint holding modes for these folios—it is always a 'Single' holding with a guardian link. Most importantly, you must build an automated 'Minor-to-Major' transition workflow. When the minor turns 18, your system should automatically freeze the folio, stop all active SIPs, and trigger a notification for the user to complete fresh KYC as an adult. This requires a robust cron job or event-driven architecture that tracks dates of birth against the current date. We also have HUFs, or Hindu Undivided Families. While they feel like individual accounts, they have a separate PAN and are represented by a 'Karta.' Finally, Corporate and Institutional investors require a much heavier document stack, including Board Resolutions and 'Ultimate Beneficial Owner' declarations. Often, these users have specific investment policies that your order management system must enforce via hard-coded limits, such as restricting investments solely to low-risk liquid funds.",
+      "caption": "",
+      "duration": 96.830956
+    },
+    {
+      "id": "173b8b44-cba7-494d-a99f-b34bde56dba6",
+      "index": 15,
+      "image": "slides/slide_16.jpg",
+      "audio": "audio/slide_16.mp3",
+      "script": "The final layer of your platform’s investor logic is the Holding Mode. This determines who has the authority to authorize a transaction and what happens to the assets if a holder passes away. 'Single' holding is the simplest to code—one primary holder, one authorization. 'Joint' holding, however, is a significant UX and engineering challenge for digital platforms. In a standard joint mode, Indian regulations require authorization from ALL holders for every single redemption or switch. Building a multi-party digital authorization flow with time-bound OTPs or e-signatures for three different people is incredibly complex. This is why many platforms push these transactions into offline, paper-based workflows. Consequently, 'Anyone or Survivor' or AoS is the preferred mode for family accounts. In AoS, any one of the holders can transact independently. Your backend must be smart enough to recognize the AoS flag at the folio level and bypass multi-party authorization checks accordingly, providing a much smoother user experience. Lastly, regardless of the mode, SEBI now mandates nomination for all new folios. This isn't just an 'optional' form field; it is a mandatory data point. Your platform must ensure that nominee details—including names, relationships, and percentage shares—are accurately captured and transmitted to the RTA. Integrating this at the point of folio creation is a regulatory non-negotiable for any modern fintech platform to avoid the legal nightmare of 'unclaimed units' or complex succession certificates in the future.",
+      "caption": "",
+      "duration": 107.830956
+    },
+    {
+      "id": "284a96e0-6981-4934-abe9-841b6e5e74cc",
+      "index": 16,
+      "image": "slides/slide_17.jpg",
+      "audio": "audio/slide_17.mp3",
+      "script": "We have now completed the foundational layer of our curriculum. Looking back at Units 1 through 3, we have successfully mapped the architectural blueprint of India’s Mutual Fund landscape. In Unit 1, we established the mathematical, regulatory soul of the platform. We discussed the pooling principle and why the NAV is the single most critical data point your valuation engine will consume. We also navigated SEBI and AMFI frameworks, ensuring you understand the rules of the road before implementation. In Unit 2, we moved into the infrastructure—the complex technical plumbing. We identified key market participants, exploring why RTAs like CAMS and KFintech are the critical guardians of the golden copy of investor records. For engineering and product teams, this is where the complexity of data ingestion and automated transaction routing becomes a technical reality. Finally, in Unit 3, we defined the consumer. We analyzed the nuances of Resident Indians, NRIs, and Corporates, and how different holding patterns dictate the logic of your onboarding and authorization flows. Coming up in Part 2, we transition from theory to the core execution engine. We will dive deep into digital onboarding, transaction routing, and the high-stakes logic of NAV cut-off rules. You have mastered the landscape; now, let’s build the actual system together. We look forward to seeing you in Part 2.",
+      "caption": "",
+      "duration": 94.510956
+    }
+  ],
+  "totalDuration": 1500.846292,
+  "assessment": {
+    "id": "715fe12c-94b6-40d6-af0c-834d49a6a632",
+    "projectId": "1b5e9354-ef36-42b8-8b0f-1a5e5c678b14",
+    "title": "MF Part 1 Foundations and Ecosystem — Assessment",
+    "description": "",
+    "passingScore": 70,
+    "timeLimit": 0,
+    "assessmentType": "exam",
+    "maxAttempts": 3,
+    "shuffleQuestions": false,
+    "shuffleOptions": false,
+    "badge": {
+      "icon": "📚",
+      "shape": "shield",
+      "title": "Ecosystem Architect",
+      "points": 100,
+      "enabled": true,
+      "criteria": "pass",
+      "description": "Mastered the core structures and regulatory landscape of mutual funds.",
+      "primaryColor": "#3b82f6",
+      "secondaryColor": "#06b6d4"
+    },
+    "createdAt": 1772711798955,
+    "updatedAt": 1772711854375,
+    "questions": [
+      {
+        "id": "323f418c-2e34-4de6-8b4e-5279600b13e8",
+        "type": "mcq",
+        "difficulty": "easy",
+        "question": "Which entity is considered the 'Golden Copy' or the definitive record-keeper for investor folios and unit balances in the Indian Mutual Fund ecosystem?",
+        "explanation": "RTAs like CAMS and KFintech maintain the master record of all investor holdings and transactions, serving as the industry's source of truth.",
+        "options": [
+          {
+            "id": "a",
+            "text": "Asset Management Companies (AMCs)",
+            "isCorrect": false
+          },
+          {
+            "id": "b",
+            "text": "Registrar and Transfer Agents (RTAs)",
+            "isCorrect": true
+          },
+          {
+            "id": "c",
+            "text": "SEBI",
+            "isCorrect": false
+          },
+          {
+            "id": "d",
+            "text": "Stock Exchanges",
+            "isCorrect": false
+          }
+        ],
+        "marks": 1,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "ea2f617c-90ea-4c09-b2c4-b7b13a9047f8",
+        "type": "true-false",
+        "difficulty": "easy",
+        "question": "Direct plans typically have a higher NAV than Regular plans because they have a lower Total Expense Ratio (TER).",
+        "explanation": "Direct plans do not pay distributor commissions, leading to a lower TER, which results in a higher NAV compared to Regular plans of the same scheme.",
+        "options": [
+          {
+            "id": "t",
+            "text": "True",
+            "isCorrect": true
+          },
+          {
+            "id": "f",
+            "text": "False",
+            "isCorrect": false
+          }
+        ],
+        "marks": 1,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "7be362ad-64f5-4ec5-aa70-cff654268826",
+        "type": "mcq",
+        "difficulty": "easy",
+        "question": "What is the standard regulatory cut-off time for Liquid Fund transactions to receive same-day NAV?",
+        "explanation": "While most funds have a 3:00 PM cut-off, Liquid funds have a specialized 1:30 PM cut-off that platforms must strictly enforce.",
+        "options": [
+          {
+            "id": "a",
+            "text": "3:00 PM",
+            "isCorrect": false
+          },
+          {
+            "id": "b",
+            "text": "11:00 PM",
+            "isCorrect": false
+          },
+          {
+            "id": "c",
+            "text": "1:30 PM",
+            "isCorrect": true
+          },
+          {
+            "id": "d",
+            "text": "9:00 AM",
+            "isCorrect": false
+          }
+        ],
+        "marks": 1,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "175d127f-41b0-477c-95f5-280ba0dfd3dc",
+        "type": "true-false",
+        "difficulty": "easy",
+        "question": "The 'Penny Drop' API is primarily used to verify the physical address of an investor.",
+        "explanation": "The Penny Drop API deposits a small amount (usually Re. 1) into a bank account to fetch the account holder's name and verify it against the PAN/KYC records.",
+        "options": [
+          {
+            "id": "t",
+            "text": "True",
+            "isCorrect": false
+          },
+          {
+            "id": "f",
+            "text": "False",
+            "isCorrect": true
+          }
+        ],
+        "marks": 1,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "ebf8da19-682e-4441-b65f-d05bce4a9326",
+        "type": "match",
+        "difficulty": "easy",
+        "question": "Match the entity to its primary role in the mutual fund ecosystem.",
+        "explanation": "SEBI regulates the industry, AMCs manage the funds, and AMFI manages distributor registrations (ARNs).",
+        "matchPairs": [
+          {
+            "id": "m1",
+            "left": "SEBI",
+            "right": "Apex Regulator"
+          },
+          {
+            "id": "m2",
+            "left": "AMC",
+            "right": "Fund Manufacturer"
+          },
+          {
+            "id": "m3",
+            "left": "AMFI",
+            "right": "Distributor ARN Hub"
+          }
+        ],
+        "marks": 1,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "9a258602-c1dc-4ced-b17a-f1a64ed2475a",
+        "type": "mcq",
+        "difficulty": "easy",
+        "question": "Which of the following is a mandatory data point for all new mutual fund folios as per SEBI mandates?",
+        "explanation": "SEBI has mandated that nomination (or an explicit opt-out) is a compulsory part of the folio creation process.",
+        "options": [
+          {
+            "id": "a",
+            "text": "Secondary Mobile Number",
+            "isCorrect": false
+          },
+          {
+            "id": "b",
+            "text": "Nomination details",
+            "isCorrect": true
+          },
+          {
+            "id": "c",
+            "text": "Demat Account Number",
+            "isCorrect": false
+          },
+          {
+            "id": "d",
+            "text": "Previous Investment History",
+            "isCorrect": false
+          }
+        ],
+        "marks": 1,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "27cccfed-8d69-4154-8126-80b5cab5f6af",
+        "type": "mcq",
+        "difficulty": "medium",
+        "question": "From a platform engineering perspective, why is the 11 PM NAV update critical?",
+        "explanation": "Equity fund NAVs are often released late at night. Platforms must architect for these 'data bursts' to update portfolio valuations for the next morning.",
+        "options": [
+          {
+            "id": "a",
+            "text": "It marks the time when the stock market opens.",
+            "isCorrect": false
+          },
+          {
+            "id": "b",
+            "text": "It is the time when all SIPs are debited from bank accounts.",
+            "isCorrect": false
+          },
+          {
+            "id": "c",
+            "text": "It is when RTAs release daily feed files that must be ingested for valuation.",
+            "isCorrect": true
+          },
+          {
+            "id": "d",
+            "text": "It is the deadline for users to cancel their orders.",
+            "isCorrect": false
+          }
+        ],
+        "marks": 2,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "b5d7d855-f546-4974-a775-340db25dc8fc",
+        "type": "true-false",
+        "difficulty": "medium",
+        "question": "An 'Anyone or Survivor' (AoS) holding mode requires digital signatures from all joint holders for a redemption transaction.",
+        "explanation": "In AoS mode, any one holder can authorize a transaction. This is a key UX advantage over 'Joint' mode, which requires all holders' authorization.",
+        "options": [
+          {
+            "id": "t",
+            "text": "True",
+            "isCorrect": false
+          },
+          {
+            "id": "f",
+            "text": "False",
+            "isCorrect": true
+          }
+        ],
+        "marks": 2,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "3cd3aa75-325f-44a6-ba97-19a75fa9a85f",
+        "type": "mcq",
+        "difficulty": "medium",
+        "question": "What is a major technical challenge when using an exchange hub like BSE StAR MF or NSE NMF II?",
+        "explanation": "Exchange hubs provide their own Order IDs; the platform must wait for 'reverse feeds' to link those orders to the actual folio numbers generated by the RTAs.",
+        "options": [
+          {
+            "id": "a",
+            "text": "They do not support UPI payments.",
+            "isCorrect": false
+          },
+          {
+            "id": "b",
+            "text": "Reconciling Exchange Order IDs against final RTA Folio Numbers.",
+            "isCorrect": true
+          },
+          {
+            "id": "c",
+            "text": "They only support physical paper transactions.",
+            "isCorrect": false
+          },
+          {
+            "id": "d",
+            "text": "They cannot process Liquid fund orders.",
+            "isCorrect": false
+          }
+        ],
+        "marks": 2,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "c0c08ee2-d7e2-4abd-9447-4c647efe75c2",
+        "type": "match",
+        "difficulty": "medium",
+        "question": "Match the fund type to its specific platform logic constraint.",
+        "explanation": "ELSS has tax-related lock-ins, Passive funds aim to minimize tracking error, and NFOs have fixed start/end dates.",
+        "matchPairs": [
+          {
+            "id": "m1",
+            "left": "ELSS Funds",
+            "right": "3-Year Mandatory Lock-in"
+          },
+          {
+            "id": "m2",
+            "left": "Passive Index Funds",
+            "right": "Tracking Error Monitoring"
+          },
+          {
+            "id": "m3",
+            "left": "NFO (New Fund Offer)",
+            "right": "Specific Subscription Window"
+          }
+        ],
+        "marks": 2,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "1b23519e-af3b-4402-9ccf-3d8064a42cdb",
+        "type": "mcq",
+        "difficulty": "medium",
+        "question": "For NRI investors, why must a platform distinguish between NRE and NRO bank accounts?",
+        "explanation": "FEMA regulations dictate how money enters and leaves the country. Mis-routing funds (e.g., NRO to NRE) results in bank rejections and regulatory non-compliance.",
+        "options": [
+          {
+            "id": "a",
+            "text": "NRE accounts are only for residents of the USA.",
+            "isCorrect": false
+          },
+          {
+            "id": "b",
+            "text": "To ensure redemption proceeds are routed back to the correct account based on repatriation rules.",
+            "isCorrect": true
+          },
+          {
+            "id": "c",
+            "text": "NRO accounts do not allow mutual fund investments.",
+            "isCorrect": false
+          },
+          {
+            "id": "d",
+            "text": "NRE accounts can only be used for SIPs, not lump sums.",
+            "isCorrect": false
+          }
+        ],
+        "marks": 2,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "97e824cf-70de-45b9-8744-bf2f64dc70ac",
+        "type": "true-false",
+        "difficulty": "medium",
+        "question": "A system architect must treat the AMC and the Scheme as a parent-child relationship in the database.",
+        "explanation": "An AMC is the manager, and it can manage multiple schemes. This structure allows for handling scheme migrations between AMCs without breaking the asset record.",
+        "options": [
+          {
+            "id": "t",
+            "text": "True",
+            "isCorrect": true
+          },
+          {
+            "id": "f",
+            "text": "False",
+            "isCorrect": false
+          }
+        ],
+        "marks": 2,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "98bf8e37-5750-4653-9f46-1bbbe5944038",
+        "type": "mcq",
+        "difficulty": "medium",
+        "question": "What is the primary technical trigger for a 'Minor-to-Major' workflow in a mutual fund platform?",
+        "explanation": "Platforms must use cron jobs or event-driven logic to track when a minor turns 18, at which point the account must be frozen until fresh 'adult' KYC is completed.",
+        "options": [
+          {
+            "id": "a",
+            "text": "The Guardian's KYC expires.",
+            "isCorrect": false
+          },
+          {
+            "id": "b",
+            "text": "The user reaches 18 years of age based on their Date of Birth.",
+            "isCorrect": true
+          },
+          {
+            "id": "c",
+            "text": "The total investment exceeds 10 Lakhs.",
+            "isCorrect": false
+          },
+          {
+            "id": "d",
+            "text": "The user closes their bank account.",
+            "isCorrect": false
+          }
+        ],
+        "marks": 2,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "11f4b209-ec3e-4f4d-8f6b-86925de23d39",
+        "type": "mcq",
+        "difficulty": "medium",
+        "question": "Which regulatory framework specifically applies to digital interfaces providing mutual fund services in India?",
+        "explanation": "The EOP framework is the newest SEBI category specifically designed for digital-first platforms facilitating mutual fund transactions.",
+        "options": [
+          {
+            "id": "a",
+            "text": "Foreign Exchange Management Act (FEMA)",
+            "isCorrect": false
+          },
+          {
+            "id": "b",
+            "text": "Execution Only Platform (EOP) framework",
+            "isCorrect": true
+          },
+          {
+            "id": "c",
+            "text": "Indian Trusts Act",
+            "isCorrect": false
+          },
+          {
+            "id": "d",
+            "text": "Banking Regulation Act",
+            "isCorrect": false
+          }
+        ],
+        "marks": 2,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "874f69cc-7e0c-4b01-9ffd-98cfa047f096",
+        "type": "mcq",
+        "difficulty": "hard",
+        "question": "How does the 'Trust Architecture' of Indian mutual funds provide insolvency protection to the investor?",
+        "explanation": "Because the fund is a Trust, the assets belong to the unit-holders. If an AMC goes bankrupt, the assets (the Trust's corpus) remain secure and are simply moved to a new manager.",
+        "options": [
+          {
+            "id": "a",
+            "text": "By ensuring the AMC's capital is used to pay investors first.",
+            "isCorrect": false
+          },
+          {
+            "id": "b",
+            "text": "By holding units in the user's name under a Trust, separate from the AMC's balance sheet.",
+            "isCorrect": true
+          },
+          {
+            "id": "c",
+            "text": "By requiring all AMCs to be government-owned.",
+            "isCorrect": false
+          },
+          {
+            "id": "d",
+            "text": "By allowing investors to withdraw money from any AMC at any time.",
+            "isCorrect": false
+          }
+        ],
+        "marks": 3,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "364f5448-eed5-44b6-9a2e-70652b94da28",
+        "type": "true-false",
+        "difficulty": "hard",
+        "question": "For debt funds post-2023, platforms must calculate capital gains based on the individual's income tax slab rate rather than using indexation benefits.",
+        "explanation": "Recent tax changes removed indexation for debt funds, requiring platform engines to capture user tax slabs to provide accurate post-tax return projections.",
+        "options": [
+          {
+            "id": "t",
+            "text": "True",
+            "isCorrect": true
+          },
+          {
+            "id": "f",
+            "text": "False",
+            "isCorrect": false
+          }
+        ],
+        "marks": 3,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "d03752c5-07a6-412d-b83d-1196677c7705",
+        "type": "mcq",
+        "difficulty": "hard",
+        "question": "In a Demat-mode mutual fund platform, which entity is responsible for the final settlement and unit crediting?",
+        "explanation": "While RTAs handle SoA (Statement of Account) mode, Demat transactions involve depositories and clearing corporations for the settlement cycle, adding technical integration layers.",
+        "options": [
+          {
+            "id": "a",
+            "text": "The RTA (CAMS/KFintech)",
+            "isCorrect": false
+          },
+          {
+            "id": "b",
+            "text": "The Depository (NSDL/CDSL) and Clearing Corporation",
+            "isCorrect": true
+          },
+          {
+            "id": "c",
+            "text": "The Payment Gateway",
+            "isCorrect": false
+          },
+          {
+            "id": "d",
+            "text": "The Asset Management Company",
+            "isCorrect": false
+          }
+        ],
+        "marks": 3,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "9aac2d39-0f0e-4b83-9532-740de992e66b",
+        "type": "match",
+        "difficulty": "hard",
+        "question": "Match the Investor Segment to its specific documentation/onboarding hurdle.",
+        "explanation": "Each segment requires specific data models and document upload logic to remain compliant with SEBI and FEMA.",
+        "matchPairs": [
+          {
+            "id": "m1",
+            "left": "Mariner/Seafarer",
+            "right": "Continuous Discharge Certificate (CDC)"
+          },
+          {
+            "id": "m2",
+            "left": "Corporate Entity",
+            "right": "Ultimate Beneficial Owner (UBO) declaration"
+          },
+          {
+            "id": "m3",
+            "left": "HUF",
+            "right": "Karta Identification"
+          }
+        ],
+        "marks": 3,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "9ecb7e92-fc5d-411b-8075-011f3119a429",
+        "type": "mcq",
+        "difficulty": "hard",
+        "question": "What is the primary engineering implication of the '65% domestic equity threshold' for Equity Funds?",
+        "explanation": "The 65% threshold is the legal definition of an 'Equity Fund' for tax purposes in India. Platform engines must use this to categorize funds for LTCG/STCG logic and risk displays.",
+        "options": [
+          {
+            "id": "a",
+            "text": "It limits the number of users who can join the fund.",
+            "isCorrect": false
+          },
+          {
+            "id": "b",
+            "text": "It determines the calculation logic for 'Risk-o-meters' and tax treatment.",
+            "isCorrect": true
+          },
+          {
+            "id": "c",
+            "text": "It requires the database to sync every 5 minutes.",
+            "isCorrect": false
+          },
+          {
+            "id": "d",
+            "text": "It forbids NRI participation in the scheme.",
+            "isCorrect": false
+          }
+        ],
+        "marks": 3,
+        "gradingMode": "manual"
+      },
+      {
+        "id": "6e322cde-7c9d-4a0b-823d-82d5f43694e1",
+        "type": "true-false",
+        "difficulty": "hard",
+        "question": "MF Central is a joint venture between CAMS and KFintech that provides a unified, RTA-agnostic view of an investor's history.",
+        "explanation": "MF Central was created by the two major RTAs to provide a consolidated view, which platforms can use via APIs to fetch 'legacy' holdings bought outside their app.",
+        "options": [
+          {
+            "id": "t",
+            "text": "True",
+            "isCorrect": true
+          },
+          {
+            "id": "f",
+            "text": "False",
+            "isCorrect": false
+          }
+        ],
+        "marks": 3,
+        "gradingMode": "manual"
+      }
+    ]
+  }
+}

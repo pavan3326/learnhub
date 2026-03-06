@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MF Part 1 Foundations and Ecosystem</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0a0a0a;color:#fff}
+.app{display:flex;flex-direction:column;height:100vh}
+.main-area{flex:1;display:flex;overflow:hidden;min-height:0}
+/* Thumbnail Sidebar */
+.sidebar{width:180px;background:#0d0d0d;border-right:1px solid #1a1a1a;overflow-y:auto;flex-shrink:0;padding:8px}
+.sidebar.hidden{display:none}
+.thumb{width:100%;aspect-ratio:16/9;border-radius:6px;border:2px solid transparent;cursor:pointer;margin-bottom:6px;overflow:hidden;position:relative;background:#111;transition:border-color .15s}
+.thumb:hover{border-color:#444}
+.thumb.active{border-color:#6366f1}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb-num{position:absolute;bottom:2px;right:4px;font-size:9px;font-weight:700;color:#fff;background:rgba(0,0,0,.7);padding:1px 5px;border-radius:3px}
+/* Viewer */
+.viewer{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000;position:relative;min-width:0}
+.viewer img{max-width:100%;max-height:100%;object-fit:contain}
+.caption-overlay{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.8);padding:8px 20px;border-radius:8px;font-size:14px;max-width:80%;text-align:center;pointer-events:none}
+/* Script panel */
+.script-panel{padding:10px 20px;background:#0d0d0d;border-top:1px solid #1a1a1a;max-height:80px;overflow-y:auto;font-size:13px;line-height:1.5;color:#aaa}
+/* Controls */
+.controls{display:flex;align-items:center;gap:8px;padding:10px 16px;background:#111;border-top:1px solid #222;flex-wrap:wrap}
+.controls button{background:#222;border:1px solid #333;color:#ccc;padding:6px 14px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;transition:all .15s;white-space:nowrap}
+.controls button:hover{background:#333;color:#fff}
+.controls button:disabled{opacity:.3;cursor:not-allowed}
+.controls button.primary{background:#6366f1;border-color:#6366f1;color:#fff}
+.controls button.primary:hover{background:#4f46e5}
+.controls button.active{background:#6366f1;border-color:#6366f1;color:#fff}
+.ctrl-group{display:flex;align-items:center;gap:6px}
+.ctrl-spacer{flex:1}
+.progress-bar{width:160px;height:4px;background:#333;border-radius:2px;overflow:hidden;cursor:pointer}
+.progress-fill{height:100%;background:#6366f1;transition:width .3s}
+.vol-slider{width:80px;height:4px;-webkit-appearance:none;appearance:none;background:#333;border-radius:2px;outline:none;cursor:pointer}
+.vol-slider::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#6366f1;cursor:pointer}
+.vol-slider::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#6366f1;border:none;cursor:pointer}
+.counter{font-size:11px;color:#888;font-weight:600;min-width:50px;text-align:center}
+/* Assessment */
+.assess-overlay{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:100;display:flex;align-items:center;justify-content:center;overflow-y:auto;padding:20px}
+.assess-card{background:#1a1a1a;border:1px solid #333;border-radius:16px;padding:32px;max-width:720px;width:100%;max-height:90vh;overflow-y:auto}
+.assess-card h2{font-size:22px;margin-bottom:4px}
+.assess-card .desc{color:#888;font-size:13px;margin-bottom:24px}
+.q-block{margin-bottom:24px;padding:20px;background:#111;border:1px solid #222;border-radius:12px}
+.q-block .q-text{font-size:15px;font-weight:600;margin-bottom:12px}
+.q-block .q-num{color:#6366f1;font-size:12px;font-weight:700;margin-bottom:6px}
+.q-block label{display:flex;align-items:center;gap:10px;padding:8px 12px;margin-bottom:4px;border-radius:8px;cursor:pointer;font-size:14px;transition:background .15s}
+.q-block label:hover{background:#1a1a1a}
+.q-block label input{accent-color:#6366f1}
+.q-block input[type=text]{width:100%;padding:10px 14px;background:#0a0a0a;border:1px solid #333;border-radius:8px;color:#fff;font-size:14px;outline:none}
+.q-block input[type=text]:focus{border-color:#6366f1}
+.q-block .feedback{margin-top:8px;padding:8px 12px;border-radius:8px;font-size:13px}
+.q-block .feedback.correct{background:#052e16;color:#4ade80;border:1px solid #166534}
+.q-block .feedback.incorrect{background:#2a0a0a;color:#f87171;border:1px solid #7f1d1d}
+.result-bar{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;background:#111;border:1px solid #222;border-radius:12px;margin-bottom:16px}
+.result-bar .score{font-size:28px;font-weight:800}
+.result-bar .label{font-size:12px;color:#888;text-transform:uppercase;letter-spacing:1px}
+.result-bar.pass{border-color:#166534;background:#052e1640}
+.result-bar.fail{border-color:#7f1d1d;background:#2a0a0a40}
+.submit-btn{display:block;width:100%;padding:14px;background:#6366f1;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;margin-top:12px}
+.submit-btn:hover{background:#4f46e5}
+.submit-btn:disabled{opacity:.4;cursor:not-allowed}
+.back-btn{display:block;width:100%;padding:12px;background:#222;color:#ccc;border:1px solid #333;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;margin-top:8px}
+.back-btn:hover{background:#333;color:#fff}
+.timer{font-size:12px;color:#f59e0b;font-weight:600}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main-area">
+    <div class="sidebar" id="sidebar"></div>
+    <div class="viewer" id="viewer">
+      <img id="slideImg" src="" alt="Slide"/>
+      <div class="caption-overlay" id="caption" style="display:none"></div>
+    </div>
+  </div>
+  <div class="script-panel" id="scriptPanel"></div>
+  <div class="controls">
+    <div class="ctrl-group">
+      <button id="sidebarBtn" title="Toggle thumbnails">&#9776;</button>
+      <button id="prevBtn" disabled title="Previous slide">&larr;</button>
+      <button id="nextBtn" title="Next slide">&rarr;</button>
+    </div>
+    <div class="ctrl-group">
+      <button id="playBtn" class="primary" title="Play all slides">&#9654; Play</button>
+      <button id="autoBtn" class="active" title="Auto-advance on/off">Auto &#10003;</button>
+    </div>
+    <div class="ctrl-group">
+      <span class="counter" id="slideCounter">1 / 1</span>
+      <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+    <div class="ctrl-spacer"></div>
+    <div class="ctrl-group">
+      <span style="font-size:14px;color:#888" id="volIcon">&#128266;</span>
+      <input type="range" class="vol-slider" id="volSlider" min="0" max="100" value="100" title="Volume"/>
+      <button id="fsBtn" title="Fullscreen">&#x26F6;</button>
+      <button id="assessBtn" style="display:none" class="primary">Assessment</button>
+    </div>
+  </div>
+</div>
+<div class="assess-overlay" id="assessOverlay" style="display:none">
+  <div class="assess-card" id="assessCard"></div>
+</div>
+<script>
+(function(){
+  /* ── Feature 1: SCORM API Adapter (1.2 + 2004) ── */
+  var API12=null,API2004=null;
+  function find12(w){try{var n=0;while(!w.API&&w.parent&&w.parent!==w&&n<10){w=w.parent;n++;}return w.API||null;}catch(e){return null;}}
+  function find2004(w){try{var n=0;while(!w.API_1484_11&&w.parent&&w.parent!==w&&n<10){w=w.parent;n++;}return w.API_1484_11||null;}catch(e){return null;}}
+  function initSCORM(){
+    API2004=find2004(window);if(!API2004&&window.opener)API2004=find2004(window.opener);
+    if(API2004){try{API2004.Initialize("");API2004.SetValue("cmi.completion_status","incomplete");API2004.Commit("");}catch(e){API2004=null;}}
+    if(!API2004){
+      API12=find12(window);if(!API12&&window.opener)API12=find12(window.opener);
+      if(API12){try{API12.LMSInitialize("");API12.LMSSetValue("cmi.core.lesson_status","incomplete");API12.LMSCommit("");}catch(e){API12=null;}}
+    }
+  }
+  function sSet(k12,v,k04){
+    if(API2004){try{API2004.SetValue(k04||k12,v);API2004.Commit("");}catch(e){}}
+    else if(API12){try{API12.LMSSetValue(k12,v);API12.LMSCommit("");}catch(e){}}
+  }
+  function sGet(k12,k04){
+    if(API2004){try{return API2004.GetValue(k04||k12);}catch(e){return "";}}
+    else if(API12){try{return API12.LMSGetValue(k12);}catch(e){return "";}}
+    return "";
+  }
+  function sFinish(){
+    if(API2004){try{API2004.Terminate("");}catch(e){}}
+    else if(API12){try{API12.LMSFinish("");}catch(e){}}
+  }
+  window.addEventListener('beforeunload',sFinish);
+
+  /* ── State ── */
+  var data,slides,assessment,cur=0,audio=new Audio(),playing=false,autoAdv=true,done=false,sbVis=true;
+
+  /* ── DOM ── */
+  var $=function(id){return document.getElementById(id);};
+  var imgEl=$('slideImg'),capEl=$('caption'),scriptEl=$('scriptPanel'),cntEl=$('slideCounter'),
+      progEl=$('progressFill'),progBar=$('progressBar'),prevB=$('prevBtn'),nextB=$('nextBtn'),
+      playB=$('playBtn'),autoB=$('autoBtn'),assB=$('assessBtn'),sbEl=$('sidebar'),
+      sbBtn=$('sidebarBtn'),volS=$('volSlider'),volI=$('volIcon'),fsB=$('fsBtn');
+
+  /* ── Load ── */
+  fetch('data.json').then(function(r){return r.json();}).then(function(d){
+    data=d;slides=d.slides;assessment=d.assessment;
+    initSCORM();
+    /* Feature 6: Resume */
+    var bm=sGet("cmi.core.lesson_location","cmi.location");
+    if(bm&&!isNaN(parseInt(bm))){var idx=parseInt(bm);if(idx>=0&&idx<slides.length)cur=idx;}
+    buildThumbs();
+    if(assessment&&assessment.questions&&assessment.questions.length>0)assB.style.display='';
+    render();
+  });
+
+  /* ── Feature 11: Thumbnail sidebar ── */
+  function buildThumbs(){
+    var h='';
+    for(var i=0;i<slides.length;i++){
+      h+='<div class="thumb'+(i===cur?' active':'')+'" data-i="'+i+'">';
+      h+='<img src="'+slides[i].image+'" alt="'+(i+1)+'"/>';
+      h+='<span class="thumb-num">'+(i+1)+'</span></div>';
+    }
+    sbEl.innerHTML=h;
+    var ts=sbEl.querySelectorAll('.thumb');
+    for(var i=0;i<ts.length;i++)(function(j){ts[j].onclick=function(){goTo(j);};})(i);
+  }
+  function hlThumb(){
+    var ts=sbEl.querySelectorAll('.thumb');
+    for(var i=0;i<ts.length;i++)ts[i].className='thumb'+(i===cur?' active':'');
+    if(ts[cur])ts[cur].scrollIntoView({block:'nearest',behavior:'smooth'});
+  }
+
+  /* ── Feature 2+3+6+7+8: Render slide ── */
+  function render(){
+    var s=slides[cur];
+    imgEl.src=s.image;
+    scriptEl.textContent=s.script;
+    if(s.caption){capEl.textContent=s.caption;capEl.style.display='';}else{capEl.style.display='none';}
+    cntEl.textContent=(cur+1)+' / '+slides.length;
+    progEl.style.width=((cur+1)/slides.length*100)+'%';
+    prevB.disabled=cur===0;nextB.disabled=cur===slides.length-1;
+    hlThumb();
+    sSet("cmi.core.lesson_location",String(cur),"cmi.location");
+  }
+
+  function goTo(i){if(i<0||i>=slides.length)return;cur=i;render();if(playing){audio.pause();playAudio();}}
+
+  /* ── Feature 3: Audio per slide ── */
+  function playAudio(){
+    var s=slides[cur];
+    if(!s.audio){if(autoAdv)advance();return;}
+    audio.src=s.audio;audio.play().catch(function(){});
+    audio.onended=function(){if(autoAdv)advance();};
+  }
+  function advance(){
+    if(cur<slides.length-1){cur++;render();playAudio();}
+    else{stopPlay();markDone();}
+  }
+
+  /* ── Feature 10: Play/Pause ── */
+  function startPlay(){playing=true;playB.innerHTML='&#9646;&#9646; Pause';playAudio();}
+  function stopPlay(){playing=false;audio.pause();audio.onended=null;playB.innerHTML='&#9654; Play';}
+  function togglePlay(){if(playing)stopPlay();else startPlay();}
+
+  /* ── Feature 5: Completion ── */
+  function markDone(){
+    if(done)return;done=true;
+    if(!assessment||!assessment.questions||assessment.questions.length===0){
+      sSet("cmi.core.lesson_status","completed","cmi.completion_status");
+      sSet("cmi.core.score.raw","100","cmi.score.raw");
+      sSet("cmi.core.score.min","0","cmi.score.min");
+      sSet("cmi.core.score.max","100","cmi.score.max");
+    }
+  }
+
+  /* ── Feature 4: Navigation ── */
+  prevB.onclick=function(){if(cur>0)goTo(cur-1);};
+  nextB.onclick=function(){if(cur<slides.length-1)goTo(cur+1);};
+  playB.onclick=togglePlay;
+
+  /* ── Feature 9: Autoplay toggle ── */
+  autoB.onclick=function(){
+    autoAdv=!autoAdv;
+    autoB.textContent=autoAdv?'Auto \u2713':'Auto';
+    autoB.className=autoAdv?'active':'';
+  };
+
+  /* ── Feature 7: Clickable progress bar ── */
+  progBar.onclick=function(e){
+    var r=progBar.getBoundingClientRect();
+    var p=(e.clientX-r.left)/r.width;
+    goTo(Math.max(0,Math.min(slides.length-1,Math.round(p*(slides.length-1)))));
+  };
+
+  /* ── Feature 11: Sidebar toggle ── */
+  sbBtn.onclick=function(){sbVis=!sbVis;sbEl.className=sbVis?'sidebar':'sidebar hidden';};
+
+  /* ── Feature 13: Volume ── */
+  volS.oninput=function(){
+    var v=parseInt(volS.value)/100;audio.volume=v;
+    volI.innerHTML=v===0?'&#128264;':v<0.5?'&#128265;':'&#128266;';
+  };
+
+  /* ── Feature 12: Fullscreen ── */
+  fsB.onclick=function(){
+    if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(function(){});
+    else document.exitFullscreen().catch(function(){});
+  };
+
+  /* Keyboard shortcuts */
+  document.addEventListener('keydown',function(e){
+    if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;
+    if(e.key==='ArrowLeft')prevB.click();
+    else if(e.key==='ArrowRight')nextB.click();
+    else if(e.key===' '||e.key==='Spacebar'){e.preventDefault();togglePlay();}
+    else if(e.key==='f'||e.key==='F')fsB.click();
+  });
+
+  /* ── Assessment ── */
+  assB.onclick=function(){if(!assessment)return;stopPlay();showAssess();};
+
+  function showAssess(){
+    var ov=$('assessOverlay'),card=$('assessCard');ov.style.display='flex';
+    var qs=assessment.questions;
+    if(assessment.shuffleQuestions)qs=shuf(qs.slice());
+    var h='<h2>'+esc(assessment.title)+'</h2><p class="desc">'+esc(assessment.description)+'</p>';
+    if(assessment.timeLimit>0)h+='<p class="timer" id="aTimer">Time: '+assessment.timeLimit+':00</p>';
+    h+='<form id="aForm">';
+    for(var i=0;i<qs.length;i++){
+      var q=qs[i];
+      h+='<div class="q-block" data-qid="'+q.id+'" data-type="'+q.type+'">';
+      h+='<div class="q-num">Q'+(i+1)+'/'+qs.length+' \u00b7 '+q.marks+' mark'+(q.marks>1?'s':'')+'</div>';
+      h+='<div class="q-text">'+esc(q.question)+'</div>';
+      if(q.type==='mcq'&&q.options){
+        var os=assessment.shuffleOptions?shuf(q.options.slice()):q.options;
+        for(var j=0;j<os.length;j++)h+='<label><input type="radio" name="q_'+q.id+'" value="'+os[j].id+'"/> '+esc(os[j].text)+'</label>';
+      }else if(q.type==='true-false'&&q.options){
+        for(var j=0;j<q.options.length;j++)h+='<label><input type="radio" name="q_'+q.id+'" value="'+q.options[j].id+'"/> '+esc(q.options[j].text)+'</label>';
+      }else if(q.type==='fill-blank'||q.type==='short-answer'){
+        h+='<input type="text" name="q_'+q.id+'" placeholder="Type your answer..."/>';
+      }else if(q.type==='match'&&q.matchPairs){
+        var rs=shuf(q.matchPairs.map(function(p){return p.right;}));
+        for(var j=0;j<q.matchPairs.length;j++){
+          h+='<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">';
+          h+='<span style="flex:1;font-size:14px">'+esc(q.matchPairs[j].left)+'</span>';
+          h+='<select name="q_'+q.id+'_'+q.matchPairs[j].id+'" style="flex:1;padding:8px;background:#0a0a0a;border:1px solid #333;color:#fff;border-radius:8px">';
+          h+='<option value="">Select...</option>';
+          for(var k=0;k<rs.length;k++)h+='<option value="'+esc(rs[k])+'">'+esc(rs[k])+'</option>';
+          h+='</select></div>';
+        }
+      }
+      h+='<div class="feedback" id="fb_'+q.id+'" style="display:none"></div></div>';
+    }
+    h+='<button type="submit" class="submit-btn">Submit Assessment</button>';
+    h+='<button type="button" class="back-btn" id="closeAss">Back to Slides</button></form>';
+    card.innerHTML=h;
+    if(assessment.timeLimit>0)startTimer(assessment.timeLimit);
+    $('closeAss').onclick=function(){ov.style.display='none';};
+    $('aForm').onsubmit=function(e){e.preventDefault();grade(qs);};
+  }
+
+  var tmr;
+  function startTimer(min){
+    var rem=min*60,el=$('aTimer');
+    tmr=setInterval(function(){
+      rem--;if(rem<=0){clearInterval(tmr);grade(assessment.questions);return;}
+      var m=Math.floor(rem/60),s=rem%60;
+      if(el)el.textContent='Time: '+m+':'+(s<10?'0':'')+s;
+    },1000);
+  }
+
+  function grade(qs){
+    if(tmr)clearInterval(tmr);
+    var tot=0,earn=0,form=$('aForm');
+    for(var i=0;i<qs.length;i++){
+      var q=qs[i];tot+=q.marks;var fb=$('fb_'+q.id),ok=false;
+      if(q.type==='mcq'||q.type==='true-false'){
+        var sel=form.querySelector('input[name="q_'+q.id+'"]:checked');
+        var sid=sel?sel.value:'';
+        var co=q.options?q.options.find(function(o){return o.isCorrect;}):null;
+        ok=co&&sid===co.id;
+      }else if(q.type==='fill-blank'){
+        var inp=form.querySelector('input[name="q_'+q.id+'"]');
+        var uv=inp?inp.value.trim().toLowerCase():'';
+        var acc=[q.blankAnswer||''];if(q.acceptableAnswers)acc=acc.concat(q.acceptableAnswers);
+        ok=acc.some(function(a){return a.toLowerCase().trim()===uv;});
+      }else if(q.type==='short-answer'){
+        var inp=form.querySelector('input[name="q_'+q.id+'"]');
+        var uv=inp?inp.value.trim().toLowerCase():'';
+        if(q.modelAnswer)ok=uv===q.modelAnswer.toLowerCase().trim();
+      }else if(q.type==='match'&&q.matchPairs){
+        var all=true;
+        for(var j=0;j<q.matchPairs.length;j++){
+          var s=form.querySelector('select[name="q_'+q.id+'_'+q.matchPairs[j].id+'"]');
+          if(!s||s.value!==q.matchPairs[j].right)all=false;
+        }
+        ok=all;
+      }
+      if(ok)earn+=q.marks;
+      if(fb){fb.style.display='';fb.className='feedback '+(ok?'correct':'incorrect');
+        fb.textContent=ok?'\u2713 Correct'+(q.explanation?' \u2014 '+q.explanation:''):'\u2717 Incorrect'+(q.explanation?' \u2014 '+q.explanation:'');}
+      var ins=form.querySelectorAll('[name^="q_'+q.id+'"]');
+      for(var j=0;j<ins.length;j++)ins[j].disabled=true;
+    }
+    var pct=tot>0?Math.round(earn/tot*100):0;
+    var pass=pct>=(assessment.passingScore||0);
+    var rd=document.createElement('div');rd.className='result-bar '+(pass?'pass':'fail');
+    rd.innerHTML='<div><div class="label">Your Score</div><div class="score">'+pct+'%</div></div><div style="text-align:right"><div class="label">Status</div><div class="score" style="font-size:18px">'+(pass?'\u2713 PASSED':'\u2717 FAILED')+'</div></div>';
+    var card=$('assessCard');card.insertBefore(rd,card.querySelector('form'));
+    var sb=form.querySelector('.submit-btn');if(sb){sb.disabled=true;sb.textContent='Submitted';}
+    sSet("cmi.core.score.raw",String(pct),"cmi.score.raw");
+    sSet("cmi.core.score.min","0","cmi.score.min");
+    sSet("cmi.core.score.max","100","cmi.score.max");
+    sSet("cmi.core.lesson_status",pass?"passed":"failed","cmi.success_status");
+    if(API2004){try{API2004.SetValue("cmi.completion_status","completed");API2004.Commit("");}catch(e){}}
+  }
+
+  function esc(s){if(!s)return '';var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+  function shuf(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+})();
+</script>
+</body>
+</html>

@@ -1,4 +1,7 @@
 import type { Express } from "express";
+import express from "express";
+import * as fs from "fs";
+import * as path from "path";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 
 /**
@@ -117,6 +120,39 @@ export function registerObjectStorageRoutes(app: Express): void {
       return res.status(500).json({ error: "Failed to generate signed URL" });
     }
   });
+
+  /**
+   * Local file upload endpoint.
+   * 
+   * PUT /api/local-upload/:objectId
+   * 
+   * When STORAGE_PROVIDER=local, the presigned URL points here.
+   * Uppy sends the file as a raw binary PUT body.
+   * The file is saved to LOCAL_STORAGE_PATH/uploads/:objectId
+   */
+  app.put("/api/local-upload/:objectId",
+    express.raw({ type: () => true, limit: "200mb" }),
+    async (req, res) => {
+      try {
+        const objectId = req.params.objectId;
+        const storagePath = process.env.LOCAL_STORAGE_PATH || "./storage";
+        const uploadDir = path.join(storagePath, "uploads");
+
+        // Ensure upload directory exists
+        if (!fs.existsSync(uploadDir)) {
+          fs.mkdirSync(uploadDir, { recursive: true });
+        }
+
+        const filePath = path.join(uploadDir, objectId);
+        fs.writeFileSync(filePath, Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body));
+
+        res.status(200).json({ success: true, objectId });
+      } catch (error) {
+        console.error("Local upload error:", error);
+        res.status(500).json({ error: "Failed to save uploaded file" });
+      }
+    }
+  );
 
   /**
    * Serve uploaded objects.

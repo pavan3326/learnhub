@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest identifier="ORG_1772735559685" version="1.0"
+  xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2"
+  xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.imsproject.org/xsd/imscp_rootv1p1p2 imscp_rootv1p1p2.xsd
+                       http://www.adlnet.org/xsd/adlcp_rootv1p2 adlcp_rootv1p2.xsd">
+  <metadata>
+    <schema>ADL SCORM</schema>
+    <schemaversion>1.2</schemaversion>
+  </metadata>
+  <organizations default="org_1">
+    <organization identifier="org_1">
+      <title>MF Part 1 Foundations and Ecosystem</title>
+      <item identifier="item_1" identifierref="res_1" isvisible="true">
+        <title>MF Part 1 Foundations and Ecosystem</title>
+      </item>
+    </organization>
+  </organizations>
+  <resources>
+    <resource identifier="res_1" type="webcontent" adlcp:scormtype="sco" href="player.html">
+      <file href="player.html"/>
+      <file href="data.json"/>
+      <file href="slides/slide_1.jpg"/>
+      <file href="audio/slide_1.mp3"/>
+      <file href="slides/slide_2.jpg"/>
+      <file href="audio/slide_2.mp3"/>
+      <file href="slides/slide_3.jpg"/>
+      <file href="audio/slide_3.mp3"/>
+      <file href="slides/slide_4.jpg"/>
+      <file href="audio/slide_4.mp3"/>
+      <file href="slides/slide_5.jpg"/>
+      <file href="audio/slide_5.mp3"/>
+      <file href="slides/slide_6.jpg"/>
+      <file href="audio/slide_6.mp3"/>
+      <file href="slides/slide_7.jpg"/>
+      <file href="audio/slide_7.mp3"/>
+      <file href="slides/slide_8.jpg"/>
+      <file href="audio/slide_8.mp3"/>
+      <file href="slides/slide_9.jpg"/>
+      <file href="audio/slide_9.mp3"/>
+      <file href="slides/slide_10.jpg"/>
+      <file href="audio/slide_10.mp3"/>
+      <file href="slides/slide_11.jpg"/>
+      <file href="audio/slide_11.mp3"/>
+      <file href="slides/slide_12.jpg"/>
+      <file href="audio/slide_12.mp3"/>
+      <file href="slides/slide_13.jpg"/>
+      <file href="audio/slide_13.mp3"/>
+      <file href="slides/slide_14.jpg"/>
+      <file href="audio/slide_14.mp3"/>
+      <file href="slides/slide_15.jpg"/>
+      <file href="audio/slide_15.mp3"/>
+      <file href="slides/slide_16.jpg"/>
+      <file href="audio/slide_16.mp3"/>
+      <file href="slides/slide_17.jpg"/>
+      <file href="audio/slide_17.mp3"/>
+    </resource>
+  </resources>
+</manifest>
