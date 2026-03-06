@@ -441,8 +441,15 @@ export default function AssessmentTake() {
                   const leftItems = currentQuestion.metadata!.leftItems!;
                   const rightItems = currentQuestion.metadata!.rightItems || [];
 
+                  // Track which right items are already used
+                  const usedRightItems = new Set(currentPairs.map(p => p.right).filter(Boolean));
+
                   return leftItems.map((leftItem, idx) => {
                     const selectedRight = currentPairs.find(p => p.left === leftItem)?.right || "";
+                    // Available right items: not yet used by other left items (but keep the one selected for THIS item)
+                    const availableRightItems = rightItems.filter(
+                      (ri) => !usedRightItems.has(ri) || ri === selectedRight
+                    );
                     return (
                       <div key={idx} className="flex items-center gap-4 p-3 rounded-lg border" data-testid={`match-pair-${idx}`}>
                         <div className="flex-1 font-medium">{leftItem}</div>
@@ -456,7 +463,7 @@ export default function AssessmentTake() {
                               <SelectValue placeholder="Select a match..." />
                             </SelectTrigger>
                             <SelectContent>
-                              {rightItems.map((rightItem, rIdx) => (
+                              {availableRightItems.map((rightItem, rIdx) => (
                                 <SelectItem key={rIdx} value={rightItem}>
                                   {rightItem}
                                 </SelectItem>
