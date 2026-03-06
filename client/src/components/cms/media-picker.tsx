@@ -167,17 +167,17 @@ export function MediaPicker({
     };
   };
 
-  const handleUploadComplete = async (result: { successful?: Array<{ uploadURL?: string; meta?: Record<string, unknown> }> }) => {
+  const handleUploadComplete = async (result: { successful?: Array<{ uploadURL?: string; size?: number; name?: string; type?: string; meta?: Record<string, unknown> }> }) => {
     const files = result.successful || [];
     for (const file of files) {
       if (file.uploadURL) {
         const storageUrlBase = file.uploadURL.split("?")[0];
         // Get the local object path that proxies through our server
         const objectPath = objectPathMap.get(storageUrlBase) || storageUrlBase;
-        const fileType = (file.meta?.type as string) || "application/octet-stream";
-        const fileSize = (file.meta?.size as number) || 0;
+        const fileType = (file.type as string) || (file.meta?.type as string) || "application/octet-stream";
+        const fileSize = (file.size as number) || (file.meta?.size as number) || 0;
+        const originalFileName = (file.name as string) || (file.meta?.name as string) || "Untitled";
         try {
-          const originalFileName = (file.meta?.name as string) || "Untitled";
           const newAsset = await apiRequest("POST", "/api/cms/assets", {
             url: objectPath,
             objectPath: objectPath,

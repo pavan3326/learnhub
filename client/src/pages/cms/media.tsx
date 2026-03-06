@@ -106,9 +106,11 @@ function getCategoryFromMime(mimeType: string): AssetCategory {
 }
 
 function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (!bytes || bytes <= 0) return "—";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(1024));
+  const value = bytes / Math.pow(1024, i);
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[i]}`;
 }
 
 export default function CMSMedia() {
@@ -186,7 +188,7 @@ export default function CMSMedia() {
     },
   });
 
-  const handleUploadComplete = async (result: { successful?: Array<{ uploadURL?: string; meta?: Record<string, unknown> }> }) => {
+  const handleUploadComplete = async (result: { successful?: Array<{ uploadURL?: string; size?: number; name?: string; type?: string; meta?: Record<string, unknown> }> }) => {
     const files = result.successful || [];
     for (const file of files) {
       if (file.uploadURL) {
@@ -197,14 +199,16 @@ export default function CMSMedia() {
           const objectId = storageUrl.slice(proxyIdx + "/api/local-upload/".length);
           storageUrl = `/objects/uploads/${objectId}`;
         }
-        const fileType = (file.meta?.type as string) || "application/octet-stream";
+        const fileType = (file.type as string) || (file.meta?.type as string) || "application/octet-stream";
+        const fileName = (file.name as string) || (file.meta?.name as string) || "Untitled";
+        const fileSize = (file.size as number) || (file.meta?.size as number) || 0;
         await createAssetMutation.mutateAsync({
           url: storageUrl,
           fileType,
-          fileName: (file.meta?.name as string) || "Untitled",
-          sizeBytes: (file.meta?.size as number) || 0,
-          name: (file.meta?.name as string) || "Untitled",
-          originalFilename: (file.meta?.name as string) || null,
+          fileName,
+          sizeBytes: fileSize,
+          name: fileName,
+          originalFilename: fileName,
           category: getCategoryFromMime(fileType),
           folderId: currentFolderId,
           isPublic: false,
