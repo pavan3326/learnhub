@@ -5622,12 +5622,23 @@ export async function registerRoutes(
       if (!userId) {
         return res.status(401).json({ error: "User not authenticated" });
       }
-      const badges = await storage.getIssuedBadges(userId);
+      
+      let badges: any[] = [];
+      try {
+        badges = await storage.getIssuedBadges(userId);
+      } catch (dbErr) {
+        console.error("getIssuedBadges DB error (table may not exist):", dbErr);
+        return res.json([]); // graceful fallback
+      }
       
       // Enrich with badge details
       const enriched = await Promise.all(badges.map(async (ib) => {
-        const badge = await storage.getCMSBadge(ib.badgeId);
-        return { ...ib, badge };
+        try {
+          const badge = await storage.getCMSBadge(ib.badgeId);
+          return { ...ib, badge: badge || null };
+        } catch {
+          return { ...ib, badge: null };
+        }
       }));
       
       res.json(enriched);
@@ -7127,7 +7138,12 @@ export async function registerRoutes(
       if (!userId) {
         return res.status(401).json({ error: "User not authenticated" });
       }
-      const points = await storage.getUserPoints(userId);
+      let points;
+      try {
+        points = await storage.getUserPoints(userId);
+      } catch (dbErr) {
+        console.error("getUserPoints DB error:", dbErr);
+      }
       res.json(points || {
         totalPoints: 0,
         level: 1,
@@ -7140,7 +7156,10 @@ export async function registerRoutes(
       });
     } catch (error) {
       console.error("Get user points error:", error);
-      res.status(500).json({ error: "Internal server error" });
+      res.json({
+        totalPoints: 0, level: 1, currentStreak: 0, longestStreak: 0,
+        coursesCompleted: 0, lessonsCompleted: 0, badgesEarned: 0, totalTimeSpentMins: 0,
+      });
     }
   });
 
@@ -7151,7 +7170,7 @@ export async function registerRoutes(
       res.json(leaderboard);
     } catch (error) {
       console.error("Get leaderboard error:", error);
-      res.status(500).json({ error: "Internal server error" });
+      res.json([]);
     }
   });
 
@@ -7195,7 +7214,7 @@ export async function registerRoutes(
       res.json(events);
     } catch (error) {
       console.error("Get calendar events error:", error);
-      res.status(500).json({ error: "Internal server error" });
+      res.json([]);
     }
   });
 
@@ -7242,7 +7261,7 @@ export async function registerRoutes(
       res.json(certificates);
     } catch (error) {
       console.error("Get certificates error:", error);
-      res.status(500).json({ error: "Internal server error" });
+      res.json([]);
     }
   });
 
@@ -7275,7 +7294,11 @@ export async function registerRoutes(
       res.json(stats);
     } catch (error) {
       console.error("Get extended stats error:", error);
-      res.status(500).json({ error: "Internal server error" });
+      res.json({
+        totalCourses: 0, inProgress: 0, completed: 0, overdue: 0,
+        totalTimeSpentMins: 0, totalPoints: 0, currentLevel: 1,
+        currentStreak: 0, badgesCount: 0, certificatesCount: 0,
+      });
     }
   });
 
