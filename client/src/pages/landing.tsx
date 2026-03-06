@@ -204,6 +204,14 @@ const roles = [
 export default function LandingPage() {
   const [, navigate] = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [stats, setStats] = useState({ productAcademies: 0, learningPaths: 0, certifications: 0, badgesEarned: 0, activeLearners: 0 });
+
+  useEffect(() => {
+    fetch("/api/public/stats")
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data) setStats(data); })
+      .catch(() => {});
+  }, []);
 
   const scrollTo = (id: string) => {
     setMobileMenuOpen(false);
@@ -342,14 +350,14 @@ export default function LandingPage() {
               className="mt-14 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 max-w-3xl mx-auto"
             >
               {[
-                { label: "Product Academies", value: 12 },
-                { label: "Learning Paths", value: 50, suffix: "+" },
-                { label: "Certifications", value: 25, suffix: "+" },
-                { label: "Active Learners", value: 5000, suffix: "+" },
+                { label: "Product Academies", value: stats.productAcademies },
+                { label: "Learning Paths", value: stats.learningPaths },
+                { label: "Certifications", value: stats.certifications },
+                { label: "Active Learners", value: stats.activeLearners },
               ].map((stat) => (
                 <div key={stat.label} className="text-center">
                   <div className="text-2xl sm:text-3xl font-bold text-foreground">
-                    <AnimatedCounter end={stat.value} suffix={stat.suffix} />
+                    <AnimatedCounter end={stat.value} />
                   </div>
                   <div className="text-xs sm:text-sm text-muted-foreground mt-0.5">{stat.label}</div>
                 </div>

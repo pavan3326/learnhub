@@ -100,6 +100,7 @@ const PUBLIC_ROUTES = new Set([
   "/api/auth/logout",
   "/api/auth/me",
   "/api/admin/health",
+  "/api/public/stats",
   "/health",
 ]);
 

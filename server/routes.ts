@@ -10,8 +10,9 @@ import * as fs from "fs";
 import { db } from "./db";
 import { sql, eq, and, desc, asc, inArray } from "drizzle-orm";
 import { validateStatusChange, getUserCapabilities, getAvailableTransitions, getProductQuickPublishMode } from "./workflow";
-import { notifications, cmsModuleUnits, cmsProductModules } from "@shared/schema";
+import { notifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users } from "@shared/schema";
 import type { CMSStatus } from "@shared/schema";
+import { count } from "drizzle-orm";
 
 // Authorization middleware types
 type SystemRole = 'admin' | 'bu_admin' | 'author' | 'instructor' | 'learner' | 'client_admin' | 'client_learner';
@@ -230,6 +231,29 @@ export async function registerRoutes(
     console.log(`Local storage serving files from: ${path.resolve(localStoragePath)}`);
   }
   
+  // ─── Public Landing Page Stats (no auth required) ───
+  app.get("/api/public/stats", async (req, res) => {
+    try {
+      const [[productsResult], [pathsResult], [certsResult], [badgesResult], [learnersResult]] = await Promise.all([
+        db.select({ value: count() }).from(cmsProducts),
+        db.select({ value: count() }).from(cmsLearningPaths),
+        db.select({ value: count() }).from(cmsCertifications),
+        db.select({ value: count() }).from(issuedBadges),
+        db.select({ value: count() }).from(users),
+      ]);
+      res.json({
+        productAcademies: productsResult?.value ?? 0,
+        learningPaths: pathsResult?.value ?? 0,
+        certifications: certsResult?.value ?? 0,
+        badgesEarned: badgesResult?.value ?? 0,
+        activeLearners: learnersResult?.value ?? 0,
+      });
+    } catch (error) {
+      console.error("Public stats error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Auth routes
   app.post("/api/auth/login", async (req, res) => {
     try {
