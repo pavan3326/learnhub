@@ -273,7 +273,7 @@ export default function Search() {
                       Assessments
                     </h3>
                     {results.assessments.map((assessment) => (
-                      <Link key={assessment.assessmentId} href={`/learn/assessments/${assessment.assessmentId}`} data-testid={`link-assessment-${assessment.assessmentId}`}>
+                      <Link key={assessment.assessmentId} href={`/learn/assessments/${assessment.assessmentId}/take`} data-testid={`link-assessment-${assessment.assessmentId}`}>
                         <Card className="hover-elevate cursor-pointer" data-testid={`card-assessment-${assessment.assessmentId}`}>
                           <CardHeader className="py-3">
                             <CardTitle className="text-base">{highlightMatch(assessment.title)}</CardTitle>
@@ -374,7 +374,7 @@ export default function Search() {
               <p className="text-muted-foreground text-center py-8">No assessments found</p>
             ) : (
               results.assessments.map((assessment) => (
-                <Link key={assessment.assessmentId} href={`/learn/assessments/${assessment.assessmentId}`} data-testid={`tab-link-assessment-${assessment.assessmentId}`}>
+                <Link key={assessment.assessmentId} href={`/learn/assessments/${assessment.assessmentId}/take`} data-testid={`tab-link-assessment-${assessment.assessmentId}`}>
                   <Card className="hover-elevate cursor-pointer" data-testid={`tab-card-assessment-${assessment.assessmentId}`}>
                     <CardHeader className="py-3">
                       <CardTitle className="text-base">{assessment.title}</CardTitle>

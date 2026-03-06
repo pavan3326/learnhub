@@ -144,7 +144,7 @@ function AssessmentCard({ assessment, unitId }: { assessment: LinkedAssessment; 
         </div>
       </CardContent>
       <CardFooter>
-        <Link href={`/learn/assessments/${assessment.assessmentId}?unitId=${unitId}`} className="w-full">
+        <Link href={`/learn/assessments/${assessment.assessmentId}/take?unitId=${unitId}`} className="w-full">
           <Button className="w-full" data-testid={`button-start-assessment-${assessment.assessmentId}`}>
             <Play className="h-4 w-4 mr-2" />
             Start Assessment
