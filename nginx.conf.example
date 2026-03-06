@@ -26,7 +26,7 @@ server {
     listen 80;
     server_name learnhub.yourdomain.com;  # CHANGE THIS to your domain
 
-    client_max_body_size 50M;  # allow large JSON imports
+    client_max_body_size 200M;  # allow large file uploads (SCORM zips, videos)
 
     location / {
         proxy_pass http://127.0.0.1:5000;
