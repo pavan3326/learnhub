@@ -1766,8 +1766,20 @@ export class DatabaseStorage implements IStorage {
           // Manual grading — flag the attempt for review
           needsManualReview = true;
         }
+      } else if (qType === "multi_choice") {
+        // Multi-choice: compare set of selected IDs against set of correct IDs
+        const selectedIds = answer.split(",").map((s: string) => s.trim()).filter(Boolean);
+        const correctIds = question.options
+          .filter((opt: any) => opt.isCorrect)
+          .map((opt: any) => opt.optionId);
+        // Full credit only if sets match exactly
+        const allCorrectSelected = correctIds.every((id: string) => selectedIds.includes(id));
+        const noExtraSelected = selectedIds.every((id: string) => correctIds.includes(id));
+        if (allCorrectSelected && noExtraSelected && correctIds.length > 0) {
+          score += points;
+        }
       } else {
-        // Option-based: single_choice, multi_choice, true_false
+        // Option-based: single_choice, true_false
         const selectedOptionId = answer;
         if (selectedOptionId) {
           const correctOption = question.options.find((opt: any) => opt.isCorrect);
@@ -1801,20 +1813,35 @@ export class DatabaseStorage implements IStorage {
 
     const questions = await this.getAssessmentQuestions(assessmentId);
     
-    // Remove correct answers for learner view
-    const questionsForLearner = questions.map((q: any) => ({
-      questionId: q.questionId,
-      questionType: q.questionType,
-      questionText: q.questionText,
-      points: q.points,
-      orderIndex: q.orderIndex,
-      options: q.options.map((opt: any) => ({
-        optionId: opt.optionId,
-        optionText: opt.optionText,
-        orderIndex: opt.orderIndex,
-        // Don't include isCorrect for learner
-      })),
-    }));
+    // Remove correct answers for learner view, but include metadata needed for matching/fill_blank UI
+    const questionsForLearner = questions.map((q: any) => {
+      const meta = (q.metadata || {}) as Record<string, any>;
+      let learnerMetadata: Record<string, any> = {};
+
+      if (q.questionType === "matching" && meta.matchPairs) {
+        // Send left items and shuffled right items (don't reveal pairings)
+        const leftItems = meta.matchPairs.map((p: any) => p.left);
+        const rightItems = meta.matchPairs.map((p: any) => p.right).sort(() => Math.random() - 0.5);
+        learnerMetadata = { leftItems, rightItems };
+      }
+      // For fill_blank: don't send answer data, the input field is enough
+      // For short_answer: don't send model answer
+
+      return {
+        questionId: q.questionId,
+        questionType: q.questionType,
+        questionText: q.questionText,
+        points: q.points,
+        orderIndex: q.orderIndex,
+        metadata: learnerMetadata,
+        options: q.options.map((opt: any) => ({
+          optionId: opt.optionId,
+          optionText: opt.optionText,
+          orderIndex: opt.orderIndex,
+          // Don't include isCorrect for learner
+        })),
+      };
+    });
 
     // Shuffle if configured
     if (assessment.shuffleQuestions) {

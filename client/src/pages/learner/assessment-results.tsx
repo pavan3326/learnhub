@@ -16,7 +16,9 @@ import {
   Trophy,
   Clock,
   Target,
-  RotateCcw
+  RotateCcw,
+  Info,
+  HelpCircle
 } from "lucide-react";
 
 interface QuestionOption {
@@ -31,6 +33,15 @@ interface Question {
   questionType: string;
   questionText: string;
   points: number;
+  explanation?: string;
+  metadata?: {
+    matchPairs?: { left: string; right: string }[];
+    blankAnswer?: string;
+    acceptableAnswers?: string[];
+    modelAnswer?: string;
+    gradingMode?: string;
+    [key: string]: any;
+  };
   options: QuestionOption[];
 }
 
@@ -124,8 +135,95 @@ export default function AssessmentResults() {
 
   const { attempt, assessment, questions } = data;
 
+  // Compute correct count across all question types
+  const correctCount = questions.filter((q) => {
+    const answer = attempt.answers[q.questionId];
+    if (!answer) return false;
+    const qType = q.questionType;
+    const meta = q.metadata || {};
+
+    if (qType === "fill_blank") {
+      const acceptable: string[] = meta.acceptableAnswers
+        ? meta.acceptableAnswers.map((a: string) => a.trim().toLowerCase())
+        : meta.blankAnswer
+          ? [meta.blankAnswer.trim().toLowerCase()]
+          : [];
+      return acceptable.includes(answer.trim().toLowerCase());
+    }
+    if (qType === "matching") {
+      try {
+        const submitted: { left: string; right: string }[] = JSON.parse(answer);
+        const correct = meta.matchPairs || [];
+        return correct.length > 0 && correct.every((cp: any) =>
+          submitted.some((sp: any) =>
+            sp.left?.trim().toLowerCase() === cp.left?.trim().toLowerCase() &&
+            sp.right?.trim().toLowerCase() === cp.right?.trim().toLowerCase()
+          )
+        );
+      } catch { return false; }
+    }
+    if (qType === "short_answer") {
+      if (meta.gradingMode === "exact" && meta.modelAnswer) {
+        return answer.trim().toLowerCase() === meta.modelAnswer.trim().toLowerCase();
+      }
+      return false; // manual grading
+    }
+    if (qType === "multi_choice") {
+      const selectedIds = answer.split(",").map((s: string) => s.trim()).filter(Boolean);
+      const correctIds = q.options.filter(o => o.isCorrect).map(o => o.optionId);
+      return correctIds.length > 0 &&
+        correctIds.every(id => selectedIds.includes(id)) &&
+        selectedIds.every(id => correctIds.includes(id));
+    }
+    // single_choice, true_false
+    const correctOption = q.options.find(o => o.isCorrect);
+    return correctOption && correctOption.optionId === answer;
+  }).length;
+
+  // Helper to determine if a question was answered correctly
+  const isQuestionCorrect = (question: Question): boolean | null => {
+    const answer = attempt.answers[question.questionId];
+    if (!answer) return false;
+    const qType = question.questionType;
+    const meta = question.metadata || {};
+
+    if (qType === "short_answer" && meta.gradingMode !== "exact") return null; // needs manual review
+    if (qType === "fill_blank") {
+      const acceptable: string[] = meta.acceptableAnswers
+        ? meta.acceptableAnswers.map((a: string) => a.trim().toLowerCase())
+        : meta.blankAnswer ? [meta.blankAnswer.trim().toLowerCase()] : [];
+      return acceptable.includes(answer.trim().toLowerCase());
+    }
+    if (qType === "matching") {
+      try {
+        const submitted: { left: string; right: string }[] = JSON.parse(answer);
+        const correct = meta.matchPairs || [];
+        const matchCount = correct.filter((cp: any) =>
+          submitted.some((sp: any) =>
+            sp.left?.trim().toLowerCase() === cp.left?.trim().toLowerCase() &&
+            sp.right?.trim().toLowerCase() === cp.right?.trim().toLowerCase()
+          )
+        ).length;
+        return matchCount === correct.length;
+      } catch { return false; }
+    }
+    if (qType === "short_answer" && meta.gradingMode === "exact" && meta.modelAnswer) {
+      return answer.trim().toLowerCase() === meta.modelAnswer.trim().toLowerCase();
+    }
+    if (qType === "multi_choice") {
+      const selectedIds = answer.split(",").map((s: string) => s.trim()).filter(Boolean);
+      const correctIds = question.options.filter(o => o.isCorrect).map(o => o.optionId);
+      return correctIds.length > 0 &&
+        correctIds.every(id => selectedIds.includes(id)) &&
+        selectedIds.every(id => correctIds.includes(id));
+    }
+    const correctOption = question.options.find(o => o.isCorrect);
+    return correctOption ? correctOption.optionId === answer : false;
+  };
+
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6">
+    <div className="h-full overflow-y-auto">
+    <div className="p-6 max-w-4xl mx-auto space-y-6 pb-12">
       <div className="flex items-center gap-4">
         <Link href="/">
           <Button variant="ghost" size="icon" data-testid="button-back">
@@ -176,11 +274,7 @@ export default function AssessmentResults() {
                 </div>
                 <div className="text-center p-3 bg-muted rounded-lg">
                   <CheckCircle2 className="h-5 w-5 mx-auto mb-1 text-muted-foreground" />
-                  <div className="font-semibold">{questions.filter(q => {
-                    const selectedId = attempt.answers[q.questionId];
-                    const correct = q.options.find(o => o.isCorrect);
-                    return correct && correct.optionId === selectedId;
-                  }).length}/{questions.length}</div>
+                  <div className="font-semibold">{correctCount}/{questions.length}</div>
                   <div className="text-xs text-muted-foreground">Correct</div>
                 </div>
                 <div className="text-center p-3 bg-muted rounded-lg">
@@ -206,51 +300,192 @@ export default function AssessmentResults() {
         </CardHeader>
         <CardContent className="space-y-6">
           {questions.map((question, idx) => {
-            const selectedOptionId = attempt.answers[question.questionId];
-            const correctOption = question.options.find(o => o.isCorrect);
-            const isCorrect = correctOption && correctOption.optionId === selectedOptionId;
+            const userAnswer = attempt.answers[question.questionId];
+            const correct = isQuestionCorrect(question);
+            const meta = question.metadata || {};
 
             return (
               <div key={question.questionId} className="border rounded-lg p-4" data-testid={`card-question-review-${idx}`}>
                 <div className="flex items-start gap-3 mb-3">
-                  <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${isCorrect ? "bg-green-100 text-green-600" : "bg-red-100 text-red-600"}`}>
-                    {isCorrect ? <CheckCircle2 className="h-5 w-5" /> : <XCircle className="h-5 w-5" />}
+                  <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+                    correct === null ? "bg-yellow-100 text-yellow-600" :
+                    correct ? "bg-green-100 text-green-600" : "bg-red-100 text-red-600"
+                  }`}>
+                    {correct === null ? <HelpCircle className="h-5 w-5" /> :
+                     correct ? <CheckCircle2 className="h-5 w-5" /> : <XCircle className="h-5 w-5" />}
                   </div>
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
                       <span className="font-medium">Question {idx + 1}</span>
                       <Badge variant="outline">{question.points} pt{question.points !== 1 ? "s" : ""}</Badge>
+                      <Badge variant="secondary" className="text-xs capitalize">{question.questionType.replace("_", " ")}</Badge>
                     </div>
                     <p className="text-foreground">{question.questionText}</p>
                   </div>
                 </div>
 
                 <div className="space-y-2 ml-11">
-                  {question.options.map((option) => {
-                    const isSelected = option.optionId === selectedOptionId;
-                    const isThisCorrect = option.isCorrect;
+                  {/* Option-based questions: single_choice, multi_choice, true_false */}
+                  {(question.questionType === "single_choice" || question.questionType === "true_false" || question.questionType === "mcq") && (
+                    <>
+                      {question.options.map((option) => {
+                        const isSelected = option.optionId === userAnswer;
+                        const isThisCorrect = option.isCorrect;
 
-                    let className = "p-3 rounded-lg border ";
-                    if (isThisCorrect) {
-                      className += "bg-green-50 border-green-300 dark:bg-green-950 dark:border-green-800";
-                    } else if (isSelected && !isThisCorrect) {
-                      className += "bg-red-50 border-red-300 dark:bg-red-950 dark:border-red-800";
-                    } else {
-                      className += "bg-muted/30";
-                    }
+                        let className = "p-3 rounded-lg border ";
+                        if (isThisCorrect) {
+                          className += "bg-green-50 border-green-300 dark:bg-green-950 dark:border-green-800";
+                        } else if (isSelected && !isThisCorrect) {
+                          className += "bg-red-50 border-red-300 dark:bg-red-950 dark:border-red-800";
+                        } else {
+                          className += "bg-muted/30";
+                        }
 
-                    return (
-                      <div key={option.optionId} className={className}>
+                        return (
+                          <div key={option.optionId} className={className}>
+                            <div className="flex items-center gap-2">
+                              {isThisCorrect && <CheckCircle2 className="h-4 w-4 text-green-600" />}
+                              {isSelected && !isThisCorrect && <XCircle className="h-4 w-4 text-red-600" />}
+                              <span className={isSelected ? "font-medium" : ""}>{option.optionText}</span>
+                              {isSelected && <Badge variant="secondary" className="ml-auto">Your answer</Badge>}
+                              {isThisCorrect && <Badge variant="default" className="ml-auto bg-green-600">Correct</Badge>}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </>
+                  )}
+
+                  {/* Multi-choice question review */}
+                  {(question.questionType === "multi_choice" || question.questionType === "multiple_choice" || question.questionType === "multi_select") && (
+                    <>
+                      {question.options.map((option) => {
+                        const selectedIds = userAnswer ? userAnswer.split(",").map(s => s.trim()) : [];
+                        const isSelected = selectedIds.includes(option.optionId);
+                        const isThisCorrect = option.isCorrect;
+
+                        let className = "p-3 rounded-lg border ";
+                        if (isThisCorrect) {
+                          className += "bg-green-50 border-green-300 dark:bg-green-950 dark:border-green-800";
+                        } else if (isSelected && !isThisCorrect) {
+                          className += "bg-red-50 border-red-300 dark:bg-red-950 dark:border-red-800";
+                        } else {
+                          className += "bg-muted/30";
+                        }
+
+                        return (
+                          <div key={option.optionId} className={className}>
+                            <div className="flex items-center gap-2">
+                              {isThisCorrect && <CheckCircle2 className="h-4 w-4 text-green-600" />}
+                              {isSelected && !isThisCorrect && <XCircle className="h-4 w-4 text-red-600" />}
+                              <span className={isSelected ? "font-medium" : ""}>{option.optionText}</span>
+                              {isSelected && <Badge variant="secondary" className="ml-auto">Your answer</Badge>}
+                              {isThisCorrect && <Badge variant="default" className="ml-auto bg-green-600">Correct</Badge>}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </>
+                  )}
+
+                  {/* Fill in the Blank review */}
+                  {question.questionType === "fill_blank" && (
+                    <div className="space-y-2">
+                      <div className={`p-3 rounded-lg border ${correct ? "bg-green-50 border-green-300 dark:bg-green-950 dark:border-green-800" : "bg-red-50 border-red-300 dark:bg-red-950 dark:border-red-800"}`}>
                         <div className="flex items-center gap-2">
-                          {isThisCorrect && <CheckCircle2 className="h-4 w-4 text-green-600" />}
-                          {isSelected && !isThisCorrect && <XCircle className="h-4 w-4 text-red-600" />}
-                          <span className={isSelected ? "font-medium" : ""}>{option.optionText}</span>
-                          {isSelected && <Badge variant="secondary" className="ml-auto">Your answer</Badge>}
-                          {isThisCorrect && <Badge variant="default" className="ml-auto bg-green-600">Correct</Badge>}
+                          {correct ? <CheckCircle2 className="h-4 w-4 text-green-600" /> : <XCircle className="h-4 w-4 text-red-600" />}
+                          <span className="font-medium">Your answer: {userAnswer || "(no answer)"}</span>
                         </div>
                       </div>
-                    );
-                  })}
+                      {!correct && (
+                        <div className="p-3 rounded-lg border bg-green-50 border-green-300 dark:bg-green-950 dark:border-green-800">
+                          <div className="flex items-center gap-2">
+                            <CheckCircle2 className="h-4 w-4 text-green-600" />
+                            <span>Correct answer: {meta.blankAnswer || (meta.acceptableAnswers && meta.acceptableAnswers.join(" / ")) || "N/A"}</span>
+                            <Badge variant="default" className="ml-auto bg-green-600">Correct</Badge>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Matching review */}
+                  {question.questionType === "matching" && (
+                    <div className="space-y-2">
+                      {(() => {
+                        const correctPairs: { left: string; right: string }[] = meta.matchPairs || [];
+                        let submittedPairs: { left: string; right: string }[] = [];
+                        try { submittedPairs = userAnswer ? JSON.parse(userAnswer) : []; } catch { submittedPairs = []; }
+
+                        return correctPairs.map((cp, pIdx) => {
+                          const submitted = submittedPairs.find(sp =>
+                            sp.left?.trim().toLowerCase() === cp.left?.trim().toLowerCase()
+                          );
+                          const isMatch = submitted &&
+                            submitted.right?.trim().toLowerCase() === cp.right?.trim().toLowerCase();
+
+                          return (
+                            <div key={pIdx} className={`p-3 rounded-lg border ${isMatch ? "bg-green-50 border-green-300 dark:bg-green-950 dark:border-green-800" : "bg-red-50 border-red-300 dark:bg-red-950 dark:border-red-800"}`}>
+                              <div className="flex items-center gap-2">
+                                {isMatch ? <CheckCircle2 className="h-4 w-4 text-green-600" /> : <XCircle className="h-4 w-4 text-red-600" />}
+                                <span className="font-medium">{cp.left}</span>
+                                <span className="text-muted-foreground">→</span>
+                                {isMatch ? (
+                                  <span className="text-green-700 dark:text-green-400">{cp.right}</span>
+                                ) : (
+                                  <>
+                                    <span className="text-red-600 line-through">{submitted?.right || "(no answer)"}</span>
+                                    <span className="text-green-700 dark:text-green-400 ml-2">✓ {cp.right}</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
+                  )}
+
+                  {/* Short Answer review */}
+                  {question.questionType === "short_answer" && (
+                    <div className="space-y-2">
+                      <div className={`p-3 rounded-lg border ${
+                        correct === null ? "bg-yellow-50 border-yellow-300 dark:bg-yellow-950 dark:border-yellow-800" :
+                        correct ? "bg-green-50 border-green-300 dark:bg-green-950 dark:border-green-800" :
+                        "bg-red-50 border-red-300 dark:bg-red-950 dark:border-red-800"
+                      }`}>
+                        <div className="flex items-center gap-2">
+                          {correct === null ? <HelpCircle className="h-4 w-4 text-yellow-600" /> :
+                           correct ? <CheckCircle2 className="h-4 w-4 text-green-600" /> :
+                           <XCircle className="h-4 w-4 text-red-600" />}
+                          <span className="font-medium">Your answer: {userAnswer || "(no answer)"}</span>
+                          {correct === null && <Badge variant="secondary" className="ml-auto">Pending Review</Badge>}
+                        </div>
+                      </div>
+                      {correct === false && meta.modelAnswer && (
+                        <div className="p-3 rounded-lg border bg-green-50 border-green-300 dark:bg-green-950 dark:border-green-800">
+                          <div className="flex items-center gap-2">
+                            <CheckCircle2 className="h-4 w-4 text-green-600" />
+                            <span>Model answer: {meta.modelAnswer}</span>
+                            <Badge variant="default" className="ml-auto bg-green-600">Correct</Badge>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Explanation */}
+                  {question.explanation && (
+                    <div className="mt-3 p-3 rounded-lg bg-blue-50 border border-blue-200 dark:bg-blue-950 dark:border-blue-800">
+                      <div className="flex items-start gap-2">
+                        <Info className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                        <div>
+                          <span className="font-medium text-blue-800 dark:text-blue-300 text-sm">Explanation</span>
+                          <p className="text-sm text-blue-700 dark:text-blue-400 mt-1">{question.explanation}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             );
@@ -275,6 +510,7 @@ export default function AssessmentResults() {
           </Link>
         )}
       </div>
+    </div>
     </div>
   );
 }

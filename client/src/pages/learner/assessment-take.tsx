@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
@@ -31,6 +32,11 @@ interface Question {
   questionText: string;
   points: number;
   orderIndex: number;
+  metadata?: {
+    leftItems?: string[];
+    rightItems?: string[];
+    [key: string]: any;
+  };
   options: Array<{
     optionId: string;
     optionText: string;
@@ -187,6 +193,34 @@ export default function AssessmentTake() {
     }
   }, [answers, attemptId]);
 
+  const handleMatchChange = useCallback((questionId: string, leftItem: string, rightItem: string, allLeftItems: string[]) => {
+    // Parse current matching answer as JSON array of {left, right}
+    let currentPairs: { left: string; right: string }[] = [];
+    try {
+      currentPairs = answers[questionId] ? JSON.parse(answers[questionId]) : [];
+    } catch { currentPairs = []; }
+
+    // Update or add the pair for this left item
+    const existingIdx = currentPairs.findIndex(p => p.left === leftItem);
+    if (existingIdx >= 0) {
+      if (rightItem) {
+        currentPairs[existingIdx].right = rightItem;
+      } else {
+        currentPairs.splice(existingIdx, 1);
+      }
+    } else if (rightItem) {
+      currentPairs.push({ left: leftItem, right: rightItem });
+    }
+
+    const value = JSON.stringify(currentPairs);
+    const newAnswers = { ...answers, [questionId]: value };
+    setAnswers(newAnswers);
+
+    if (attemptId) {
+      saveAnswersMutation.mutate(newAnswers);
+    }
+  }, [answers, attemptId]);
+
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
@@ -283,8 +317,7 @@ export default function AssessmentTake() {
           </CardHeader>
           <CardContent>
             {/* Single Choice / Default */}
-            {(currentQuestion.questionType === "single_choice" || currentQuestion.questionType === "mcq" || 
-              (!["multiple_choice", "multi_select", "true_false", "short_answer", "free_text"].includes(currentQuestion.questionType))) && 
+            {(currentQuestion.questionType === "single_choice" || currentQuestion.questionType === "mcq") && 
               currentQuestion.options.length > 0 && (
               <RadioGroup
                 value={answers[currentQuestion.questionId] || ""}
@@ -313,7 +346,7 @@ export default function AssessmentTake() {
             )}
 
             {/* Multiple Choice / Multi-Select */}
-            {(currentQuestion.questionType === "multiple_choice" || currentQuestion.questionType === "multi_select") && (
+            {(currentQuestion.questionType === "multiple_choice" || currentQuestion.questionType === "multi_choice" || currentQuestion.questionType === "multi_select") && (
               <div className="space-y-2">
                 <p className="text-sm text-muted-foreground mb-3">Select all that apply</p>
                 {currentQuestion.options.map((option, optIdx) => {
@@ -379,6 +412,62 @@ export default function AssessmentTake() {
                     data-testid="textarea-free-text"
                   />
                 )}
+              </div>
+            )}
+
+            {/* Fill in the Blank */}
+            {currentQuestion.questionType === "fill_blank" && (
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground mb-3">Fill in the blank</p>
+                <Input
+                  placeholder="Type your answer..."
+                  value={answers[currentQuestion.questionId] || ""}
+                  onChange={(e) => handleAnswerChange(currentQuestion.questionId, e.target.value)}
+                  data-testid="input-fill-blank"
+                />
+              </div>
+            )}
+
+            {/* Matching */}
+            {currentQuestion.questionType === "matching" && currentQuestion.metadata?.leftItems && (
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground mb-3">Match each item on the left with the correct item on the right</p>
+                {(() => {
+                  let currentPairs: { left: string; right: string }[] = [];
+                  try {
+                    currentPairs = answers[currentQuestion.questionId] ? JSON.parse(answers[currentQuestion.questionId]) : [];
+                  } catch { currentPairs = []; }
+
+                  const leftItems = currentQuestion.metadata!.leftItems!;
+                  const rightItems = currentQuestion.metadata!.rightItems || [];
+
+                  return leftItems.map((leftItem, idx) => {
+                    const selectedRight = currentPairs.find(p => p.left === leftItem)?.right || "";
+                    return (
+                      <div key={idx} className="flex items-center gap-4 p-3 rounded-lg border" data-testid={`match-pair-${idx}`}>
+                        <div className="flex-1 font-medium">{leftItem}</div>
+                        <div className="text-muted-foreground">→</div>
+                        <div className="flex-1">
+                          <Select
+                            value={selectedRight}
+                            onValueChange={(val) => handleMatchChange(currentQuestion.questionId, leftItem, val, leftItems)}
+                          >
+                            <SelectTrigger data-testid={`select-match-${idx}`}>
+                              <SelectValue placeholder="Select a match..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {rightItems.map((rightItem, rIdx) => (
+                                <SelectItem key={rIdx} value={rightItem}>
+                                  {rightItem}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
               </div>
             )}
           </CardContent>

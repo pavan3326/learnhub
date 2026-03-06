@@ -135,7 +135,7 @@ function CreateQuestionDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [questionText, setQuestionText] = useState("");
-  const [questionType, setQuestionType] = useState("multiple_choice");
+  const [questionType, setQuestionType] = useState("single_choice");
   const [explanation, setExplanation] = useState("");
   const [points, setPoints] = useState(1);
   const [options, setOptions] = useState([
@@ -144,26 +144,51 @@ function CreateQuestionDialog({
     { text: "", isCorrect: false },
     { text: "", isCorrect: false },
   ]);
+  // fill_blank
+  const [blankAnswer, setBlankAnswer] = useState("");
+  const [acceptableAnswers, setAcceptableAnswers] = useState("");
+  // matching
+  const [matchPairs, setMatchPairs] = useState([
+    { left: "", right: "" },
+    { left: "", right: "" },
+    { left: "", right: "" },
+  ]);
   const { toast } = useToast();
 
   const createMutation = useMutation({
     mutationFn: async () => {
       const questionKey = `Q-${Date.now()}`;
+
+      // Build metadata for special types
+      const metadata: Record<string, any> = {};
+      if (questionType === "fill_blank") {
+        metadata.blankAnswer = blankAnswer.trim();
+        if (acceptableAnswers.trim()) {
+          metadata.acceptableAnswers = acceptableAnswers.split(",").map(a => a.trim()).filter(Boolean);
+        }
+      } else if (questionType === "matching") {
+        metadata.matchPairs = matchPairs.filter(p => p.left.trim() && p.right.trim());
+      }
+
       const question = await apiRequest("POST", "/api/cms/questions", {
         questionText,
         questionKey,
         questionType,
         explanation: explanation || null,
         points,
+        metadata,
       }) as { questionId: string };
       
-      for (let i = 0; i < options.length; i++) {
-        if (options[i].text.trim()) {
-          await apiRequest("POST", `/api/cms/questions/${question.questionId}/options`, {
-            optionText: options[i].text,
-            isCorrect: options[i].isCorrect,
-            orderIndex: i,
-          });
+      // Create options for option-based types
+      if (["single_choice", "multi_choice", "true_false"].includes(questionType)) {
+        for (let i = 0; i < options.length; i++) {
+          if (options[i].text.trim()) {
+            await apiRequest("POST", `/api/cms/questions/${question.questionId}/options`, {
+              optionText: options[i].text,
+              isCorrect: options[i].isCorrect,
+              orderIndex: i,
+            });
+          }
         }
       }
       
@@ -187,7 +212,7 @@ function CreateQuestionDialog({
 
   const resetForm = () => {
     setQuestionText("");
-    setQuestionType("multiple_choice");
+    setQuestionType("single_choice");
     setExplanation("");
     setPoints(1);
     setOptions([
@@ -196,6 +221,9 @@ function CreateQuestionDialog({
       { text: "", isCorrect: false },
       { text: "", isCorrect: false },
     ]);
+    setBlankAnswer("");
+    setAcceptableAnswers("");
+    setMatchPairs([{ left: "", right: "" }, { left: "", right: "" }, { left: "", right: "" }]);
   };
 
   const handleOptionChange = (index: number, text: string) => {
@@ -204,12 +232,18 @@ function CreateQuestionDialog({
     setOptions(newOptions);
   };
 
-  const handleCorrectChange = (index: number) => {
-    const newOptions = options.map((opt, i) => ({
-      ...opt,
-      isCorrect: i === index,
-    }));
-    setOptions(newOptions);
+  const handleCorrectChange = (index: number, isMulti: boolean) => {
+    if (isMulti) {
+      const newOptions = [...options];
+      newOptions[index].isCorrect = !newOptions[index].isCorrect;
+      setOptions(newOptions);
+    } else {
+      const newOptions = options.map((opt, i) => ({
+        ...opt,
+        isCorrect: i === index,
+      }));
+      setOptions(newOptions);
+    }
   };
 
   return (
@@ -230,7 +264,7 @@ function CreateQuestionDialog({
             <Textarea
               value={questionText}
               onChange={(e) => setQuestionText(e.target.value)}
-              placeholder="Enter your question..."
+              placeholder={questionType === "fill_blank" ? "Enter question with ___ for the blank..." : "Enter your question..."}
               data-testid="input-question-text"
             />
           </div>
@@ -238,14 +272,17 @@ function CreateQuestionDialog({
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Question Type</Label>
-              <Select value={questionType} onValueChange={setQuestionType}>
+              <Select value={questionType} onValueChange={(v) => { setQuestionType(v); }}>
                 <SelectTrigger data-testid="select-question-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="multiple_choice">Multiple Choice</SelectItem>
-                  <SelectItem value="true_false">True/False</SelectItem>
+                  <SelectItem value="single_choice">Single Choice</SelectItem>
+                  <SelectItem value="multi_choice">Multiple Choice (multi-select)</SelectItem>
+                  <SelectItem value="true_false">True / False</SelectItem>
                   <SelectItem value="short_answer">Short Answer</SelectItem>
+                  <SelectItem value="fill_blank">Fill in the Blank</SelectItem>
+                  <SelectItem value="matching">Matching</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -261,7 +298,8 @@ function CreateQuestionDialog({
             </div>
           </div>
 
-          {(questionType === "multiple_choice" || questionType === "true_false") && (
+          {/* Options for single_choice, multi_choice, true_false */}
+          {(questionType === "single_choice" || questionType === "multi_choice" || questionType === "true_false") && (
             <div className="space-y-2">
               <Label>Answer Options</Label>
               <div className="space-y-2">
@@ -269,7 +307,7 @@ function CreateQuestionDialog({
                   <div key={idx} className="flex items-center gap-2">
                     <Checkbox
                       checked={opt.isCorrect}
-                      onCheckedChange={() => handleCorrectChange(idx)}
+                      onCheckedChange={() => handleCorrectChange(idx, questionType === "multi_choice")}
                       data-testid={`checkbox-correct-${idx}`}
                     />
                     <Input
@@ -282,7 +320,84 @@ function CreateQuestionDialog({
                   </div>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">Check the box for the correct answer</p>
+              <p className="text-xs text-muted-foreground">
+                {questionType === "multi_choice" 
+                  ? "Check ALL correct answers" 
+                  : "Check the box for the correct answer"}
+              </p>
+            </div>
+          )}
+
+          {/* Fill in the Blank */}
+          {questionType === "fill_blank" && (
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <Label>Correct Answer</Label>
+                <Input
+                  value={blankAnswer}
+                  onChange={(e) => setBlankAnswer(e.target.value)}
+                  placeholder="The exact correct answer..."
+                  data-testid="input-blank-answer"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Acceptable Alternatives (optional, comma-separated)</Label>
+                <Input
+                  value={acceptableAnswers}
+                  onChange={(e) => setAcceptableAnswers(e.target.value)}
+                  placeholder="e.g. answer1, answer2, answer3"
+                  data-testid="input-acceptable-answers"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Case-insensitive matching. Include the primary answer above plus any alternative spellings.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Matching */}
+          {questionType === "matching" && (
+            <div className="space-y-3">
+              <Label>Match Pairs</Label>
+              <p className="text-xs text-muted-foreground">Define left-right pairs. Learners will see left items and must match them to right items.</p>
+              <div className="space-y-2">
+                {matchPairs.map((pair, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <Input
+                      value={pair.left}
+                      onChange={(e) => {
+                        const newPairs = [...matchPairs];
+                        newPairs[idx].left = e.target.value;
+                        setMatchPairs(newPairs);
+                      }}
+                      placeholder={`Left item ${idx + 1}`}
+                      className="flex-1"
+                      data-testid={`input-match-left-${idx}`}
+                    />
+                    <span className="text-muted-foreground font-bold">→</span>
+                    <Input
+                      value={pair.right}
+                      onChange={(e) => {
+                        const newPairs = [...matchPairs];
+                        newPairs[idx].right = e.target.value;
+                        setMatchPairs(newPairs);
+                      }}
+                      placeholder={`Right item ${idx + 1}`}
+                      className="flex-1"
+                      data-testid={`input-match-right-${idx}`}
+                    />
+                  </div>
+                ))}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setMatchPairs([...matchPairs, { left: "", right: "" }])}
+                data-testid="button-add-match-pair"
+              >
+                <Plus className="h-4 w-4 mr-1" /> Add Pair
+              </Button>
             </div>
           )}
 
