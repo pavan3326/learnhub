@@ -4664,10 +4664,11 @@ export async function registerRoutes(
         return res.status(400).json({ error: "url and mimeType (or fileType) are required" });
       }
       
-      // Normalize proxy upload URLs to object paths
+      // Normalize proxy upload URLs to object paths (handles both absolute and relative)
       let normalizedUrl = url;
-      if (normalizedUrl?.startsWith("/api/local-upload/")) {
-        const objectId = normalizedUrl.slice("/api/local-upload/".length);
+      const proxyIdx = normalizedUrl?.indexOf("/api/local-upload/");
+      if (proxyIdx !== undefined && proxyIdx !== -1) {
+        const objectId = normalizedUrl.slice(proxyIdx + "/api/local-upload/".length);
         normalizedUrl = `/objects/uploads/${objectId}`;
       }
       

@@ -349,9 +349,10 @@ export class ObjectStorageService {
   normalizeObjectEntityPath(
     rawPath: string,
   ): string {
-    // Handle proxy upload URLs for local and GCS: /api/local-upload/<uuid> → /objects/uploads/<uuid>
-    if (rawPath.startsWith("/api/local-upload/")) {
-      const objectId = rawPath.slice("/api/local-upload/".length);
+    // Handle proxy upload URLs for local and GCS (both absolute and relative)
+    const proxyIdx = rawPath.indexOf("/api/local-upload/");
+    if (proxyIdx !== -1) {
+      const objectId = rawPath.slice(proxyIdx + "/api/local-upload/".length);
       return `/objects/uploads/${objectId}`;
     }
     

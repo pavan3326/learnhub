@@ -191,9 +191,10 @@ export default function CMSMedia() {
     for (const file of files) {
       if (file.uploadURL) {
         let storageUrl = file.uploadURL.split("?")[0];
-        // Normalize proxy upload URLs to object paths
-        if (storageUrl.startsWith("/api/local-upload/")) {
-          const objectId = storageUrl.slice("/api/local-upload/".length);
+        // Normalize proxy upload URLs to object paths (handles both absolute and relative)
+        const proxyIdx = storageUrl.indexOf("/api/local-upload/");
+        if (proxyIdx !== -1) {
+          const objectId = storageUrl.slice(proxyIdx + "/api/local-upload/".length);
           storageUrl = `/objects/uploads/${objectId}`;
         }
         const fileType = (file.meta?.type as string) || "application/octet-stream";
