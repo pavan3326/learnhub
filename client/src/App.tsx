@@ -9,6 +9,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 
 import LoginPage from "@/pages/login";
+import LandingPage from "@/pages/landing";
 import NotFound from "@/pages/not-found";
 import Settings from "@/pages/settings";
 
@@ -100,7 +101,7 @@ function ProtectedRoute({
   const { user, hasConsoleAccess } = useAuth();
   
   if (!user) {
-    return <Redirect to="/login" />;
+    return <Redirect to="/landing" />;
   }
   
   if (requiredAccess && !hasConsoleAccess(requiredAccess)) {
@@ -114,7 +115,7 @@ function AuthenticatedRouter() {
   const { user, hasConsoleAccess } = useAuth();
 
   if (!user) {
-    return <Redirect to="/login" />;
+    return <Redirect to="/landing" />;
   }
 
   const getDefaultRoute = () => {
@@ -250,10 +251,13 @@ function Router() {
   return (
     <Switch>
       <Route path="/login">
-        {user ? <Redirect to="/" /> : <LoginPage />}
+        {user ? <Redirect to="/learn/dashboard" /> : <LoginPage />}
+      </Route>
+      <Route path="/landing">
+        {user ? <Redirect to="/learn/dashboard" /> : <LandingPage />}
       </Route>
       <Route>
-        <AuthenticatedRouter />
+        {user ? <AuthenticatedRouter /> : <LandingPage />}
       </Route>
     </Switch>
   );

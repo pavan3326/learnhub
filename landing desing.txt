@@ -1,0 +1,474 @@
+LearnHub Landing Page Structure
+
+================================================================================
+1. Top Navigation
+================================================================================
+
+Left:
+
+  LearnHub
+  Capability Development Platform for IntellectAI Products and Teams
+
+Menu:
+
+  Home
+  Product Academies
+  Learning Paths
+  Certifications & Badges
+  SimStudio
+  Resources
+
+Right:
+
+  Sign In
+  My Learning
+
+================================================================================
+2. Hero Section
+================================================================================
+
+Title
+
+  LearnHub
+
+Subtitle
+
+  Capability Development Platform for IntellectAI Products and Teams
+
+Description
+
+  LearnHub is an enterprise-grade learning platform built for IntellectAI.
+  It brings together structured product academies, interactive simulations,
+  SCORM courseware, video learning, assessments, certifications, and
+  gamified progress tracking — all in one platform designed for product,
+  engineering, delivery, and consulting teams.
+
+CTA Buttons
+
+  Primary   → Explore Product Academies
+  Secondary → Start Learning
+
+Trust Line
+
+  Powered by IntellectAI
+  A Business Unit of Intellect Design Arena Ltd
+
+Key Stats Strip (animated counters)
+
+  [X] Product Academies  |  [X] Learning Paths  |  [X] Certifications  |  [X] Badges Earned
+
+================================================================================
+3. Why LearnHub
+================================================================================
+
+Title
+
+  Why LearnHub
+
+Description
+
+  As IntellectAI platforms evolve, teams require deep domain knowledge
+  across products, architecture, and industry solutions. LearnHub
+  provides a unified platform to build that capability — with built-in
+  content management, progress tracking, gamification, and enterprise
+  security.
+
+Four Pillars
+
+  Product Academies
+    Dedicated learning academies for each IntellectAI product — structured
+    as Products → Modules → Learning Units with rich content blocks.
+
+  Structured Learning Paths
+    Multi-product learning journeys that guide learners through a curated
+    sequence of modules, units, and assessments toward mastery.
+
+  Skill Development & Assessments
+    Timed quizzes, multi-attempt assessments with configurable pass marks,
+    question banks with difficulty levels, and detailed result analytics.
+
+  Knowledge Sharing & Collaboration
+    Discussion forums, threaded conversations, learner notes, video
+    bookmarks, document annotations, and community-driven Q&A.
+
+================================================================================
+4. Product Academies
+================================================================================
+
+Title
+
+  Product Academies
+
+Description
+
+  Each IntellectAI product has its own dedicated academy — a full learning
+  ecosystem with modules, units, FAQs, glossary, features, and release
+  notes. Academies support role-based personas so content is tailored to
+  each team's needs.
+
+Example cards:
+
+  WealthForce.ai Academy
+    Learning programs covering wealth management workflows, advisory
+    models, platform architecture, and implementation practices.
+
+  Insurance AI Academy
+    Programs focused on insurance intelligence platforms and analytics
+    capabilities.
+
+  Enterprise AI Platforms
+    Training covering AI architecture, data intelligence, and enterprise
+    platform integration.
+
+Academy Features (built)
+
+  • Product → Module → Learning Unit hierarchy
+  • Role Personas (e.g., Product Manager, Developer, Architect)
+  • Skills & Topics taxonomy tagging
+  • Glossary terms per product
+  • Feature catalog per product
+  • FAQ sections per product and per unit
+  • Prerequisite chains between units
+  • Content workflow (Draft → In Review → Published → Archived)
+  • Version history for all content entities
+
+================================================================================
+5. Learning Content & Formats
+================================================================================
+
+Title
+
+  Multi-Format Learning Content
+
+Description
+
+  LearnHub supports a wide range of content formats within each Learning
+  Unit, enabling rich, engaging learning experiences.
+
+Content Formats (all built):
+
+  Rich Text & Articles
+    Structured reading content with callouts, code blocks, and formatted text.
+
+  Video Learning
+    Embedded video player with playback speed control, resume-from-last-position,
+    anti-skip tracking, video bookmarks (timestamped notes), and transcript display.
+
+  Documents & PDFs
+    In-app document viewer with page-level progress tracking, highlighting,
+    and annotations via the document notes system.
+
+  SCORM Packages (1.2 & 2004)
+    Upload, auto-extract, and play SCORM courseware within the platform.
+    Full CMI runtime data tracking, suspend/resume, and completion reporting.
+
+  Interactive Elements
+    Embedded quizzes, code snippets, accordion panels, tabbed content,
+    external link embeds, audio blocks, and image galleries.
+
+  Interactive Simulations (SimStudio)
+    Step-by-step branching simulations with decision points, scoring,
+    and analytics. Built-in simulation builder for content authors.
+
+================================================================================
+6. Assessments & Certifications
+================================================================================
+
+Title
+
+  Assessments, Certifications & Badges
+
+Description
+
+  LearnHub provides a complete assessment and credentialing system —
+  from question banks to timed exams to digital certifications and badges.
+
+Assessments (built):
+
+  • Question bank with multiple question types and difficulty levels (easy/medium/hard)
+  • Timed assessments with configurable duration and attempt limits
+  • Randomized question ordering and option shuffling
+  • Configurable pass marks per assessment
+  • Detailed results: score breakdown, correct/incorrect review, time analytics
+  • Assessments can be linked to units, paths, or standalone
+
+Certifications (built):
+
+  • Certification programs with rule-based issuance
+  • Linked to specific learning paths or assessment completion
+  • Digital certificate generation with unique certificate IDs
+  • Certificate verification and showcase page
+  • Expiry tracking and renewal support
+
+Badges (built):
+
+  • Achievement badges with configurable trigger rules
+  • Badge categories and visual design (icon, color)
+  • Auto-issuance on milestone completion
+  • Badge celebration animations with confetti effects
+  • Badges section on learner dashboard
+
+================================================================================
+7. Four Consoles
+================================================================================
+
+Title
+
+  Four Purpose-Built Consoles
+
+Description
+
+  LearnHub is organized into four dedicated consoles, each designed for
+  a specific role with granular entitlement-based access control.
+
+Consoles:
+
+  Learner Portal
+    Dashboard with progress overview, streak tracking, XP points,
+    leaderboard, badges, and personalized course recommendations.
+    Includes catalog browsing, learning paths, search, saved items,
+    discussion forums, certificates, and learning history.
+
+    Key learner features:
+    • Animated dashboard with KPI cards, progress rings, and streak widgets
+    • Course catalog with filtering and search
+    • Learning path subscriptions and progress tracking
+    • Wishlist / saved items
+    • Discussion forums with threaded replies and voting
+    • Global search with autocomplete
+    • Learning history timeline
+    • Certificate showcase
+    • Learner notes on any content
+    • Video bookmarks and document annotations
+
+  Instructor Console
+    Dashboard for managing cohorts, tracking learner progress, grading
+    assessments, publishing announcements, and reviewing course insights.
+
+    Key instructor features:
+    • Cohort management (instructor-led and cohort-based modes)
+    • Learner progress tracking with detailed analytics
+    • Assessment grading interface
+    • Simulation analytics per cohort
+    • Announcement publishing
+    • Course insights and completion reports
+
+  Admin Console
+    Full organizational control — user management, org hierarchy, role
+    assignments, enrollments, cohorts, courses, reports, notifications,
+    integrations, and audit logs.
+
+    Key admin features:
+    • User management with bulk CSV import
+    • Organization → Business Unit hierarchy
+    • User-Organization assignments
+    • System role management (platform-wide access)
+    • Content role management (per-product permissions)
+    • Console access control (learner/instructor/CMS/admin per user)
+    • Cohort and course management with detail views
+    • Enrollment management
+    • Reporting dashboard
+    • Notification system
+    • Integration settings
+    • Audit log with full activity trail
+    • Admin guide documentation
+
+  CMS Console (Content Management)
+    Full content authoring and publishing platform — products, modules,
+    learning units, paths, assessments, simulations, certifications,
+    badges, media library, taxonomy, and workflow management.
+
+    Key CMS features:
+    • Product → Module → Learning Unit content hierarchy
+    • Block-based unit editor (rich text, video, document, quiz, code, SCORM, etc.)
+    • Learning path builder with multi-product unit sequencing
+    • Assessment builder with question bank management
+    • SimStudio — interactive simulation builder
+    • Certification program designer with rule engine
+    • Badge designer with trigger rules
+    • Media library with folder organization and GCS storage
+    • Taxonomy management (skills, topics, role personas)
+    • Content workflow engine (Draft → Review → Published → Archived)
+    • Content versioning and version history
+    • CMS roles and permissions (Author, Editor, Publisher, Viewer)
+    • Content review comments
+    • Knowledge base / about page
+
+================================================================================
+8. Platform Capabilities (Technical)
+================================================================================
+
+Title
+
+  Enterprise Platform Capabilities
+
+Features (all built and deployed):
+
+  Structured Content Hierarchy
+    Products → Modules → Learning Units → Content Blocks. Each level
+    supports ordering, metadata, taxonomy tagging, and prerequisite chains.
+
+  Multi-Format Content Engine
+    Rich text, video (with resume/bookmarks/transcripts), documents
+    (with annotations/highlights), SCORM 1.2/2004, audio, code blocks,
+    embedded quizzes, accordions, tabs, and external link embeds.
+
+  Interactive Simulations (SimStudio)
+    Build branching scenario simulations with decision points, step-by-step
+    flows, scoring, and per-learner analytics.
+
+  Assessment Engine
+    Question banks, timed assessments, multiple attempts, difficulty
+    levels, randomization, detailed result analytics, and grading workflows.
+
+  Certification & Badge System
+    Rule-based certification issuance, digital certificate generation,
+    achievement badges with celebration animations, and expiry tracking.
+
+  Gamification & Engagement
+    XP points, levels, streaks, leaderboards, badge celebrations with
+    confetti, animated counters, and progress-based achievements.
+
+  Discussion Forums
+    Product-linked forums, threaded discussions, reply voting,
+    and community knowledge sharing.
+
+  Advanced Video Player
+    Playback speed control, resume from last position, anti-skip tracking,
+    timestamped bookmarks, captions/transcript display, and progress persistence.
+
+  Document Viewer
+    In-app PDF/document viewer with page-level tracking, highlights,
+    annotations, and document notes.
+
+  SCORM Runtime
+    Full SCORM 1.2 and 2004 support — package upload, auto-extraction,
+    iframe-based playback, CMI data persistence, suspend/resume,
+    and completion tracking.
+
+  Enterprise Security
+    Server-side session management with PostgreSQL store, helmet security
+    headers, rate limiting (login brute-force + API), global auth middleware
+    protecting all API routes, role-based access control (RBAC), and
+    bcrypt password hashing.
+
+  Organization & Access Management
+    Multi-level org hierarchy (Organization → Business Unit), user-org
+    assignments, system roles, per-product content roles, console access
+    control, and client organization management with product licensing.
+
+  Content Workflow & Versioning
+    Draft → In Review → Published → Archived workflow, content version
+    history, review comments, and audit trail for all changes.
+
+  Media Library
+    Centralized asset management with folder organization, Google Cloud
+    Storage integration, presigned upload URLs, and support for images,
+    videos, documents, audio, and SCORM packages.
+
+  Learner Analytics
+    Progress tracking at unit/path/course level, time-spent analytics,
+    content format breakdown, module time distribution, learning calendar,
+    and completion certificates.
+
+  Search & Discovery
+    Global search with autocomplete, catalog browsing with filters,
+    wishlist/saved items, and learning path discovery.
+
+  Notifications & Email
+    In-app notification system, email notification service, and
+    instructor announcement broadcasting.
+
+  Mobile Responsive
+    Full mobile-responsive design with bottom navigation bar, collapsible
+    sidebar, and touch-optimized interactions.
+
+  UX Animations
+    Framer Motion page transitions, animated counters, shimmer loading
+    skeletons, ripple delete effects, stepped loaders, success checkmarks,
+    floating XP indicators, and enhanced toast notifications.
+
+================================================================================
+9. Who LearnHub Is For
+================================================================================
+
+Title
+
+  Designed for IntellectAI Teams
+
+Description
+
+  LearnHub supports capability development across multiple roles
+  within the IntellectAI ecosystem.
+
+Cards:
+
+  Product Teams
+    Create and manage product academies, publish knowledge modules,
+    and design learning journeys for your product's users.
+
+  Engineering Teams
+    Deepen technical understanding of platform architecture through
+    interactive simulations, code walkthroughs, and hands-on labs.
+
+  Solution Architects
+    Build expertise in enterprise solution design with structured
+    certification paths and advanced assessment tracks.
+
+  Delivery & Consulting
+    Develop implementation and integration expertise through
+    scenario-based simulations and domain-specific programs.
+
+  Instructors & Trainers
+    Manage cohorts, track learner progress, grade assessments,
+    publish announcements, and review learning analytics.
+
+  Administrators
+    Control organizational structure, manage users and roles,
+    configure enrollments, monitor platform health, and review audit logs.
+
+================================================================================
+10. Platform Vision
+================================================================================
+
+Title
+
+  Building Capability Across IntellectAI
+
+Description
+
+  LearnHub is a fully built, enterprise-grade learning and capability
+  development platform. It integrates content authoring, structured learning
+  paths, interactive simulations, industry-standard SCORM support, gamified
+  engagement, and enterprise-level security and administration — all deployed
+  and operational.
+
+  By enabling structured learning, knowledge sharing, and measurable skill
+  development, LearnHub strengthens expertise across the entire IntellectAI
+  ecosystem.
+
+================================================================================
+11. Footer
+================================================================================
+
+  LearnHub
+  Capability Development Platform for IntellectAI Products and Teams
+
+  Powered by IntellectAI
+  Part of Intellect Design Arena Ltd
+
+Footer links:
+
+  About IntellectAI
+  About Intellect Design Arena
+  Product Academies
+  Learning Paths
+  Certifications
+  Support
+
+================================================================================
+12. Tagline
+================================================================================
+
+  LearnHub
+  Capability Development Platform for IntellectAI Products and Teams
