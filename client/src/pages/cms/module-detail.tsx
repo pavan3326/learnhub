@@ -88,6 +88,7 @@ export default function CMSModuleDetail() {
   const [showLinkDialog, setShowLinkDialog] = useState(false);
   const [selectedUnitId, setSelectedUnitId] = useState<string>("");
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({
     title: "",
     moduleKey: "",
@@ -249,10 +250,23 @@ export default function CMSModuleDetail() {
           </div>
           <p className="text-muted-foreground">{module.moduleKey}</p>
         </div>
-        <Button variant="outline" data-testid="button-edit" onClick={openEditDialog}>
-          <Edit className="h-4 w-4 mr-2" />
-          Edit Module
+        <Button
+          variant={isEditing ? "default" : "outline"}
+          data-testid="button-toggle-edit"
+          onClick={() => setIsEditing(!isEditing)}
+        >
+          {isEditing ? (
+            <><Eye className="h-4 w-4 mr-2" />Done Editing</>
+          ) : (
+            <><Edit className="h-4 w-4 mr-2" />Edit Module</>
+          )}
         </Button>
+        {isEditing && (
+          <Button variant="outline" data-testid="button-edit-details" onClick={openEditDialog}>
+            <Edit className="h-4 w-4 mr-2" />
+            Edit Details
+          </Button>
+        )}
         <Button variant="outline" data-testid="button-preview" onClick={() => toast({ title: "Preview", description: "Preview modules by opening a product that contains this module in learner view." })}>
           <Eye className="h-4 w-4 mr-2" />
           Preview
@@ -306,10 +320,12 @@ export default function CMSModuleDetail() {
               Units included in this module. Reorder to set learning sequence.
             </CardDescription>
           </div>
-          <Button onClick={() => setShowLinkDialog(true)} data-testid="button-link-unit">
-            <Plus className="h-4 w-4 mr-2" />
-            Link Unit
-          </Button>
+          {isEditing && (
+            <Button onClick={() => setShowLinkDialog(true)} data-testid="button-link-unit">
+              <Plus className="h-4 w-4 mr-2" />
+              Link Unit
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           {loadingUnits ? (
@@ -326,29 +342,31 @@ export default function CMSModuleDetail() {
                   className="flex items-center gap-3 p-3 border rounded-lg hover-elevate"
                   data-testid={`linked-unit-${unit.unitId}`}
                 >
-                  <div className="flex flex-col gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      disabled={index === 0}
-                      onClick={() => moveUnit(index, "up")}
-                      data-testid={`button-move-up-${unit.unitId}`}
-                    >
-                      <ChevronUp className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      disabled={index === linkedUnits.length - 1}
-                      onClick={() => moveUnit(index, "down")}
-                      data-testid={`button-move-down-${unit.unitId}`}
-                    >
-                      <ChevronDown className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <GripVertical className="h-4 w-4 text-muted-foreground" />
+                  {isEditing && (
+                    <div className="flex flex-col gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        disabled={index === 0}
+                        onClick={() => moveUnit(index, "up")}
+                        data-testid={`button-move-up-${unit.unitId}`}
+                      >
+                        <ChevronUp className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        disabled={index === linkedUnits.length - 1}
+                        onClick={() => moveUnit(index, "down")}
+                        data-testid={`button-move-down-${unit.unitId}`}
+                      >
+                        <ChevronDown className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                  {isEditing && <GripVertical className="h-4 w-4 text-muted-foreground" />}
                   <div className="flex-1">
                     <div className="font-medium">{unit.title}</div>
                     <div className="text-sm text-muted-foreground">{unit.unitKey}</div>
@@ -363,14 +381,16 @@ export default function CMSModuleDetail() {
                       <Eye className="h-4 w-4" />
                     </Button>
                   </Link>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => unlinkUnitMutation.mutate(unit.unitId)}
-                    data-testid={`button-unlink-${unit.unitId}`}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  {isEditing && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => unlinkUnitMutation.mutate(unit.unitId)}
+                      data-testid={`button-unlink-${unit.unitId}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>

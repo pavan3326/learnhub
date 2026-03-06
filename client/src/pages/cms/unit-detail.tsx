@@ -208,6 +208,7 @@ export default function CMSUnitDetail() {
   const [selectedPrerequisiteId, setSelectedPrerequisiteId] = useState<string>("");
   const [showSimulationDialog, setShowSimulationDialog] = useState(false);
   const [selectedSimulationId, setSelectedSimulationId] = useState<string>("");
+  const [isEditing, setIsEditing] = useState(false);
 
   const { data: unit, isLoading } = useQuery<CMSUnit>({
     queryKey: ["/api/cms/units", unitId],
@@ -528,12 +529,25 @@ export default function CMSUnitDetail() {
           </div>
           <p className="text-muted-foreground">{unit.unitKey}</p>
         </div>
-        <Link href={`/cms/units/${unitId}/edit`}>
-          <Button variant="outline" data-testid="button-edit">
-            <Edit className="h-4 w-4 mr-2" />
-            Edit Unit
-          </Button>
-        </Link>
+        <Button
+          variant={isEditing ? "default" : "outline"}
+          data-testid="button-toggle-edit"
+          onClick={() => setIsEditing(!isEditing)}
+        >
+          {isEditing ? (
+            <><Eye className="h-4 w-4 mr-2" />Done Editing</>
+          ) : (
+            <><Edit className="h-4 w-4 mr-2" />Edit Unit</>
+          )}
+        </Button>
+        {isEditing && (
+          <Link href={`/cms/units/${unitId}/edit`}>
+            <Button variant="outline" data-testid="button-edit-content">
+              <Edit className="h-4 w-4 mr-2" />
+              Edit Content
+            </Button>
+          </Link>
+        )}
         <Button variant="outline" data-testid="button-preview"
           onClick={() => window.open(`/learn/units/${unitId}`, '_blank')}>
           <Eye className="h-4 w-4 mr-2" />
@@ -583,12 +597,14 @@ export default function CMSUnitDetail() {
               Content blocks that make up this learning unit ({contentBlocks.length} {contentBlocks.length === 1 ? 'block' : 'blocks'}).
             </CardDescription>
           </div>
-          <Link href={`/cms/units/${unitId}/edit`}>
-            <Button size="sm" variant="outline">
-              <Edit className="h-4 w-4 mr-1" />
-              Edit Blocks
-            </Button>
-          </Link>
+          {isEditing && (
+            <Link href={`/cms/units/${unitId}/edit`}>
+              <Button size="sm" variant="outline">
+                <Edit className="h-4 w-4 mr-1" />
+                Edit Blocks
+              </Button>
+            </Link>
+          )}
         </CardHeader>
         <CardContent>
           {blocksLoading ? (
@@ -635,13 +651,14 @@ export default function CMSUnitDetail() {
               Quizzes and exams linked to this unit.
             </CardDescription>
           </div>
-          <Dialog open={assessmentDialogOpen} onOpenChange={setAssessmentDialogOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm" data-testid="button-link-assessment">
-                <Plus className="h-4 w-4 mr-1" />
-                Link Assessment
-              </Button>
-            </DialogTrigger>
+          {isEditing && (
+            <Dialog open={assessmentDialogOpen} onOpenChange={setAssessmentDialogOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm" data-testid="button-link-assessment">
+                  <Plus className="h-4 w-4 mr-1" />
+                  Link Assessment
+                </Button>
+              </DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Link Assessment to Unit</DialogTitle>
@@ -685,6 +702,7 @@ export default function CMSUnitDetail() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
+          )}
         </CardHeader>
         <CardContent>
           {assessmentsLoading ? (
@@ -723,15 +741,17 @@ export default function CMSUnitDetail() {
                       </div>
                     </div>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => unlinkAssessmentMutation.mutate(assessment.assessmentId)}
-                    disabled={unlinkAssessmentMutation.isPending}
-                    data-testid={`button-unlink-${assessment.assessmentId}`}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  {isEditing && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => unlinkAssessmentMutation.mutate(assessment.assessmentId)}
+                      disabled={unlinkAssessmentMutation.isPending}
+                      data-testid={`button-unlink-${assessment.assessmentId}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>
@@ -748,6 +768,7 @@ export default function CMSUnitDetail() {
             </CardTitle>
             <CardDescription>Units that must be completed before this unit</CardDescription>
           </div>
+          {isEditing && (
           <Dialog open={showPrerequisiteDialog} onOpenChange={setShowPrerequisiteDialog}>
             <DialogTrigger asChild>
               <Button size="sm" data-testid="button-add-prerequisite">
@@ -799,6 +820,7 @@ export default function CMSUnitDetail() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
+          )}
         </CardHeader>
         <CardContent>
           {prerequisites.length === 0 ? (
@@ -835,15 +857,17 @@ export default function CMSUnitDetail() {
                       </div>
                     </div>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => unlinkPrerequisiteMutation.mutate(prereq.unitId)}
-                    disabled={unlinkPrerequisiteMutation.isPending}
-                    data-testid={`button-unlink-prereq-${prereq.unitId}`}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  {isEditing && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => unlinkPrerequisiteMutation.mutate(prereq.unitId)}
+                      disabled={unlinkPrerequisiteMutation.isPending}
+                      data-testid={`button-unlink-prereq-${prereq.unitId}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>
@@ -858,10 +882,12 @@ export default function CMSUnitDetail() {
               <Lightbulb className="h-4 w-4" />
               Skills ({linkedSkills.length})
             </CardTitle>
-            <Button size="sm" variant="outline" onClick={() => setShowSkillDialog(true)} data-testid="button-add-skill">
-              <Plus className="h-3 w-3 mr-1" />
-              Add
-            </Button>
+            {isEditing && (
+              <Button size="sm" variant="outline" onClick={() => setShowSkillDialog(true)} data-testid="button-add-skill">
+                <Plus className="h-3 w-3 mr-1" />
+                Add
+              </Button>
+            )}
           </CardHeader>
           <CardContent>
             {linkedSkills.length === 0 ? (
@@ -871,15 +897,17 @@ export default function CMSUnitDetail() {
                 {linkedSkills.map((skill) => (
                   <div key={skill.skillId} className="flex items-center gap-1">
                     <Badge variant="secondary">{skill.name}</Badge>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => unlinkSkillMutation.mutate(skill.skillId)}
-                      disabled={unlinkSkillMutation.isPending}
-                      data-testid={`button-remove-skill-${skill.skillId}`}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
+                    {isEditing && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => unlinkSkillMutation.mutate(skill.skillId)}
+                        disabled={unlinkSkillMutation.isPending}
+                        data-testid={`button-remove-skill-${skill.skillId}`}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -893,10 +921,12 @@ export default function CMSUnitDetail() {
               <Tag className="h-4 w-4" />
               Topics ({linkedTopics.length})
             </CardTitle>
-            <Button size="sm" variant="outline" onClick={() => setShowTopicDialog(true)} data-testid="button-add-topic">
-              <Plus className="h-3 w-3 mr-1" />
-              Add
-            </Button>
+            {isEditing && (
+              <Button size="sm" variant="outline" onClick={() => setShowTopicDialog(true)} data-testid="button-add-topic">
+                <Plus className="h-3 w-3 mr-1" />
+                Add
+              </Button>
+            )}
           </CardHeader>
           <CardContent>
             {linkedTopics.length === 0 ? (
@@ -906,15 +936,17 @@ export default function CMSUnitDetail() {
                 {linkedTopics.map((topic) => (
                   <div key={topic.topicId} className="flex items-center gap-1">
                     <Badge variant="secondary">{topic.name}</Badge>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => unlinkTopicMutation.mutate(topic.topicId)}
-                      disabled={unlinkTopicMutation.isPending}
-                      data-testid={`button-remove-topic-${topic.topicId}`}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
+                    {isEditing && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => unlinkTopicMutation.mutate(topic.topicId)}
+                        disabled={unlinkTopicMutation.isPending}
+                        data-testid={`button-remove-topic-${topic.topicId}`}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -928,10 +960,12 @@ export default function CMSUnitDetail() {
               <BookOpen className="h-4 w-4" />
               FAQs ({linkedFaqs.length})
             </CardTitle>
-            <Button size="sm" variant="outline" onClick={() => setShowFaqDialog(true)} data-testid="button-add-faq">
-              <Plus className="h-3 w-3 mr-1" />
-              Add
-            </Button>
+            {isEditing && (
+              <Button size="sm" variant="outline" onClick={() => setShowFaqDialog(true)} data-testid="button-add-faq">
+                <Plus className="h-3 w-3 mr-1" />
+                Add
+              </Button>
+            )}
           </CardHeader>
           <CardContent>
             {linkedFaqs.length === 0 ? (
@@ -941,15 +975,17 @@ export default function CMSUnitDetail() {
                 {linkedFaqs.map((faq) => (
                   <div key={faq.faqId} className="flex items-center justify-between p-2 border rounded-md">
                     <p className="text-sm truncate flex-1">{faq.question}</p>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => unlinkFaqMutation.mutate(faq.faqId)}
-                      disabled={unlinkFaqMutation.isPending}
-                      data-testid={`button-remove-faq-${faq.faqId}`}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
+                    {isEditing && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => unlinkFaqMutation.mutate(faq.faqId)}
+                        disabled={unlinkFaqMutation.isPending}
+                        data-testid={`button-remove-faq-${faq.faqId}`}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -969,10 +1005,12 @@ export default function CMSUnitDetail() {
               Interactive simulations linked to this unit.
             </CardDescription>
           </div>
-          <Button size="sm" onClick={() => setShowSimulationDialog(true)} data-testid="button-link-simulation">
-            <Plus className="h-4 w-4 mr-1" />
-            Link Simulation
-          </Button>
+          {isEditing && (
+            <Button size="sm" onClick={() => setShowSimulationDialog(true)} data-testid="button-link-simulation">
+              <Plus className="h-4 w-4 mr-1" />
+              Link Simulation
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           {simulationsLoading ? (
@@ -1015,15 +1053,17 @@ export default function CMSUnitDetail() {
                       </div>
                     </div>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => sim.link && unlinkSimulationMutation.mutate(sim.link.linkId)}
-                    disabled={unlinkSimulationMutation.isPending}
-                    data-testid={`button-unlink-sim-${sim.simulationId}`}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  {isEditing && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => sim.link && unlinkSimulationMutation.mutate(sim.link.linkId)}
+                      disabled={unlinkSimulationMutation.isPending}
+                      data-testid={`button-unlink-sim-${sim.simulationId}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>

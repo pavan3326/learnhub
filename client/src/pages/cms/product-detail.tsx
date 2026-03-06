@@ -145,6 +145,7 @@ export default function CMSProductDetail() {
   const [selectedFeatureId, setSelectedFeatureId] = useState<string>("");
   const [newObjective, setNewObjective] = useState("");
   const [newTag, setNewTag] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({
     title: "",
     productKey: "",
@@ -597,10 +598,23 @@ export default function CMSProductDetail() {
           </div>
           <p className="text-muted-foreground">{product.productKey}</p>
         </div>
-        <Button variant="outline" data-testid="button-edit" onClick={openEditDialog}>
-          <Edit className="h-4 w-4 mr-2" />
-          Edit Product
+        <Button
+          variant={isEditing ? "default" : "outline"}
+          data-testid="button-toggle-edit"
+          onClick={() => setIsEditing(!isEditing)}
+        >
+          {isEditing ? (
+            <><Eye className="h-4 w-4 mr-2" />Done Editing</>
+          ) : (
+            <><Edit className="h-4 w-4 mr-2" />Edit Product</>
+          )}
         </Button>
+        {isEditing && (
+          <Button variant="outline" data-testid="button-edit-details" onClick={openEditDialog}>
+            <Edit className="h-4 w-4 mr-2" />
+            Edit Details
+          </Button>
+        )}
         <Button variant="outline" data-testid="button-preview" onClick={() => window.open(`/learn/product/${productId}`, '_blank')}>
           <Eye className="h-4 w-4 mr-2" />
           Preview
@@ -667,20 +681,24 @@ export default function CMSProductDetail() {
           {product.thumbnailUrl ? (
             <div className="flex items-center gap-4">
               <img src={product.thumbnailUrl} alt="Thumbnail" className="h-24 w-40 object-cover rounded-lg border" />
-              <MediaPicker
-                value={product.thumbnailAssetId || undefined}
-                onChange={handleThumbnailChange}
-                accept={["image"]}
-                placeholder="Change thumbnail"
-              />
+              {isEditing && (
+                <MediaPicker
+                  value={product.thumbnailAssetId || undefined}
+                  onChange={handleThumbnailChange}
+                  accept={["image"]}
+                  placeholder="Change thumbnail"
+                />
+              )}
             </div>
-          ) : (
+          ) : isEditing ? (
             <MediaPicker
               value={undefined}
               onChange={handleThumbnailChange}
               accept={["image"]}
               placeholder="Upload product thumbnail"
             />
+          ) : (
+            <p className="text-sm text-muted-foreground">No thumbnail set</p>
           )}
         </CardContent>
       </Card>
@@ -699,24 +717,28 @@ export default function CMSProductDetail() {
               {product.learningObjectives.map((obj, i) => (
                 <li key={i} className="flex items-center gap-2 text-sm">
                   <span className="flex-1">{obj}</span>
-                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeObjective(i)}>
-                    <X className="h-3 w-3" />
-                  </Button>
+                  {isEditing && (
+                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeObjective(i)}>
+                      <X className="h-3 w-3" />
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
           )}
-          <div className="flex gap-2">
-            <Input
-              value={newObjective}
-              onChange={(e) => setNewObjective(e.target.value)}
-              placeholder="Add a learning objective..."
-              onKeyDown={(e) => e.key === "Enter" && addObjective()}
-            />
-            <Button size="sm" onClick={addObjective} disabled={!newObjective.trim()}>
-              <Plus className="h-4 w-4" />
-            </Button>
-          </div>
+          {isEditing && (
+            <div className="flex gap-2">
+              <Input
+                value={newObjective}
+                onChange={(e) => setNewObjective(e.target.value)}
+                placeholder="Add a learning objective..."
+                onKeyDown={(e) => e.key === "Enter" && addObjective()}
+              />
+              <Button size="sm" onClick={addObjective} disabled={!newObjective.trim()}>
+                <Plus className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -734,24 +756,28 @@ export default function CMSProductDetail() {
               {product.tags.map((tag, i) => (
                 <div key={i} className="flex items-center gap-1">
                   <Badge variant="outline">{tag}</Badge>
-                  <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => removeTag(i)}>
-                    <X className="h-3 w-3" />
-                  </Button>
+                  {isEditing && (
+                    <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => removeTag(i)}>
+                      <X className="h-3 w-3" />
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>
           )}
-          <div className="flex gap-2">
-            <Input
-              value={newTag}
-              onChange={(e) => setNewTag(e.target.value)}
-              placeholder="Add a tag..."
-              onKeyDown={(e) => e.key === "Enter" && addTag()}
-            />
-            <Button size="sm" onClick={addTag} disabled={!newTag.trim()}>
-              <Plus className="h-4 w-4" />
-            </Button>
-          </div>
+          {isEditing && (
+            <div className="flex gap-2">
+              <Input
+                value={newTag}
+                onChange={(e) => setNewTag(e.target.value)}
+                placeholder="Add a tag..."
+                onKeyDown={(e) => e.key === "Enter" && addTag()}
+              />
+              <Button size="sm" onClick={addTag} disabled={!newTag.trim()}>
+                <Plus className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -766,10 +792,12 @@ export default function CMSProductDetail() {
               Modules included in this product. Drag to reorder.
             </CardDescription>
           </div>
-          <Button onClick={() => setShowLinkDialog(true)} data-testid="button-link-module">
-            <Plus className="h-4 w-4 mr-2" />
-            Link Module
-          </Button>
+          {isEditing && (
+            <Button onClick={() => setShowLinkDialog(true)} data-testid="button-link-module">
+              <Plus className="h-4 w-4 mr-2" />
+              Link Module
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           {loadingModules ? (
@@ -786,29 +814,31 @@ export default function CMSProductDetail() {
                   className="flex items-center gap-3 p-3 border rounded-lg hover-elevate"
                   data-testid={`linked-module-${module.moduleId}`}
                 >
-                  <div className="flex flex-col gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      disabled={index === 0}
-                      onClick={() => moveModule(index, "up")}
-                      data-testid={`button-move-up-${module.moduleId}`}
-                    >
-                      <ChevronUp className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      disabled={index === linkedModules.length - 1}
-                      onClick={() => moveModule(index, "down")}
-                      data-testid={`button-move-down-${module.moduleId}`}
-                    >
-                      <ChevronDown className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <GripVertical className="h-4 w-4 text-muted-foreground" />
+                  {isEditing && (
+                    <div className="flex flex-col gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        disabled={index === 0}
+                        onClick={() => moveModule(index, "up")}
+                        data-testid={`button-move-up-${module.moduleId}`}
+                      >
+                        <ChevronUp className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        disabled={index === linkedModules.length - 1}
+                        onClick={() => moveModule(index, "down")}
+                        data-testid={`button-move-down-${module.moduleId}`}
+                      >
+                        <ChevronDown className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                  {isEditing && <GripVertical className="h-4 w-4 text-muted-foreground" />}
                   <div className="flex-1">
                     <div className="font-medium">{module.title}</div>
                     <div className="text-sm text-muted-foreground">{module.moduleKey}</div>
@@ -822,14 +852,16 @@ export default function CMSProductDetail() {
                       <Eye className="h-4 w-4" />
                     </Button>
                   </Link>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => unlinkModuleMutation.mutate(module.moduleId)}
-                    data-testid={`button-unlink-${module.moduleId}`}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  {isEditing && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => unlinkModuleMutation.mutate(module.moduleId)}
+                      data-testid={`button-unlink-${module.moduleId}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>
@@ -854,10 +886,12 @@ export default function CMSProductDetail() {
               Learning paths included in this product. Drag to reorder.
             </CardDescription>
           </div>
-          <Button onClick={() => setShowPathDialog(true)} data-testid="button-link-path">
-            <Plus className="h-4 w-4 mr-2" />
-            Link Path
-          </Button>
+          {isEditing && (
+            <Button onClick={() => setShowPathDialog(true)} data-testid="button-link-path">
+              <Plus className="h-4 w-4 mr-2" />
+              Link Path
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           {loadingPaths ? (
@@ -874,27 +908,29 @@ export default function CMSProductDetail() {
                   className="flex items-center gap-3 p-3 border rounded-lg hover-elevate"
                   data-testid={`linked-path-${path.pathId}`}
                 >
-                  <div className="flex flex-col gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      disabled={index === 0}
-                      onClick={() => movePath(index, "up")}
-                    >
-                      <ChevronUp className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      disabled={index === linkedPaths.length - 1}
-                      onClick={() => movePath(index, "down")}
-                    >
-                      <ChevronDown className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <GripVertical className="h-4 w-4 text-muted-foreground" />
+                  {isEditing && (
+                    <div className="flex flex-col gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        disabled={index === 0}
+                        onClick={() => movePath(index, "up")}
+                      >
+                        <ChevronUp className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        disabled={index === linkedPaths.length - 1}
+                        onClick={() => movePath(index, "down")}
+                      >
+                        <ChevronDown className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                  {isEditing && <GripVertical className="h-4 w-4 text-muted-foreground" />}
                   <div className="flex-1">
                     <div className="font-medium">{path.title}</div>
                     <div className="text-sm text-muted-foreground">{path.pathKey}</div>
@@ -905,13 +941,15 @@ export default function CMSProductDetail() {
                       <Eye className="h-4 w-4" />
                     </Button>
                   </Link>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => unlinkPathMutation.mutate(path.pathId)}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
+                  {isEditing && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => unlinkPathMutation.mutate(path.pathId)}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>
@@ -932,10 +970,12 @@ export default function CMSProductDetail() {
               <Tag className="h-4 w-4" />
               Topics ({linkedTopics.length})
             </CardTitle>
-            <Button size="sm" variant="outline" onClick={() => setShowTopicDialog(true)} data-testid="button-add-topic">
-              <Plus className="h-3 w-3 mr-1" />
-              Add
-            </Button>
+            {isEditing && (
+              <Button size="sm" variant="outline" onClick={() => setShowTopicDialog(true)} data-testid="button-add-topic">
+                <Plus className="h-3 w-3 mr-1" />
+                Add
+              </Button>
+            )}
           </CardHeader>
           <CardContent>
             {linkedTopics.length === 0 ? (
@@ -945,15 +985,17 @@ export default function CMSProductDetail() {
                 {linkedTopics.map((topic) => (
                   <div key={topic.topicId} className="flex items-center gap-1">
                     <Badge variant="secondary">{topic.name}</Badge>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => unlinkTopicMutation.mutate(topic.topicId)}
-                      disabled={unlinkTopicMutation.isPending}
-                      data-testid={`button-remove-topic-${topic.topicId}`}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
+                    {isEditing && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => unlinkTopicMutation.mutate(topic.topicId)}
+                        disabled={unlinkTopicMutation.isPending}
+                        data-testid={`button-remove-topic-${topic.topicId}`}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -967,10 +1009,12 @@ export default function CMSProductDetail() {
               <Users className="h-4 w-4" />
               Target Audience ({linkedPersonas.length})
             </CardTitle>
-            <Button size="sm" variant="outline" onClick={() => setShowPersonaDialog(true)} data-testid="button-add-persona">
-              <Plus className="h-3 w-3 mr-1" />
-              Add
-            </Button>
+            {isEditing && (
+              <Button size="sm" variant="outline" onClick={() => setShowPersonaDialog(true)} data-testid="button-add-persona">
+                <Plus className="h-3 w-3 mr-1" />
+                Add
+              </Button>
+            )}
           </CardHeader>
           <CardContent>
             {linkedPersonas.length === 0 ? (
@@ -980,15 +1024,17 @@ export default function CMSProductDetail() {
                 {linkedPersonas.map((persona) => (
                   <div key={persona.personaId} className="flex items-center gap-1">
                     <Badge variant="secondary">{persona.name}</Badge>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => unlinkPersonaMutation.mutate(persona.personaId)}
-                      disabled={unlinkPersonaMutation.isPending}
-                      data-testid={`button-remove-persona-${persona.personaId}`}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
+                    {isEditing && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => unlinkPersonaMutation.mutate(persona.personaId)}
+                        disabled={unlinkPersonaMutation.isPending}
+                        data-testid={`button-remove-persona-${persona.personaId}`}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1005,25 +1051,29 @@ export default function CMSProductDetail() {
               <HelpCircle className="h-4 w-4" />
               FAQs ({linkedFaqs.length})
             </CardTitle>
-            <Button size="sm" variant="outline" onClick={() => setShowFaqDialog(true)}>
-              <Plus className="h-3 w-3 mr-1" />
-              Add
-            </Button>
+            {isEditing && (
+              <Button size="sm" variant="outline" onClick={() => setShowFaqDialog(true)}>
+                <Plus className="h-3 w-3 mr-1" />
+                Add
+              </Button>
+            )}
           </CardHeader>
           <CardContent>
             {linkedFaqs.length === 0 ? (
               <p className="text-sm text-muted-foreground">No FAQs linked</p>
             ) : (
               <div className="space-y-2">
-                {linkedFaqs.map((faq) => (
+                  {linkedFaqs.map((faq) => (
                   <div key={faq.faqId} className="flex items-start gap-2 p-2 border rounded text-sm">
                     <div className="flex-1">
                       <p className="font-medium">{faq.question}</p>
                       <p className="text-muted-foreground line-clamp-1">{faq.answer}</p>
                     </div>
-                    <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0" onClick={() => unlinkFaqMutation.mutate(faq.faqId)}>
-                      <X className="h-3 w-3" />
-                    </Button>
+                    {isEditing && (
+                      <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0" onClick={() => unlinkFaqMutation.mutate(faq.faqId)}>
+                        <X className="h-3 w-3" />
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1037,10 +1087,12 @@ export default function CMSProductDetail() {
               <Sparkles className="h-4 w-4" />
               Features ({linkedFeatures.length})
             </CardTitle>
-            <Button size="sm" variant="outline" onClick={() => setShowFeatureDialog(true)}>
-              <Plus className="h-3 w-3 mr-1" />
-              Add
-            </Button>
+            {isEditing && (
+              <Button size="sm" variant="outline" onClick={() => setShowFeatureDialog(true)}>
+                <Plus className="h-3 w-3 mr-1" />
+                Add
+              </Button>
+            )}
           </CardHeader>
           <CardContent>
             {linkedFeatures.length === 0 ? (
@@ -1053,9 +1105,11 @@ export default function CMSProductDetail() {
                       <p className="font-medium">{feat.title}</p>
                       {feat.description && <p className="text-muted-foreground line-clamp-1">{feat.description}</p>}
                     </div>
-                    <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0" onClick={() => unlinkFeatureMutation.mutate(feat.featureId)}>
-                      <X className="h-3 w-3" />
-                    </Button>
+                    {isEditing && (
+                      <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0" onClick={() => unlinkFeatureMutation.mutate(feat.featureId)}>
+                        <X className="h-3 w-3" />
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
