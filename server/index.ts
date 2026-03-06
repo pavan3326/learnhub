@@ -92,6 +92,57 @@ app.use(
   })
 );
 
+// ─── Global Auth Guard ───
+// Protects ALL /api/ routes except explicitly public ones.
+// This is a whitelist-based approach — new routes are secure by default.
+const PUBLIC_ROUTES = new Set([
+  "/api/auth/login",
+  "/api/auth/logout",
+  "/api/auth/me",
+  "/api/admin/health",
+  "/health",
+]);
+
+// Routes that start with these prefixes are public
+const PUBLIC_PREFIXES: string[] = [
+  // All API routes require auth — no public prefixes needed
+];
+
+app.use(async (req: Request, res: Response, next: NextFunction) => {
+  // Skip non-API routes (static files, client HTML, health)
+  if (!req.path.startsWith("/api/")) return next();
+
+  // Allow explicitly public routes
+  if (PUBLIC_ROUTES.has(req.path)) return next();
+
+  // Allow public prefixes
+  if (PUBLIC_PREFIXES.some(p => req.path.startsWith(p))) return next();
+
+  // Check server-side session first (primary auth)
+  const sessionUserId = (req.session as any)?.userId as string | undefined;
+  if (sessionUserId) {
+    // Inject userId into header so all downstream code works seamlessly
+    (req as any).authenticatedUserId = sessionUserId;
+    req.headers["x-user-id"] = sessionUserId;
+    return next();
+  }
+
+  // Fallback: validate x-user-id header against DB (SCORM iframes, API clients)
+  const headerUserId = req.headers["x-user-id"] as string;
+  if (headerUserId) {
+    try {
+      const user = await storage.getUser(headerUserId);
+      if (user) {
+        (req as any).authenticatedUserId = headerUserId;
+        return next();
+      }
+    } catch {}
+  }
+
+  // No valid auth — reject
+  return res.status(401).json({ error: "Authentication required" });
+});
+
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
     hour: "numeric",

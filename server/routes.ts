@@ -17,13 +17,18 @@ import type { CMSStatus } from "@shared/schema";
 type SystemRole = 'admin' | 'bu_admin' | 'author' | 'instructor' | 'learner' | 'client_admin' | 'client_learner';
 
 // Helper to require user authentication
-// Priority: server session → x-user-id header (backward compat for API clients / SCORM iframes)
+// Uses the authenticatedUserId set by the global auth guard in index.ts
+// Falls back to session/header check for defense-in-depth
 async function requireAuth(req: Request, res: Response): Promise<string | null> {
-  // 1. Prefer server-side session (secure)
+  // 1. Use the globally authenticated userId (set by middleware)
+  const globalAuth = (req as any).authenticatedUserId as string | undefined;
+  if (globalAuth) return globalAuth;
+
+  // 2. Fallback: check session directly
   const sessionUserId = (req.session as any)?.userId as string | undefined;
   if (sessionUserId) return sessionUserId;
 
-  // 2. Fallback to x-user-id header (for API/SCORM compat — validated against DB)
+  // 3. Fallback: validate x-user-id header against DB
   const headerUserId = req.headers["x-user-id"] as string;
   if (headerUserId) {
     try {
@@ -8447,10 +8452,8 @@ export async function registerRoutes(
   // SCORM Runtime: Initialize session / resume
   app.post("/api/learner/scorm/:unitId/initialize", async (req, res) => {
     try {
-      const userId = req.headers["x-user-id"] as string;
-      if (!userId) {
-        return res.status(401).json({ error: "Authentication required" });
-      }
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
 
       const { unitId } = req.params;
       const { packageId } = req.body;
@@ -8487,10 +8490,8 @@ export async function registerRoutes(
   // SCORM Runtime: Save CMI data (commit)
   app.post("/api/learner/scorm/:unitId/commit", async (req, res) => {
     try {
-      const userId = req.headers["x-user-id"] as string;
-      if (!userId) {
-        return res.status(401).json({ error: "Authentication required" });
-      }
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
 
       const { unitId } = req.params;
       const { packageId, cmiData } = req.body;
@@ -8529,10 +8530,8 @@ export async function registerRoutes(
   // SCORM Runtime: Finish session (end + trigger completion)
   app.post("/api/learner/scorm/:unitId/finish", async (req, res) => {
     try {
-      const userId = req.headers["x-user-id"] as string;
-      if (!userId) {
-        return res.status(401).json({ error: "Authentication required" });
-      }
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
 
       const { unitId } = req.params;
       const { packageId, cmiData } = req.body;
@@ -8604,10 +8603,8 @@ export async function registerRoutes(
   // Get SCORM runtime data for a learner
   app.get("/api/learner/scorm/:unitId/data", async (req, res) => {
     try {
-      const userId = req.headers["x-user-id"] as string;
-      if (!userId) {
-        return res.status(401).json({ error: "Authentication required" });
-      }
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
 
       const { unitId } = req.params;
       const { packageId } = req.query;
