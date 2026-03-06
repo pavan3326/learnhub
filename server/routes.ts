@@ -189,7 +189,7 @@ async function requireProductAuthorization(
   
   // Check if user has content role for this product
   const authorableProducts = await storage.getProductsUserCanAuthor(authResult.userId);
-  const hasAccess = authorableProducts.some(p => p.id === productId);
+  const hasAccess = authorableProducts.some(p => (p.productId || p.product_id) === productId);
   
   if (!hasAccess) {
     res.status(403).json({ error: "No access to this product" });
