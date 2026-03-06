@@ -7,6 +7,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { AppSidebar } from "@/components/app-sidebar";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
+import { ErrorBoundary } from "@/components/error-boundary";
 
 import LoginPage from "@/pages/login";
 import LandingPage from "@/pages/landing";
@@ -139,6 +140,7 @@ function AuthenticatedRouter() {
         </a>
         <AppSidebar />
         <div id="main-content" className="flex-1 flex flex-col min-h-0 min-w-0" role="main">
+          <ErrorBoundary>
           <Switch>
             {/* Learner Routes - accessible to all authenticated users */}
             <Route path="/learn/dashboard" component={LearnerDashboard} />
@@ -230,6 +232,7 @@ function AuthenticatedRouter() {
             <Route path="/" component={LearnerDashboard} />
             <Route component={NotFound} />
           </Switch>
+          </ErrorBoundary>
         </div>
         <MobileBottomNav />
       </div>
