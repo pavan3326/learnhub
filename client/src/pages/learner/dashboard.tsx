@@ -172,7 +172,7 @@ export default function LearnerDashboard() {
                   data-testid={`product-card-${product.productId}`}
                 >
                   <div className="relative">
-                    <ProductThumbnail title={product.title} thumbnailUrl={(product as any).thumbnailUrl} />
+                    <ProductThumbnail title={product.title} thumbnailUrl={product.thumbnailUrl} />
                     <div className="absolute top-2 right-2">
                       <Badge variant="secondary" className="capitalize">
                         {product.difficulty || "All Levels"}
@@ -223,7 +223,7 @@ export default function LearnerDashboard() {
                   data-testid={`product-card-${product.productId}`}
                 >
                   <div className="relative">
-                    <ProductThumbnail title={product.title} thumbnailUrl={(product as any).thumbnailUrl} />
+                    <ProductThumbnail title={product.title} thumbnailUrl={product.thumbnailUrl} />
                     <div className="absolute top-2 right-2">
                       <Badge variant="secondary" className="capitalize">
                         {product.difficulty || "All Levels"}

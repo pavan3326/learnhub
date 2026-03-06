@@ -1,4 +1,4 @@
-import { eq, and, desc, sql, asc, inArray, count } from "drizzle-orm";
+import { eq, and, desc, sql, asc, inArray, count, gte, lte } from "drizzle-orm";
 import { db } from "./db";
 import { aggregateEntitlements, type RoleEntitlements } from "@shared/entitlements";
 import type { SystemRole } from "@shared/schema";
@@ -3470,10 +3470,18 @@ export class DatabaseStorage implements IStorage {
   // =============================================
 
   async getLearningCalendarEvents(userId: string, startDate?: string, endDate?: string): Promise<LearningCalendarEvent[]> {
-    let query = db.select().from(learningCalendarEvents)
-      .where(eq(learningCalendarEvents.userId, userId));
+    const conditions = [eq(learningCalendarEvents.userId, userId)];
     
-    return await query.orderBy(asc(learningCalendarEvents.eventDate));
+    if (startDate) {
+      conditions.push(gte(learningCalendarEvents.eventDate, new Date(startDate)));
+    }
+    if (endDate) {
+      conditions.push(lte(learningCalendarEvents.eventDate, new Date(endDate)));
+    }
+    
+    return await db.select().from(learningCalendarEvents)
+      .where(and(...conditions))
+      .orderBy(asc(learningCalendarEvents.eventDate));
   }
 
   async createCalendarEvent(data: InsertLearningCalendarEvent): Promise<LearningCalendarEvent> {

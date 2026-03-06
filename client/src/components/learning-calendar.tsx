@@ -32,7 +32,20 @@ export function LearningCalendar() {
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
 
   const { data: events, isLoading, isError, refetch } = useQuery<CalendarEvent[]>({
-    queryKey: ["/api/learner/calendar"],
+    queryKey: ["/api/learner/calendar", format(currentMonth, "yyyy-MM")],
+    queryFn: async () => {
+      const monthStart = startOfMonth(currentMonth);
+      const monthEnd = endOfMonth(currentMonth);
+      const params = new URLSearchParams({
+        startDate: monthStart.toISOString(),
+        endDate: monthEnd.toISOString(),
+      });
+      const res = await fetch(`/api/learner/calendar?${params}`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to fetch calendar events");
+      return res.json();
+    },
   });
 
   // Build calendar days for current month view

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Flame, Target, Trophy, Zap } from "lucide-react";
 
 interface UserPoints {
@@ -16,15 +17,45 @@ interface UserPoints {
 const DAILY_GOAL_MINS = 30;
 
 export function StreakWidget() {
-  const { data: points } = useQuery<UserPoints>({
+  const { data: points, isLoading } = useQuery<UserPoints>({
     queryKey: ["/api/learner/points"],
   });
+
+  if (isLoading) {
+    return (
+      <Card className="overflow-hidden">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Flame className="h-5 w-5 text-muted-foreground" />
+            Learning Streak
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center gap-6">
+            <Skeleton className="h-[88px] w-[88px] rounded-full flex-shrink-0" />
+            <div className="flex-1 space-y-3">
+              <Skeleton className="h-8 w-24" />
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-4 w-28" />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (!points) return null;
 
   const streakDays = points.currentStreak || 0;
-  const todayMins = Math.min(points.totalTimeSpentMins % 60 || 0, DAILY_GOAL_MINS); // simulated daily progress
-  const goalPercent = Math.min(100, (todayMins / DAILY_GOAL_MINS) * 100);
+  // Show total hours learned with a rolling goal (avoid fake "daily" metric)
+  const totalHours = Math.floor((points.totalTimeSpentMins || 0) / 60);
+  const totalMins = (points.totalTimeSpentMins || 0) % 60;
+  const totalDisplay = totalHours > 0 ? `${totalHours}h ${totalMins}m` : `${totalMins}m`;
+  
+  // Use streak-based goal: if streak > 0, ring is full; otherwise show lessons completed vs a target
+  const lessonsTarget = 10;
+  const lessonsDone = Math.min(points.lessonsCompleted || 0, lessonsTarget);
+  const goalPercent = Math.min(100, (lessonsDone / lessonsTarget) * 100);
   const goalComplete = goalPercent >= 100;
 
   // Circular progress ring
@@ -67,8 +98,8 @@ export function StreakWidget() {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-lg font-bold">{todayMins}</span>
-              <span className="text-[10px] text-muted-foreground">/ {DAILY_GOAL_MINS}m</span>
+              <span className="text-sm font-bold">{totalDisplay}</span>
+              <span className="text-[10px] text-muted-foreground">learned</span>
             </div>
           </div>
 
@@ -86,7 +117,7 @@ export function StreakWidget() {
             <div className="flex items-center gap-2">
               <Target className="h-4 w-4 text-primary" />
               <span className="text-sm text-muted-foreground">
-                {goalComplete ? "Daily goal met!" : `${Math.round(goalPercent)}% of daily goal`}
+                {goalComplete ? "Goal reached!" : `${lessonsDone}/${lessonsTarget} units completed`}
               </span>
             </div>
           </div>

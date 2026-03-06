@@ -4828,7 +4828,7 @@ export async function registerRoutes(
       }
       
       const allProducts = await storage.getPublishedCMSProducts();
-      const enrollments = await storage.getUserProductEnrollments(userId);
+      const enrollments = await storage.getCMSProductEnrollments(userId);
       const enrolledIds = new Set(enrollments.map((e: any) => e.productId));
       
       const recommended = allProducts
@@ -4863,7 +4863,17 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Authentication required" });
       }
       const enrollments = await storage.getUserProductsWithProgress(userId);
-      res.json(enrollments);
+      
+      // Enrich with thumbnail URLs
+      const enriched = await Promise.all(enrollments.map(async (p) => {
+        if (p.thumbnailAssetId) {
+          const asset = await storage.getCMSAsset(p.thumbnailAssetId);
+          return { ...p, thumbnailUrl: asset?.url || null };
+        }
+        return { ...p, thumbnailUrl: null };
+      }));
+      
+      res.json(enriched);
     } catch (error) {
       console.error("Get product enrollments error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -7149,19 +7159,8 @@ export async function registerRoutes(
   // User Badges & Achievements
   // =============================================
 
-  app.get("/api/learner/badges", async (req, res) => {
-    try {
-      const userId = req.headers["x-user-id"] as string;
-      if (!userId) {
-        return res.status(401).json({ error: "User not authenticated" });
-      }
-      const badges = await storage.getUserBadges(userId);
-      res.json(badges);
-    } catch (error) {
-      console.error("Get user badges error:", error);
-      res.status(500).json({ error: "Internal server error" });
-    }
-  });
+  // NOTE: /api/learner/badges is already registered at the Issued Badges section above (line ~5609)
+  // That handler enriches issued badges with badge details - this duplicate has been removed.
 
   app.get("/api/learner/achievements", async (req, res) => {
     try {
