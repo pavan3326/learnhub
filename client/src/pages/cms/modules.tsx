@@ -185,10 +185,13 @@ export default function CMSModules() {
                     )}
                     <DropdownMenuItem
                       className="text-destructive"
-                      onClick={() => {
-                        if (confirm("Are you sure you want to delete this module?")) {
-                          deleteMutation.mutate(module.moduleId);
-                        }
+                      onSelect={(e) => {
+                        e.preventDefault();
+                        setTimeout(() => {
+                          if (confirm("Are you sure you want to delete this module?")) {
+                            deleteMutation.mutate(module.moduleId);
+                          }
+                        }, 0);
                       }}
                     >
                       <Trash2 className="h-4 w-4 mr-2" />
