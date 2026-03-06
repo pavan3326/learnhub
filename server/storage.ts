@@ -3973,11 +3973,16 @@ export class DatabaseStorage implements IStorage {
 
       let totalUnitCount = 0;
       let completedUnitCount = 0;
+      let completedModuleCount = 0;
       for (const pmLink of prodModLinks) {
         const muLinks = await db.select().from(cmsModuleUnits)
           .where(eq(cmsModuleUnits.moduleId, pmLink.moduleId));
         totalUnitCount += muLinks.length;
-        completedUnitCount += muLinks.filter(mu => completedUnitIds.has(mu.unitId)).length;
+        const doneInModule = muLinks.filter(mu => completedUnitIds.has(mu.unitId)).length;
+        completedUnitCount += doneInModule;
+        if (muLinks.length > 0 && doneInModule === muLinks.length) {
+          completedModuleCount++;
+        }
       }
 
       // Compute live progress percentage from unit completions
@@ -4002,6 +4007,7 @@ export class DatabaseStorage implements IStorage {
         lastAccessedAt: toISOStr(ep.enrollment.lastAccessedAt),
         score: ep.enrollment.score,
         moduleCount: prodModLinks.length,
+        completedModules: completedModuleCount,
         unitCount: totalUnitCount,
         completedUnits: completedUnitCount,
       });

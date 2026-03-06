@@ -79,6 +79,11 @@ export default function LearnerDashboard() {
                   <ProgressBar value={lastAccessedProduct.progress} showLabel className="max-w-xs" />
                   <StatusChip status={lastAccessedProduct.enrollmentStatus === "completed" ? "completed" : lastAccessedProduct.enrollmentStatus === "in_progress" ? "in_progress" : "not_started"} size="sm" />
                 </div>
+                {lastAccessedProduct.moduleCount !== undefined && lastAccessedProduct.moduleCount > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {lastAccessedProduct.completedModules ?? 0}/{lastAccessedProduct.moduleCount} modules · {lastAccessedProduct.completedUnits ?? 0}/{lastAccessedProduct.unitCount ?? 0} units
+                  </p>
+                )}
               </div>
               <Button 
                 size="lg" 
@@ -182,10 +187,12 @@ export default function LearnerDashboard() {
                       {product.shortDescription || "No description available"}
                     </p>
                     <ProgressBar value={product.progress} showLabel />
-                    {product.completedUnits !== undefined && product.unitCount !== undefined && product.unitCount > 0 && (
-                      <p className="text-xs text-muted-foreground">
-                        {product.completedUnits}/{product.unitCount} units completed
-                      </p>
+                    {product.moduleCount !== undefined && product.moduleCount > 0 && (
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>{product.moduleCount} module{product.moduleCount !== 1 ? 's' : ''}</span>
+                        <span>·</span>
+                        <span>{product.completedUnits ?? 0}/{product.unitCount ?? 0} units completed</span>
+                      </div>
                     )}
                     <div className="flex items-center justify-between text-sm text-muted-foreground">
                       {product.estimatedDurationMins && (

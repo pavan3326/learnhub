@@ -1771,6 +1771,7 @@ export interface CMSProductWithProgress {
   lastAccessedAt: string | null;
   score: number | null;
   moduleCount?: number;
+  completedModules?: number;
   unitCount?: number;
   completedUnits?: number;
 }

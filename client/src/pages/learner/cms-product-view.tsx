@@ -224,6 +224,19 @@ export default function CMSProductView() {
                   </div>
                   <div className="max-w-md">
                     <ProgressBar value={enrollment.progress} showLabel />
+                    {enrollment.moduleCount !== undefined && enrollment.moduleCount > 0 && (
+                      <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          <Layers className="h-3 w-3" />
+                          {enrollment.completedModules ?? 0}/{enrollment.moduleCount} modules
+                        </span>
+                        <span>·</span>
+                        <span className="flex items-center gap-1">
+                          <BookOpen className="h-3 w-3" />
+                          {enrollment.completedUnits ?? 0}/{enrollment.unitCount ?? 0} units
+                        </span>
+                      </div>
+                    )}
                   </div>
                   <Button 
                     size="lg" 
@@ -278,9 +291,20 @@ export default function CMSProductView() {
               <div key={module.moduleId} className="space-y-4">
                 <Card className="p-5 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent">
                   <div className="flex items-center gap-4">
-                    <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center text-lg font-bold text-primary">
-                      {moduleIndex + 1}
-                    </div>
+                    {(() => {
+                      const moduleUnits: string[] = (module.units || []).map((u: any) => u.unitId);
+                      const completedInModule = moduleUnits.filter(uid => completedUnitIds.has(uid)).length;
+                      const moduleComplete = moduleUnits.length > 0 && completedInModule === moduleUnits.length;
+                      return moduleComplete ? (
+                        <div className="h-12 w-12 rounded-xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                          <CheckCircle2 className="h-6 w-6 text-green-500" />
+                        </div>
+                      ) : (
+                        <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center text-lg font-bold text-primary">
+                          {moduleIndex + 1}
+                        </div>
+                      );
+                    })()}
                     <div className="flex-1 min-w-0">
                       <h3 className="text-lg font-semibold">{module.title}</h3>
                       {module.shortDescription && (
@@ -365,6 +389,15 @@ export default function CMSProductView() {
                               <p className="text-xs text-muted-foreground line-clamp-2">
                                 {unit.description}
                               </p>
+                            )}
+                            {/* Unit-level block progress bar for in-progress units */}
+                            {unitInProgress && !unitDone && unitProg.progressPercent > 0 && (
+                              <div className="pt-1">
+                                <ProgressBar value={unitProg.progressPercent} size="sm" />
+                                <p className="text-[10px] text-muted-foreground mt-0.5">
+                                  {unitProg.progressPercent}% of content blocks completed
+                                </p>
+                              </div>
                             )}
                             <div className="flex items-center justify-between pt-1">
                               <div className="flex items-center gap-2">
