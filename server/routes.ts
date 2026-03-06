@@ -17,13 +17,23 @@ import type { CMSStatus } from "@shared/schema";
 type SystemRole = 'admin' | 'bu_admin' | 'author' | 'instructor' | 'learner' | 'client_admin' | 'client_learner';
 
 // Helper to require user authentication
+// Priority: server session → x-user-id header (backward compat for API clients / SCORM iframes)
 async function requireAuth(req: Request, res: Response): Promise<string | null> {
-  const userId = req.headers["x-user-id"] as string;
-  if (!userId) {
-    res.status(401).json({ error: "Authentication required" });
-    return null;
+  // 1. Prefer server-side session (secure)
+  const sessionUserId = (req.session as any)?.userId as string | undefined;
+  if (sessionUserId) return sessionUserId;
+
+  // 2. Fallback to x-user-id header (for API/SCORM compat — validated against DB)
+  const headerUserId = req.headers["x-user-id"] as string;
+  if (headerUserId) {
+    try {
+      const user = await storage.getUser(headerUserId);
+      if (user) return headerUserId;
+    } catch {}
   }
-  return userId;
+
+  res.status(401).json({ error: "Authentication required" });
+  return null;
 }
 
 // Helper to check if user has required system role(s)
@@ -237,6 +247,9 @@ export async function registerRoutes(
 
       await storage.updateUser(user.id, { lastLoginAt: new Date() });
 
+      // ── Save user ID into the server-side session ──
+      (req.session as any).userId = user.id;
+
       const { passwordHash: _, ...userWithoutPassword } = user;
       
       // Get user's access context
@@ -247,6 +260,42 @@ export async function registerRoutes(
       console.error("Login error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
+  });
+
+  // Verify session & return current user (used on page load / refresh)
+  app.get("/api/auth/me", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId as string | undefined;
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        req.session.destroy(() => {});
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      const { passwordHash: _, ...userWithoutPassword } = user;
+      const accessContext = await storage.getUserAccessContext(user.id);
+      
+      res.json({ ...userWithoutPassword, ...accessContext });
+    } catch (error) {
+      console.error("Session validation error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Destroy session on logout
+  app.post("/api/auth/logout", (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        console.error("Logout error:", err);
+        return res.status(500).json({ error: "Logout failed" });
+      }
+      res.clearCookie("learnhub.sid");
+      res.json({ success: true });
+    });
   });
 
   // Get user access context (system roles, org assignment, content roles, client info)

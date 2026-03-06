@@ -48,15 +48,7 @@ export function ScormPlayer({ packageId, unitId, onComplete }: ScormPlayerProps)
   const { data: scormPackage, isLoading: packageLoading } = useQuery<ScormPackageInfo>({
     queryKey: ["/api/cms/scorm/package", packageId],
     queryFn: async () => {
-      const headers: Record<string, string> = {};
-      try {
-        const stored = localStorage.getItem("lms_user");
-        if (stored) {
-          const u = JSON.parse(stored);
-          if (u.id) headers["x-user-id"] = u.id;
-        }
-      } catch {}
-      const res = await fetch(`/api/cms/scorm/package/${packageId}`, { headers });
+      const res = await fetch(`/api/cms/scorm/package/${packageId}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to load SCORM package");
       return res.json();
     },

@@ -97,9 +97,9 @@ export class ScormRuntime {
         `/api/learner/scorm/${this.config.unitId}/initialize`,
         {
           method: "POST",
+          credentials: "include",
           headers: {
             "Content-Type": "application/json",
-            "x-user-id": this.getUserId(),
           },
           body: JSON.stringify({ packageId: this.config.packageId }),
         }
@@ -133,23 +133,6 @@ export class ScormRuntime {
     } catch (error) {
       console.warn("Failed to load SCORM runtime data:", error);
     }
-  }
-
-  /**
-   * Get the current user ID from the page
-   */
-  private getUserId(): string {
-    // Try to get from stored auth context
-    try {
-      const stored = localStorage.getItem("lms_user");
-      if (stored) {
-        const user = JSON.parse(stored);
-        return user.id || user.userId || "";
-      }
-    } catch {
-      // ignore
-    }
-    return "";
   }
 
   // ==================== SCORM 1.2 API ====================
@@ -381,9 +364,9 @@ export class ScormRuntime {
     try {
       await fetch(endpoint, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          "x-user-id": this.getUserId(),
         },
         body: JSON.stringify({
           packageId: this.config.packageId,

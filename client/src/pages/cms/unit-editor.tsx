@@ -987,18 +987,10 @@ function ScormBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: 
 
     setProcessing(true);
     try {
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      try {
-        const stored = localStorage.getItem("lms_user");
-        if (stored) {
-          const u = JSON.parse(stored);
-          if (u.id) headers["x-user-id"] = u.id;
-        }
-      } catch {}
-
       const res = await fetch(`/api/cms/scorm/process/${value.assetId}`, {
         method: "POST",
-        headers,
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
       });
 
       if (!res.ok) {

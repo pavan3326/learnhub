@@ -68,16 +68,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserWithAccess | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // On mount: validate session with the server, fall back to localStorage for quick render
   useEffect(() => {
-    const storedUser = localStorage.getItem("lms_user");
-    if (storedUser) {
+    let cancelled = false;
+
+    async function validateSession() {
+      // Show cached user immediately for fast render
+      const storedUser = localStorage.getItem("lms_user");
+      if (storedUser) {
+        try {
+          setUser(JSON.parse(storedUser));
+        } catch {
+          localStorage.removeItem("lms_user");
+        }
+      }
+
+      // Validate against server session
       try {
-        setUser(JSON.parse(storedUser));
+        const res = await fetch("/api/auth/me", { credentials: "include" });
+        if (res.ok) {
+          const serverUser = await res.json() as UserWithAccess;
+          if (!cancelled) {
+            setUser(serverUser);
+            localStorage.setItem("lms_user", JSON.stringify(serverUser));
+          }
+        } else {
+          // Session expired or invalid — clear client state
+          if (!cancelled) {
+            setUser(null);
+            localStorage.removeItem("lms_user");
+          }
+        }
       } catch {
-        localStorage.removeItem("lms_user");
+        // Network error — keep cached user for offline graceful degradation
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
     }
-    setIsLoading(false);
+
+    validateSession();
+    return () => { cancelled = true; };
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
@@ -92,7 +122,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+    } catch {
+      // Best-effort server logout
+    }
     setUser(null);
     localStorage.removeItem("lms_user");
   }, []);

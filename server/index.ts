@@ -1,9 +1,21 @@
 import "dotenv/config";
 import express, { type Request, Response, NextFunction } from "express";
+import session from "express-session";
+import connectPgSimple from "connect-pg-simple";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { storage } from "./storage";
+import { pool } from "./db";
+
+// Extend express-session with our custom fields
+declare module "express-session" {
+  interface SessionData {
+    userId: string;
+  }
+}
 
 const app = express();
 const httpServer = createServer(app);
@@ -14,6 +26,34 @@ declare module "http" {
   }
 }
 
+// ─── Security Headers (helmet) ───
+app.use(
+  helmet({
+    contentSecurityPolicy: false, // CSP handled separately or by Vite in dev
+    crossOriginEmbedderPolicy: false, // SCORM iframes need cross-origin
+  })
+);
+
+// ─── Rate Limiting ───
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10, // 10 attempts per window
+  message: { error: "Too many login attempts. Please try again in 15 minutes." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use("/api/auth/login", loginLimiter);
+
+// General API rate limiter (generous for normal use)
+const apiLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000, // 1 minute
+  max: 200, // 200 requests per minute
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use("/api/", apiLimiter);
+
+// ─── Body Parsers ───
 app.use(
   express.json({
     verify: (req, _res, buf) => {
@@ -23,6 +63,34 @@ app.use(
 );
 
 app.use(express.urlencoded({ extended: false }));
+
+// ─── Server-Side Sessions (connect-pg-simple) ───
+const PgStore = connectPgSimple(session);
+const SESSION_SECRET = process.env.SESSION_SECRET || "learnhub-session-secret-change-in-production";
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
+app.set("trust proxy", 1); // trust first proxy (Nginx / GCP LB)
+
+app.use(
+  session({
+    store: new PgStore({
+      pool,
+      tableName: "session",
+      createTableIfMissing: true, // auto-create if migration wasn't run
+    }),
+    secret: SESSION_SECRET,
+    name: "learnhub.sid",
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      secure: IS_PRODUCTION, // HTTPS only in production
+      httpOnly: true, // not accessible via JS
+      sameSite: "lax", // CSRF protection
+      maxAge: 8 * 60 * 60 * 1000, // 8 hours
+    },
+    rolling: true, // reset expiry on every request (activity-based timeout)
+  })
+);
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {

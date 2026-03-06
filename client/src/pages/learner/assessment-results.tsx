@@ -83,7 +83,7 @@ export default function AssessmentResults() {
     queryKey: ["/api/learner/attempts", attemptId, "results"],
     queryFn: async () => {
       const res = await fetch(`/api/learner/attempts/${attemptId}/results`, {
-        headers: { "x-user-id": user?.id || "" },
+        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to fetch results");
       return res.json();

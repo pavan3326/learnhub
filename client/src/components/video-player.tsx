@@ -297,9 +297,9 @@ export function EnhancedVideoPlayer({
       // Fire-and-forget save
       fetch(`/api/learner/video-progress/${unitId}/${blockIndex}`, {
         method: "PUT",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          "x-user-id": localStorage.getItem("userId") || "",
         },
         body: JSON.stringify({
           currentTime: player.currentTime,
