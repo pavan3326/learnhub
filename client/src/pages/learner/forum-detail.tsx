@@ -76,7 +76,7 @@ export default function ForumDetail() {
       queryClient.invalidateQueries({ queryKey: ["/api/forums", forumId, "threads"] });
       setIsDialogOpen(false);
       form.reset();
-      toast({ title: "Thread created successfully" });
+      toast({ title: "Thread created successfully", variant: "success" as any });
     },
     onError: () => {
       toast({ title: "Failed to create thread", variant: "destructive" });

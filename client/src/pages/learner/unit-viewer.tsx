@@ -1093,7 +1093,7 @@ export default function LearnerUnitViewer() {
       } else {
         celebrateCompletion();
       }
-      toast({ title: "Unit completed!", description: "All steps finished. Your progress has been saved." });
+      toast({ title: "Unit completed!", description: "All steps finished. Your progress has been saved.", variant: "success" as any });
     },
     onError: (error) => {
       console.error("Mark complete error:", error);
@@ -1223,15 +1223,15 @@ export default function LearnerUnitViewer() {
   if (isLoading) {
     return (
       <div className="flex h-screen">
-        <div className="w-72 border-r p-4 space-y-3">
-          <Skeleton className="h-8 w-full" />
+        <div className="w-72 border-r p-4 space-y-3 stagger-in">
+          <div className="h-8 w-full skeleton-shimmer rounded-md" />
           {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-10 w-full" />
+            <div key={i} className="h-10 w-full skeleton-shimmer rounded-md" />
           ))}
         </div>
-        <div className="flex-1 p-8">
-          <Skeleton className="h-10 w-3/4 mb-4" />
-          <Skeleton className="h-[400px] w-full" />
+        <div className="flex-1 p-8 stagger-in">
+          <div className="h-10 w-3/4 mb-4 skeleton-shimmer rounded-md" />
+          <div className="h-[400px] w-full skeleton-shimmer rounded-lg" />
         </div>
       </div>
     );

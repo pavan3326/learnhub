@@ -83,13 +83,13 @@ export default function LessonViewer() {
   if (lessonLoading) {
     return (
       <div className="flex h-screen bg-background">
-        <div className="w-80 border-r p-4 space-y-4">
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-64 w-full" />
+        <div className="w-80 border-r p-4 space-y-4 stagger-in">
+          <div className="h-8 w-full skeleton-shimmer rounded-md" />
+          <div className="h-64 w-full skeleton-shimmer rounded-lg" />
         </div>
-        <div className="flex-1 p-8">
-          <Skeleton className="h-8 w-1/2 mb-4" />
-          <Skeleton className="h-96 w-full" />
+        <div className="flex-1 p-8 stagger-in">
+          <div className="h-8 w-1/2 mb-4 skeleton-shimmer rounded-md" />
+          <div className="h-96 w-full skeleton-shimmer rounded-lg" />
         </div>
       </div>
     );

@@ -86,7 +86,7 @@ export default function ThreadDetail() {
       queryClient.invalidateQueries({ queryKey: ["/api/threads", threadId, "replies"] });
       queryClient.invalidateQueries({ queryKey: ["/api/threads", threadId] });
       setReplyContent("");
-      toast({ title: "Reply posted successfully" });
+      toast({ title: "Reply posted successfully", variant: "success" as any });
     },
     onError: () => {
       toast({ title: "Failed to post reply", variant: "destructive" });

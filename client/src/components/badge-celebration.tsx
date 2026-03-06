@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Award, Trophy, Star, Target, Zap, Medal, Shield, Crown, X } from "lucide-react";
@@ -103,12 +104,21 @@ export function BadgeCelebrationModal({
         </button>
 
         {/* Header */}
-        <div className="pt-2 pb-4">
+        <motion.div
+          className="pt-2 pb-4"
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ type: "spring", stiffness: 300, damping: 20, delay: 0.1 }}
+        >
           <div className="relative mx-auto w-20 h-20 mb-4">
             <div className="absolute inset-0 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 animate-pulse opacity-30" />
-            <div className="relative w-full h-full rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg">
+            <motion.div
+              className="relative w-full h-full rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg"
+              animate={{ rotate: [0, -10, 10, -5, 5, 0] }}
+              transition={{ duration: 0.6, delay: 0.3 }}
+            >
               <Trophy className="h-10 w-10 text-white" />
-            </div>
+            </motion.div>
           </div>
           <h2 className="text-2xl font-bold bg-gradient-to-r from-amber-500 to-orange-500 bg-clip-text text-transparent">
             Congratulations!
@@ -120,19 +130,22 @@ export function BadgeCelebrationModal({
                 ? `You've earned ${credentials.badges.length === 1 ? "a new badge" : `${credentials.badges.length} new badges`}!`
                 : `You've earned ${credentials.certifications.length === 1 ? "a new certification" : `${credentials.certifications.length} new certifications`}!`}
           </p>
-        </div>
+        </motion.div>
 
         {/* Badges */}
         {hasBadges && (
           <div className="space-y-3">
-            {credentials.badges.map((ib) => {
+            {credentials.badges.map((ib, idx) => {
               const badgeKey = ib.badge?.badgeKey || "default";
               const IconComponent = badgeIcons[badgeKey] || badgeIcons.default;
               const gradient = badgeColors[badgeKey] || badgeColors.default;
               const iconUrl = ib.badge?.iconUrl;
               return (
-                <div
+                <motion.div
                   key={ib.issuedId || ib.badgeId}
+                  initial={{ opacity: 0, x: -30, scale: 0.9 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  transition={{ type: "spring", stiffness: 300, damping: 22, delay: 0.4 + idx * 0.12 }}
                   className="flex items-center gap-4 p-4 rounded-xl border bg-card shadow-sm"
                   data-testid={`earned-badge-${ib.badgeId}`}
                 >
@@ -165,7 +178,7 @@ export function BadgeCelebrationModal({
                       </p>
                     )}
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
@@ -174,9 +187,12 @@ export function BadgeCelebrationModal({
         {/* Certifications */}
         {hasCerts && (
           <div className="space-y-3 mt-2">
-            {credentials.certifications.map((ic) => (
-              <div
+            {credentials.certifications.map((ic, idx) => (
+              <motion.div
                 key={ic.issuedId || ic.certId}
+                initial={{ opacity: 0, x: -30, scale: 0.9 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                transition={{ type: "spring", stiffness: 300, damping: 22, delay: 0.5 + idx * 0.12 }}
                 className="flex items-center gap-4 p-4 rounded-xl border bg-card shadow-sm"
                 data-testid={`earned-cert-${ic.certId}`}
               >
@@ -197,7 +213,7 @@ export function BadgeCelebrationModal({
                     </p>
                   )}
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
         )}

@@ -175,6 +175,120 @@
   }
 }
 
+/* ───── Wow-Effect Animation Keyframes ───── */
+
+/* Shimmer sweep for skeleton placeholders */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    hsl(var(--muted)) 25%,
+    hsl(var(--muted-foreground) / 0.08) 50%,
+    hsl(var(--muted)) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.8s ease-in-out infinite;
+}
+
+/* Animated checkmark circle */
+@keyframes draw-circle {
+  0% { stroke-dashoffset: 166; }
+  100% { stroke-dashoffset: 0; }
+}
+@keyframes draw-check {
+  0% { stroke-dashoffset: 56; }
+  100% { stroke-dashoffset: 0; }
+}
+@keyframes check-fill {
+  0% { opacity: 0; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.success-checkmark {
+  animation: check-fill 0.4s ease-in-out 0.6s both;
+}
+.success-checkmark .circle {
+  stroke-dasharray: 166;
+  stroke-dashoffset: 166;
+  animation: draw-circle 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+}
+.success-checkmark .check {
+  stroke-dasharray: 56;
+  stroke-dashoffset: 56;
+  animation: draw-check 0.3s cubic-bezier(0.65, 0, 0.45, 1) 0.5s forwards;
+}
+
+/* Float-up XP animation */
+@keyframes float-up-fade {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  60% { opacity: 1; transform: translateY(-40px) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-70px) scale(0.9); }
+}
+.xp-float {
+  animation: float-up-fade 1.4s ease-out forwards;
+  pointer-events: none;
+}
+
+/* Ripple shrink for deletes */
+@keyframes ripple-out {
+  0% { opacity: 1; transform: scale(1); }
+  40% { opacity: 0.7; transform: scale(0.95); }
+  100% { opacity: 0; transform: scale(0.85) translateY(8px); height: 0; padding: 0; margin: 0; overflow: hidden; }
+}
+.ripple-delete {
+  animation: ripple-out 0.4s ease-in forwards;
+}
+
+/* Streak flame pulse */
+@keyframes flame-pulse {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.15); filter: brightness(1.2); }
+}
+.flame-active {
+  animation: flame-pulse 1.5s ease-in-out infinite;
+}
+
+/* Typewriter effect */
+@keyframes typewriter-cursor {
+  0%, 100% { border-right-color: transparent; }
+  50% { border-right-color: currentColor; }
+}
+
+/* Score counter glow */
+@keyframes score-glow {
+  0% { text-shadow: 0 0 0 transparent; }
+  50% { text-shadow: 0 0 20px hsl(var(--primary) / 0.4); }
+  100% { text-shadow: 0 0 0 transparent; }
+}
+.score-glow {
+  animation: score-glow 2s ease-in-out;
+}
+
+/* Staggered fade-in for children */
+.stagger-in > * {
+  opacity: 0;
+  transform: translateY(12px);
+  animation: stagger-child 0.35s ease-out forwards;
+}
+@keyframes stagger-child {
+  to { opacity: 1; transform: translateY(0); }
+}
+.stagger-in > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-in > *:nth-child(2) { animation-delay: 60ms; }
+.stagger-in > *:nth-child(3) { animation-delay: 120ms; }
+.stagger-in > *:nth-child(4) { animation-delay: 180ms; }
+.stagger-in > *:nth-child(5) { animation-delay: 240ms; }
+.stagger-in > *:nth-child(6) { animation-delay: 300ms; }
+.stagger-in > *:nth-child(7) { animation-delay: 360ms; }
+.stagger-in > *:nth-child(8) { animation-delay: 420ms; }
+.stagger-in > *:nth-child(9) { animation-delay: 480ms; }
+.stagger-in > *:nth-child(10) { animation-delay: 540ms; }
+
 /**
  * Using the elevate system.
  * Automatic contrast adjustment.

@@ -150,10 +150,10 @@ export default function LearnerPathDetail() {
       <div className="flex flex-col h-full">
         <TopBar title="Loading..." />
         <main className="flex-1 overflow-auto p-6">
-          <div className="max-w-4xl mx-auto space-y-6">
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-32" />
-            <Skeleton className="h-64" />
+          <div className="max-w-4xl mx-auto space-y-6 stagger-in">
+            <div className="h-8 w-48 skeleton-shimmer rounded-md" />
+            <div className="h-32 skeleton-shimmer rounded-lg" />
+            <div className="h-64 skeleton-shimmer rounded-lg" />
           </div>
         </main>
       </div>

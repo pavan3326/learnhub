@@ -109,9 +109,9 @@ export default function CMSProductView() {
     return (
       <div className="flex flex-col h-full">
         <TopBar title="Loading..." />
-        <main className="flex-1 overflow-auto p-6">
-          <Skeleton className="h-64 w-full mb-6" />
-          <Skeleton className="h-40 w-full" />
+        <main className="flex-1 overflow-auto p-6 stagger-in">
+          <div className="h-64 w-full mb-6 skeleton-shimmer rounded-lg" />
+          <div className="h-40 w-full skeleton-shimmer rounded-lg" />
         </main>
       </div>
     );

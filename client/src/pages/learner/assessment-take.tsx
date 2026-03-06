@@ -16,6 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
 import { BadgeCelebrationModal } from "@/components/badge-celebration";
+import { LoadingWithTips, SteppedLoader } from "@/components/ui/animated-components";
 import { 
   ArrowLeft, 
   ArrowRight, 
@@ -134,6 +135,7 @@ export default function AssessmentTake() {
       toast({
         title: "Assessment Submitted",
         description: "Your answers have been submitted successfully.",
+        variant: "success" as any,
       });
       setLocation(`/learn/assessments/${assessmentId}/results/${attemptId}`);
     },
@@ -229,24 +231,13 @@ export default function AssessmentTake() {
   };
 
   if (loadingAssessment || startAttemptMutation.isPending || (!attemptId && assessment)) {
+    const step = loadingAssessment ? 0 : !attemptId ? 1 : 2;
     return (
-      <div className="p-6 max-w-4xl mx-auto flex flex-col items-center justify-center min-h-[60vh] space-y-6">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        <div className="text-center space-y-2">
-          <h2 className="text-xl font-semibold">
-            {loadingAssessment ? "Loading Assessment..." : "Preparing Your Questions..."}
-          </h2>
-          <p className="text-muted-foreground text-sm">
-            {loadingAssessment
-              ? "Fetching assessment details, please wait."
-              : "Setting up your attempt and loading questions."}
-          </p>
-        </div>
-        <div className="w-64 space-y-3">
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-3/4 mx-auto" />
-          <Skeleton className="h-4 w-1/2 mx-auto" />
-        </div>
+      <div className="p-6 max-w-4xl mx-auto">
+        <SteppedLoader
+          steps={["Loading assessment...", "Preparing your questions...", "Almost ready!"]}
+          currentStep={step}
+        />
       </div>
     );
   }

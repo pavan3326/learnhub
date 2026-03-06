@@ -70,14 +70,14 @@ export default function CourseOverview() {
     return (
       <div className="flex flex-col h-full">
         <TopBar title="Course Overview" />
-        <main className="flex-1 overflow-auto p-6 space-y-6">
-          <Skeleton className="h-8 w-64" />
+        <main className="flex-1 overflow-auto p-6 space-y-6 stagger-in">
+          <div className="h-8 w-64 skeleton-shimmer rounded-md" />
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-6">
-              <Skeleton className="h-48" />
-              <Skeleton className="h-96" />
+              <div className="h-48 skeleton-shimmer rounded-lg" />
+              <div className="h-96 skeleton-shimmer rounded-lg" />
             </div>
-            <Skeleton className="h-80" />
+            <div className="h-80 skeleton-shimmer rounded-lg" />
           </div>
         </main>
       </div>

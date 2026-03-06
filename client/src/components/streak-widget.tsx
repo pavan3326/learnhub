@@ -32,11 +32,11 @@ export function StreakWidget() {
         </CardHeader>
         <CardContent>
           <div className="flex items-center gap-6">
-            <Skeleton className="h-[88px] w-[88px] rounded-full flex-shrink-0" />
+            <div className="h-[88px] w-[88px] rounded-full flex-shrink-0 skeleton-shimmer" />
             <div className="flex-1 space-y-3">
-              <Skeleton className="h-8 w-24" />
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-4 w-28" />
+              <div className="h-8 w-24 skeleton-shimmer rounded-md" />
+              <div className="h-4 w-32 skeleton-shimmer rounded-md" />
+              <div className="h-4 w-28 skeleton-shimmer rounded-md" />
             </div>
           </div>
         </CardContent>
@@ -67,7 +67,7 @@ export function StreakWidget() {
     <Card className="overflow-hidden">
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
-          <Flame className={`h-5 w-5 ${streakDays > 0 ? "text-orange-500" : "text-muted-foreground"}`} />
+          <Flame className={`h-5 w-5 ${streakDays > 0 ? "text-orange-500 flame-active" : "text-muted-foreground"}`} />
           Learning Streak
         </CardTitle>
       </CardHeader>

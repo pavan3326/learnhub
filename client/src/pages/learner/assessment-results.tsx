@@ -1,14 +1,14 @@
 import { useRoute, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/lib/auth-context";
 import { celebrateCompletion } from "@/lib/confetti";
-import { PageTransition } from "@/components/motion";
+import { PageTransition, StaggerContainer, StaggerItem, FadeIn } from "@/components/motion";
+import { AnimatedCounter, SuccessCheckmark, FloatingXP, LoadingWithTips } from "@/components/ui/animated-components";
 import { 
   ArrowLeft, 
   CheckCircle2, 
@@ -91,10 +91,14 @@ export default function AssessmentResults() {
     enabled: !!attemptId && !!user,
   });
 
+  const [showXP, setShowXP] = useState(false);
+
   // Celebrate when passed
   useEffect(() => {
     if (data?.attempt?.passed) {
       celebrateCompletion();
+      // Show floating XP after a short delay
+      setTimeout(() => setShowXP(true), 600);
     }
   }, [data?.attempt?.passed]);
 
@@ -108,13 +112,7 @@ export default function AssessmentResults() {
   };
 
   if (isLoading) {
-    return (
-      <div className="p-6 max-w-4xl mx-auto space-y-6">
-        <Skeleton className="h-8 w-1/2" />
-        <Skeleton className="h-[200px] w-full" />
-        <Skeleton className="h-[300px] w-full" />
-      </div>
-    );
+    return <LoadingWithTips title="Calculating Your Results..." />;
   }
 
   if (error || !data) {
@@ -223,7 +221,12 @@ export default function AssessmentResults() {
 
   return (
     <div className="h-full overflow-y-auto">
+    <PageTransition>
     <div className="p-6 max-w-4xl mx-auto space-y-6 pb-12">
+      {/* Floating XP */}
+      <FloatingXP points={attempt.score} show={showXP} onDone={() => setShowXP(false)} />
+
+      <FadeIn>
       <div className="flex items-center gap-4">
         <Link href="/">
           <Button variant="ghost" size="icon" data-testid="button-back">
@@ -235,14 +238,22 @@ export default function AssessmentResults() {
           <p className="text-muted-foreground">Assessment Results - Attempt #{attempt.attemptNumber}</p>
         </div>
       </div>
+      </FadeIn>
 
+      <FadeIn delay={0.15}>
       <Card className={attempt.passed ? "border-green-500" : "border-red-500"} data-testid="card-score-summary">
         <CardContent className="pt-6">
           <div className="flex flex-col md:flex-row items-center gap-6">
-            <div className="flex items-center justify-center w-32 h-32 rounded-full border-4 border-current" style={{ borderColor: attempt.passed ? "#22c55e" : "#ef4444" }}>
-              <div className="text-center">
-                <div className="text-3xl font-bold" data-testid="text-percent-score">{attempt.percentScore}%</div>
-                <div className="text-sm text-muted-foreground">Score</div>
+            {/* Animated score circle */}
+            <div className="relative flex items-center justify-center w-32 h-32">
+              {attempt.passed && <SuccessCheckmark size={128} className="absolute inset-0 opacity-10" />}
+              <div className="flex items-center justify-center w-32 h-32 rounded-full border-4" style={{ borderColor: attempt.passed ? "#22c55e" : "#ef4444" }}>
+                <div className="text-center">
+                  <div className="text-3xl font-bold" data-testid="text-percent-score">
+                    <AnimatedCounter value={attempt.percentScore} suffix="%" duration={1.2} />
+                  </div>
+                  <div className="text-sm text-muted-foreground">Score</div>
+                </div>
               </div>
             </div>
             
@@ -261,28 +272,36 @@ export default function AssessmentResults() {
                 )}
               </div>
               
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <StaggerContainer className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <StaggerItem>
                 <div className="text-center p-3 bg-muted rounded-lg">
                   <Target className="h-5 w-5 mx-auto mb-1 text-muted-foreground" />
-                  <div className="font-semibold" data-testid="text-score">{attempt.score}/{attempt.maxScore}</div>
+                  <div className="font-semibold" data-testid="text-score"><AnimatedCounter value={attempt.score} duration={1} />/{attempt.maxScore}</div>
                   <div className="text-xs text-muted-foreground">Points</div>
                 </div>
+                </StaggerItem>
+                <StaggerItem>
                 <div className="text-center p-3 bg-muted rounded-lg">
                   <Clock className="h-5 w-5 mx-auto mb-1 text-muted-foreground" />
                   <div className="font-semibold" data-testid="text-time-spent">{formatTime(attempt.timeSpentSecs)}</div>
                   <div className="text-xs text-muted-foreground">Time</div>
                 </div>
+                </StaggerItem>
+                <StaggerItem>
                 <div className="text-center p-3 bg-muted rounded-lg">
                   <CheckCircle2 className="h-5 w-5 mx-auto mb-1 text-muted-foreground" />
-                  <div className="font-semibold">{correctCount}/{questions.length}</div>
+                  <div className="font-semibold"><AnimatedCounter value={correctCount} duration={0.8} />/{questions.length}</div>
                   <div className="text-xs text-muted-foreground">Correct</div>
                 </div>
+                </StaggerItem>
+                <StaggerItem>
                 <div className="text-center p-3 bg-muted rounded-lg">
                   <RotateCcw className="h-5 w-5 mx-auto mb-1 text-muted-foreground" />
                   <div className="font-semibold">#{attempt.attemptNumber}</div>
                   <div className="text-xs text-muted-foreground">Attempt</div>
                 </div>
-              </div>
+                </StaggerItem>
+              </StaggerContainer>
 
               {assessment.passScorePercent && (
                 <div className="text-sm text-muted-foreground">
@@ -293,12 +312,14 @@ export default function AssessmentResults() {
           </div>
         </CardContent>
       </Card>
+      </FadeIn>
 
+      <FadeIn delay={0.3}>
       <Card>
         <CardHeader>
           <CardTitle>Answer Review</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-6 stagger-in">
           {questions.map((question, idx) => {
             const userAnswer = attempt.answers[question.questionId];
             const correct = isQuestionCorrect(question);
@@ -492,7 +513,9 @@ export default function AssessmentResults() {
           })}
         </CardContent>
       </Card>
+      </FadeIn>
 
+      <FadeIn delay={0.4}>
       <div className="flex justify-between">
         <Link href="/learn/dashboard">
           <Button variant="outline" data-testid="button-back-dashboard">
@@ -510,7 +533,9 @@ export default function AssessmentResults() {
           </Link>
         )}
       </div>
+      </FadeIn>
     </div>
+    </PageTransition>
     </div>
   );
 }
