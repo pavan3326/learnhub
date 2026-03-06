@@ -28,6 +28,14 @@ import {
   Zap,
   Layers,
   Route,
+  Image,
+  Code,
+  Globe,
+  Paperclip,
+  Music,
+  AlertCircle,
+  ChevronDown,
+  GripVertical,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -108,6 +116,53 @@ interface Simulation {
   };
 }
 
+interface CMSUnitBlock {
+  blockId: string;
+  blockKey: string;
+  blockType: string;
+  contentData: any;
+  orderIndex: number;
+}
+
+function getBlockTypeIcon(blockType: string) {
+  switch (blockType) {
+    case "text": return <FileText className="h-4 w-4" />;
+    case "video": return <Video className="h-4 w-4" />;
+    case "image": return <Image className="h-4 w-4" />;
+    case "file": return <Paperclip className="h-4 w-4" />;
+    case "document": return <FileText className="h-4 w-4" />;
+    case "quiz": return <HelpCircle className="h-4 w-4" />;
+    case "code": return <Code className="h-4 w-4" />;
+    case "embed": return <Globe className="h-4 w-4" />;
+    case "callout": return <AlertCircle className="h-4 w-4" />;
+    case "audio": return <Music className="h-4 w-4" />;
+    case "accordion": return <ChevronDown className="h-4 w-4" />;
+    case "tabs": return <BookOpen className="h-4 w-4" />;
+    case "scorm": return <Package className="h-4 w-4" />;
+    default: return <FileText className="h-4 w-4" />;
+  }
+}
+
+function getBlockLabel(block: CMSUnitBlock): string {
+  const data = block.contentData;
+  if (data?.title) return data.title;
+  if (block.blockType === "text" && data?.content) {
+    // Extract first line of text content (strip HTML)
+    const stripped = data.content.replace(/<[^>]*>/g, '').trim();
+    return stripped.length > 60 ? stripped.slice(0, 60) + '…' : stripped || 'Text Block';
+  }
+  if (block.blockType === "video") return data?.videoUrl ? 'Video' : 'Video Block';
+  if (block.blockType === "quiz") return data?.question ? data.question.slice(0, 60) : 'Quiz Block';
+  const typeLabels: Record<string, string> = {
+    text: "Text Block", video: "Video Block", image: "Image Block",
+    file: "File Attachment", document: "Document", quiz: "Knowledge Check",
+    code: "Code Block", embed: "Embed", callout: "Callout",
+    audio: "Audio Block", accordion: "Accordion", tabs: "Tabs",
+    scorm: "SCORM Content",
+  };
+  return typeLabels[block.blockType] || `Block ${block.orderIndex + 1}`;
+}
+
 
 function getUnitTypeIcon(unitType: string) {
   switch (unitType) {
@@ -156,6 +211,11 @@ export default function CMSUnitDetail() {
 
   const { data: unit, isLoading } = useQuery<CMSUnit>({
     queryKey: ["/api/cms/units", unitId],
+    enabled: !!unitId,
+  });
+
+  const { data: contentBlocks = [], isLoading: blocksLoading } = useQuery<CMSUnitBlock[]>({
+    queryKey: ["/api/cms/units", unitId, "blocks"],
     enabled: !!unitId,
   });
 
@@ -474,7 +534,8 @@ export default function CMSUnitDetail() {
             Edit Unit
           </Button>
         </Link>
-        <Button variant="outline" data-testid="button-preview">
+        <Button variant="outline" data-testid="button-preview"
+          onClick={() => window.open(`/learn/units/${unitId}`, '_blank')}>
           <Eye className="h-4 w-4 mr-2" />
           Preview
         </Button>
@@ -515,18 +576,54 @@ export default function CMSUnitDetail() {
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Content Blocks</CardTitle>
-          <CardDescription>
-            Content blocks that make up this learning unit.
-          </CardDescription>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <div>
+            <CardTitle>Content Blocks</CardTitle>
+            <CardDescription>
+              Content blocks that make up this learning unit ({contentBlocks.length} {contentBlocks.length === 1 ? 'block' : 'blocks'}).
+            </CardDescription>
+          </div>
+          <Link href={`/cms/units/${unitId}/edit`}>
+            <Button size="sm" variant="outline">
+              <Edit className="h-4 w-4 mr-1" />
+              Edit Blocks
+            </Button>
+          </Link>
         </CardHeader>
         <CardContent>
-          <div className="text-center py-8 text-muted-foreground">
-            <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
-            <p>Content blocks editor coming soon</p>
-            <p className="text-sm">Use the Edit button to add content blocks to this unit</p>
-          </div>
+          {blocksLoading ? (
+            <Skeleton className="h-20 w-full" />
+          ) : contentBlocks.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No content blocks yet</p>
+              <p className="text-sm">Use the Edit button to add content blocks to this unit</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {[...contentBlocks].sort((a, b) => a.orderIndex - b.orderIndex).map((block, idx) => (
+                <div
+                  key={block.blockId}
+                  className="flex items-center gap-3 p-3 border rounded-md hover:bg-accent/30 transition-colors"
+                  data-testid={`content-block-${block.blockId}`}
+                >
+                  <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-muted text-muted-foreground shrink-0">
+                    <GripVertical className="h-4 w-4 opacity-50" />
+                  </div>
+                  <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-primary/10 text-primary shrink-0">
+                    {getBlockTypeIcon(block.blockType)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-sm truncate">{getBlockLabel(block)}</p>
+                    <p className="text-xs text-muted-foreground capitalize">{block.blockType} • #{idx + 1}</p>
+                  </div>
+                  <Badge variant="outline" className="text-xs capitalize shrink-0">
+                    {block.blockType}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 

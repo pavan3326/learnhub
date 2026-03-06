@@ -4996,6 +4996,19 @@ export async function registerRoutes(
     }
   });
 
+  // Get assessments linked to a unit (learner-facing)
+  app.get("/api/learner/units/:unitId/assessments", async (req, res) => {
+    try {
+      const linkedAssessments = await storage.getUnitAssessments(req.params.unitId);
+      // Only return published assessments
+      const published = linkedAssessments.filter((a: any) => a.status === "published");
+      res.json(published);
+    } catch (error) {
+      console.error("Get unit assessments for learner error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Get unit content for learners (published units only)
   app.get("/api/learner/cms-units/:id", async (req, res) => {
     try {

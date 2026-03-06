@@ -81,7 +81,79 @@ interface CMSUnit {
   blocks: CMSUnitBlock[];
 }
 
+interface LinkedAssessment {
+  assessmentId: string;
+  title: string;
+  assessmentType: string;
+  description: string | null;
+  passingScore: number | null;
+  maxAttempts: number | null;
+  timeLimitMinutes: number | null;
+  totalMarks: number | null;
+  assessmentPosition: string;
+  isRequired: boolean;
+  status: string;
+}
+
 type SimulationWithLink = Simulation & { link: SimulationUnitLink };
+
+function AssessmentCard({ assessment, unitId }: { assessment: LinkedAssessment; unitId: string }) {
+  return (
+    <Card className="hover-elevate" data-testid={`assessment-card-${assessment.assessmentId}`}>
+      <CardHeader className="pb-2">
+        <div className="flex items-center gap-2">
+          <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
+            <ClipboardCheck className="h-5 w-5 text-orange-600 dark:text-orange-400" />
+          </div>
+          <div className="flex-1">
+            <CardTitle className="text-base">{assessment.title}</CardTitle>
+            <CardDescription className="text-sm capitalize">
+              {assessment.assessmentType} Assessment
+            </CardDescription>
+          </div>
+          {assessment.isRequired && (
+            <Badge variant="default">Required</Badge>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent className="pb-2">
+        {assessment.description && (
+          <p className="text-sm text-muted-foreground mb-3">{assessment.description}</p>
+        )}
+        <div className="flex items-center gap-4 text-sm text-muted-foreground">
+          {assessment.passingScore && (
+            <span className="flex items-center gap-1">
+              <Target className="h-4 w-4" />
+              {assessment.passingScore}% to pass
+            </span>
+          )}
+          {assessment.timeLimitMinutes && (
+            <span className="flex items-center gap-1">
+              <Clock className="h-4 w-4" />
+              {assessment.timeLimitMinutes} min
+            </span>
+          )}
+          {assessment.totalMarks && (
+            <span className="flex items-center gap-1">
+              +{assessment.totalMarks} marks
+            </span>
+          )}
+          {assessment.maxAttempts && (
+            <span className="text-xs">Max {assessment.maxAttempts} attempts</span>
+          )}
+        </div>
+      </CardContent>
+      <CardFooter>
+        <Link href={`/learn/assessments/${assessment.assessmentId}?unitId=${unitId}`} className="w-full">
+          <Button className="w-full" data-testid={`button-start-assessment-${assessment.assessmentId}`}>
+            <Play className="h-4 w-4 mr-2" />
+            Start Assessment
+          </Button>
+        </Link>
+      </CardFooter>
+    </Card>
+  );
+}
 
 function SimulationCard({ simulation }: { simulation: SimulationWithLink }) {
   const isAssessment = simulation.link.isAssessment;
@@ -967,6 +1039,11 @@ export default function LearnerUnitViewer() {
     enabled: !!unitId,
   });
 
+  const { data: linkedAssessments = [] } = useQuery<LinkedAssessment[]>({
+    queryKey: [`/api/learner/units/${unitId}/assessments`],
+    enabled: !!unitId,
+  });
+
   const enrollment = enrollments?.find(e => e.productId === productId);
   const currentUnitProgress = unitProgress?.find(p => p.unitId === unitId);
   const isUnitCompleted = currentUnitProgress?.status === "completed";
@@ -999,7 +1076,7 @@ export default function LearnerUnitViewer() {
 
   const markCompleteMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("POST", `/api/learner/unit-progress/${unitId}`, { status: "completed", autoCompleted: true });
+      return apiRequest("POST", `/api/learner/unit-progress/${unitId}`, { status: "completed", progressPercent: 100 });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/learner/unit-progress"] });
@@ -1007,8 +1084,22 @@ export default function LearnerUnitViewer() {
       celebrateCompletion();
       toast({ title: "Unit completed!", description: "All steps finished. Your progress has been saved." });
     },
-    onError: () => {
+    onError: (error) => {
+      console.error("Mark complete error:", error);
       toast({ title: "Failed to mark complete", description: "Please try again.", variant: "destructive" });
+    },
+  });
+
+  // Track partial progress on the server whenever steps are marked done
+  const updateProgressMutation = useMutation({
+    mutationFn: async (progressPercent: number) => {
+      return apiRequest("POST", `/api/learner/unit-progress/${unitId}`, { 
+        status: "in_progress", 
+        progressPercent: Math.round(progressPercent) 
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/unit-progress"] });
     },
   });
 
@@ -1017,9 +1108,10 @@ export default function LearnerUnitViewer() {
     return [...(unit?.blocks || [])].sort((a, b) => a.orderIndex - b.orderIndex);
   }, [unit]);
 
-  // Build step list: each block is a step; simulations become a final step if present
+  // Build step list: each block is a step; simulations and assessments become final steps if present
   const hasSimulations = linkedSimulations.length > 0;
-  const totalSteps = sortedBlocks.length + (hasSimulations ? 1 : 0);
+  const hasAssessments = linkedAssessments.length > 0;
+  const totalSteps = sortedBlocks.length + (hasSimulations ? 1 : 0) + (hasAssessments ? 1 : 0);
 
   const [currentStep, setCurrentStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set());
@@ -1075,9 +1167,14 @@ export default function LearnerUnitViewer() {
     setCompletedSteps(prev => {
       const next = new Set(prev);
       next.add(stepIndex);
+      // Send partial progress to server (non-blocking)
+      if (totalSteps > 0 && next.size < totalSteps && !isUnitCompleted) {
+        const percent = (next.size / totalSteps) * 100;
+        updateProgressMutation.mutate(percent);
+      }
       return next;
     });
-  }, []);
+  }, [totalSteps, isUnitCompleted]);
 
   const handleCompleteAndNext = useCallback(() => {
     markStepComplete(currentStep);
@@ -1148,7 +1245,8 @@ export default function LearnerUnitViewer() {
   const isCurrentStepDone = completedSteps.has(currentStep);
   const isLastStep = currentStep === totalSteps - 1;
   const isSimulationStep = hasSimulations && currentStep === sortedBlocks.length;
-  const currentBlock = !isSimulationStep ? sortedBlocks[currentStep] : null;
+  const isAssessmentStep = hasAssessments && currentStep === sortedBlocks.length + (hasSimulations ? 1 : 0);
+  const currentBlock = !isSimulationStep && !isAssessmentStep ? sortedBlocks[currentStep] : null;
 
   return (
     <div className="flex h-screen overflow-hidden" data-testid="learner-unit-viewer">
@@ -1235,6 +1333,36 @@ export default function LearnerUnitViewer() {
                     <Target className="h-5 w-5" />
                   </button>
                 )}
+                {hasAssessments && (() => {
+                  const assessmentStepIdx = sortedBlocks.length + (hasSimulations ? 1 : 0);
+                  return (
+                    <button
+                      onClick={() => goToStep(assessmentStepIdx)}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all text-sm
+                        ${currentStep === assessmentStepIdx 
+                          ? "bg-primary/10 border border-primary/30 text-primary font-medium" 
+                          : completedSteps.has(assessmentStepIdx) 
+                            ? "hover:bg-accent/50 text-muted-foreground" 
+                            : "hover:bg-accent/50"
+                        }`}
+                    >
+                      <div className={`flex items-center justify-center h-7 w-7 rounded-full shrink-0 text-xs font-bold transition-colors
+                        ${completedSteps.has(assessmentStepIdx)
+                          ? "bg-green-500 text-white"
+                          : currentStep === assessmentStepIdx
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted border-2 border-muted-foreground/20 text-muted-foreground"
+                        }`}>
+                        {completedSteps.has(assessmentStepIdx) ? <CheckCircle className="h-4 w-4" /> : assessmentStepIdx + 1}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="truncate">Assessment</p>
+                        <p className="text-xs text-muted-foreground">{linkedAssessments.length} {linkedAssessments.length === 1 ? 'quiz' : 'quizzes'}</p>
+                      </div>
+                      <ClipboardCheck className="h-5 w-5" />
+                    </button>
+                  );
+                })()}
               </div>
             </ScrollArea>
 
@@ -1366,8 +1494,23 @@ export default function LearnerUnitViewer() {
               </div>
             )}
 
-            {/* Render current block or simulation step */}
-            {isSimulationStep ? (
+            {/* Render current block, simulation step, or assessment step */}
+            {isAssessmentStep ? (
+              <div className="space-y-4" data-testid="assessments-section">
+                <div className="flex items-center gap-2 mb-4">
+                  <ClipboardCheck className="h-5 w-5 text-orange-500" />
+                  <h2 className="text-lg font-semibold">Unit Assessment</h2>
+                </div>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Complete the following assessment{linkedAssessments.length > 1 ? 's' : ''} to demonstrate your understanding.
+                </p>
+                <div className="grid gap-4 md:grid-cols-2">
+                  {linkedAssessments.map((assessment) => (
+                    <AssessmentCard key={assessment.assessmentId} assessment={assessment} unitId={unitId!} />
+                  ))}
+                </div>
+              </div>
+            ) : isSimulationStep ? (
               <div className="space-y-4" data-testid="simulations-section">
                 <div className="flex items-center gap-2 mb-4">
                   <Target className="h-5 w-5 text-primary" />
