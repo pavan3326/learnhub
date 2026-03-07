@@ -865,19 +865,27 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAdminStats(): Promise<AdminStats> {
-    const allUsers = await this.getUsers();
-    const allEnrollments = await this.getEnrollments();
+    // Use SQL aggregation instead of loading all rows into memory
+    const [userStats] = await db.select({
+      total: count(),
+      active: sql<number>`count(*) filter (where ${users.isActive} = true)`,
+    }).from(users);
 
-    const activeUsers = allUsers.filter((u) => u.isActive).length;
-    const completedEnrollments = allEnrollments.filter((e) => e.status === "completed").length;
-    const overdueEnrollments = allEnrollments.filter((e) => e.status === "overdue").length;
+    const [enrollmentStats] = await db.select({
+      total: count(),
+      completed: sql<number>`count(*) filter (where ${enrollments.status} = 'completed')`,
+      overdue: sql<number>`count(*) filter (where ${enrollments.status} = 'overdue')`,
+    }).from(enrollments);
+
+    const totalEnrollments = Number(enrollmentStats.total);
+    const completedEnrollments = Number(enrollmentStats.completed);
 
     return {
-      totalUsers: allUsers.length,
-      activeUsers,
-      totalEnrollments: allEnrollments.length,
-      completionRate: allEnrollments.length > 0 ? Math.round((completedEnrollments / allEnrollments.length) * 100) : 0,
-      overdueCount: overdueEnrollments,
+      totalUsers: Number(userStats.total),
+      activeUsers: Number(userStats.active),
+      totalEnrollments,
+      completionRate: totalEnrollments > 0 ? Math.round((completedEnrollments / totalEnrollments) * 100) : 0,
+      overdueCount: Number(enrollmentStats.overdue),
     };
   }
 

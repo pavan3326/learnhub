@@ -28,6 +28,9 @@ if (externalHost && externalDb && externalUser && externalPassword) {
 const pool = new Pool({
   connectionString,
   options: `-c search_path=${externalSchema},public`,
+  max: 50,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 5_000,
 });
 
 pool.on("error", (err) => {

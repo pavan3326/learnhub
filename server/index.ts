@@ -76,7 +76,8 @@ app.use(
     store: new PgStore({
       pool,
       tableName: "session",
-      createTableIfMissing: true, // auto-create if migration wasn't run
+      createTableIfMissing: true,
+      pruneSessionInterval: 60 * 15, // prune expired sessions every 15 minutes
     }),
     secret: SESSION_SECRET,
     name: "learnhub.sid",
@@ -109,6 +110,21 @@ const PUBLIC_PREFIXES: string[] = [
   // All API routes require auth — no public prefixes needed
 ];
 
+// In-memory cache for x-user-id header validation (SCORM iframes, API clients)
+// Avoids a DB query on every request for non-session auth
+const userValidationCache = new Map<string, number>(); // userId → expiry timestamp
+const USER_CACHE_TTL = 60_000; // 60 seconds
+
+function isUserCacheValid(userId: string): boolean {
+  const expiry = userValidationCache.get(userId);
+  if (!expiry) return false;
+  if (Date.now() > expiry) {
+    userValidationCache.delete(userId);
+    return false;
+  }
+  return true;
+}
+
 app.use(async (req: Request, res: Response, next: NextFunction) => {
   // Skip non-API routes (static files, client HTML, health)
   if (!req.path.startsWith("/api/")) return next();
@@ -131,9 +147,15 @@ app.use(async (req: Request, res: Response, next: NextFunction) => {
   // Fallback: validate x-user-id header against DB (SCORM iframes, API clients)
   const headerUserId = req.headers["x-user-id"] as string;
   if (headerUserId) {
+    // Check cache first to avoid DB round-trip
+    if (isUserCacheValid(headerUserId)) {
+      (req as any).authenticatedUserId = headerUserId;
+      return next();
+    }
     try {
       const user = await storage.getUser(headerUserId);
       if (user) {
+        userValidationCache.set(headerUserId, Date.now() + USER_CACHE_TTL);
         (req as any).authenticatedUserId = headerUserId;
         return next();
       }
@@ -170,8 +192,9 @@ app.use((req, res, next) => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
+      if (capturedJsonResponse && process.env.NODE_ENV !== 'production') {
+        const body = JSON.stringify(capturedJsonResponse);
+        logLine += ` :: ${body.length > 200 ? body.slice(0, 200) + '...' : body}`;
       }
 
       log(logLine);

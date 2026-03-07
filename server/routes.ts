@@ -22,22 +22,13 @@ type SystemRole = 'admin' | 'bu_admin' | 'author' | 'instructor' | 'learner' | '
 // Uses the authenticatedUserId set by the global auth guard in index.ts
 // Falls back to session/header check for defense-in-depth
 async function requireAuth(req: Request, res: Response): Promise<string | null> {
-  // 1. Use the globally authenticated userId (set by middleware)
+  // Use the globally authenticated userId (set by auth middleware in index.ts)
   const globalAuth = (req as any).authenticatedUserId as string | undefined;
   if (globalAuth) return globalAuth;
 
-  // 2. Fallback: check session directly
+  // Fallback: check session directly
   const sessionUserId = (req.session as any)?.userId as string | undefined;
   if (sessionUserId) return sessionUserId;
-
-  // 3. Fallback: validate x-user-id header against DB
-  const headerUserId = req.headers["x-user-id"] as string;
-  if (headerUserId) {
-    try {
-      const user = await storage.getUser(headerUserId);
-      if (user) return headerUserId;
-    } catch {}
-  }
 
   res.status(401).json({ error: "Authentication required" });
   return null;
