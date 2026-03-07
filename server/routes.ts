@@ -8858,7 +8858,7 @@ export async function registerRoutes(
         unitCompleted,
         lessonStatus,
       });
-      logActivity({ userId, eventType: \"scorm_finish\", entityType: \"unit\", entityId: unitId, metadata: { packageId, lessonStatus, unitCompleted, scoreRaw: updateData.scoreRaw } });
+      logActivity({ userId, eventType: "scorm_finish", entityType: "unit", entityId: unitId, metadata: { packageId, lessonStatus, unitCompleted, scoreRaw: updateData.scoreRaw } });
     } catch (error) {
       console.error("SCORM finish error:", error);
       res.status(500).json({ error: "Internal server error" });
