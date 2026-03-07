@@ -16,6 +16,7 @@ export type AdminMenuKey =
   | "enrollments"
   | "certificates"
   | "auditLogs"
+  | "learnerActivity"
   | "analytics"
   | "settings";
 
@@ -87,7 +88,7 @@ const SUPER_ADMIN_ENTITLEMENTS: RoleEntitlements = {
       "dashboard", "users", "bulkImport", "systemRoles", "contentRoles",
       "organizations", "businessUnits", "userOrgAssignments",
       "cohorts", "courses", "enrollments", "certificates",
-      "auditLogs", "analytics", "settings"
+      "auditLogs", "learnerActivity", "analytics", "settings"
     ],
     cms: [
       "dashboard", "products", "modules", "units", "paths",

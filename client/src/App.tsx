@@ -58,6 +58,7 @@ import AdminReports from "@/pages/admin/reports";
 import AdminNotifications from "@/pages/admin/notifications";
 import AdminIntegrations from "@/pages/admin/integrations";
 import AuditLog from "@/pages/admin/audit";
+import LearnerActivity from "@/pages/admin/learner-activity";
 import OrganizationsPage from "@/pages/admin/organizations";
 import BusinessUnitsPage from "@/pages/admin/business-units";
 import UserOrgAssignmentsPage from "@/pages/admin/user-org-assignments";
@@ -204,6 +205,7 @@ function AuthenticatedRouter() {
             <Route path="/admin/notifications" component={AdminNotifications} />
             <Route path="/admin/integrations" component={AdminIntegrations} />
             <Route path="/admin/audit" component={AuditLog} />
+            <Route path="/admin/learner-activity" component={LearnerActivity} />
             <Route path="/admin/guide" component={AdminGuide} />
             <Route path="/admin/settings" component={Settings} />
 
