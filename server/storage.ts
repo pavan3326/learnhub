@@ -2382,6 +2382,12 @@ export class DatabaseStorage implements IStorage {
     return asset;
   }
 
+  async getCMSAssetsByIds(assetIds: string[]): Promise<Map<string, CMSAsset>> {
+    if (assetIds.length === 0) return new Map();
+    const assets = await db.select().from(cmsAssets).where(inArray(cmsAssets.assetId, assetIds));
+    return new Map(assets.map(a => [a.assetId, a]));
+  }
+
   async createCMSAsset(asset: InsertCMSAsset): Promise<CMSAsset> {
     const [created] = await db.insert(cmsAssets).values(asset as any).returning();
     return created;

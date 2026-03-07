@@ -680,7 +680,7 @@ export default function CMSProductDetail() {
         <CardContent>
           {product.thumbnailUrl ? (
             <div className="flex items-center gap-4">
-              <img src={product.thumbnailUrl} alt="Thumbnail" className="h-24 w-40 object-cover rounded-lg border" />
+              <img src={product.thumbnailUrl} alt="Thumbnail" loading="lazy" className="h-24 w-40 object-cover rounded-lg border" />
               {isEditing && (
                 <MediaPicker
                   value={product.thumbnailAssetId || undefined}

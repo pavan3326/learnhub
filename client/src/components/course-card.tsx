@@ -34,6 +34,7 @@ export function CourseCard({ course, onContinue, onOpen }: CourseCardProps) {
           <img 
             src={course.thumbnailUrl} 
             alt={course.title}
+            loading="lazy"
             className="w-full h-full object-cover"
           />
         ) : (

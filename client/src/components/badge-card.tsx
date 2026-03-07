@@ -215,6 +215,7 @@ export function BadgeCard({
             <img 
               src={iconUrl} 
               alt={title} 
+              loading="lazy"
               className="rounded-full object-cover"
               style={{ width: dims.icon, height: dims.icon }}
             />
@@ -276,7 +277,7 @@ export function BadgeCardInline({
         style={{ background: `linear-gradient(135deg, ${resolvedColors[0]}, ${resolvedColors[1]})` }}
       >
         {iconUrl ? (
-          <img src={iconUrl} alt={title} className="w-7 h-7 rounded-full object-cover" />
+          <img src={iconUrl} alt={title} loading="lazy" className="w-7 h-7 rounded-full object-cover" />
         ) : (
           <IconComponent className="w-6 h-6 text-white" />
         )}

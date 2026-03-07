@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useEffect } from "react";
+import { createContext, useContext, useState, useCallback, useEffect, useMemo } from "react";
 import type { User, UserRole, SystemRole } from "@shared/schema";
 import type { RoleEntitlements, AdminMenuKey, CMSMenuKey, InstructorMenuKey, LearnerMenuKey } from "@shared/entitlements";
 import { apiRequest } from "./queryClient";
@@ -188,24 +188,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return user?.entitlements?.data.scope ?? "none";
   }, [user]);
 
+  const contextValue = useMemo(() => ({
+    user, 
+    isLoading, 
+    login, 
+    logout, 
+    switchRole,
+    hasConsoleAccess,
+    hasSystemRole,
+    canAuthorProduct,
+    hasAdminMenu,
+    hasCMSMenu,
+    hasInstructorMenu,
+    hasLearnerMenu,
+    isSuperAdmin,
+    isBUAdmin,
+    getDataScope
+  }), [user, isLoading, login, logout, switchRole, hasConsoleAccess, hasSystemRole, canAuthorProduct, hasAdminMenu, hasCMSMenu, hasInstructorMenu, hasLearnerMenu, isSuperAdmin, isBUAdmin, getDataScope]);
+
   return (
-    <AuthContext.Provider value={{ 
-      user, 
-      isLoading, 
-      login, 
-      logout, 
-      switchRole,
-      hasConsoleAccess,
-      hasSystemRole,
-      canAuthorProduct,
-      hasAdminMenu,
-      hasCMSMenu,
-      hasInstructorMenu,
-      hasLearnerMenu,
-      isSuperAdmin,
-      isBUAdmin,
-      getDataScope
-    }}>
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

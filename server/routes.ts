@@ -5352,21 +5352,21 @@ export async function registerRoutes(
   // LEARNER-FACING PUBLISHED CMS CONTENT
   // ========================================
 
+  // Helper: batch-enrich products with thumbnail URLs (avoids N+1 queries)
+  async function enrichWithThumbnails(products: any[]) {
+    const assetIds = products.map(p => p.thumbnailAssetId).filter(Boolean);
+    const assetMap = await storage.getCMSAssetsByIds(assetIds);
+    return products.map(p => ({
+      ...p,
+      thumbnailUrl: p.thumbnailAssetId ? (assetMap.get(p.thumbnailAssetId)?.url || null) : null,
+    }));
+  }
+
   // Get all published CMS products for catalog
   app.get("/api/learner/cms-products", async (req, res) => {
     try {
       const products = await storage.getPublishedCMSProducts();
-      
-      // Enrich with thumbnail URLs
-      const enriched = await Promise.all(products.map(async (p: any) => {
-        if (p.thumbnailAssetId) {
-          const asset = await storage.getCMSAsset(p.thumbnailAssetId);
-          return { ...p, thumbnailUrl: asset?.url || null };
-        }
-        return { ...p, thumbnailUrl: null };
-      }));
-      
-      res.json(enriched);
+      res.json(await enrichWithThumbnails(products));
     } catch (error) {
       console.error("Published CMS products error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -5389,16 +5389,7 @@ export async function registerRoutes(
         .filter((p: any) => !enrolledIds.has(p.productId))
         .slice(0, 6);
       
-      // Enrich with thumbnail URLs
-      const enriched = await Promise.all(recommended.map(async (p: any) => {
-        if (p.thumbnailAssetId) {
-          const asset = await storage.getCMSAsset(p.thumbnailAssetId);
-          return { ...p, thumbnailUrl: asset?.url || null };
-        }
-        return { ...p, thumbnailUrl: null };
-      }));
-      
-      res.json(enriched);
+      res.json(await enrichWithThumbnails(recommended));
     } catch (error) {
       console.error("Recommended products error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -5418,16 +5409,7 @@ export async function registerRoutes(
       }
       const enrollments = await storage.getUserProductsWithProgress(userId);
       
-      // Enrich with thumbnail URLs
-      const enriched = await Promise.all(enrollments.map(async (p) => {
-        if (p.thumbnailAssetId) {
-          const asset = await storage.getCMSAsset(p.thumbnailAssetId);
-          return { ...p, thumbnailUrl: asset?.url || null };
-        }
-        return { ...p, thumbnailUrl: null };
-      }));
-      
-      res.json(enriched);
+      res.json(await enrichWithThumbnails(enrollments));
     } catch (error) {
       console.error("Get product enrollments error:", error);
       res.status(500).json({ error: "Internal server error" });

@@ -8,91 +8,107 @@ import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { AppSidebar } from "@/components/app-sidebar";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { lazy, Suspense } from "react";
 
+// Eagerly loaded (critical path)
 import LoginPage from "@/pages/login";
 import LandingPage from "@/pages/landing";
 import NotFound from "@/pages/not-found";
-import Settings from "@/pages/settings";
 
-import LearnerDashboard from "@/pages/learner/dashboard";
-import MyLearning from "@/pages/learner/my-learning";
-import CourseOverview from "@/pages/learner/course-overview";
-import LessonViewer from "@/pages/learner/lesson-viewer";
-import CourseLearnRedirect from "@/pages/learner/course-learn-redirect";
-import Catalog from "@/pages/learner/catalog";
-import LearnerPaths from "@/pages/learner/paths";
-import LearnerPathDetail from "@/pages/learner/path-detail";
-import LearnerHelp from "@/pages/learner/help";
-import LearningHistory from "@/pages/learner/history";
-import Certificates from "@/pages/learner/certificates";
-import CMSProductView from "@/pages/learner/cms-product-view";
-import LearnerUnitViewer from "@/pages/learner/unit-viewer";
-import AssessmentTake from "@/pages/learner/assessment-take";
-import AssessmentResults from "@/pages/learner/assessment-results";
-import LearnerForums from "@/pages/learner/forums";
-import LearnerForumDetail from "@/pages/learner/forum-detail";
-import LearnerThreadDetail from "@/pages/learner/thread-detail";
-import LearnerSearch from "@/pages/learner/search";
-import SavedItems from "@/pages/learner/saved";
-import SimulationPlayer from "@/pages/learner/simulation-player";
-import Achievements from "@/pages/learner/achievements";
+// Lazy-loaded pages
+const Settings = lazy(() => import("@/pages/settings"));
 
-import InstructorDashboard from "@/pages/instructor/dashboard";
-import InstructorCohorts from "@/pages/instructor/cohorts";
-import CohortDetail from "@/pages/instructor/cohort-detail";
-import InstructorInsights from "@/pages/instructor/insights";
-import LearnerProgressPage from "@/pages/instructor/progress";
-import InstructorAnnouncements from "@/pages/instructor/announcements";
-import InstructorGrading from "@/pages/instructor/grading";
-import SimulationAnalytics from "@/pages/instructor/simulation-analytics";
+// Learner
+const LearnerDashboard = lazy(() => import("@/pages/learner/dashboard"));
+const MyLearning = lazy(() => import("@/pages/learner/my-learning"));
+const CourseOverview = lazy(() => import("@/pages/learner/course-overview"));
+const LessonViewer = lazy(() => import("@/pages/learner/lesson-viewer"));
+const CourseLearnRedirect = lazy(() => import("@/pages/learner/course-learn-redirect"));
+const Catalog = lazy(() => import("@/pages/learner/catalog"));
+const LearnerPaths = lazy(() => import("@/pages/learner/paths"));
+const LearnerPathDetail = lazy(() => import("@/pages/learner/path-detail"));
+const LearnerHelp = lazy(() => import("@/pages/learner/help"));
+const LearningHistory = lazy(() => import("@/pages/learner/history"));
+const Certificates = lazy(() => import("@/pages/learner/certificates"));
+const CMSProductView = lazy(() => import("@/pages/learner/cms-product-view"));
+const LearnerUnitViewer = lazy(() => import("@/pages/learner/unit-viewer"));
+const AssessmentTake = lazy(() => import("@/pages/learner/assessment-take"));
+const AssessmentResults = lazy(() => import("@/pages/learner/assessment-results"));
+const LearnerForums = lazy(() => import("@/pages/learner/forums"));
+const LearnerForumDetail = lazy(() => import("@/pages/learner/forum-detail"));
+const LearnerThreadDetail = lazy(() => import("@/pages/learner/thread-detail"));
+const LearnerSearch = lazy(() => import("@/pages/learner/search"));
+const SavedItems = lazy(() => import("@/pages/learner/saved"));
+const SimulationPlayer = lazy(() => import("@/pages/learner/simulation-player"));
+const Achievements = lazy(() => import("@/pages/learner/achievements"));
 
-import AdminDashboard from "@/pages/admin/dashboard";
-import UserManagement from "@/pages/admin/users";
-import AdminCohorts from "@/pages/admin/cohorts";
-import AdminCohortDetail from "@/pages/admin/cohort-detail";
-import AdminCourses from "@/pages/admin/courses";
-import AdminCourseDetail from "@/pages/admin/course-detail";
-import AdminEnrollments from "@/pages/admin/enrollments";
-import RolesPermissions from "@/pages/admin/roles";
-import AdminReports from "@/pages/admin/reports";
-import AdminNotifications from "@/pages/admin/notifications";
-import AdminIntegrations from "@/pages/admin/integrations";
-import AuditLog from "@/pages/admin/audit";
-import LearnerActivity from "@/pages/admin/learner-activity";
-import OrganizationsPage from "@/pages/admin/organizations";
-import BusinessUnitsPage from "@/pages/admin/business-units";
-import UserOrgAssignmentsPage from "@/pages/admin/user-org-assignments";
-import UserRolesPage from "@/pages/admin/user-roles";
-import ContentRolesPage from "@/pages/admin/content-roles";
-import ConsoleAccessPage from "@/pages/admin/console-access";
-import BulkUserImportPage from "@/pages/admin/bulk-user-import";
-import SimStudio from "@/pages/cms/simstudio";
+// Instructor
+const InstructorDashboard = lazy(() => import("@/pages/instructor/dashboard"));
+const InstructorCohorts = lazy(() => import("@/pages/instructor/cohorts"));
+const CohortDetail = lazy(() => import("@/pages/instructor/cohort-detail"));
+const InstructorInsights = lazy(() => import("@/pages/instructor/insights"));
+const LearnerProgressPage = lazy(() => import("@/pages/instructor/progress"));
+const InstructorAnnouncements = lazy(() => import("@/pages/instructor/announcements"));
+const InstructorGrading = lazy(() => import("@/pages/instructor/grading"));
+const SimulationAnalytics = lazy(() => import("@/pages/instructor/simulation-analytics"));
 
-import CMSDashboard from "@/pages/cms/dashboard";
-import CMSProducts from "@/pages/cms/products";
-import CMSModules from "@/pages/cms/modules";
-import CMSUnits from "@/pages/cms/units";
-import CMSPaths from "@/pages/cms/paths";
-import CMSAssessments from "@/pages/cms/assessments";
-import CMSCertifications from "@/pages/cms/certifications";
-import CMSCertificationDetail from "@/pages/cms/certification-detail";
-import CMSBadgeDetail from "@/pages/cms/badge-detail";
-import CMSBadges from "@/pages/cms/badges";
-import CMSBadgeAnalytics from "@/pages/cms/badge-analytics";
-import CMSAuditTrail from "@/pages/cms/audit-trail";
-import CMSTaxonomy from "@/pages/cms/taxonomy";
-import CMSKnowledge from "@/pages/cms/knowledge";
-import CMSWorkflow from "@/pages/cms/workflow";
-import CMSSettings from "@/pages/cms/settings";
-import CMSMedia from "@/pages/cms/media";
-import CMSProductDetail from "@/pages/cms/product-detail";
-import CMSModuleDetail from "@/pages/cms/module-detail";
-import CMSUnitDetail from "@/pages/cms/unit-detail";
-import CMSUnitEditor from "@/pages/cms/unit-editor";
-import CMSAssessmentDetail from "@/pages/cms/assessment-detail";
-import CMSPathDetail from "@/pages/cms/path-detail";
-import CMSAbout from "@/pages/cms/about";
-import AdminGuide from "@/pages/admin/guide";
+// Admin
+const AdminDashboard = lazy(() => import("@/pages/admin/dashboard"));
+const UserManagement = lazy(() => import("@/pages/admin/users"));
+const AdminCohorts = lazy(() => import("@/pages/admin/cohorts"));
+const AdminCohortDetail = lazy(() => import("@/pages/admin/cohort-detail"));
+const AdminCourses = lazy(() => import("@/pages/admin/courses"));
+const AdminCourseDetail = lazy(() => import("@/pages/admin/course-detail"));
+const AdminEnrollments = lazy(() => import("@/pages/admin/enrollments"));
+const RolesPermissions = lazy(() => import("@/pages/admin/roles"));
+const AdminReports = lazy(() => import("@/pages/admin/reports"));
+const AdminNotifications = lazy(() => import("@/pages/admin/notifications"));
+const AdminIntegrations = lazy(() => import("@/pages/admin/integrations"));
+const AuditLog = lazy(() => import("@/pages/admin/audit"));
+const LearnerActivity = lazy(() => import("@/pages/admin/learner-activity"));
+const OrganizationsPage = lazy(() => import("@/pages/admin/organizations"));
+const BusinessUnitsPage = lazy(() => import("@/pages/admin/business-units"));
+const UserOrgAssignmentsPage = lazy(() => import("@/pages/admin/user-org-assignments"));
+const UserRolesPage = lazy(() => import("@/pages/admin/user-roles"));
+const ContentRolesPage = lazy(() => import("@/pages/admin/content-roles"));
+const ConsoleAccessPage = lazy(() => import("@/pages/admin/console-access"));
+const BulkUserImportPage = lazy(() => import("@/pages/admin/bulk-user-import"));
+const AdminGuide = lazy(() => import("@/pages/admin/guide"));
+
+// CMS
+const SimStudio = lazy(() => import("@/pages/cms/simstudio"));
+const CMSDashboard = lazy(() => import("@/pages/cms/dashboard"));
+const CMSProducts = lazy(() => import("@/pages/cms/products"));
+const CMSModules = lazy(() => import("@/pages/cms/modules"));
+const CMSUnits = lazy(() => import("@/pages/cms/units"));
+const CMSPaths = lazy(() => import("@/pages/cms/paths"));
+const CMSAssessments = lazy(() => import("@/pages/cms/assessments"));
+const CMSCertifications = lazy(() => import("@/pages/cms/certifications"));
+const CMSCertificationDetail = lazy(() => import("@/pages/cms/certification-detail"));
+const CMSBadgeDetail = lazy(() => import("@/pages/cms/badge-detail"));
+const CMSBadges = lazy(() => import("@/pages/cms/badges"));
+const CMSBadgeAnalytics = lazy(() => import("@/pages/cms/badge-analytics"));
+const CMSAuditTrail = lazy(() => import("@/pages/cms/audit-trail"));
+const CMSTaxonomy = lazy(() => import("@/pages/cms/taxonomy"));
+const CMSKnowledge = lazy(() => import("@/pages/cms/knowledge"));
+const CMSWorkflow = lazy(() => import("@/pages/cms/workflow"));
+const CMSSettings = lazy(() => import("@/pages/cms/settings"));
+const CMSMedia = lazy(() => import("@/pages/cms/media"));
+const CMSProductDetail = lazy(() => import("@/pages/cms/product-detail"));
+const CMSModuleDetail = lazy(() => import("@/pages/cms/module-detail"));
+const CMSUnitDetail = lazy(() => import("@/pages/cms/unit-detail"));
+const CMSUnitEditor = lazy(() => import("@/pages/cms/unit-editor"));
+const CMSAssessmentDetail = lazy(() => import("@/pages/cms/assessment-detail"));
+const CMSPathDetail = lazy(() => import("@/pages/cms/path-detail"));
+const CMSAbout = lazy(() => import("@/pages/cms/about"));
+
+function PageLoader() {
+  return (
+    <div className="flex-1 flex items-center justify-center p-8">
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+    </div>
+  );
+}
 
 function ProtectedRoute({ 
   path, 
@@ -145,6 +161,7 @@ function AuthenticatedRouter() {
         <AppSidebar />
         <div id="main-content" className="flex-1 flex flex-col min-h-0 min-w-0" role="main">
           <ErrorBoundary>
+          <Suspense fallback={<PageLoader />}>
           <Switch>
             {/* Learner Routes - accessible to all authenticated users */}
             <Route path="/learn/dashboard" component={LearnerDashboard} />
@@ -240,6 +257,7 @@ function AuthenticatedRouter() {
             <Route path="/" component={LearnerDashboard} />
             <Route component={NotFound} />
           </Switch>
+          </Suspense>
           </ErrorBoundary>
         </div>
         <MobileBottomNav />
