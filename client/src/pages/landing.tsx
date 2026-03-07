@@ -102,10 +102,10 @@ const academies = [
     icon: Shield,
   },
   {
-    title: "Enterprise AI Platforms",
-    description: "Training covering AI architecture, data intelligence, and enterprise platform integration.",
+    title: "& Many More",
+    description: "Academies for IDC, Capital Markets, Transaction Banking, and other Intellect product suites — continuously expanding.",
     gradient: "from-cyan-600 to-blue-700",
-    icon: Brain,
+    icon: Layers,
   },
 ];
 
