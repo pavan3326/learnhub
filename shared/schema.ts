@@ -385,6 +385,11 @@ export type AssessmentMode = "practice" | "required";
 export type RuleType = "product_complete" | "path_complete" | "assessment_pass" | "unit_complete";
 export type AssetKind = "image" | "video" | "file";
 
+// Badge Credentialing Types
+export type BadgeCategory = "domain_mastery" | "regulatory" | "advisory" | "wealthtech" | "architecture" | "operations" | "analytics" | "security" | "learning_path" | "legendary";
+export type BadgeTier = "bronze" | "silver" | "gold" | "platinum";
+export type BadgeShape = "seal" | "shield" | "hexagon" | "column" | "ribbon" | "circle";
+
 // 1) CMS Tenants
 export const cmsTenants = learnhubSchema.table("cms_tenants", {
   tenantId: uuid("tenant_id").primaryKey().default(sql`gen_random_uuid()`),
@@ -732,6 +737,14 @@ export const cmsBadges = learnhubSchema.table("cms_badges", {
   title: text("title").notNull(),
   description: text("description"),
   iconAssetId: uuid("icon_asset_id").references(() => cmsAssets.assetId),
+  category: text("category").$type<BadgeCategory>(),
+  tier: text("tier").$type<BadgeTier>(),
+  track: text("track"),
+  points: integer("points").default(0),
+  shape: text("shape").$type<BadgeShape>(),
+  colors: jsonb("colors").$type<string[]>(),
+  isLegendary: boolean("is_legendary").default(false),
+  isHidden: boolean("is_hidden").default(false),
   status: text("status").$type<CMSStatus>().default("draft"),
   publishedAt: timestamp("published_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),

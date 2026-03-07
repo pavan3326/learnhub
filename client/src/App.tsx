@@ -35,6 +35,7 @@ import LearnerThreadDetail from "@/pages/learner/thread-detail";
 import LearnerSearch from "@/pages/learner/search";
 import SavedItems from "@/pages/learner/saved";
 import SimulationPlayer from "@/pages/learner/simulation-player";
+import Achievements from "@/pages/learner/achievements";
 
 import InstructorDashboard from "@/pages/instructor/dashboard";
 import InstructorCohorts from "@/pages/instructor/cohorts";
@@ -76,6 +77,7 @@ import CMSCertifications from "@/pages/cms/certifications";
 import CMSCertificationDetail from "@/pages/cms/certification-detail";
 import CMSBadgeDetail from "@/pages/cms/badge-detail";
 import CMSBadges from "@/pages/cms/badges";
+import CMSBadgeAnalytics from "@/pages/cms/badge-analytics";
 import CMSTaxonomy from "@/pages/cms/taxonomy";
 import CMSKnowledge from "@/pages/cms/knowledge";
 import CMSWorkflow from "@/pages/cms/workflow";
@@ -160,6 +162,7 @@ function AuthenticatedRouter() {
             <Route path="/learn/assessments/:assessmentId/results/:attemptId" component={AssessmentResults} />
             <Route path="/learn/simulations/:id" component={SimulationPlayer} />
             <Route path="/history" component={LearningHistory} />
+            <Route path="/achievements" component={Achievements} />
             <Route path="/certificates" component={Certificates} />
             <Route path="/settings" component={Settings} />
             <Route path="/course/:id" component={CourseOverview} />
@@ -220,6 +223,7 @@ function AuthenticatedRouter() {
             <Route path="/cms/certifications" component={CMSCertifications} />
             <Route path="/cms/certifications/:id" component={CMSCertificationDetail} />
             <Route path="/cms/badges" component={CMSBadges} />
+            <Route path="/cms/badges/analytics" component={CMSBadgeAnalytics} />
             <Route path="/cms/badges/:id" component={CMSBadgeDetail} />
             <Route path="/cms/media" component={CMSMedia} />
             <Route path="/cms/taxonomy" component={CMSTaxonomy} />

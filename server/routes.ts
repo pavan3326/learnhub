@@ -3900,7 +3900,7 @@ export async function registerRoutes(
       const authResult = await requireSystemRole(req, res, ['admin', 'author']);
       if (!authResult) return;
       
-      const { title, badgeKey, description } = req.body;
+      const { title, badgeKey, description, category, tier, track, points, shape, colors, isLegendary, isHidden } = req.body;
 
       if (!title || !badgeKey) {
         return res.status(400).json({ error: "Title and badge key are required" });
@@ -3910,6 +3910,14 @@ export async function registerRoutes(
         title,
         badgeKey,
         description,
+        ...(category && { category }),
+        ...(tier && { tier }),
+        ...(track && { track }),
+        ...(points !== undefined && { points }),
+        ...(shape && { shape }),
+        ...(colors && { colors }),
+        ...(isLegendary !== undefined && { isLegendary }),
+        ...(isHidden !== undefined && { isHidden }),
       });
       res.status(201).json(badge);
     } catch (error) {
@@ -3949,6 +3957,14 @@ export async function registerRoutes(
           badgeKey,
           description: b.description ?? null,
           iconAssetId: b.iconAssetId ?? null,
+          ...(b.category && { category: b.category }),
+          ...(b.tier && { tier: b.tier }),
+          ...(b.track && { track: b.track }),
+          ...(b.points !== undefined && { points: b.points }),
+          ...(b.shape && { shape: b.shape }),
+          ...(b.colors && { colors: b.colors }),
+          ...(b.isLegendary !== undefined && { isLegendary: b.isLegendary }),
+          ...(b.isHidden !== undefined && { isHidden: b.isHidden }),
         });
 
         // 2) Create trigger rules if provided
@@ -4038,6 +4054,127 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Update CMS badge error:", error);
       res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ── AI Badge Generation ──────────────────────────────────────
+  app.post("/api/cms/badges/ai-generate", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { scope, productId, pathId } = req.body;
+
+      if (!scope || !['product', 'path'].includes(scope)) {
+        return res.status(400).json({ error: "scope must be 'product' or 'path'" });
+      }
+
+      const { generateBadgesForProduct, generateBadgesForPath } = await import("./ai-badge-service");
+
+      let badges;
+      if (scope === 'product') {
+        if (!productId) return res.status(400).json({ error: "productId is required for product scope" });
+        badges = await generateBadgesForProduct(productId);
+      } else {
+        if (!pathId) return res.status(400).json({ error: "pathId is required for path scope" });
+        badges = await generateBadgesForPath(pathId);
+      }
+
+      res.json({ badges, count: badges.length });
+    } catch (error: any) {
+      console.error("AI badge generation error:", error);
+      if (error.message?.includes("GEMINI_API_KEY")) {
+        return res.status(503).json({ error: error.message });
+      }
+      res.status(500).json({ error: error.message || "AI badge generation failed" });
+    }
+  });
+
+  app.post("/api/cms/badges/ai-enhance", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { title, description, category, tier, entityContext } = req.body;
+      if (!title) return res.status(400).json({ error: "title is required" });
+
+      const { enhanceBadge } = await import("./ai-badge-service");
+      const enhanced = await enhanceBadge({ title, description, category, tier }, entityContext);
+
+      res.json(enhanced);
+    } catch (error: any) {
+      console.error("AI badge enhance error:", error);
+      if (error.message?.includes("GEMINI_API_KEY")) {
+        return res.status(503).json({ error: error.message });
+      }
+      res.status(500).json({ error: error.message || "AI badge enhancement failed" });
+    }
+  });
+
+  // Badge Analytics
+  app.get("/api/cms/badges/analytics", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      // Get all badges
+      const allBadges = await storage.getCMSBadges();
+      
+      // Get issuance counts per badge
+      const badgeStats = await Promise.all(allBadges.map(async (badge: any) => {
+        let issuedCount = 0;
+        try {
+          const deps = await storage.getBadgeDependencies(badge.badgeId);
+          issuedCount = deps.issuedCount;
+        } catch { /* table may not exist */ }
+        return {
+          badgeId: badge.badgeId,
+          title: badge.title,
+          category: badge.category,
+          tier: badge.tier,
+          points: badge.points,
+          status: badge.status,
+          issuedCount,
+        };
+      }));
+
+      // Aggregate stats
+      const totalBadges = allBadges.length;
+      const publishedBadges = allBadges.filter((b: any) => b.status === "published").length;
+      const totalIssued = badgeStats.reduce((sum, b) => sum + b.issuedCount, 0);
+      
+      const byCategory: Record<string, { count: number; issued: number }> = {};
+      const byTier: Record<string, { count: number; issued: number }> = {};
+      
+      for (const b of badgeStats) {
+        const cat = b.category || "uncategorized";
+        if (!byCategory[cat]) byCategory[cat] = { count: 0, issued: 0 };
+        byCategory[cat].count++;
+        byCategory[cat].issued += b.issuedCount;
+
+        const tier = b.tier || "untiered";
+        if (!byTier[tier]) byTier[tier] = { count: 0, issued: 0 };
+        byTier[tier].count++;
+        byTier[tier].issued += b.issuedCount;
+      }
+
+      // Top badges by issuance
+      const topBadges = [...badgeStats]
+        .sort((a, b) => b.issuedCount - a.issuedCount)
+        .slice(0, 10);
+
+      res.json({
+        totalBadges,
+        publishedBadges,
+        totalIssued,
+        byCategory,
+        byTier,
+        topBadges,
+        badges: badgeStats,
+      });
+    } catch (error: any) {
+      console.error("Badge analytics error:", error);
+      res.status(500).json({ error: "Failed to load badge analytics" });
     }
   });
 

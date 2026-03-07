@@ -9,15 +9,23 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, BadgeCheck, MoreHorizontal, Edit, Trash2, Upload } from "lucide-react";
+import { Plus, BadgeCheck, MoreHorizontal, Edit, Trash2, Upload, Sparkles, Loader2, BarChart3 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Link, useLocation } from "wouter";
 import type { CMSBadge } from "@shared/schema";
 
 export default function CMSBadges() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isAIOpen, setIsAIOpen] = useState(false);
+  const [aiScope, setAIScope] = useState<string>("");
+  const [aiScopeId, setAIScopeId] = useState<string>("");
+  const [aiPreview, setAIPreview] = useState<any[]>([]);
+  const [aiSelected, setAISelected] = useState<Set<number>>(new Set());
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importPreview, setImportPreview] = useState<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -74,6 +82,88 @@ export default function CMSBadges() {
       toast({ title: "Cannot delete badge", description: error.message, variant: "destructive" });
     },
   });
+
+  // AI Badge Generation
+  const { data: allProducts = [] } = useQuery<any[]>({
+    queryKey: ["/api/cms/products"],
+    enabled: isAIOpen,
+  });
+
+  const { data: allPaths = [] } = useQuery<any[]>({
+    queryKey: ["/api/cms/paths"],
+    enabled: isAIOpen,
+  });
+
+  const aiGenerateMutation = useMutation({
+    mutationFn: async (data: { scope: string; productId?: string; pathId?: string }) => {
+      return await apiRequest("POST", "/api/cms/badges/ai-generate", data);
+    },
+    onSuccess: (data: any) => {
+      const badges = data.badges || [];
+      setAIPreview(badges);
+      setAISelected(new Set(badges.map((_: any, i: number) => i)));
+      if (badges.length === 0) {
+        toast({ title: "No badges generated", description: "AI returned no badge suggestions for this content.", variant: "destructive" });
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: "AI Generation Failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const aiImportMutation = useMutation({
+    mutationFn: async (badges: any[]) => {
+      return await apiRequest("POST", "/api/cms/badges/import", { badges });
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/badges"] });
+      setIsAIOpen(false);
+      setAIPreview([]);
+      setAISelected(new Set());
+      setAIScope("");
+      setAIScopeId("");
+      toast({ title: `Imported ${data.imported} AI-generated badge(s) successfully` });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Import failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const handleAIGenerate = () => {
+    if (!aiScope || !aiScopeId) {
+      toast({ title: "Select a scope", description: "Choose a product or learning path to generate badges for.", variant: "destructive" });
+      return;
+    }
+    aiGenerateMutation.mutate({
+      scope: aiScope,
+      ...(aiScope === "product" ? { productId: aiScopeId } : { pathId: aiScopeId }),
+    });
+  };
+
+  const handleAIImport = () => {
+    const selected = aiPreview.filter((_, i) => aiSelected.has(i));
+    if (selected.length === 0) {
+      toast({ title: "No badges selected", variant: "destructive" });
+      return;
+    }
+    aiImportMutation.mutate(selected);
+  };
+
+  const toggleAISelect = (index: number) => {
+    setAISelected(prev => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  };
+
+  const tierColors: Record<string, string> = {
+    bronze: "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300",
+    silver: "bg-slate-100 text-slate-800 dark:bg-slate-800/50 dark:text-slate-300",
+    gold: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
+    platinum: "bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300",
+  };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -132,6 +222,7 @@ export default function CMSBadges() {
           <h1 className="text-2xl font-semibold" data-testid="text-page-title">Badges</h1>
           <p className="text-muted-foreground">Manage achievement badges</p>
         </div>
+        <div className="flex items-center gap-2">
         <input
             ref={fileInputRef}
             type="file"
@@ -139,9 +230,19 @@ export default function CMSBadges() {
             className="hidden"
             onChange={handleFileSelect}
           />
+          <Link href="/cms/badges/analytics">
+            <Button variant="outline">
+              <BarChart3 className="h-4 w-4 mr-2" />
+              Analytics
+            </Button>
+          </Link>
           <Button variant="outline" onClick={() => fileInputRef.current?.click()} data-testid="button-import-badge">
             <Upload className="h-4 w-4 mr-2" />
             Import JSON
+          </Button>
+          <Button variant="outline" onClick={() => setIsAIOpen(true)} data-testid="button-ai-generate">
+            <Sparkles className="h-4 w-4 mr-2" />
+            AI Generate
           </Button>
         <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
           <DialogTrigger asChild>
@@ -176,6 +277,7 @@ export default function CMSBadges() {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {badges?.length === 0 ? (
@@ -193,6 +295,21 @@ export default function CMSBadges() {
                   <div className="flex-1 min-w-0">
                     <CardTitle className="text-base truncate">{badge.title}</CardTitle>
                     <CardDescription className="text-xs">{badge.badgeKey}</CardDescription>
+                    <div className="flex items-center gap-1.5 mt-1.5">
+                      {(badge as any).tier && (
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${tierColors[(badge as any).tier] || "bg-muted text-muted-foreground"}`}>
+                          {(badge as any).tier}
+                        </span>
+                      )}
+                      {(badge as any).category && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground font-medium">
+                          {(badge as any).category.replace(/_/g, " ")}
+                        </span>
+                      )}
+                      {(badge as any).points > 0 && (
+                        <span className="text-[10px] text-muted-foreground">{(badge as any).points} XP</span>
+                      )}
+                    </div>
                   </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild onClick={(e) => e.preventDefault()}>
@@ -281,6 +398,186 @@ export default function CMSBadges() {
                 <Button onClick={() => importMutation.mutate(importPreview)} disabled={importMutation.isPending}>
                   {importMutation.isPending ? "Importing..." : `Import ${previewBadges.length} Badge(s)`}
                 </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* AI Badge Generation Dialog */}
+      <Dialog open={isAIOpen} onOpenChange={(open) => { setIsAIOpen(open); if (!open) { setAIPreview([]); setAISelected(new Set()); setAIScope(""); setAIScopeId(""); } }}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-amber-500" />
+              AI Badge Generator
+            </DialogTitle>
+          </DialogHeader>
+
+          {aiPreview.length === 0 ? (
+            <div className="space-y-4 py-2">
+              <p className="text-sm text-muted-foreground">
+                Select a product academy or learning path to automatically generate professional BFSI competency badges with AI.
+              </p>
+              <div className="space-y-3">
+                <div>
+                  <Label>Scope</Label>
+                  <Select value={aiScope} onValueChange={(v) => { setAIScope(v); setAIScopeId(""); }}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select scope..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="product">Product Academy</SelectItem>
+                      <SelectItem value="path">Learning Path</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {aiScope === "product" && (
+                  <div>
+                    <Label>Product</Label>
+                    <Select value={aiScopeId} onValueChange={setAIScopeId}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select product..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {allProducts.map((p: any) => (
+                          <SelectItem key={p.productId} value={p.productId}>{p.title}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                {aiScope === "path" && (
+                  <div>
+                    <Label>Learning Path</Label>
+                    <Select value={aiScopeId} onValueChange={setAIScopeId}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select learning path..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {allPaths.map((p: any) => (
+                          <SelectItem key={p.pathId} value={p.pathId}>{p.title}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" onClick={() => setIsAIOpen(false)}>Cancel</Button>
+                <Button 
+                  onClick={handleAIGenerate} 
+                  disabled={!aiScope || !aiScopeId || aiGenerateMutation.isPending}
+                >
+                  {aiGenerateMutation.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Generating with AI...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4 mr-2" />
+                      Generate Badges
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-muted-foreground">
+                  {aiPreview.length} badge(s) generated — {aiSelected.size} selected
+                </p>
+                <div className="flex gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => setAISelected(new Set(aiPreview.map((_: any, i: number) => i)))}>
+                    Select All
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setAISelected(new Set())}>
+                    Deselect All
+                  </Button>
+                </div>
+              </div>
+              <div className="space-y-3 max-h-[50vh] overflow-y-auto pr-1">
+                {aiPreview.map((b: any, i: number) => (
+                  <div 
+                    key={i} 
+                    className={`rounded-lg border p-4 space-y-2 cursor-pointer transition-colors ${aiSelected.has(i) ? "border-primary bg-primary/5" : "opacity-60"}`}
+                    onClick={() => toggleAISelect(i)}
+                  >
+                    <div className="flex items-start gap-3">
+                      <Checkbox 
+                        checked={aiSelected.has(i)} 
+                        onCheckedChange={() => toggleAISelect(i)}
+                        className="mt-1"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-sm font-semibold">{b.title}</p>
+                          {b.tier && (
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${tierColors[b.tier] || ""}`}>
+                              {b.tier}
+                            </span>
+                          )}
+                          {b.category && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
+                              {b.category.replace(/_/g, " ")}
+                            </span>
+                          )}
+                          {b.points > 0 && (
+                            <span className="text-[10px] text-muted-foreground">{b.points} XP</span>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">{b.description}</p>
+                        <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                          {b.shape && (
+                            <span className="text-[10px] text-muted-foreground">Shape: {b.shape}</span>
+                          )}
+                          {b.track && (
+                            <span className="text-[10px] text-muted-foreground">Track: {b.track.replace(/_/g, " ")}</span>
+                          )}
+                          {b.colors && Array.isArray(b.colors) && (
+                            <span className="flex items-center gap-1">
+                              <span className="w-3 h-3 rounded-full inline-block border" style={{ backgroundColor: b.colors[0] }} />
+                              <span className="w-3 h-3 rounded-full inline-block border" style={{ backgroundColor: b.colors[1] }} />
+                            </span>
+                          )}
+                        </div>
+                        {Array.isArray(b.rules) && b.rules.length > 0 && (
+                          <div className="mt-1.5">
+                            <p className="text-[10px] font-medium text-muted-foreground">Rules ({b.rules.length}):</p>
+                            {b.rules.map((r: any, ri: number) => (
+                              <p key={ri} className="text-[10px] text-muted-foreground pl-2">
+                                • {r.ruleType}
+                              </p>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-between gap-2 pt-2">
+                <Button variant="outline" onClick={() => { setAIPreview([]); setAISelected(new Set()); }}>
+                  ← Back
+                </Button>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={() => setIsAIOpen(false)}>Cancel</Button>
+                  <Button 
+                    onClick={handleAIImport} 
+                    disabled={aiSelected.size === 0 || aiImportMutation.isPending}
+                  >
+                    {aiImportMutation.isPending ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Importing...
+                      </>
+                    ) : (
+                      `Import ${aiSelected.size} Badge(s)`
+                    )}
+                  </Button>
+                </div>
               </div>
             </div>
           )}

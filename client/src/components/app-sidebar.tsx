@@ -60,6 +60,7 @@ import {
   Target,
   Building2,
   Briefcase,
+  Trophy,
 } from "lucide-react";
 import type { UserRole } from "@shared/schema";
 
@@ -79,6 +80,7 @@ const learnerMenu: MenuItem[] = [
   { title: "Forums", icon: MessageSquare, url: "/forums", entitlementKey: "forums" },
   { title: "Search", icon: Search, url: "/search", entitlementKey: "search" },
   { title: "Learning History", icon: History, url: "/history", entitlementKey: "history" },
+  { title: "Achievements", icon: Trophy, url: "/achievements", entitlementKey: "certificates" },
   { title: "Certificates", icon: Award, url: "/certificates", entitlementKey: "certificates" },
   { title: "Help", icon: HelpCircle, url: "/help", entitlementKey: "help" },
   { title: "Settings", icon: Settings, url: "/settings", entitlementKey: "settings" },

@@ -24,9 +24,13 @@ import {
   BookOpen,
   GraduationCap,
   ImageIcon,
+  Sparkles,
+  Loader2,
+  Palette,
 } from "lucide-react";
 import { StatusWorkflow } from "@/components/cms/status-workflow";
 import { MediaPicker } from "@/components/cms/media-picker";
+import { BadgeCard } from "@/components/badge-card";
 
 interface CMSBadge {
   badgeId: string;
@@ -34,6 +38,14 @@ interface CMSBadge {
   title: string;
   description: string | null;
   iconAssetId: string | null;
+  category: string | null;
+  tier: string | null;
+  track: string | null;
+  points: number;
+  shape: string | null;
+  colors: string[] | null;
+  isLegendary: boolean;
+  isHidden: boolean;
   status: string;
   createdAt: string;
   updatedAt: string | null;
@@ -78,6 +90,67 @@ export default function CMSBadgeDetail() {
   };
   const [newRuleType, setNewRuleType] = useState<string>("");
   const [newRuleEntityId, setNewRuleEntityId] = useState("");
+  const [isAIEnhancing, setIsAIEnhancing] = useState(false);
+
+  const categoryOptions = [
+    { value: "domain_mastery", label: "Domain Mastery" },
+    { value: "regulatory", label: "Regulatory" },
+    { value: "advisory", label: "Advisory" },
+    { value: "wealthtech", label: "WealthTech" },
+    { value: "architecture", label: "Architecture" },
+    { value: "operations", label: "Operations" },
+    { value: "analytics", label: "Analytics" },
+    { value: "security", label: "Security" },
+    { value: "learning_path", label: "Learning Path" },
+    { value: "legendary", label: "Legendary" },
+  ];
+
+  const tierOptions = [
+    { value: "bronze", label: "Bronze (100 XP)" },
+    { value: "silver", label: "Silver (250 XP)" },
+    { value: "gold", label: "Gold (500 XP)" },
+    { value: "platinum", label: "Platinum (1000 XP)" },
+  ];
+
+  const shapeOptions = [
+    { value: "seal", label: "Seal — Certification" },
+    { value: "shield", label: "Shield — Governance" },
+    { value: "hexagon", label: "Hexagon — Technology" },
+    { value: "column", label: "Column — Institutional" },
+    { value: "ribbon", label: "Ribbon — Milestone" },
+    { value: "circle", label: "Circle — Foundational" },
+  ];
+
+  const tierPoints: Record<string, number> = { bronze: 100, silver: 250, gold: 500, platinum: 1000 };
+
+  const aiEnhanceMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/cms/badges/ai-enhance", {
+        title: badge?.title,
+        description: badge?.description,
+        category: badge?.category,
+        tier: badge?.tier,
+      });
+    },
+    onSuccess: (data: any) => {
+      if (data.title || data.category || data.tier) {
+        const updates: Record<string, any> = {};
+        if (data.title) updates.title = data.title;
+        if (data.description) updates.description = data.description;
+        if (data.category) updates.category = data.category;
+        if (data.tier) updates.tier = data.tier;
+        if (data.track) updates.track = data.track;
+        if (data.shape) updates.shape = data.shape;
+        if (data.colors) updates.colors = data.colors;
+        if (data.points) updates.points = data.points;
+        updateBadgeMutation.mutate(updates);
+        toast({ title: "Badge enhanced with AI", description: "Metadata updated with AI suggestions" });
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: "AI Enhancement Failed", description: error.message, variant: "destructive" });
+    },
+  });
 
   const { data: badge, isLoading } = useQuery<CMSBadge>({
     queryKey: ["/api/cms/badges", badgeId],
@@ -227,10 +300,20 @@ export default function CMSBadgeDetail() {
           </div>
           <p className="text-muted-foreground">{badge.badgeKey}</p>
         </div>
-        <Button variant="outline" data-testid="button-edit" onClick={() => setIsEditOpen(true)}>
-          <Edit className="h-4 w-4 mr-2" />
-          Edit Badge
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" data-testid="button-edit" onClick={() => setIsEditOpen(true)}>
+            <Edit className="h-4 w-4 mr-2" />
+            Edit Badge
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => aiEnhanceMutation.mutate()}
+            disabled={aiEnhanceMutation.isPending}
+          >
+            {aiEnhanceMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}
+            AI Enhance
+          </Button>
+        </div>
       </div>
 
       {/* Edit Badge Dialog */}
@@ -242,12 +325,18 @@ export default function CMSBadgeDetail() {
           <form onSubmit={(e) => {
             e.preventDefault();
             const formData = new FormData(e.currentTarget);
+            const tier = formData.get("tier") as string;
             updateBadgeMutation.mutate({
               title: formData.get("title") as string,
               badgeKey: formData.get("badgeKey") as string,
               description: formData.get("description") as string || null,
+              category: formData.get("category") as string || null,
+              tier: tier || null,
+              track: formData.get("track") as string || null,
+              points: tier ? tierPoints[tier] : (parseInt(formData.get("points") as string) || null),
+              shape: formData.get("shape") as string || null,
             }, { onSuccess: () => setIsEditOpen(false) });
-          }} className="space-y-4">
+          }} className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
             <div className="space-y-2">
               <Label htmlFor="edit-title">Title</Label>
               <Input id="edit-title" name="title" defaultValue={badge.title} required />
@@ -259,6 +348,39 @@ export default function CMSBadgeDetail() {
             <div className="space-y-2">
               <Label htmlFor="edit-description">Description</Label>
               <Textarea id="edit-description" name="description" defaultValue={badge.description || ""} />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-category">Category</Label>
+                <select id="edit-category" name="category" defaultValue={badge.category || ""} className="w-full rounded-md border p-2 text-sm bg-background">
+                  <option value="">None</option>
+                  {categoryOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-tier">Tier</Label>
+                <select id="edit-tier" name="tier" defaultValue={badge.tier || ""} className="w-full rounded-md border p-2 text-sm bg-background">
+                  <option value="">None</option>
+                  {tierOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-shape">Shape</Label>
+                <select id="edit-shape" name="shape" defaultValue={badge.shape || ""} className="w-full rounded-md border p-2 text-sm bg-background">
+                  <option value="">None</option>
+                  {shapeOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-points">Points (auto from tier)</Label>
+                <Input id="edit-points" name="points" type="number" defaultValue={badge.points || ""} placeholder="Auto-set by tier" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-track">Track / Domain</Label>
+              <Input id="edit-track" name="track" defaultValue={badge.track || ""} placeholder="e.g. Mutual Fund Advisory" />
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsEditOpen(false)}>Cancel</Button>
@@ -275,10 +397,68 @@ export default function CMSBadgeDetail() {
           <CardTitle>Badge Details</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          {/* Badge Visual Preview */}
+          <div className="flex justify-center py-4 bg-muted/30 rounded-lg">
+            <BadgeCard
+              title={badge.title}
+              tier={badge.tier}
+              category={badge.category}
+              shape={badge.shape}
+              colors={badge.colors}
+              iconUrl={badge.iconAssetId ? undefined : undefined}
+              points={badge.points}
+              size="lg"
+            />
+          </div>
           {badge.description && (
             <div>
               <label className="text-sm font-medium">Description</label>
               <p className="text-muted-foreground">{badge.description}</p>
+            </div>
+          )}
+          {(badge.category || badge.tier || badge.shape || badge.track) && (
+            <div className="flex flex-wrap gap-2">
+              {badge.category && (
+                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary">
+                  <Palette className="h-3 w-3" />
+                  {categoryOptions.find(o => o.value === badge.category)?.label || badge.category}
+                </span>
+              )}
+              {badge.tier && (
+                <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${
+                  badge.tier === "platinum" ? "bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-300" :
+                  badge.tier === "gold" ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300" :
+                  badge.tier === "silver" ? "bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300" :
+                  "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300"
+                }`}>
+                  <Medal className="h-3 w-3" />
+                  {badge.tier.charAt(0).toUpperCase() + badge.tier.slice(1)}
+                  {badge.points ? ` · ${badge.points} XP` : ""}
+                </span>
+              )}
+              {badge.shape && (
+                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-muted text-muted-foreground">
+                  {shapeOptions.find(o => o.value === badge.shape)?.label || badge.shape}
+                </span>
+              )}
+              {badge.track && (
+                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300">
+                  {badge.track}
+                </span>
+              )}
+            </div>
+          )}
+          {badge.colors && badge.colors.length > 0 && (
+            <div>
+              <label className="text-sm font-medium">Colors</label>
+              <div className="flex gap-2 mt-1">
+                {badge.colors.map((color: string, idx: number) => (
+                  <div key={idx} className="flex items-center gap-1">
+                    <div className="w-5 h-5 rounded border" style={{ backgroundColor: color }} />
+                    <span className="text-xs text-muted-foreground">{color}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
           <div className="grid grid-cols-2 gap-4">

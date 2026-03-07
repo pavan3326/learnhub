@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Award, Trophy, Star, Target, Zap, Medal, Shield, Crown } from "lucide-react";
+import { Award } from "lucide-react";
+import { BadgeCard } from "@/components/badge-card";
 
 interface IssuedBadge {
   issuedId: string;
@@ -15,29 +16,13 @@ interface IssuedBadge {
     description: string | null;
     badgeKey: string;
     iconUrl?: string | null;
+    tier?: string | null;
+    category?: string | null;
+    shape?: string | null;
+    colors?: string[] | null;
+    points?: number | null;
   } | null;
 }
-
-const badgeIcons: Record<string, typeof Award> = {
-  first_course: Trophy,
-  streak_7: Zap,
-  streak_30: Star,
-  completionist: Target,
-  fast_learner: Medal,
-  top_performer: Crown,
-  helper: Shield,
-  default: Award,
-};
-
-const badgeColors: Record<string, string> = {
-  first_course: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
-  streak_7: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
-  streak_30: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400",
-  completionist: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
-  fast_learner: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
-  top_performer: "bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400",
-  default: "bg-muted text-muted-foreground",
-};
 
 export function BadgesSection() {
   const { data: badges, isLoading, isError, refetch } = useQuery<IssuedBadge[]>({
@@ -94,32 +79,21 @@ export function BadgesSection() {
           <p className="text-sm">Complete courses to earn badges</p>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          {displayBadges.slice(0, 8).map((ib) => {
-            const badgeKey = ib.badge?.badgeKey || "default";
-            const IconComponent = badgeIcons[badgeKey] || badgeIcons.default;
-            const colorClass = badgeColors[badgeKey] || badgeColors.default;
-            const iconUrl = ib.badge?.iconUrl;
-            return (
-              <div
-                key={ib.issuedId}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full ${colorClass}`}
-                data-testid={`badge-${ib.badgeId}`}
-                title={ib.badge?.description || ""}
-              >
-                {iconUrl ? (
-                  <img
-                    src={iconUrl}
-                    alt={ib.badge?.title || "Badge"}
-                    className="h-5 w-5 rounded-full object-cover"
-                  />
-                ) : (
-                  <IconComponent className="h-4 w-4" />
-                )}
-                <span className="text-sm font-medium">{ib.badge?.title || "Badge"}</span>
-              </div>
-            );
-          })}
+        <div className="flex flex-wrap gap-3">
+          {displayBadges.slice(0, 8).map((ib) => (
+            <div key={ib.issuedId} data-testid={`badge-${ib.badgeId}`} title={ib.badge?.description || ""}>
+              <BadgeCard
+                title={ib.badge?.title || "Badge"}
+                tier={ib.badge?.tier}
+                category={ib.badge?.category}
+                shape={ib.badge?.shape}
+                colors={ib.badge?.colors}
+                iconUrl={ib.badge?.iconUrl}
+                points={ib.badge?.points}
+                size="sm"
+              />
+            </div>
+          ))}
         </div>
       )}
     </Card>

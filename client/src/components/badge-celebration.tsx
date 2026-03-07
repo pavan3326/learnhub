@@ -2,8 +2,9 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Award, Trophy, Star, Target, Zap, Medal, Shield, Crown, X } from "lucide-react";
+import { Award, Trophy, Medal, X } from "lucide-react";
 import { celebrateCompletion } from "@/lib/confetti";
+import { BadgeCard } from "@/components/badge-card";
 
 interface EarnedBadge {
   issuedId: string;
@@ -15,6 +16,11 @@ interface EarnedBadge {
     description: string | null;
     badgeKey: string;
     iconUrl?: string | null;
+    tier?: string | null;
+    category?: string | null;
+    shape?: string | null;
+    colors?: string[] | null;
+    points?: number | null;
   } | null;
 }
 
@@ -33,27 +39,6 @@ interface Credentials {
   badges: EarnedBadge[];
   certifications: EarnedCertification[];
 }
-
-const badgeIcons: Record<string, typeof Award> = {
-  first_course: Trophy,
-  streak_7: Zap,
-  streak_30: Star,
-  completionist: Target,
-  fast_learner: Medal,
-  top_performer: Crown,
-  helper: Shield,
-  default: Award,
-};
-
-const badgeColors: Record<string, string> = {
-  first_course: "from-amber-400 to-amber-600",
-  streak_7: "from-blue-400 to-blue-600",
-  streak_30: "from-purple-400 to-purple-600",
-  completionist: "from-green-400 to-green-600",
-  fast_learner: "from-orange-400 to-orange-600",
-  top_performer: "from-rose-400 to-rose-600",
-  default: "from-primary/80 to-primary",
-};
 
 export function BadgeCelebrationModal({
   credentials,
@@ -135,52 +120,45 @@ export function BadgeCelebrationModal({
         {/* Badges */}
         {hasBadges && (
           <div className="space-y-3">
-            {credentials.badges.map((ib, idx) => {
-              const badgeKey = ib.badge?.badgeKey || "default";
-              const IconComponent = badgeIcons[badgeKey] || badgeIcons.default;
-              const gradient = badgeColors[badgeKey] || badgeColors.default;
-              const iconUrl = ib.badge?.iconUrl;
-              return (
-                <motion.div
-                  key={ib.issuedId || ib.badgeId}
-                  initial={{ opacity: 0, x: -30, scale: 0.9 }}
-                  animate={{ opacity: 1, x: 0, scale: 1 }}
-                  transition={{ type: "spring", stiffness: 300, damping: 22, delay: 0.4 + idx * 0.12 }}
-                  className="flex items-center gap-4 p-4 rounded-xl border bg-card shadow-sm"
-                  data-testid={`earned-badge-${ib.badgeId}`}
-                >
-                  {iconUrl ? (
-                    <div className="w-14 h-14 rounded-full flex-shrink-0 shadow-md overflow-hidden ring-2 ring-amber-400/50">
-                      <img
-                        src={iconUrl}
-                        alt={ib.badge?.title || "Badge"}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  ) : (
-                    <div
-                      className={`w-14 h-14 rounded-full bg-gradient-to-br ${gradient} flex items-center justify-center flex-shrink-0 shadow-md`}
-                    >
-                      <IconComponent className="h-7 w-7 text-white" />
-                    </div>
-                  )}
-                  <div className="text-left flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Award className="h-4 w-4 text-amber-500" />
-                      <span className="text-xs font-medium uppercase tracking-wide text-amber-600 dark:text-amber-400">Badge</span>
-                    </div>
-                    <h3 className="font-semibold text-foreground truncate">
-                      {ib.badge?.title || "Badge Earned"}
-                    </h3>
-                    {ib.badge?.description && (
-                      <p className="text-sm text-muted-foreground line-clamp-2">
-                        {ib.badge.description}
-                      </p>
+            {credentials.badges.map((ib, idx) => (
+              <motion.div
+                key={ib.issuedId || ib.badgeId}
+                initial={{ opacity: 0, x: -30, scale: 0.9 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                transition={{ type: "spring", stiffness: 300, damping: 22, delay: 0.4 + idx * 0.12 }}
+                className="flex items-center gap-4 p-4 rounded-xl border bg-card shadow-sm"
+                data-testid={`earned-badge-${ib.badgeId}`}
+              >
+                <BadgeCard
+                  title={ib.badge?.title || "Badge"}
+                  tier={ib.badge?.tier}
+                  category={ib.badge?.category}
+                  shape={ib.badge?.shape}
+                  colors={ib.badge?.colors}
+                  iconUrl={ib.badge?.iconUrl}
+                  points={ib.badge?.points}
+                  size="md"
+                  showLabel={false}
+                />
+                <div className="text-left flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Award className="h-4 w-4 text-amber-500" />
+                    <span className="text-xs font-medium uppercase tracking-wide text-amber-600 dark:text-amber-400">Badge</span>
+                    {ib.badge?.points && (
+                      <span className="text-xs text-muted-foreground ml-auto">{ib.badge.points} XP</span>
                     )}
                   </div>
-                </motion.div>
-              );
-            })}
+                  <h3 className="font-semibold text-foreground truncate">
+                    {ib.badge?.title || "Badge Earned"}
+                  </h3>
+                  {ib.badge?.description && (
+                    <p className="text-sm text-muted-foreground line-clamp-2">
+                      {ib.badge.description}
+                    </p>
+                  )}
+                </div>
+              </motion.div>
+            ))}
           </div>
         )}
 
