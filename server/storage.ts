@@ -283,6 +283,12 @@ import {
   type InsertScormPackage,
   type ScormRuntimeData,
   type InsertScormRuntimeData,
+  learnerProfiles,
+  type LearnerProfile,
+  type InsertLearnerProfile,
+  diagnosticResults,
+  type DiagnosticResult,
+  type InsertDiagnosticResult,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -475,6 +481,17 @@ export interface IStorage {
     instructorConsole: boolean;
     adminConsole: boolean;
   }>>;
+
+  // Learner Profiles
+  getLearnerProfile(userId: string): Promise<LearnerProfile | undefined>;
+  upsertLearnerProfile(userId: string, data: Partial<InsertLearnerProfile>): Promise<LearnerProfile>;
+
+  // Diagnostic Results
+  getDiagnosticResult(userId: string, productId: string): Promise<DiagnosticResult | undefined>;
+  createDiagnosticResult(data: InsertDiagnosticResult): Promise<DiagnosticResult>;
+
+  // Activity Heatmap
+  getActivityHeatmap(userId: string, days: number): Promise<Array<{ date: string; count: number }>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4972,6 +4989,59 @@ export class DatabaseStorage implements IStorage {
     }
     const [created] = await db.insert(scormRuntimeData).values(data as any).returning();
     return created;
+  }
+
+  // Learner Profiles
+  async getLearnerProfile(userId: string): Promise<LearnerProfile | undefined> {
+    const result = await db.select().from(learnerProfiles)
+      .where(eq(learnerProfiles.userId, userId)).limit(1);
+    return result[0];
+  }
+
+  async upsertLearnerProfile(userId: string, data: Partial<InsertLearnerProfile>): Promise<LearnerProfile> {
+    const existing = await this.getLearnerProfile(userId);
+    if (existing) {
+      const [updated] = await db.update(learnerProfiles)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(learnerProfiles.userId, userId))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(learnerProfiles)
+      .values({ ...data, userId } as any)
+      .returning();
+    return created;
+  }
+
+  // Diagnostic Results
+  async getDiagnosticResult(userId: string, productId: string): Promise<DiagnosticResult | undefined> {
+    const result = await db.select().from(diagnosticResults)
+      .where(and(
+        eq(diagnosticResults.userId, userId),
+        eq(diagnosticResults.productId, productId)
+      ))
+      .orderBy(desc(diagnosticResults.createdAt))
+      .limit(1);
+    return result[0];
+  }
+
+  async createDiagnosticResult(data: InsertDiagnosticResult): Promise<DiagnosticResult> {
+    const [created] = await db.insert(diagnosticResults).values(data as any).returning();
+    return created;
+  }
+
+  // Activity Heatmap
+  async getActivityHeatmap(userId: string, days: number): Promise<Array<{ date: string; count: number }>> {
+    const since = new Date();
+    since.setDate(since.getDate() - days);
+    const result = await db.execute(sql`
+      SELECT DATE(created_at AT TIME ZONE 'UTC') as date, COUNT(*)::int as count
+      FROM learnhub.activity_events
+      WHERE user_id = ${userId} AND created_at >= ${since}
+      GROUP BY DATE(created_at AT TIME ZONE 'UTC')
+      ORDER BY date ASC
+    `);
+    return (result.rows || result) as Array<{ date: string; count: number }>;
   }
 }
 

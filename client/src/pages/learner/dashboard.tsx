@@ -14,12 +14,15 @@ import { LearningCalendar } from "@/components/learning-calendar";
 import { TimeSpentAnalytics } from "@/components/time-spent-analytics";
 import { CertificateShowcase } from "@/components/certificate-showcase";
 import { StreakWidget } from "@/components/streak-widget";
+import { ActivityHeatmap } from "@/components/activity-heatmap";
+import { OnboardingProfile } from "@/components/onboarding-profile";
 import { Badge } from "@/components/ui/badge";
 import type { CMSProductWithProgress } from "@shared/schema";
 import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play, Sparkles, Star } from "lucide-react";
 import { PageTransition, StaggerContainer, StaggerItem, FadeIn } from "@/components/motion";
 import { ProductThumbnail } from "@/components/product-thumbnail";
 import { formatDuration } from "@/lib/utils";
+import { useState } from "react";
 
 interface DashboardStats {
   totalProducts: number;
@@ -30,10 +33,17 @@ interface DashboardStats {
 
 export default function LearnerDashboard() {
   const [, navigate] = useLocation();
+  const [profileDismissed, setProfileDismissed] = useState(false);
 
   const { data: enrolledProducts, isLoading: productsLoading } = useQuery<CMSProductWithProgress[]>({
     queryKey: ["/api/learner/product-enrollments"],
   });
+
+  const { data: learnerProfile } = useQuery<any>({
+    queryKey: ["/api/learner/profile"],
+  });
+
+  const showOnboarding = !learnerProfile?.completedAt && !profileDismissed;
 
   interface RecommendedProduct {
     productId: string;
@@ -68,6 +78,10 @@ export default function LearnerDashboard() {
       
       <main className="flex-1 overflow-auto p-6">
         <PageTransition className="space-y-8">
+
+        {showOnboarding && (
+          <OnboardingProfile onComplete={() => setProfileDismissed(true)} />
+        )}
         {lastAccessedProduct && (
           <FadeIn>
           <Card className="p-6 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent border-primary/20" data-testid="continue-learning-card">
@@ -311,7 +325,8 @@ export default function LearnerDashboard() {
 
         <section>
           <h2 className="text-xl font-semibold text-foreground mb-4">Your Learning Stats</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <ActivityHeatmap />
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
             <StreakWidget />
             <TimeSpentAnalytics />
             <BadgesSection />

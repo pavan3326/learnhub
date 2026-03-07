@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { AppSidebar } from "@/components/app-sidebar";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { CommandPalette } from "@/components/command-palette";
 import { lazy, Suspense } from "react";
 
 // Eagerly loaded (critical path)
@@ -41,6 +42,7 @@ const LearnerSearch = lazy(() => import("@/pages/learner/search"));
 const SavedItems = lazy(() => import("@/pages/learner/saved"));
 const SimulationPlayer = lazy(() => import("@/pages/learner/simulation-player"));
 const Achievements = lazy(() => import("@/pages/learner/achievements"));
+const DiagnosticPreTest = lazy(() => import("@/pages/learner/diagnostic-pretest"));
 
 // Instructor
 const InstructorDashboard = lazy(() => import("@/pages/instructor/dashboard"));
@@ -180,6 +182,7 @@ function AuthenticatedRouter() {
             <Route path="/learn/assessments/:id/take" component={AssessmentTake} />
             <Route path="/learn/assessments/:assessmentId/results/:attemptId" component={AssessmentResults} />
             <Route path="/learn/simulations/:id" component={SimulationPlayer} />
+            <Route path="/learn/diagnostic/:productId" component={DiagnosticPreTest} />
             <Route path="/history" component={LearningHistory} />
             <Route path="/achievements" component={Achievements} />
             <Route path="/certificates" component={Certificates} />
@@ -261,6 +264,7 @@ function AuthenticatedRouter() {
           </ErrorBoundary>
         </div>
         <MobileBottomNav />
+        <CommandPalette />
       </div>
     </SidebarProvider>
   );

@@ -8,11 +8,11 @@ import { registerObjectStorageRoutes } from "./replit_integrations/object_storag
 import { extractScormPackage, getScormContentPath, getScormFileMimeType } from "./scorm-processor";
 import * as fs from "fs";
 import { db } from "./db";
-import { sql, eq, and, desc, asc, inArray } from "drizzle-orm";
+import { sql, eq, and, desc, asc, inArray, gte } from "drizzle-orm";
 import { validateStatusChange, getUserCapabilities, getAvailableTransitions, getProductQuickPublishMode } from "./workflow";
 import { logAudit, logActivity, getActorName } from "./audit";
 import { computeUnitDuration, computeModuleDuration, computeProductDuration } from "./duration-engine";
-import { notifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users, cmsUnitBlocks } from "@shared/schema";
+import { notifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users, cmsUnitBlocks, activityEvents, cmsProductEnrollments, userSessions, cmsAssessments, cmsQuestions, cmsUnitAssessments, cmsLearningUnits, assessmentAttempts, cmsUnitProgress, learnerProfiles, diagnosticResults, cmsAssessmentQuestions, cmsUnitSkills, cmsProductTopics } from "@shared/schema";
 import type { CMSStatus } from "@shared/schema";
 import { count } from "drizzle-orm";
 
@@ -5671,7 +5671,7 @@ export async function registerRoutes(
     }
   });
 
-  // Recommended products - products user has NOT enrolled in
+  // Smart Recommended products (Feature #4) - multi-signal scoring
   app.get("/api/learner/recommended-products", async (req, res) => {
     try {
       const userId = req.headers["x-user-id"] as string;
@@ -5683,9 +5683,67 @@ export async function registerRoutes(
       const enrollments = await storage.getCMSProductEnrollments(userId);
       const enrolledIds = new Set(enrollments.map((e: any) => e.productId));
       
-      const recommended = allProducts
-        .filter((p: any) => !enrolledIds.has(p.productId))
-        .slice(0, 6);
+      const unenrolled = allProducts.filter((p: any) => !enrolledIds.has(p.productId));
+
+      // Get learner profile for personalized scoring
+      const profile = await storage.getLearnerProfile(userId);
+      
+      // Get topics user has completed (via enrolled product topics)
+      const completedProductIds = enrollments
+        .filter((e: any) => e.status === "completed")
+        .map((e: any) => e.productId);
+
+      let completedTopicIds = new Set<string>();
+      if (completedProductIds.length > 0) {
+        const completedTopics = await db.select({ topicId: cmsProductTopics.topicId })
+          .from(cmsProductTopics)
+          .where(inArray(cmsProductTopics.productId, completedProductIds));
+        completedTopicIds = new Set(completedTopics.map(t => t.topicId));
+      }
+
+      // Score each product
+      const scored = await Promise.all(unenrolled.map(async (product: any) => {
+        let score = 0;
+
+        // Signal 1: Difficulty match to experience level
+        if (profile?.experienceLevel) {
+          const difficultyMap: Record<string, string[]> = {
+            beginner: ["beginner"],
+            intermediate: ["beginner", "intermediate"],
+            advanced: ["intermediate", "advanced"],
+          };
+          const preferred = difficultyMap[profile.experienceLevel] || [];
+          if (preferred.includes(product.difficulty || "beginner")) score += 30;
+          else score += 10;
+        }
+
+        // Signal 2: Topic continuity (products sharing topics with completed ones)
+        const productTopics = await db.select({ topicId: cmsProductTopics.topicId })
+          .from(cmsProductTopics)
+          .where(eq(cmsProductTopics.productId, product.productId));
+        
+        const topicOverlap = productTopics.filter(t => completedTopicIds.has(t.topicId)).length;
+        score += Math.min(topicOverlap * 10, 30);
+
+        // Signal 3: Popularity (enrollment count by others)
+        const [popResult] = await db.select({ count: count() })
+          .from(cmsProductEnrollments)
+          .where(eq(cmsProductEnrollments.productId, product.productId));
+        score += Math.min((popResult?.count || 0) * 2, 20);
+
+        // Signal 4: Recency boost (newer products get a small boost)
+        if (product.publishedAt) {
+          const daysSincePublish = (Date.now() - new Date(product.publishedAt).getTime()) / (1000 * 60 * 60 * 24);
+          if (daysSincePublish < 30) score += 15;
+          else if (daysSincePublish < 90) score += 5;
+        }
+
+        return { ...product, _score: score };
+      }));
+
+      // Sort by score descending, take top 6
+      scored.sort((a, b) => b._score - a._score);
+      const recommended = scored.slice(0, 6).map(({ _score, ...p }) => p);
       
       res.json(await enrichWithThumbnails(recommended));
     } catch (error) {
@@ -9184,6 +9242,360 @@ export async function registerRoutes(
       res.json(data || null);
     } catch (error) {
       console.error("Get SCORM runtime data error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ═══════════════════════════════════════════════════════════════
+  // LEARNER PROFILE (Feature #7 - Onboarding Profile)
+  // ═══════════════════════════════════════════════════════════════
+
+  app.get("/api/learner/profile", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      const profile = await storage.getLearnerProfile(userId);
+      res.json(profile || null);
+    } catch (error) {
+      console.error("Get learner profile error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/learner/profile", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      const { primaryRole, experienceLevel, learningGoals, productFamiliarity, stylePreferences, weeklyTimeHours, skillConfidence } = req.body;
+      const profile = await storage.upsertLearnerProfile(userId, {
+        primaryRole, experienceLevel, learningGoals, productFamiliarity,
+        stylePreferences, weeklyTimeHours, skillConfidence,
+        completedAt: new Date(),
+      });
+      logActivity(userId, "complete_profile", "profile", profile.profileId, "Learner Profile");
+      res.json(profile);
+    } catch (error) {
+      console.error("Save learner profile error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ═══════════════════════════════════════════════════════════════
+  // ACTIVITY HEATMAP (Feature #2)
+  // ═══════════════════════════════════════════════════════════════
+
+  app.get("/api/learner/activity-heatmap", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      const days = Math.min(parseInt(req.query.days as string) || 365, 365);
+      const heatmap = await storage.getActivityHeatmap(userId, days);
+      res.json(heatmap);
+    } catch (error) {
+      console.error("Activity heatmap error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ═══════════════════════════════════════════════════════════════
+  // PULSE ANALYTICS (Feature #3 - Admin Dashboard)
+  // ═══════════════════════════════════════════════════════════════
+
+  app.get("/api/admin/pulse-stats", async (req, res) => {
+    try {
+      const auth = await requireSystemRole(req, res, ['admin', 'bu_admin']);
+      if (!auth) return;
+
+      const now = new Date();
+
+      // Active sessions in last 15 min
+      const fifteenMinAgo = new Date(now.getTime() - 15 * 60 * 1000);
+      const [activeNow] = await db.select({ count: count() }).from(userSessions)
+        .where(gte(userSessions.createdAt, fifteenMinAgo));
+
+      // 7-day enrollment trend
+      const enrollmentTrend = await db.execute(sql`
+        SELECT DATE(enrolled_at AT TIME ZONE 'UTC') as date, COUNT(*)::int as count
+        FROM learnhub.cms_product_enrollments
+        WHERE enrolled_at >= NOW() - INTERVAL '7 days'
+        GROUP BY DATE(enrolled_at AT TIME ZONE 'UTC')
+        ORDER BY date ASC
+      `);
+
+      // 4-week completion trend
+      const completionTrend = await db.execute(sql`
+        SELECT DATE(completed_at AT TIME ZONE 'UTC') as date, COUNT(*)::int as count
+        FROM learnhub.cms_unit_progress
+        WHERE status = 'completed' AND completed_at >= NOW() - INTERVAL '28 days'
+        GROUP BY DATE(completed_at AT TIME ZONE 'UTC')
+        ORDER BY date ASC
+      `);
+
+      // 4-week avg score trend
+      const scoreTrend = await db.execute(sql`
+        SELECT DATE(submitted_at AT TIME ZONE 'UTC') as date, ROUND(AVG(percent_score))::int as avg_score
+        FROM learnhub.assessment_attempts
+        WHERE status = 'graded' AND submitted_at >= NOW() - INTERVAL '28 days'
+        GROUP BY DATE(submitted_at AT TIME ZONE 'UTC')
+        ORDER BY date ASC
+      `);
+
+      // 30-day badge issuance trend
+      const badgeTrend = await db.execute(sql`
+        SELECT DATE(issued_at AT TIME ZONE 'UTC') as date, COUNT(*)::int as count
+        FROM learnhub.issued_badges
+        WHERE issued_at >= NOW() - INTERVAL '30 days'
+        GROUP BY DATE(issued_at AT TIME ZONE 'UTC')
+        ORDER BY date ASC
+      `);
+
+      res.json({
+        activeNow: activeNow?.count || 0,
+        enrollmentTrend: enrollmentTrend.rows || enrollmentTrend,
+        completionTrend: completionTrend.rows || completionTrend,
+        scoreTrend: scoreTrend.rows || scoreTrend,
+        badgeTrend: badgeTrend.rows || badgeTrend,
+      });
+    } catch (error) {
+      console.error("Pulse stats error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ═══════════════════════════════════════════════════════════════
+  // DIAGNOSTIC PRE-TEST (Feature #6)
+  // ═══════════════════════════════════════════════════════════════
+
+  // Generate a diagnostic assessment for a product
+  app.post("/api/learner/diagnostics/:productId/generate", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      const { productId } = req.params;
+      const questionsPerUnit = Math.min(parseInt(req.body.questionsPerUnit) || 3, 10);
+
+      // Get all units in this product via modules
+      const modules = await db.select({ moduleId: cmsProductModules.moduleId })
+        .from(cmsProductModules).where(eq(cmsProductModules.productId, productId));
+      const moduleIds = modules.map(m => m.moduleId);
+      if (moduleIds.length === 0) return res.json({ questions: [], unitMap: {} });
+
+      const unitLinks = await db.select({ unitId: cmsModuleUnits.unitId })
+        .from(cmsModuleUnits).where(inArray(cmsModuleUnits.moduleId, moduleIds));
+      const unitIds = unitLinks.map(u => u.unitId);
+      if (unitIds.length === 0) return res.json({ questions: [], unitMap: {} });
+
+      // Get assessments linked to these units
+      const unitAssessmentLinks = await db.select()
+        .from(cmsUnitAssessments).where(inArray(cmsUnitAssessments.unitId, unitIds));
+
+      const assessmentIds = [...new Set(unitAssessmentLinks.map(ua => ua.assessmentId))];
+      if (assessmentIds.length === 0) return res.json({ questions: [], unitMap: {} });
+
+      // Get assessment questions with their question details
+      const aqLinks = await db.select()
+        .from(cmsAssessmentQuestions).where(inArray(cmsAssessmentQuestions.assessmentId, assessmentIds));
+
+      const questionIds = [...new Set(aqLinks.map(aq => aq.questionId))];
+      if (questionIds.length === 0) return res.json({ questions: [], unitMap: {} });
+
+      const allQuestions = await db.select().from(cmsQuestions)
+        .where(inArray(cmsQuestions.questionId, questionIds));
+
+      // Build unit → assessment → question mapping
+      const assessmentToUnit = new Map<string, string[]>();
+      for (const ua of unitAssessmentLinks) {
+        if (!assessmentToUnit.has(ua.assessmentId)) assessmentToUnit.set(ua.assessmentId, []);
+        assessmentToUnit.get(ua.assessmentId)!.push(ua.unitId);
+      }
+
+      const questionToAssessment = new Map<string, string>();
+      for (const aq of aqLinks) {
+        questionToAssessment.set(aq.questionId, aq.assessmentId);
+      }
+
+      // Map questions to units
+      const unitQuestionsMap = new Map<string, any[]>();
+      for (const q of allQuestions) {
+        const assessmentId = questionToAssessment.get(q.questionId);
+        if (!assessmentId) continue;
+        const units = assessmentToUnit.get(assessmentId) || [];
+        for (const unitId of units) {
+          if (!unitQuestionsMap.has(unitId)) unitQuestionsMap.set(unitId, []);
+          unitQuestionsMap.get(unitId)!.push(q);
+        }
+      }
+
+      // Select questions per unit (stratified by difficulty)
+      const selectedQuestions: any[] = [];
+      const unitMap: Record<string, string[]> = {};
+
+      for (const [unitId, questions] of unitQuestionsMap) {
+        const shuffled = questions.sort(() => Math.random() - 0.5);
+        const selected = shuffled.slice(0, questionsPerUnit);
+        unitMap[unitId] = selected.map((q: any) => q.questionId);
+        selectedQuestions.push(...selected);
+      }
+
+      // Get unit titles for context
+      const unitDetails = await db.select({ unitId: cmsLearningUnits.unitId, title: cmsLearningUnits.title })
+        .from(cmsLearningUnits).where(inArray(cmsLearningUnits.unitId, unitIds));
+      const unitTitleMap = Object.fromEntries(unitDetails.map(u => [u.unitId, u.title]));
+
+      res.json({
+        questions: selectedQuestions.map(q => ({
+          questionId: q.questionId,
+          questionType: q.questionType,
+          questionText: q.questionText,
+          difficulty: q.difficulty,
+          points: q.points,
+          metadata: q.metadata,
+        })),
+        unitMap,
+        unitTitles: unitTitleMap,
+        totalQuestions: selectedQuestions.length,
+      });
+    } catch (error) {
+      console.error("Generate diagnostic error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Submit diagnostic answers and get results
+  app.post("/api/learner/diagnostics/:productId/submit", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      const { productId } = req.params;
+      const { answers, unitMap } = req.body;
+      // answers: { questionId: selectedAnswer }
+      // unitMap: { unitId: [questionId, ...] } from generate step
+
+      if (!answers || !unitMap) {
+        return res.status(400).json({ error: "answers and unitMap are required" });
+      }
+
+      // Fetch correct answers for all questions
+      const questionIds = Object.keys(answers);
+      const questions = await db.select().from(cmsQuestions)
+        .where(inArray(cmsQuestions.questionId, questionIds));
+
+      const questionMap = new Map(questions.map(q => [q.questionId, q]));
+
+      // Score per unit
+      let totalCorrect = 0;
+      let totalQuestions = 0;
+      const unitProficiencies: Record<string, { correct: number; total: number; score: number }> = {};
+
+      for (const [unitId, qIds] of Object.entries(unitMap) as [string, string[]][]) {
+        let correct = 0;
+        for (const qId of qIds) {
+          const question = questionMap.get(qId);
+          if (!question) continue;
+          const userAnswer = answers[qId];
+          const meta = question.metadata as any;
+          // Check if answer is correct based on metadata.correctAnswer
+          if (meta?.correctAnswer !== undefined && String(userAnswer) === String(meta.correctAnswer)) {
+            correct++;
+          }
+        }
+        const total = qIds.length;
+        totalCorrect += correct;
+        totalQuestions += total;
+        unitProficiencies[unitId] = { correct, total, score: total > 0 ? Math.round((correct / total) * 100) : 0 };
+      }
+
+      const overallScore = totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
+      const exemptionThreshold = 80;
+
+      // Build recommended plan
+      const recommendedPlan: Record<string, string> = {};
+      for (const [unitId, prof] of Object.entries(unitProficiencies)) {
+        recommendedPlan[unitId] = prof.score >= exemptionThreshold ? "exempted" : "required";
+      }
+
+      // Save diagnostic result
+      const result = await storage.createDiagnosticResult({
+        userId,
+        productId,
+        overallScore,
+        unitProficiencies,
+        recommendedPlan,
+        exemptionThreshold,
+      });
+
+      logActivity(userId, "complete_diagnostic", "product", productId, "Diagnostic Pre-Test");
+
+      res.json({
+        resultId: result.resultId,
+        overallScore,
+        unitProficiencies,
+        recommendedPlan,
+        exemptionThreshold,
+        exemptedCount: Object.values(recommendedPlan).filter(v => v === "exempted").length,
+        requiredCount: Object.values(recommendedPlan).filter(v => v === "required").length,
+      });
+    } catch (error) {
+      console.error("Submit diagnostic error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get diagnostic results for a product
+  app.get("/api/learner/diagnostics/:productId/results", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      const result = await storage.getDiagnosticResult(userId, req.params.productId);
+      res.json(result || null);
+    } catch (error) {
+      console.error("Get diagnostic results error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Accept the recommended learning plan
+  app.post("/api/learner/diagnostics/:productId/accept-plan", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      const { productId } = req.params;
+
+      const result = await storage.getDiagnosticResult(userId, productId);
+      if (!result) return res.status(404).json({ error: "No diagnostic result found" });
+
+      const plan = result.recommendedPlan as Record<string, string>;
+
+      // Mark exempted units in unit progress
+      for (const [unitId, status] of Object.entries(plan)) {
+        if (status === "exempted") {
+          // Upsert unit progress to exempted
+          const existing = await db.select().from(cmsUnitProgress)
+            .where(and(eq(cmsUnitProgress.userId, userId), eq(cmsUnitProgress.unitId, unitId)))
+            .limit(1);
+
+          if (existing[0]) {
+            await db.update(cmsUnitProgress)
+              .set({ status: "exempted", progressPercent: 100, completedAt: new Date() })
+              .where(eq(cmsUnitProgress.progressId, existing[0].progressId));
+          } else {
+            await db.insert(cmsUnitProgress).values({
+              userId, unitId, status: "exempted", progressPercent: 100,
+              completedAt: new Date(), startedAt: new Date(),
+            } as any);
+          }
+        }
+      }
+
+      // Update diagnostic result to mark plan as accepted
+      await db.update(diagnosticResults)
+        .set({ planAccepted: true })
+        .where(eq(diagnosticResults.resultId, result.resultId));
+
+      logActivity(userId, "accept_diagnostic_plan", "product", productId, "Diagnostic Plan Accepted");
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Accept diagnostic plan error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

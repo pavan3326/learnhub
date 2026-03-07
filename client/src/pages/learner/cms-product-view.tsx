@@ -28,7 +28,8 @@ import {
   HelpCircle,
   Lightbulb,
   Tag,
-  Users
+  Users,
+  Brain
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import type { CMSProductWithFullContent, CMSProductWithProgress } from "@shared/schema";
@@ -253,6 +254,18 @@ export default function CMSProductView() {
                     <Play className="h-5 w-5" />
                     {enrollment.enrollmentStatus === "not_started" ? "Start Learning" : "Continue Learning"}
                   </Button>
+                  {enrollment.enrollmentStatus === "not_started" && (
+                    <Button 
+                      variant="outline"
+                      size="lg"
+                      className="gap-2"
+                      onClick={() => navigate(`/learn/diagnostic/${id}`)}
+                      data-testid="button-take-diagnostic"
+                    >
+                      <Brain className="h-5 w-5" />
+                      Take Diagnostic
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <Button 

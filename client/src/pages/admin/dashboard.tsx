@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PulseAnalyticsCards } from "@/components/pulse-analytics-cards";
 import type { AdminStats, CMSProduct } from "@shared/schema";
 import {
   Users,
@@ -68,6 +69,8 @@ export default function AdminDashboard() {
       <TopBar title="Admin Dashboard" />
 
       <main className="flex-1 overflow-auto p-4 sm:p-6 space-y-6">
+        <PulseAnalyticsCards />
+
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
           {statsLoading ? (
             Array.from({ length: 6 }).map((_, i) => (

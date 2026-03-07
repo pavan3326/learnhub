@@ -377,7 +377,7 @@ export type DifficultyLevel = "beginner" | "intermediate" | "advanced";
 export type BlockType = "rich_text" | "text" | "video" | "file" | "callout" | "code" | "external_link" | "image" | "document" | "quiz" | "embed" | "audio" | "accordion" | "tabs" | "scorm";
 export type UnlockRule = "none" | "after_prev_complete" | "date_based" | "prereq_based";
 export type CompletionRule = "view_only" | "mark_complete" | "assessment_required" | "pass_required";
-export type AssessmentType = "quiz" | "exam" | "survey";
+export type AssessmentType = "quiz" | "exam" | "survey" | "diagnostic";
 export type QuestionType = "single_choice" | "multi_choice" | "true_false" | "short_answer" | "fill_blank" | "matching";
 export type QuestionDifficulty = "easy" | "medium" | "hard";
 export type ShowResultsMode = "immediate" | "after_submit" | "after_review";
@@ -1161,7 +1161,7 @@ export interface AssessmentAttemptWithDetails extends AssessmentAttempt {
 }
 
 // 45) CMS Unit Progress - Track learner completion of CMS units
-export type UnitProgressStatus = "not_started" | "in_progress" | "completed";
+export type UnitProgressStatus = "not_started" | "in_progress" | "completed" | "exempted";
 
 export const cmsUnitProgress = learnhubSchema.table("cms_unit_progress", {
   progressId: uuid("progress_id").primaryKey().default(sql`gen_random_uuid()`),
@@ -2101,6 +2101,51 @@ export const scormRuntimeData = learnhubSchema.table("scorm_runtime_data", {
 export const insertScormRuntimeDataSchema = createInsertSchema(scormRuntimeData).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertScormRuntimeData = z.infer<typeof insertScormRuntimeDataSchema>;
 export type ScormRuntimeData = typeof scormRuntimeData.$inferSelect;
+
+// ========================================
+// LEARNER PROFILE & DIAGNOSTIC ASSESSMENT
+// ========================================
+
+// 82) Learner Profiles - Onboarding context for personalized learning
+export const learnerProfiles = learnhubSchema.table("learner_profiles", {
+  profileId: uuid("profile_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id).unique(),
+  primaryRole: varchar("primary_role", { length: 100 }),
+  experienceLevel: varchar("experience_level", { length: 50 }),
+  learningGoals: jsonb("learning_goals").default([]),
+  productFamiliarity: jsonb("product_familiarity").default([]),
+  stylePreferences: jsonb("style_preferences").default({}),
+  weeklyTimeHours: varchar("weekly_time_hours", { length: 20 }),
+  skillConfidence: jsonb("skill_confidence").default({}),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertLearnerProfileSchema = createInsertSchema(learnerProfiles).omit({ profileId: true });
+export type InsertLearnerProfile = z.infer<typeof insertLearnerProfileSchema>;
+export type LearnerProfile = typeof learnerProfiles.$inferSelect;
+
+// 83) Diagnostic Results - Pre-test results per product enrollment
+export const diagnosticResults = learnhubSchema.table("diagnostic_results", {
+  resultId: uuid("result_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  productId: uuid("product_id").notNull().references(() => cmsProducts.productId),
+  assessmentId: uuid("assessment_id").references(() => cmsAssessments.assessmentId),
+  attemptId: uuid("attempt_id").references(() => assessmentAttempts.attemptId),
+  overallScore: integer("overall_score"),
+  unitProficiencies: jsonb("unit_proficiencies").default({}),
+  skillScores: jsonb("skill_scores").default({}),
+  recommendedPlan: jsonb("recommended_plan").default([]),
+  exemptionThreshold: integer("exemption_threshold").default(80),
+  planAccepted: boolean("plan_accepted"),
+  completedAt: timestamp("completed_at", { withTimezone: true }).defaultNow(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertDiagnosticResultSchema = createInsertSchema(diagnosticResults).omit({ resultId: true });
+export type InsertDiagnosticResult = z.infer<typeof insertDiagnosticResultSchema>;
+export type DiagnosticResult = typeof diagnosticResults.$inferSelect;
 
 // Extended types for user access context
 export interface UserAccessContext {
