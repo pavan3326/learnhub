@@ -50,6 +50,7 @@ import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 import { CommentsPanel } from "@/components/cms/comments-panel";
 import { SchedulePanel } from "@/components/cms/schedule-panel";
 import { VersionHistoryPanel } from "@/components/cms/version-history-panel";
+import { AutoDurationButton } from "@/components/cms/auto-duration-button";
 import { WorkflowActions } from "@/components/workflow-actions";
 import { MediaPicker } from "@/components/cms/media-picker";
 
@@ -637,6 +638,20 @@ export default function CMSProductDetail() {
             <div>
               <label className="text-sm font-medium">Category</label>
               <p className="text-muted-foreground">{product.category || "Not set"}</p>
+            </div>
+            <div>
+              <div className="flex items-center gap-1">
+                <label className="text-sm font-medium">Est. Duration</label>
+                <AutoDurationButton
+                  entityType="product"
+                  entityId={product.productId}
+                  currentDuration={product.estimatedDurationMins}
+                  queryKey={["/api/cms/products", productId!]}
+                />
+              </div>
+              <p className="text-muted-foreground">
+                {product.estimatedDurationMins ? `${product.estimatedDurationMins} min` : "Not set"}
+              </p>
             </div>
             <div>
               <label className="text-sm font-medium">Version</label>

@@ -68,8 +68,10 @@ function getChangedFields(
   snapshotB: Record<string, any>
 ): { field: string; from: any; to: any }[] {
   const changes: { field: string; from: any; to: any }[] = [];
-  const allKeys = new Set([...Object.keys(snapshotA), ...Object.keys(snapshotB)]);
-  for (const key of allKeys) {
+  const allKeysObj: Record<string, true> = {};
+  Object.keys(snapshotA).forEach(k => allKeysObj[k] = true);
+  Object.keys(snapshotB).forEach(k => allKeysObj[k] = true);
+  for (const key of Object.keys(allKeysObj)) {
     if (IGNORED_FIELDS.has(key)) continue;
     const a = JSON.stringify(snapshotA[key] ?? null);
     const b = JSON.stringify(snapshotB[key] ?? null);
@@ -180,7 +182,7 @@ export function VersionHistoryPanel({
             ) : (
               <ScrollArea className="max-h-[400px]">
                 <div className="space-y-2">
-                  {versions.map((version, index) => (
+                  {(versions ?? []).map((version: ContentVersion, index: number) => (
                     <div
                       key={version.versionId}
                       className="flex items-start justify-between gap-3 p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors"

@@ -40,6 +40,7 @@ import {
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 import { CommentsPanel } from "@/components/cms/comments-panel";
 import { VersionHistoryPanel } from "@/components/cms/version-history-panel";
+import { AutoDurationButton } from "@/components/cms/auto-duration-button";
 
 interface CMSModule {
   moduleId: string;
@@ -287,7 +288,15 @@ export default function CMSModuleDetail() {
           )}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div>
-              <label className="text-sm font-medium">Est. Duration</label>
+              <div className="flex items-center gap-1">
+                <label className="text-sm font-medium">Est. Duration</label>
+                <AutoDurationButton
+                  entityType="module"
+                  entityId={module.moduleId}
+                  currentDuration={module.estimatedDurationMins}
+                  queryKey={["/api/cms/modules", moduleId!]}
+                />
+              </div>
               <p className="text-muted-foreground">
                 {module.estimatedDurationMins ? `${module.estimatedDurationMins} min` : "Not set"}
               </p>

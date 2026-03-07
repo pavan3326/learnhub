@@ -11,9 +11,74 @@ import { db } from "./db";
 import { sql, eq, and, desc, asc, inArray } from "drizzle-orm";
 import { validateStatusChange, getUserCapabilities, getAvailableTransitions, getProductQuickPublishMode } from "./workflow";
 import { logAudit, logActivity, getActorName } from "./audit";
-import { notifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users } from "@shared/schema";
+import { computeUnitDuration, computeModuleDuration, computeProductDuration } from "./duration-engine";
+import { notifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users, cmsUnitBlocks } from "@shared/schema";
 import type { CMSStatus } from "@shared/schema";
 import { count } from "drizzle-orm";
+
+/**
+ * Recompute a unit's duration from its blocks, then cascade up to parent modules/products.
+ * Runs asynchronously in the background — does not block the caller.
+ */
+async function recomputeUnitAndCascade(unitId: string) {
+  try {
+    // 1. Compute unit duration from blocks
+    const blocks = await storage.getCMSUnitBlocks(unitId);
+    const enrichedBlocks = await Promise.all(blocks.map(async (block: any) => {
+      if (block.blockType === 'scorm' && block.contentData?.packageId) {
+        const pkg = await storage.getScormPackage(block.contentData.packageId);
+        if (pkg) {
+          return { ...block, contentData: { ...block.contentData, estimatedDurationMins: pkg.estimatedDurationMins, totalSlides: pkg.totalSlides } };
+        }
+      }
+      return block;
+    }));
+    const assessments = await storage.getUnitAssessments(unitId);
+    const assessmentBlocks = [];
+    for (const a of assessments) {
+      const questions = await storage.getAssessmentQuestions(a.assessmentId);
+      for (const _q of questions) assessmentBlocks.push({ blockType: 'quiz', contentData: {} });
+    }
+    const result = computeUnitDuration([...enrichedBlocks, ...assessmentBlocks]);
+    await storage.updateCMSLearningUnit(unitId, { estimatedDurationMins: result.roundedMinutes });
+
+    // 2. Cascade to parent modules
+    const parentModules = await storage.getUnitUsedInModules(unitId);
+    for (const mod of parentModules) {
+      const units = await storage.getModuleUnits(mod.moduleId);
+      const totalMins = computeModuleDuration(units.map((u: any) => u.estimatedDurationMins || 0));
+      await storage.updateCMSModule(mod.moduleId, { estimatedDurationMins: totalMins });
+
+      // 3. Cascade to parent products
+      const parentProducts = await db.select().from(cmsProductModules)
+        .where(eq(cmsProductModules.moduleId, mod.moduleId));
+      for (const pm of parentProducts) {
+        const modules = await storage.getProductModules(pm.productId);
+        const prodTotal = computeProductDuration(modules.map((m: any) => m.estimatedDurationMins || 0));
+        await storage.updateCMSProduct(pm.productId, { estimatedDurationMins: prodTotal });
+      }
+    }
+  } catch (err) {
+    console.error('Duration cascade error for unit', unitId, err);
+  }
+}
+
+/**
+ * Cascade module duration change up to parent products.
+ */
+async function cascadeModuleToProducts(moduleId: string) {
+  try {
+    const parentProducts = await db.select().from(cmsProductModules)
+      .where(eq(cmsProductModules.moduleId, moduleId));
+    for (const pm of parentProducts) {
+      const modules = await storage.getProductModules(pm.productId);
+      const prodTotal = computeProductDuration(modules.map((m: any) => m.estimatedDurationMins || 0));
+      await storage.updateCMSProduct(pm.productId, { estimatedDurationMins: prodTotal });
+    }
+  } catch (err) {
+    console.error('Duration cascade error for module', moduleId, err);
+  }
+}
 
 // Authorization middleware types
 type SystemRole = 'admin' | 'bu_admin' | 'author' | 'instructor' | 'learner' | 'client_admin' | 'client_learner';
@@ -3209,6 +3274,8 @@ export async function registerRoutes(
         contentData: contentData || {},
         assetId: assetId || null
       });
+      // Auto-recompute unit duration and cascade
+      recomputeUnitAndCascade(unitId);
       res.status(201).json(block);
     } catch (error) {
       console.error("Create CMS unit block error:", error);
@@ -3227,6 +3294,8 @@ export async function registerRoutes(
       if (!block) {
         return res.status(404).json({ error: "Block not found" });
       }
+      // Auto-recompute unit duration and cascade
+      if (block.unitId) recomputeUnitAndCascade(block.unitId);
       res.json(block);
     } catch (error) {
       console.error("Update CMS unit block error:", error);
@@ -3240,14 +3309,230 @@ export async function registerRoutes(
       // Require author or admin role
       const authResult = await requireSystemRole(req, res, ['admin', 'author']);
       if (!authResult) return;
+
+      // Fetch block first to get unitId for cascade
+      const blockData = await db.select().from(cmsUnitBlocks)
+        .where(eq(cmsUnitBlocks.blockId, id)).limit(1);
+      const unitIdForCascade = blockData[0]?.unitId;
       
       const deleted = await storage.deleteCMSUnitBlock(id);
       if (!deleted) {
         return res.status(404).json({ error: "Block not found" });
       }
+      // Auto-recompute unit duration and cascade
+      if (unitIdForCascade) recomputeUnitAndCascade(unitIdForCascade);
       res.json({ message: "Block deleted" });
     } catch (error) {
       console.error("Delete CMS unit block error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ── Auto-Duration Computation ──────────────────────────────────────────────
+
+  // Compute estimated duration for a unit from its content blocks
+  app.get("/api/cms/units/:unitId/compute-duration", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { unitId } = req.params;
+      const blocks = await storage.getCMSUnitBlocks(unitId);
+
+      // Enrich SCORM blocks with package metadata
+      const enrichedBlocks = await Promise.all(blocks.map(async (block: any) => {
+        if (block.blockType === 'scorm' && block.contentData?.packageId) {
+          const pkg = await storage.getScormPackage(block.contentData.packageId);
+          if (pkg) {
+            return {
+              ...block,
+              contentData: {
+                ...block.contentData,
+                estimatedDurationMins: pkg.estimatedDurationMins,
+                totalSlides: pkg.totalSlides,
+              },
+            };
+          }
+        }
+        return block;
+      }));
+
+      // Include linked assessment questions as quiz-like blocks
+      const assessments = await storage.getUnitAssessments(unitId);
+      const assessmentBlocks = [];
+      for (const assessment of assessments) {
+        const questions = await storage.getAssessmentQuestions(assessment.assessmentId);
+        for (const _q of questions) {
+          assessmentBlocks.push({ blockType: 'quiz', contentData: {} });
+        }
+      }
+
+      const allBlocks = [...enrichedBlocks, ...assessmentBlocks];
+      const result = computeUnitDuration(allBlocks);
+
+      const unit = await storage.getCMSLearningUnit(unitId);
+      res.json({
+        ...result,
+        currentDuration: unit?.estimatedDurationMins || null,
+        entityType: 'unit',
+        entityId: unitId,
+      });
+    } catch (error) {
+      console.error("Compute unit duration error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Apply computed duration to a unit
+  app.post("/api/cms/units/:unitId/apply-duration", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { unitId } = req.params;
+      const { duration } = req.body;
+      if (typeof duration !== 'number' || duration < 0) {
+        return res.status(400).json({ error: "Valid duration required" });
+      }
+
+      const unit = await storage.updateCMSLearningUnit(unitId, {
+        estimatedDurationMins: duration,
+        updatedBy: authResult.userId,
+      });
+      if (!unit) return res.status(404).json({ error: "Unit not found" });
+
+      logAudit({
+        req, userId: authResult.userId, action: "auto_duration_applied",
+        entityType: "unit", entityId: unitId, entityName: unit.title,
+        details: { computedDuration: duration },
+      });
+      // Cascade to parent modules and products
+      recomputeUnitAndCascade(unitId).catch(() => {});
+      res.json(unit);
+    } catch (error) {
+      console.error("Apply unit duration error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Compute estimated duration for a module from its linked units
+  app.get("/api/cms/modules/:moduleId/compute-duration", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { moduleId } = req.params;
+      const units = await storage.getModuleUnits(moduleId);
+      const unitDurations = units.map((u: any) => u.estimatedDurationMins || 0);
+      const totalMinutes = computeModuleDuration(unitDurations);
+
+      const mod = await storage.getCMSModule(moduleId);
+      res.json({
+        totalMinutes,
+        currentDuration: mod?.estimatedDurationMins || null,
+        unitCount: units.length,
+        unitDurations: units.map((u: any) => ({
+          unitId: u.unitId,
+          title: u.title,
+          duration: u.estimatedDurationMins || 0,
+        })),
+        entityType: 'module',
+        entityId: moduleId,
+      });
+    } catch (error) {
+      console.error("Compute module duration error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Apply computed duration to a module
+  app.post("/api/cms/modules/:moduleId/apply-duration", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { moduleId } = req.params;
+      const { duration } = req.body;
+      if (typeof duration !== 'number' || duration < 0) {
+        return res.status(400).json({ error: "Valid duration required" });
+      }
+
+      const mod = await storage.updateCMSModule(moduleId, {
+        estimatedDurationMins: duration,
+        updatedBy: authResult.userId,
+      });
+      if (!mod) return res.status(404).json({ error: "Module not found" });
+
+      logAudit({
+        req, userId: authResult.userId, action: "auto_duration_applied",
+        entityType: "module", entityId: moduleId, entityName: mod.title,
+        details: { computedDuration: duration },
+      });
+      // Cascade to parent products
+      cascadeModuleToProducts(moduleId).catch(() => {});
+      res.json(mod);
+    } catch (error) {
+      console.error("Apply module duration error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Compute estimated duration for a product from its linked modules
+  app.get("/api/cms/products/:productId/compute-duration", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { productId } = req.params;
+      const modules = await storage.getProductModules(productId);
+      const moduleDurations = modules.map((m: any) => m.estimatedDurationMins || 0);
+      const totalMinutes = computeProductDuration(moduleDurations);
+
+      const product = await storage.getCMSProduct(productId);
+      res.json({
+        totalMinutes,
+        currentDuration: product?.estimatedDurationMins || null,
+        moduleCount: modules.length,
+        moduleDurations: modules.map((m: any) => ({
+          moduleId: m.moduleId,
+          title: m.title,
+          duration: m.estimatedDurationMins || 0,
+        })),
+        entityType: 'product',
+        entityId: productId,
+      });
+    } catch (error) {
+      console.error("Compute product duration error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Apply computed duration to a product
+  app.post("/api/cms/products/:productId/apply-duration", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { productId } = req.params;
+      const { duration } = req.body;
+      if (typeof duration !== 'number' || duration < 0) {
+        return res.status(400).json({ error: "Valid duration required" });
+      }
+
+      const product = await storage.updateCMSProduct(productId, {
+        estimatedDurationMins: duration,
+        updatedBy: authResult.userId,
+      });
+      if (!product) return res.status(404).json({ error: "Product not found" });
+
+      logAudit({
+        req, userId: authResult.userId, action: "auto_duration_applied",
+        entityType: "product", entityId: productId, entityName: product.title,
+        details: { computedDuration: duration },
+      });
+      res.json(product);
+    } catch (error) {
+      console.error("Apply product duration error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

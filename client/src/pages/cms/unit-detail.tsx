@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/select";
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 import { VersionHistoryPanel } from "@/components/cms/version-history-panel";
+import { AutoDurationButton } from "@/components/cms/auto-duration-button";
 
 interface CMSUnit {
   unitId: string;
@@ -54,7 +55,7 @@ interface CMSUnit {
   title: string;
   description: string | null;
   unitType: string;
-  estimatedDuration: number | null;
+  estimatedDurationMins: number | null;
   status: string;
   version: number;
   createdAt: string;
@@ -573,9 +574,17 @@ export default function CMSUnitDetail() {
               <p className="text-muted-foreground capitalize">{unit.unitType}</p>
             </div>
             <div>
-              <label className="text-sm font-medium">Est. Duration</label>
+              <div className="flex items-center gap-1">
+                <label className="text-sm font-medium">Est. Duration</label>
+                <AutoDurationButton
+                  entityType="unit"
+                  entityId={unit.unitId}
+                  currentDuration={unit.estimatedDurationMins}
+                  queryKey={["/api/cms/units", unitId!]}
+                />
+              </div>
               <p className="text-muted-foreground">
-                {unit.estimatedDuration ? `${unit.estimatedDuration} min` : "Not set"}
+                {unit.estimatedDurationMins ? `${unit.estimatedDurationMins} min` : "Not set"}
               </p>
             </div>
             <div>
