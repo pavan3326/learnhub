@@ -10,7 +10,7 @@ import * as fs from "fs";
 import { db } from "./db";
 import { sql, eq, and, desc, asc, inArray } from "drizzle-orm";
 import { validateStatusChange, getUserCapabilities, getAvailableTransitions, getProductQuickPublishMode } from "./workflow";
-import { logAudit, getActorName } from "./audit";
+import { logAudit, logActivity, getActorName } from "./audit";
 import { notifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users } from "@shared/schema";
 import type { CMSStatus } from "@shared/schema";
 import { count } from "drizzle-orm";
@@ -286,6 +286,7 @@ export async function registerRoutes(
       const accessContext = await storage.getUserAccessContext(user.id);
       
       logAudit({ req, userId: user.id, userName: user.name, action: "login", entityType: "auth", entityName: user.username });
+      logActivity({ userId: user.id, eventType: "login", entityType: "auth", metadata: { role: user.role, username: user.username } });
       res.json({ ...userWithoutPassword, ...accessContext });
     } catch (error) {
       console.error("Login error:", error);
@@ -319,6 +320,11 @@ export async function registerRoutes(
 
   // Destroy session on logout
   app.post("/api/auth/logout", (req, res) => {
+    const userId = (req.session as any)?.userId as string | undefined;
+    if (userId) {
+      logAudit({ req, userId, action: "logout", entityType: "auth" });
+      logActivity({ userId, eventType: "logout", entityType: "auth" });
+    }
     req.session.destroy((err) => {
       if (err) {
         console.error("Logout error:", err);
@@ -547,6 +553,7 @@ export async function registerRoutes(
         dueDate: dueDate.toISOString().split('T')[0],
       });
 
+      logActivity({ userId, eventType: "enroll_course", entityType: "course", entityId: courseId });
       res.status(201).json(enrollment);
     } catch (error) {
       console.error("Enrollment error:", error);
@@ -5446,6 +5453,7 @@ export async function registerRoutes(
       }
 
       const enrollment = await storage.enrollUserInProduct(userId, productId);
+      logActivity({ userId, eventType: "enroll_product", entityType: "product", entityId: productId, entityName: product.title });
       res.status(201).json(enrollment);
     } catch (error) {
       console.error("Enroll in product error:", error);
@@ -5503,6 +5511,7 @@ export async function registerRoutes(
       if (!enrollment) {
         return res.status(404).json({ error: "Enrollment not found" });
       }
+      logActivity({ userId, eventType: status === "completed" ? "complete_product" : "update_enrollment", entityType: "product", entityId: req.params.enrollmentId, metadata: { status, progress } });
       res.json(enrollment);
     } catch (error) {
       console.error("Update product enrollment error:", error);
@@ -5658,6 +5667,7 @@ export async function registerRoutes(
         userId,
         assessmentId: req.params.id,
       });
+      logActivity({ userId, eventType: "start_assessment", entityType: "assessment", entityId: req.params.id, entityName: assessment.title, metadata: { attemptNumber: existingAttempts.length + 1 } });
       res.status(201).json(attempt);
     } catch (error) {
       console.error("Start assessment error:", error);
@@ -5692,6 +5702,7 @@ export async function registerRoutes(
 
       const { answers } = req.body;
       const updated = await storage.updateAssessmentAttempt(req.params.attemptId, { answers });
+      logActivity({ userId, eventType: "save_assessment", entityType: "assessment", entityId: attempt.assessmentId, metadata: { attemptId: req.params.attemptId } });
       res.json(updated);
     } catch (error) {
       console.error("Save answers error:", error);
@@ -5713,6 +5724,7 @@ export async function registerRoutes(
       const { answers } = req.body;
       const result = await storage.submitAssessmentAttempt(req.params.attemptId, answers);
       
+      logActivity({ userId, eventType: "submit_assessment", entityType: "assessment", entityId: attempt.assessmentId, metadata: { attemptId: req.params.attemptId, score: result?.percentScore, passed: result?.passed } });
       // If passed, issue any earned credentials and award XP
       let credentials: { certifications: any[]; badges: any[] } = { certifications: [], badges: [] };
       if (result?.passed) {
@@ -5873,6 +5885,7 @@ export async function registerRoutes(
         }
       }
       
+      logActivity({ userId, eventType: status === "completed" ? "complete_unit" : "update_unit_progress", entityType: "unit", entityId: unitId, metadata: { status, progressPercent } });
       res.json({ ...progress, credentials });
     } catch (error) {
       console.error("Update unit progress error:", error);
@@ -5909,6 +5922,7 @@ export async function registerRoutes(
         playbackSpeed: String(playbackSpeed || "1"),
         volume: String(volume ?? "1"),
       });
+      logActivity({ userId, eventType: "video_progress", entityType: "unit", entityId: req.params.unitId, metadata: { blockIndex: req.params.blockIndex, percentWatched: Math.round(percentWatched || 0) } });
       res.json(progress);
     } catch (error) {
       console.error("Save video progress error:", error);
@@ -5941,6 +5955,7 @@ export async function registerRoutes(
         timestamp: Math.round(timestamp || 0),
         note: note || "",
       });
+      logActivity({ userId, eventType: "create_bookmark", entityType: "unit", entityId: req.params.unitId, metadata: { blockIndex: req.params.blockIndex, timestamp } });
       res.json(bookmark);
     } catch (error) {
       console.error("Create video bookmark error:", error);
@@ -5954,6 +5969,7 @@ export async function registerRoutes(
       if (!userId) return res.status(401).json({ error: "User not authenticated" });
       const deleted = await storage.deleteVideoBookmark(req.params.bookmarkId, userId);
       if (!deleted) return res.status(404).json({ error: "Bookmark not found" });
+      logActivity({ userId, eventType: "delete_bookmark", entityType: "unit", metadata: { bookmarkId: req.params.bookmarkId } });
       res.json({ success: true });
     } catch (error) {
       console.error("Delete video bookmark error:", error);
@@ -5989,6 +6005,7 @@ export async function registerRoutes(
         maxPageReached: maxPageReached || 1,
         pagesViewed: JSON.stringify(pagesViewed || []),
       });
+      logActivity({ userId, eventType: "document_progress", entityType: "unit", entityId: req.params.unitId, metadata: { blockIndex: req.params.blockIndex, percentViewed: Math.round(percentViewed || 0) } });
       res.json(progress);
     } catch (error) {
       console.error("Save document progress error:", error);
@@ -6024,6 +6041,7 @@ export async function registerRoutes(
         selectedText: selectedText || null,
         color: color || null,
       });
+      logActivity({ userId, eventType: "create_document_note", entityType: "unit", entityId: req.params.unitId, metadata: { noteType, pageNumber } });
       res.json(note);
     } catch (error) {
       console.error("Create document note error:", error);
@@ -6037,6 +6055,7 @@ export async function registerRoutes(
       if (!userId) return res.status(401).json({ error: "User not authenticated" });
       const deleted = await storage.deleteDocumentNote(req.params.noteId, userId);
       if (!deleted) return res.status(404).json({ error: "Note not found" });
+      logActivity({ userId, eventType: "delete_document_note", entityType: "unit", metadata: { noteId: req.params.noteId } });
       res.json({ success: true });
     } catch (error) {
       console.error("Delete document note error:", error);
@@ -6083,6 +6102,8 @@ export async function registerRoutes(
       
       // Cascade: check and update module/product completion
       await checkAndUpdateModuleProductCompletion(userId, req.params.unitId, storage);
+
+      logActivity({ userId, eventType: "complete_unit", entityType: "unit", entityId: req.params.unitId });
 
       // Enrich credentials with details for client
       if (credentials.badges.length > 0) {
@@ -7364,6 +7385,7 @@ export async function registerRoutes(
         productId: productId || null,
         pathId: pathId || null,
       });
+      logActivity({ userId, eventType: "add_wishlist", entityType: itemType, entityId: courseId || productId || pathId });
       res.status(201).json(item);
     } catch (error) {
       console.error("Add to wishlist error:", error);
@@ -7379,6 +7401,7 @@ export async function registerRoutes(
       }
       const { wishlistId } = req.params;
       await storage.removeFromWishlist(wishlistId, userId);
+      logActivity({ userId, eventType: "remove_wishlist", entityType: "wishlist", metadata: { wishlistId } });
       res.status(204).send();
     } catch (error) {
       console.error("Remove from wishlist error:", error);
@@ -7394,6 +7417,7 @@ export async function registerRoutes(
       }
       const { itemType, itemId } = req.params;
       await storage.removeWishlistByItem(userId, itemType, itemId);
+      logActivity({ userId, eventType: "remove_wishlist", entityType: itemType, entityId: itemId });
       res.status(204).send();
     } catch (error) {
       console.error("Remove from wishlist by item error:", error);
@@ -7453,6 +7477,7 @@ export async function registerRoutes(
         reviewText: reviewText || null,
         isVerifiedCompletion: isVerified,
       });
+      logActivity({ userId, eventType: "write_review", entityType: "course", entityId: courseId, metadata: { rating, isVerified } });
       res.status(201).json(review);
     } catch (error) {
       console.error("Create course review error:", error);
@@ -7509,6 +7534,7 @@ export async function registerRoutes(
         status: "active",
         progress: 0,
       });
+      logActivity({ userId, eventType: "subscribe_path", entityType: "path", entityId: pathId });
       res.status(201).json(subscription);
     } catch (error) {
       console.error("Create path subscription error:", error);
@@ -7524,6 +7550,7 @@ export async function registerRoutes(
       }
       const { pathId } = req.params;
       await storage.deletePathSubscription(userId, pathId);
+      logActivity({ userId, eventType: "unsubscribe_path", entityType: "path", entityId: pathId });
       res.status(204).send();
     } catch (error) {
       console.error("Delete path subscription error:", error);
@@ -7604,6 +7631,7 @@ export async function registerRoutes(
       }
       const noteData = { ...req.body, userId };
       const note = await storage.createLearnerNote(noteData);
+      logActivity({ userId, eventType: "create_note", entityType: "note" });
       res.status(201).json(note);
     } catch (error) {
       console.error("Create learner note error:", error);
@@ -7619,6 +7647,7 @@ export async function registerRoutes(
       }
       const { noteId } = req.params;
       const note = await storage.updateLearnerNote(noteId, userId, req.body);
+      logActivity({ userId, eventType: "update_note", entityType: "note", entityId: noteId });
       res.json(note);
     } catch (error) {
       console.error("Update learner note error:", error);
@@ -7634,6 +7663,7 @@ export async function registerRoutes(
       }
       const { noteId } = req.params;
       await storage.deleteLearnerNote(noteId, userId);
+      logActivity({ userId, eventType: "delete_note", entityType: "note", entityId: noteId });
       res.status(204).send();
     } catch (error) {
       console.error("Delete learner note error:", error);
@@ -7738,6 +7768,7 @@ export async function registerRoutes(
         return res.status(401).json({ error: "User not authenticated" });
       }
       const event = await storage.createCalendarEvent({ ...req.body, userId });
+      logActivity({ userId, eventType: "create_calendar_event", entityType: "calendar" });
       res.status(201).json(event);
     } catch (error) {
       console.error("Create calendar event error:", error);
@@ -7753,6 +7784,7 @@ export async function registerRoutes(
       }
       const { eventId } = req.params;
       const event = await storage.updateCalendarEvent(eventId, userId, req.body);
+      logActivity({ userId, eventType: "update_calendar_event", entityType: "calendar", entityId: eventId });
       res.json(event);
     } catch (error) {
       console.error("Update calendar event error:", error);
@@ -8711,6 +8743,7 @@ export async function registerRoutes(
         runtimeData,
         isResume: runtimeData.lessonStatus !== "not attempted",
       });
+      logActivity({ userId, eventType: "scorm_initialize", entityType: "unit", entityId: unitId, metadata: { packageId, isResume: runtimeData.lessonStatus !== "not attempted" } });
     } catch (error) {
       console.error("SCORM initialize error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -8750,6 +8783,7 @@ export async function registerRoutes(
       }
 
       const updated = await storage.upsertScormRuntimeData(updateData);
+      logActivity({ userId, eventType: "scorm_commit", entityType: "unit", entityId: req.params.unitId, metadata: { packageId, lessonStatus: updateData.lessonStatus } });
       res.json(updated);
     } catch (error) {
       console.error("SCORM commit error:", error);
@@ -8824,6 +8858,7 @@ export async function registerRoutes(
         unitCompleted,
         lessonStatus,
       });
+      logActivity({ userId, eventType: \"scorm_finish\", entityType: \"unit\", entityId: unitId, metadata: { packageId, lessonStatus, unitCompleted, scoreRaw: updateData.scoreRaw } });
     } catch (error) {
       console.error("SCORM finish error:", error);
       res.status(500).json({ error: "Internal server error" });

@@ -1,14 +1,17 @@
 /**
  * Enterprise Audit Trail Service
  * 
- * Provides fire-and-forget audit logging for all CMS and Admin mutations.
- * Audit entries capture: who (actor), what (action + entity), when (timestamp),
- * where (IP + user-agent), and context (old/new values, severity).
+ * Provides fire-and-forget audit logging for all CMS and Admin mutations,
+ * plus learner activity event tracking for analytics and compliance.
+ * 
+ * Two parallel systems:
+ * 1. auditLogs — Admin/CMS mutations (who changed what)
+ * 2. activityEvents — Learner actions (who learned/did what)
  */
 
 import type { Request } from "express";
 import { storage } from "./storage";
-import type { InsertAuditLog } from "@shared/schema";
+import type { InsertAuditLog, InsertActivityEvent } from "@shared/schema";
 
 interface AuditContext {
   req: Request;
@@ -64,4 +67,37 @@ export async function getActorName(userId: string): Promise<string> {
   } catch {
     return "Unknown";
   }
+}
+
+// ─── Learner Activity Event Tracking ────────────────────────────────────
+
+interface ActivityContext {
+  userId: string;
+  eventType: string;
+  entityType?: string;
+  entityId?: string;
+  entityName?: string;
+  metadata?: Record<string, unknown>;
+  sessionId?: string;
+}
+
+/**
+ * Fire-and-forget learner activity logger.
+ * Writes to the activityEvents table for analytics, compliance,
+ * and learner progress reporting. Never throws.
+ */
+export function logActivity(ctx: ActivityContext): void {
+  const event: InsertActivityEvent = {
+    userId: ctx.userId,
+    eventType: ctx.eventType,
+    entityType: ctx.entityType || null,
+    entityId: ctx.entityId || null,
+    entityName: ctx.entityName || null,
+    metadata: ctx.metadata ?? null,
+    sessionId: ctx.sessionId || null,
+  };
+
+  storage.createActivityEvent(event).catch((err) => {
+    console.error("[ACTIVITY] Failed to write activity event:", err);
+  });
 }
