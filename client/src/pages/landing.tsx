@@ -33,6 +33,9 @@ import {
   Briefcase,
   Wrench,
   Brain,
+  Clock,
+  GitBranch,
+  Activity,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -85,6 +88,7 @@ const navLinks = [
   { label: "Learning Paths", href: "#content" },
   { label: "Certifications", href: "#certifications" },
   { label: "Capabilities", href: "#capabilities" },
+  { label: "Architecture", href: "#architecture" },
 ];
 
 /* ── Academy cards ── */
@@ -171,6 +175,8 @@ const consoles = [
       "SimStudio — interactive simulation builder",
       "Media library with GCS storage",
       "Workflow engine (Draft → Review → Published)",
+      "Version history with diff & one-click rollback",
+      "Auto-computed durations with cascade roll-up",
     ],
   },
 ];
@@ -181,6 +187,8 @@ const capabilities = [
   { icon: Play, title: "Multi-Format Content Engine", desc: "Rich text, video, documents, SCORM, audio, code, quizzes, accordions, and embeds." },
   { icon: Target, title: "Interactive Simulations", desc: "Branching scenario builder with decision points, scoring, and per-learner analytics." },
   { icon: ClipboardCheck, title: "Assessment Engine", desc: "Question banks, timed exams, difficulty levels, randomization, and grading." },
+  { icon: GitBranch, title: "Content Version Control", desc: "Full version history with snapshot-on-publish, side-by-side diff, and one-click rollback." },
+  { icon: Clock, title: "Smart Duration Engine", desc: "Auto-computes estimated completion time from content blocks with human-paced reading buffers." },
   { icon: Medal, title: "Certifications & Badges", desc: "Rule-based issuance, digital certificates, achievement badges with celebrations." },
   { icon: Sparkles, title: "Gamification & Engagement", desc: "XP points, levels, streaks, leaderboards, confetti celebrations, and achievements." },
   { icon: MessageSquare, title: "Discussion Forums", desc: "Product-linked forums, threaded discussions, and community knowledge sharing." },
@@ -189,6 +197,7 @@ const capabilities = [
   { icon: BarChart3, title: "Learner Analytics", desc: "Progress tracking, time-spent analytics, content format breakdown, and reports." },
   { icon: Search, title: "Search & Discovery", desc: "Global search with autocomplete, catalog filters, wishlist, and path discovery." },
   { icon: Smartphone, title: "Mobile Responsive", desc: "Full responsive design with bottom nav, collapsible sidebar, and touch-optimized UX." },
+  { icon: Activity, title: "Enterprise Audit Trail", desc: "Full mutation logging with actor identity, entity tracking, IP address, severity levels, and learner activity events for compliance." },
 ];
 
 /* ── Roles ── */
@@ -205,6 +214,7 @@ export default function LandingPage() {
   const [, navigate] = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [stats, setStats] = useState({ productAcademies: 0, learningPaths: 0, certifications: 0, badgesEarned: 0, activeLearners: 0 });
+  const [archView, setArchView] = useState<"functional" | "technical">("functional");
 
   useEffect(() => {
     fetch("/api/public/stats")
@@ -347,12 +357,13 @@ export default function LandingPage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.4 }}
-              className="mt-14 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 max-w-3xl mx-auto"
+              className="mt-14 grid grid-cols-2 sm:grid-cols-5 gap-4 sm:gap-6 max-w-4xl mx-auto"
             >
               {[
                 { label: "Product Academies", value: stats.productAcademies },
                 { label: "Learning Paths", value: stats.learningPaths },
                 { label: "Certifications", value: stats.certifications },
+                { label: "Badges Earned", value: stats.badgesEarned },
                 { label: "Active Learners", value: stats.activeLearners },
               ].map((stat) => (
                 <div key={stat.label} className="text-center">
@@ -457,7 +468,7 @@ export default function LandingPage() {
           </div>
 
           {/* Academy feature bullets */}
-          <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-w-4xl mx-auto">
+          <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-w-5xl mx-auto">
             {[
               "Product → Module → Unit hierarchy",
               "Role Personas per product",
@@ -466,8 +477,11 @@ export default function LandingPage() {
               "Feature catalog per product",
               "Prerequisite chains",
               "Content workflow engine",
-              "Version history",
-              "Review comments",
+              "Full version history & rollback",
+              "Review comments & collaboration",
+              "Auto-computed estimated durations",
+              "Cascade duration roll-up",
+              "Badge & certification issuance",
             ].map((feature) => (
               <div key={feature} className="flex items-center gap-2 text-sm text-muted-foreground">
                 <div className="w-1.5 h-1.5 rounded-full bg-primary flex-shrink-0" />
@@ -640,6 +654,241 @@ export default function LandingPage() {
         </div>
       </Section>
 
+      {/* ═══════════ ARCHITECTURE ═══════════ */}
+      <Section id="architecture" className="py-20 sm:py-28">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="text-center max-w-3xl mx-auto mb-14">
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Platform Architecture</h2>
+            <p className="mt-4 text-muted-foreground text-lg leading-relaxed">
+              Enterprise-grade layered architecture with full audit compliance, role-based security, and horizontal scalability.
+            </p>
+          </div>
+
+          {/* Tab Switcher */}
+          <div className="flex justify-center gap-2 mb-10">
+            <button
+              onClick={() => setArchView("functional")}
+              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                archView === "functional"
+                  ? "bg-primary text-primary-foreground shadow-md"
+                  : "bg-accent/60 text-muted-foreground hover:text-foreground hover:bg-accent"
+              }`}
+            >
+              <Layers className="h-4 w-4" />
+              Functional Architecture
+            </button>
+            <button
+              onClick={() => setArchView("technical")}
+              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                archView === "technical"
+                  ? "bg-primary text-primary-foreground shadow-md"
+                  : "bg-accent/60 text-muted-foreground hover:text-foreground hover:bg-accent"
+              }`}
+            >
+              <Code className="h-4 w-4" />
+              Technical Architecture
+            </button>
+          </div>
+
+          {archView === "functional" ? (
+            <motion.div
+              key="functional"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <div className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-sm">
+                {/* Experience Layer */}
+                <div className="border-b border-border/40">
+                  <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-2.5 flex items-center justify-between">
+                    <span className="text-white font-semibold text-sm tracking-wide uppercase">Experience Layer</span>
+                    <span className="text-blue-200 text-xs hidden sm:block">4 Role-Based Consoles</span>
+                  </div>
+                  <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {[
+                      { n: "Learner Portal", d: "Dashboard · Catalog · Progress · Forums · Certificates" },
+                      { n: "Instructor Console", d: "Cohorts · Grading · Analytics · Announcements" },
+                      { n: "Admin Console", d: "Users · Orgs · Roles · Access Control · Audit Logs" },
+                      { n: "CMS Console", d: "Content Authoring · Workflow · Media · Taxonomy" },
+                    ].map((item) => (
+                      <div key={item.n} className="p-3 rounded-lg bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/40 dark:border-blue-800/20">
+                        <div className="font-medium text-sm mb-0.5">{item.n}</div>
+                        <div className="text-[11px] text-muted-foreground leading-relaxed">{item.d}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Core Capabilities */}
+                <div className="border-b border-border/40">
+                  <div className="bg-gradient-to-r from-indigo-600 to-indigo-700 px-5 py-2.5 flex items-center justify-between">
+                    <span className="text-white font-semibold text-sm tracking-wide uppercase">Core Capabilities</span>
+                    <span className="text-indigo-200 text-xs hidden sm:block">Business Logic &amp; Content Engine</span>
+                  </div>
+                  <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {[
+                      { n: "Content Management", d: "Products · Modules · Units · Blocks · Versioning" },
+                      { n: "Learning Delivery", d: "Paths · Enrollments · SCORM · Video · Progress" },
+                      { n: "Assessment Engine", d: "Question Banks · Exams · Scoring · Attempts" },
+                      { n: "Engagement & Gamification", d: "XP · Levels · Streaks · Leaderboards · Badges" },
+                    ].map((item) => (
+                      <div key={item.n} className="p-3 rounded-lg bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/40 dark:border-indigo-800/20">
+                        <div className="font-medium text-sm mb-0.5">{item.n}</div>
+                        <div className="text-[11px] text-muted-foreground leading-relaxed">{item.d}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Platform Services */}
+                <div className="border-b border-border/40">
+                  <div className="bg-gradient-to-r from-violet-600 to-violet-700 px-5 py-2.5 flex items-center justify-between">
+                    <span className="text-white font-semibold text-sm tracking-wide uppercase">Platform Services</span>
+                    <span className="text-violet-200 text-xs hidden sm:block">Cross-Cutting Middleware</span>
+                  </div>
+                  <div className="p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                    {[
+                      { n: "Security & RBAC", d: "Auth · Sessions · Roles · Entitlements" },
+                      { n: "Workflow Engine", d: "Draft → Review → Publish → Archive" },
+                      { n: "Audit Trail", d: "Mutation Logs · Activity Events · Compliance" },
+                      { n: "Analytics", d: "Progress · Time-Spent · Scores · Reports" },
+                      { n: "Duration Engine", d: "Block Analysis · Buffer · Cascade" },
+                      { n: "Version Control", d: "Snapshots · Diff · Restore · History" },
+                    ].map((item) => (
+                      <div key={item.n} className="p-2.5 rounded-lg bg-violet-50/50 dark:bg-violet-950/20 border border-violet-200/40 dark:border-violet-800/20">
+                        <div className="font-medium text-xs mb-0.5">{item.n}</div>
+                        <div className="text-[10px] text-muted-foreground leading-relaxed">{item.d}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Data & Infrastructure */}
+                <div>
+                  <div className="bg-gradient-to-r from-slate-600 to-slate-700 px-5 py-2.5 flex items-center justify-between">
+                    <span className="text-white font-semibold text-sm tracking-wide uppercase">Data &amp; Infrastructure</span>
+                    <span className="text-slate-300 text-xs hidden sm:block">Storage, Compute &amp; CI/CD</span>
+                  </div>
+                  <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {[
+                      { n: "PostgreSQL", d: "Drizzle ORM · 50+ Tables · Migrations · JSONB" },
+                      { n: "Cloud Storage", d: "Google Cloud Storage · Media · SCORM Packages" },
+                      { n: "Containerization", d: "Docker · Nginx Reverse Proxy · Health Checks" },
+                      { n: "CI/CD Pipeline", d: "GitHub Actions · Auto Build · Deploy to GCP" },
+                    ].map((item) => (
+                      <div key={item.n} className="p-3 rounded-lg bg-slate-50/50 dark:bg-slate-950/20 border border-slate-200/40 dark:border-slate-800/20">
+                        <div className="font-medium text-sm mb-0.5">{item.n}</div>
+                        <div className="text-[11px] text-muted-foreground leading-relaxed">{item.d}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Legend */}
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground">
+                <div className="flex items-center gap-1.5">
+                  <div className="w-3 h-3 rounded bg-gradient-to-r from-blue-600 to-blue-700" />
+                  <span>Experience</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="w-3 h-3 rounded bg-gradient-to-r from-indigo-600 to-indigo-700" />
+                  <span>Capabilities</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="w-3 h-3 rounded bg-gradient-to-r from-violet-600 to-violet-700" />
+                  <span>Platform Services</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="w-3 h-3 rounded bg-gradient-to-r from-slate-600 to-slate-700" />
+                  <span>Infrastructure</span>
+                </div>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="technical"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <div className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-sm">
+                {[
+                  {
+                    label: "Client",
+                    sub: "Presentation & UI",
+                    gradient: "from-blue-600 to-blue-700",
+                    labelColor: "text-blue-200",
+                    techs: ["React 18", "TypeScript", "TanStack Query", "Wouter", "Tailwind CSS", "Framer Motion", "Lucide Icons", "Vite"],
+                  },
+                  {
+                    label: "API Gateway",
+                    sub: "Request Handling & Auth",
+                    gradient: "from-cyan-600 to-cyan-700",
+                    labelColor: "text-cyan-200",
+                    techs: ["Express.js", "REST API", "Session Auth", "Rate Limiting", "Helmet", "CORS", "Compression"],
+                  },
+                  {
+                    label: "Domain Services",
+                    sub: "Business Logic",
+                    gradient: "from-indigo-600 to-indigo-700",
+                    labelColor: "text-indigo-200",
+                    techs: ["Workflow Engine", "Duration Engine", "SCORM Processor", "Audit Service", "Badge Engine", "Email Service", "Version Manager", "SimStudio"],
+                  },
+                  {
+                    label: "Data Access",
+                    sub: "Persistence & Storage",
+                    gradient: "from-violet-600 to-violet-700",
+                    labelColor: "text-violet-200",
+                    techs: ["PostgreSQL 15", "Drizzle ORM", "Connection Pool (50)", "JSONB Columns", "Server Sessions", "Google Cloud Storage", "DB Migrations"],
+                  },
+                  {
+                    label: "Infrastructure",
+                    sub: "Compute & Deployment",
+                    gradient: "from-slate-600 to-slate-700",
+                    labelColor: "text-slate-300",
+                    techs: ["Docker", "Nginx", "GCP Compute Engine", "GitHub Actions", "esbuild", "Node.js 20", "SSL/TLS"],
+                  },
+                ].map((tier, i, arr) => (
+                  <div key={tier.label} className={i < arr.length - 1 ? "border-b border-border/40" : ""}>
+                    <div className={`bg-gradient-to-r ${tier.gradient} px-5 py-2.5 flex items-center justify-between`}>
+                      <span className="text-white font-semibold text-sm tracking-wide uppercase">{tier.label}</span>
+                      <span className={`${tier.labelColor} text-xs hidden sm:block`}>{tier.sub}</span>
+                    </div>
+                    <div className="px-5 py-4">
+                      <div className="flex flex-wrap gap-2">
+                        {tier.techs.map((tech) => (
+                          <span
+                            key={tech}
+                            className="px-3 py-1.5 text-xs font-medium rounded-full border border-border/50 bg-accent/40 text-foreground/80"
+                          >
+                            {tech}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Architecture Decision Notes */}
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {[
+                  { title: "Monolith-First", desc: "Single deployable unit for operational simplicity — ready for service extraction when scale demands." },
+                  { title: "Audit Everything", desc: "Every mutation is logged with actor, entity, IP, timestamp, and severity for full enterprise compliance." },
+                  { title: "Zero-Downtime Deploy", desc: "Docker + Nginx + GitHub Actions pipeline enables rolling deployments on every push to main." },
+                ].map((note) => (
+                  <div key={note.title} className="p-4 rounded-xl border border-border/50 bg-accent/20">
+                    <div className="font-medium text-sm mb-1">{note.title}</div>
+                    <div className="text-xs text-muted-foreground leading-relaxed">{note.desc}</div>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </div>
+      </Section>
+
       {/* ═══════════ WHO IT'S FOR ═══════════ */}
       <Section id="roles" className="py-20 sm:py-28">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
@@ -734,6 +983,7 @@ export default function LandingPage() {
                   { label: "Learning Paths", target: "content" },
                   { label: "Certifications", target: "certifications" },
                   { label: "Capabilities", target: "capabilities" },
+                  { label: "Architecture", target: "architecture" },
                 ].map((link) => (
                   <button
                     key={link.label}

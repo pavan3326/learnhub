@@ -224,10 +224,61 @@ Content building blocks:
 4. **Archived** - No longer active
 
 ### Content Versioning
-- Automatic version tracking
-- View version history
-- Restore previous versions
-- Compare changes
+LearnHub automatically tracks version history for all CMS entities (products, modules, units, paths, assessments, and certifications). Snapshots are created on every workflow transition.
+
+#### How It Works
+- **Automatic snapshots** — Every time an entity moves through a workflow state (e.g., Draft → In Review → Published), the system captures a full content snapshot into the version history
+- **Version number increment** — The `versionNo` field increments each time an entity is published, giving a clear published-version counter
+- **All entity types covered** — Products, modules, units, learning paths, assessments, and certifications all have version tracking
+
+#### Viewing Version History
+1. Open any entity detail page (e.g., a product, module, or unit)
+2. Find the **Version History** panel (collapsible card at the bottom)
+3. Expand to see all versions with:
+   - Version number and workflow state badge
+   - Author name and timestamp
+   - Changes summary
+
+#### Comparing Versions
+- Click the **eye icon** on any version to view a side-by-side diff
+- Changed fields are highlighted with before/after values
+- Unchanged fields are omitted for clarity
+
+#### Restoring a Previous Version
+1. Click **Restore** on the desired version
+2. Confirm in the dialog — the system saves the current state as a new version before restoring (fully reversible)
+3. The entity's content fields are overwritten with the snapshot values
+
+### Auto-Duration Computation
+LearnHub can automatically estimate how long a learning unit, module, or product will take to complete based on its content.
+
+#### How It Works
+- **Block-level analysis** — Each content block is analyzed:
+  - Text/Rich Text: word count ÷ 200 wpm (average reading speed)
+  - Code blocks: word count ÷ 80 wpm (developers read code slower)
+  - Quiz questions: 1.5 minutes per question
+  - SCORM packages: uses metadata duration or slide count × 2 min
+  - Video/Audio: uses stored duration metadata or a fallback estimate
+  - Images: 0.5 min, Documents: 5 min, Embeds: 2 min
+  - Accordion/Tabs: word count of all nested content
+- **1.5× human buffer** — A buffer multiplier accounts for real-world pace (navigation, re-reading, note-taking). A raw 20-minute estimate becomes ~30 minutes displayed.
+- **Rounded to 5 minutes** — Final values are rounded up to the nearest 5 minutes for clean display
+
+#### Cascade Roll-Up
+- **Unit duration** = sum of all block durations (with buffer)
+- **Module duration** = sum of all linked unit durations
+- **Product duration** = sum of all linked module durations
+- When a unit's duration changes, parent modules and products are automatically updated
+
+#### Auto-Trigger
+- Durations recompute automatically when content blocks are created, updated, or deleted
+- Authors can also click the **Auto** button next to "Est. Duration" on any detail page to review the breakdown and apply manually
+
+#### Using the Auto Button
+1. Go to any unit, module, or product detail page
+2. Click the **calculator icon (Auto)** next to "Est. Duration"
+3. Review the computed duration with block-level breakdown
+4. Click **Apply** to save the computed value
 
 ### Content Scheduling
 - Set publish date/time
@@ -320,13 +371,28 @@ Define when certificates are awarded:
    - Badge key (unique identifier)
    - Description
    - Icon/image
+   - Priority tier (P0=Critical, P1=High, P2=Medium, P3=Low)
 4. Set earning criteria
+
+#### Badge Priority Tiers
+| Tier | Use Case | Example |
+|------|----------|----------|
+| P0 | Critical achievements, compliance milestones | "Compliance Certified" |
+| P1 | Major learning milestones | "Advanced Practitioner" |
+| P2 | Engagement and participation | "Forum Champion" |
+| P3 | Fun/motivational achievements | "Early Bird", "7-Day Streak" |
 
 #### Badge Criteria Examples
 - First course completed
 - 7-day learning streak
 - Top performer in cohort
 - Forum contributor
+- Assessment score above threshold
+
+#### Badge Audit Trail
+- All badge issuances are recorded in the audit log
+- Shows who earned what badge, when, and the trigger event
+- Revocation is also audited with reason tracking
 
 ### Viewing Issued Credentials
 - See all issued certificates/badges

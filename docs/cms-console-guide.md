@@ -263,6 +263,58 @@ Unit blocks are the building blocks of content. A unit can contain multiple bloc
 
 ---
 
+## Auto-Duration Computation
+
+LearnHub includes a **Smart Duration Engine** that automatically computes estimated completion times for units, modules, and products based on their content blocks.
+
+### How It Works
+The engine analyses each block in a unit and calculates reading/viewing time using human-paced constants:
+
+| Block Type | Calculation Method |
+|------------|--------------------|
+| **Text / Rich Text** | Word count ÷ 200 WPM reading speed |
+| **Code** | Word count ÷ 80 WPM (slower technical reading) |
+| **Callout / Accordion / Tabs** | Word count ÷ 150 WPM + interaction overhead |
+| **Video** | Actual video duration from metadata |
+| **Audio** | Actual audio duration from metadata |
+| **Quiz / Assessment** | 1.5 minutes per question |
+| **SCORM** | 2 minutes per slide |
+| **Image / Document / File / Embed** | Fixed 1-minute viewing time |
+
+A **1.5× buffer multiplier** is applied to account for re-reading, pausing, and note-taking. The final result is rounded up to the nearest 5 minutes (minimum 5 minutes).
+
+### Cascade Roll-Up
+Durations cascade automatically through the content hierarchy:
+
+1. **Unit duration** = sum of block-level durations (with buffer)
+2. **Module duration** = sum of all child unit durations
+3. **Product duration** = sum of all child module durations
+
+When a unit's duration changes, the engine automatically recalculates all parent modules that include that unit, and then all products that include those modules.
+
+### Auto-Trigger on Block Changes
+The duration engine runs automatically whenever content blocks are modified:
+- **Block created** — unit duration recalculated and cascaded
+- **Block updated** — unit duration recalculated and cascaded
+- **Block deleted** — unit duration recalculated and cascaded
+
+This ensures estimated durations are always up-to-date without manual intervention.
+
+### Using the Auto Button
+You can also manually trigger duration computation:
+1. Open a **unit**, **module**, or **product** detail page
+2. Find the **"Auto"** button (calculator icon) next to the "Est. Duration" field
+3. Click it to open the duration computation dialog
+4. Review the breakdown:
+   - **Units**: shows per-block analysis (block title, type, raw minutes)
+   - **Modules**: shows per-unit rollup
+   - **Products**: shows per-module rollup
+5. Compare current duration vs. computed duration
+6. Click **"Apply"** to save the computed value
+7. The cascade automatically updates parent entities
+
+---
+
 ## Content Workflow
 
 ### Workflow States
@@ -307,28 +359,48 @@ Collaborate during review:
 ## Content Versioning
 
 ### How Versioning Works
-Every save creates a version snapshot. Major changes (publish, workflow) create major versions.
+LearnHub automatically snapshots every CMS entity **on each workflow transition** (e.g., Draft → In Review, In Review → Published, Published → Archived). Each snapshot captures:
+
+- **Title, description, and metadata** (category, difficulty, compliance, etc.)
+- **Status before and after** the transition
+- **Full JSONB payload** of the entity at that moment
+- **Version number** (auto-incremented per entity)
+- **Author and timestamp**
+
+Versioning applies to all CMS entity types:
+- Products
+- Modules
+- Units
+- Learning Paths
+- Assessments
+- Certifications
 
 ### Viewing Version History
-1. Open content item
-2. Click "Version History"
-3. See all versions with:
-   - Version number
-   - Timestamp
-   - Author
-   - Change summary
+1. Open any CMS entity detail page (product, module, unit, etc.)
+2. Scroll to the **Version History** panel at the bottom of the page
+3. Expand the panel to see all snapshots listed chronologically
+4. Each entry shows:
+   - Version number (e.g., v1, v2, v3)
+   - Workflow transition that triggered the snapshot (e.g., "draft → in_review")
+   - Timestamp of the snapshot
+   - Author who made the change
 
 ### Comparing Versions
-1. Select two versions
-2. Click "Compare"
-3. View side-by-side diff
-4. See additions, deletions, changes
+1. In the Version History panel, expand any version entry
+2. A **side-by-side diff** displays automatically, comparing that version with the current state
+3. Changed fields are highlighted:
+   - **Green** — added or new values
+   - **Red** — removed or replaced values
+4. Only fields that differ are shown, making it easy to spot changes
 
-### Restoring Previous Version
-1. Find desired version
-2. Click "Restore"
-3. Confirm action
-4. Previous version becomes current
+### Restoring a Previous Version
+1. In the Version History panel, find the desired version
+2. Click the **"Restore this version"** button
+3. A confirmation dialog appears warning that this will overwrite the current entity data
+4. Confirm to restore — the entity is updated to match the snapshot
+5. A **new version snapshot** is automatically created to record the restore action, ensuring full reversibility
+
+> **Tip:** Restoring a version is non-destructive. The restore itself is versioned, so you can always undo a restore by restoring an even earlier snapshot.
 
 ---
 
@@ -394,23 +466,43 @@ Define automatic issuance:
 2. Click "Create Badge"
 3. Configure:
    - **Name** - Badge title
-   - **Key** - Unique identifier
+   - **Key** - Unique identifier (used in automation rules)
    - **Description** - Achievement description
    - **Icon** - Badge image
    - **Color** - Badge color theme
+   - **Priority** - Tier level (see below)
    - **Criteria** - Earning requirements
 
+#### Badge Priority Tiers
+Badges are organized into priority tiers for display ordering and importance:
+
+| Tier | Priority | Use Case | Examples |
+|------|----------|----------|----------|
+| **P0** | Critical | Regulatory / compliance milestones | Licensing exam passed, compliance certification |
+| **P1** | High | Major learning achievements | Product mastery, path completion |
+| **P2** | Medium | Engagement & progress milestones | 7-day streak, first module completed |
+| **P3** | Low | Fun / social achievements | First comment, profile completed |
+
 #### Badge Criteria Types
-- **Completion** - Finish specific content
-- **Score** - Achieve minimum score
-- **Streak** - Consecutive days learning
-- **Engagement** - Forum participation
-- **Custom** - Rule-based criteria
+- **Completion** - Finish specific content (product, module, unit, or path)
+- **Score** - Achieve minimum score on an assessment
+- **Streak** - Consecutive days of learning activity
+- **Engagement** - Forum participation, comments, reviews
+- **Speed** - Complete content within time targets
+- **Custom** - Rule-based criteria with arbitrary conditions
 
 #### Viewing Issued Badges
 - List of all issued badges
-- Filter by badge type, user, date
+- Filter by badge type, user, date, priority tier
 - Revoke if necessary
+
+#### Badge Audit Trail
+Every badge action is recorded in the system audit trail:
+- **Issuance** — when, to whom, which criteria triggered it, by which rule
+- **Revocation** — reason, who revoked, timestamp
+- **Display** — badge visibility changes
+
+Admins can review the full badge audit from the Admin Console > Activity Logs section.
 
 ---
 
