@@ -2162,42 +2162,85 @@ export class DatabaseStorage implements IStorage {
   // CMS Status Update (with workflow logging)
   async updateCMSEntityStatus(entityType: string, entityId: string, newStatus: CMSStatus, userId?: string, notes?: string): Promise<void> {
     let currentStatus: CMSStatus | undefined;
+    let entitySnapshot: Record<string, any> | undefined;
+    let entityTitle = "";
 
     if (entityType === "product") {
       const product = await this.getCMSProduct(entityId);
       currentStatus = product?.status as CMSStatus;
+      entityTitle = product?.title || "";
+      entitySnapshot = product ? { ...product } : undefined;
+      const newVersionNo = newStatus === "published" ? (product?.versionNo || 0) + 1 : product?.versionNo;
       await this.updateCMSProduct(entityId, { 
         status: newStatus, 
         publishedAt: newStatus === "published" ? new Date() : undefined,
-        versionNo: newStatus === "published" ? (product?.versionNo || 0) + 1 : product?.versionNo
+        versionNo: newVersionNo
       });
     } else if (entityType === "module") {
       const mod = await this.getCMSModule(entityId);
       currentStatus = mod?.status as CMSStatus;
+      entityTitle = mod?.title || "";
+      entitySnapshot = mod ? { ...mod } : undefined;
+      const newVersionNo = newStatus === "published" ? (mod?.versionNo || 0) + 1 : mod?.versionNo;
       await this.updateCMSModule(entityId, { 
         status: newStatus, 
-        publishedAt: newStatus === "published" ? new Date() : undefined 
+        publishedAt: newStatus === "published" ? new Date() : undefined,
+        versionNo: newVersionNo
       });
     } else if (entityType === "unit") {
       const unit = await this.getCMSLearningUnit(entityId);
       currentStatus = unit?.status as CMSStatus;
+      entityTitle = unit?.title || "";
+      entitySnapshot = unit ? { ...unit } : undefined;
+      const newVersionNo = newStatus === "published" ? (unit?.versionNo || 0) + 1 : unit?.versionNo;
       await this.updateCMSLearningUnit(entityId, { 
         status: newStatus, 
-        publishedAt: newStatus === "published" ? new Date() : undefined 
+        publishedAt: newStatus === "published" ? new Date() : undefined,
+        versionNo: newVersionNo
       });
     } else if (entityType === "path") {
       const path = await this.getCMSLearningPath(entityId);
       currentStatus = path?.status as CMSStatus;
+      entityTitle = path?.title || "";
+      entitySnapshot = path ? { ...path } : undefined;
+      const newVersionNo = newStatus === "published" ? (path?.versionNo || 0) + 1 : path?.versionNo;
       await this.updateCMSLearningPath(entityId, { 
         status: newStatus, 
-        publishedAt: newStatus === "published" ? new Date() : undefined 
+        publishedAt: newStatus === "published" ? new Date() : undefined,
+        versionNo: newVersionNo
       });
     } else if (entityType === "assessment") {
       const assessment = await this.getCMSAssessment(entityId);
       currentStatus = assessment?.status as CMSStatus;
+      entityTitle = assessment?.title || "";
+      entitySnapshot = assessment ? { ...assessment } : undefined;
+      const newVersionNo = newStatus === "published" ? (assessment?.versionNo || 0) + 1 : assessment?.versionNo;
       await this.updateCMSAssessment(entityId, { 
         status: newStatus, 
-        publishedAt: newStatus === "published" ? new Date() : undefined 
+        publishedAt: newStatus === "published" ? new Date() : undefined,
+        versionNo: newVersionNo
+      });
+    }
+
+    // Create content version snapshot on every status transition
+    if (entitySnapshot) {
+      const nextVersionNumber = await this.getLatestVersionNumber(entityType, entityId) + 1;
+      let authorName: string | undefined;
+      if (userId) {
+        const author = await this.getUser(userId);
+        authorName = author?.name || undefined;
+      }
+      await this.createContentVersion({
+        entityType,
+        entityId,
+        versionNumber: nextVersionNumber,
+        title: entityTitle,
+        description: entitySnapshot.description || entitySnapshot.shortDescription || null,
+        contentSnapshot: entitySnapshot,
+        changesSummary: `Status changed from ${currentStatus || "unknown"} to ${newStatus}${notes ? `: ${notes}` : ""}`,
+        authorId: userId || null,
+        authorName: authorName || null,
+        workflowState: newStatus,
       });
     }
 
@@ -3183,6 +3226,119 @@ export class DatabaseStorage implements IStorage {
       .where(eq(cmsContentVersions.versionId, versionId))
       .limit(1);
     return result[0];
+  }
+
+  async restoreContentVersion(versionId: string, userId?: string): Promise<void> {
+    const version = await this.getContentVersion(versionId);
+    if (!version) throw new Error("Version not found");
+
+    const snapshot = version.contentSnapshot as Record<string, any>;
+    const { entityType, entityId } = version;
+
+    // Snapshot current state before restoring (so user can undo)
+    let currentEntity: Record<string, any> | undefined;
+    let currentTitle = "";
+
+    if (entityType === "product") {
+      const product = await this.getCMSProduct(entityId);
+      currentEntity = product ? { ...product } : undefined;
+      currentTitle = product?.title || "";
+      await this.updateCMSProduct(entityId, {
+        title: snapshot.title,
+        shortDescription: snapshot.shortDescription,
+        longDescription: snapshot.longDescription,
+        description: snapshot.description,
+        category: snapshot.category,
+        learningObjectives: snapshot.learningObjectives,
+        tags: snapshot.tags,
+        complianceCategory: snapshot.complianceCategory,
+        validityDays: snapshot.validityDays,
+        difficulty: snapshot.difficulty,
+        estimatedDurationMins: snapshot.estimatedDurationMins,
+        thumbnailAssetId: snapshot.thumbnailAssetId,
+      });
+    } else if (entityType === "module") {
+      const mod = await this.getCMSModule(entityId);
+      currentEntity = mod ? { ...mod } : undefined;
+      currentTitle = mod?.title || "";
+      await this.updateCMSModule(entityId, {
+        title: snapshot.title,
+        shortDescription: snapshot.shortDescription,
+        longDescription: snapshot.longDescription,
+        estimatedDurationMins: snapshot.estimatedDurationMins,
+      });
+    } else if (entityType === "unit") {
+      const unit = await this.getCMSLearningUnit(entityId);
+      currentEntity = unit ? { ...unit } : undefined;
+      currentTitle = unit?.title || "";
+      await this.updateCMSLearningUnit(entityId, {
+        title: snapshot.title,
+        summary: snapshot.summary,
+        unitType: snapshot.unitType,
+        difficulty: snapshot.difficulty,
+        estimatedDurationMins: snapshot.estimatedDurationMins,
+        prerequisites: snapshot.prerequisites,
+        resources: snapshot.resources,
+      });
+    } else if (entityType === "path") {
+      const path = await this.getCMSLearningPath(entityId);
+      currentEntity = path ? { ...path } : undefined;
+      currentTitle = path?.title || "";
+      await this.updateCMSLearningPath(entityId, {
+        title: snapshot.title,
+        description: snapshot.description,
+        objective: snapshot.objective,
+      });
+    } else if (entityType === "assessment") {
+      const assessment = await this.getCMSAssessment(entityId);
+      currentEntity = assessment ? { ...assessment } : undefined;
+      currentTitle = assessment?.title || "";
+      await this.updateCMSAssessment(entityId, {
+        title: snapshot.title,
+        description: snapshot.description,
+        assessmentType: snapshot.assessmentType,
+        timeLimitMins: snapshot.timeLimitMins,
+        maxAttempts: snapshot.maxAttempts,
+        passScorePercent: snapshot.passScorePercent,
+        shuffleQuestions: snapshot.shuffleQuestions,
+        shuffleOptions: snapshot.shuffleOptions,
+        showResultsMode: snapshot.showResultsMode,
+      });
+    } else if (entityType === "certification") {
+      const cert = await this.getCMSCertification(entityId);
+      currentEntity = cert ? { ...cert } : undefined;
+      currentTitle = cert?.title || "";
+      await this.updateCMSCertification(entityId, {
+        title: snapshot.title,
+        description: snapshot.description,
+        validityDays: snapshot.validityDays,
+        certificateTemplateAssetId: snapshot.certificateTemplateAssetId,
+      });
+    } else {
+      throw new Error(`Unknown entity type: ${entityType}`);
+    }
+
+    // Save current state as a new version before overwriting
+    if (currentEntity) {
+      const nextVersionNumber = await this.getLatestVersionNumber(entityType, entityId) + 1;
+      let authorName: string | undefined;
+      if (userId) {
+        const author = await this.getUser(userId);
+        authorName = author?.name || undefined;
+      }
+      await this.createContentVersion({
+        entityType,
+        entityId,
+        versionNumber: nextVersionNumber,
+        title: currentTitle,
+        description: currentEntity.description || currentEntity.shortDescription || null,
+        contentSnapshot: currentEntity,
+        changesSummary: `Restored to version ${version.versionNumber}`,
+        authorId: userId || null,
+        authorName: authorName || null,
+        workflowState: currentEntity.status || null,
+      });
+    }
   }
 
   // Discussion Forum methods

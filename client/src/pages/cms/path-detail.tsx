@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 import { CommentsPanel } from "@/components/cms/comments-panel";
+import { VersionHistoryPanel } from "@/components/cms/version-history-panel";
 import { SchedulePanel } from "@/components/cms/schedule-panel";
 
 interface CMSPath {
@@ -483,6 +484,13 @@ export default function CMSPathDetail() {
           title="Review Comments"
         />
       </div>
+
+      <VersionHistoryPanel
+        entityType="path"
+        entityId={pathId!}
+        currentData={path}
+        onRestore={() => queryClient.invalidateQueries({ queryKey: ["/api/cms/paths", pathId] })}
+      />
 
       <Dialog open={showLinkDialog} onOpenChange={setShowLinkDialog}>
         <DialogContent>

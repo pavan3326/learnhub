@@ -46,6 +46,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
+import { VersionHistoryPanel } from "@/components/cms/version-history-panel";
 
 interface CMSUnit {
   unitId: string;
@@ -1127,6 +1128,13 @@ export default function CMSUnitDetail() {
           )}
         </CardContent>
       </Card>
+
+      <VersionHistoryPanel
+        entityType="unit"
+        entityId={unitId!}
+        currentData={unit}
+        onRestore={() => queryClient.invalidateQueries({ queryKey: ["/api/cms/units", unitId] })}
+      />
 
       <Dialog open={showSkillDialog} onOpenChange={setShowSkillDialog}>
         <DialogContent>

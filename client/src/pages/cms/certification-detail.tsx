@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { StatusWorkflow } from "@/components/cms/status-workflow";
 import { MediaPicker } from "@/components/cms/media-picker";
+import { VersionHistoryPanel } from "@/components/cms/version-history-panel";
 
 interface CMSCertification {
   certId: string;
@@ -427,6 +428,13 @@ export default function CMSCertificationDetail() {
           )}
         </CardContent>
       </Card>
+
+      <VersionHistoryPanel
+        entityType="certification"
+        entityId={certId!}
+        currentData={cert}
+        onRestore={() => queryClient.invalidateQueries({ queryKey: ["/api/cms/certifications", certId] })}
+      />
 
       <Dialog open={isAddRuleOpen} onOpenChange={setIsAddRuleOpen}>
         <DialogContent>

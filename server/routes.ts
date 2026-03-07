@@ -3887,11 +3887,33 @@ export async function registerRoutes(
       
       const { id } = req.params;
       const { status } = req.body;
-      const cert = await storage.updateCMSCertification(id, { status });
-      if (!cert) {
+      
+      // Snapshot before status change
+      const existingCert = await storage.getCMSCertification(id);
+      if (!existingCert) {
         return res.status(404).json({ error: "Certification not found" });
       }
-      logAudit({ req, userId: authResult.userId, action: "change_status", entityType: "certification", entityId: id, entityName: cert.title, details: { status } });
+      
+      const newVersionNo = status === "published" ? (existingCert.versionNo || 0) + 1 : existingCert.versionNo;
+      const cert = await storage.updateCMSCertification(id, { status, versionNo: newVersionNo });
+      
+      // Create version snapshot
+      const nextVersionNumber = await storage.getLatestVersionNumber("certification", id) + 1;
+      const author = await storage.getUser(authResult.userId);
+      await storage.createContentVersion({
+        entityType: "certification",
+        entityId: id,
+        versionNumber: nextVersionNumber,
+        title: existingCert.title,
+        description: existingCert.description,
+        contentSnapshot: { ...existingCert },
+        changesSummary: `Status changed from ${existingCert.status} to ${status}`,
+        authorId: authResult.userId,
+        authorName: author?.name || null,
+        workflowState: status,
+      });
+      
+      logAudit({ req, userId: authResult.userId, action: "change_status", entityType: "certification", entityId: id, entityName: cert!.title, details: { status } });
       res.json(cert);
     } catch (error) {
       console.error("Update CMS certification status error:", error);
@@ -7176,6 +7198,28 @@ export async function registerRoutes(
       res.json(version);
     } catch (error) {
       console.error("Version error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Restore a content version
+  app.post("/api/cms/versions/:versionId/restore", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+
+      const version = await storage.getContentVersion(req.params.versionId);
+      if (!version) {
+        return res.status(404).json({ error: "Version not found" });
+      }
+
+      await storage.restoreContentVersion(req.params.versionId, userId);
+
+      logAudit({ req, userId, action: "restore_version", entityType: version.entityType, entityId: version.entityId, entityName: version.title, details: { restoredVersionNumber: version.versionNumber, versionId: req.params.versionId } });
+
+      res.json({ success: true, message: `Restored to version ${version.versionNumber}` });
+    } catch (error) {
+      console.error("Restore version error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

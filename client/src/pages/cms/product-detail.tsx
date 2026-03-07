@@ -49,6 +49,7 @@ import {
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 import { CommentsPanel } from "@/components/cms/comments-panel";
 import { SchedulePanel } from "@/components/cms/schedule-panel";
+import { VersionHistoryPanel } from "@/components/cms/version-history-panel";
 import { WorkflowActions } from "@/components/workflow-actions";
 import { MediaPicker } from "@/components/cms/media-picker";
 
@@ -1137,6 +1138,13 @@ export default function CMSProductDetail() {
           title="Review Comments"
         />
       </div>
+
+      <VersionHistoryPanel
+        entityType="product"
+        entityId={productId!}
+        currentData={product}
+        onRestore={() => queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId] })}
+      />
 
       <Dialog open={showLinkDialog} onOpenChange={setShowLinkDialog}>
         <DialogContent>

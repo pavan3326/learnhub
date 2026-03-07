@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 import { CommentsPanel } from "@/components/cms/comments-panel";
+import { VersionHistoryPanel } from "@/components/cms/version-history-panel";
 
 interface CMSModule {
   moduleId: string;
@@ -408,6 +409,13 @@ export default function CMSModuleDetail() {
         entityType="module"
         entityId={moduleId!}
         title="Review Comments"
+      />
+
+      <VersionHistoryPanel
+        entityType="module"
+        entityId={moduleId!}
+        currentData={module}
+        onRestore={() => queryClient.invalidateQueries({ queryKey: ["/api/cms/modules", moduleId] })}
       />
 
       <Dialog open={showLinkDialog} onOpenChange={setShowLinkDialog}>
