@@ -31,7 +31,8 @@ export type CMSMenuKey =
   | "media"
   | "simulations"
   | "taxonomy"
-  | "analytics";
+  | "analytics"
+  | "auditTrail";
 
 export type InstructorMenuKey =
   | "dashboard"
@@ -91,7 +92,7 @@ const SUPER_ADMIN_ENTITLEMENTS: RoleEntitlements = {
     cms: [
       "dashboard", "products", "modules", "units", "paths",
       "assessments", "certifications", "badges", "media",
-      "simulations", "taxonomy", "analytics"
+      "simulations", "taxonomy", "analytics", "auditTrail"
     ],
     instructor: ["dashboard", "cohorts", "progress", "grading", "announcements", "insights", "settings"],
     learner: ["dashboard", "myLearning", "catalog", "paths", "forums", "search", "saved", "history", "certificates", "settings", "help"]

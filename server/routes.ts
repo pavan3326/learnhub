@@ -10,6 +10,7 @@ import * as fs from "fs";
 import { db } from "./db";
 import { sql, eq, and, desc, asc, inArray } from "drizzle-orm";
 import { validateStatusChange, getUserCapabilities, getAvailableTransitions, getProductQuickPublishMode } from "./workflow";
+import { logAudit, getActorName } from "./audit";
 import { notifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users } from "@shared/schema";
 import type { CMSStatus } from "@shared/schema";
 import { count } from "drizzle-orm";
@@ -284,6 +285,7 @@ export async function registerRoutes(
       // Get user's access context
       const accessContext = await storage.getUserAccessContext(user.id);
       
+      logAudit({ req, userId: user.id, userName: user.name, action: "login", entityType: "auth", entityName: user.username });
       res.json({ ...userWithoutPassword, ...accessContext });
     } catch (error) {
       console.error("Login error:", error);
@@ -1509,6 +1511,7 @@ export async function registerRoutes(
       });
 
       const { passwordHash: _, ...userWithoutPassword } = user;
+      logAudit({ req, userId: userWithoutPassword.id, userName: name, action: "create_user", entityType: "user", entityId: user.id, entityName: name, details: { email, username, role: role || "learner" } });
       res.status(201).json(userWithoutPassword);
     } catch (error) {
       console.error("Create user error:", error);
@@ -1527,6 +1530,7 @@ export async function registerRoutes(
       }
 
       const { passwordHash: _, ...userWithoutPassword } = user;
+      logAudit({ req, userId: id, userName: user.name, action: "update_user", entityType: "user", entityId: id, entityName: user.name, details: { name, email, role, isActive } });
       res.json(userWithoutPassword);
     } catch (error) {
       console.error("Update user error:", error);
@@ -1549,6 +1553,7 @@ export async function registerRoutes(
         return res.status(404).json({ error: "User not found" });
       }
 
+      logAudit({ req, userId: id, userName: user.name, action: "reset_password", entityType: "user", entityId: id, entityName: user.name, severity: "warning" });
       res.json({ message: "Password reset successfully" });
     } catch (error) {
       console.error("Reset password error:", error);
@@ -1566,6 +1571,7 @@ export async function registerRoutes(
       }
 
       const { passwordHash: _, ...userWithoutPassword } = user;
+      logAudit({ req, userId: id, userName: user.name, action: "deactivate_user", entityType: "user", entityId: id, entityName: user.name, severity: "warning" });
       res.json(userWithoutPassword);
     } catch (error) {
       console.error("Deactivate user error:", error);
@@ -1644,6 +1650,7 @@ export async function registerRoutes(
       }
 
       const cohort = await storage.createCohort({ name, description });
+      logAudit({ req, userId: "system", action: "create_cohort", entityType: "cohort", entityId: cohort.id, entityName: name });
       res.status(201).json(cohort);
     } catch (error) {
       console.error("Create cohort error:", error);
@@ -1680,6 +1687,7 @@ export async function registerRoutes(
       }
 
       const member = await storage.addCohortMember({ cohortId: id, userId });
+      logAudit({ req, userId, action: "add_cohort_member", entityType: "cohort", entityId: id, details: { userId } });
       res.status(201).json(member);
     } catch (error) {
       console.error("Add cohort member error:", error);
@@ -1710,6 +1718,7 @@ export async function registerRoutes(
       if (!course) {
         return res.status(404).json({ error: "Course not found" });
       }
+      logAudit({ req, userId: "system", action: "update_course", entityType: "course", entityId: id, entityName: course.title, details: updates });
       res.json(course);
     } catch (error) {
       console.error("Update course error:", error);
@@ -1787,6 +1796,7 @@ export async function registerRoutes(
       if (!course) {
         return res.status(404).json({ error: "Course not found" });
       }
+      logAudit({ req, userId: "system", action: "update_course", entityType: "course", entityId: id, entityName: course.title, details: req.body });
       res.json(course);
     } catch (error) {
       console.error("Update course error:", error);
@@ -1890,6 +1900,7 @@ export async function registerRoutes(
         createdBy: authResult.userId,
         updatedBy: authResult.userId,
       });
+      logAudit({ req, userId: authResult.userId, action: "create_product", entityType: "product", entityId: product.productId, entityName: title, details: { productKey, difficulty } });
       res.status(201).json(product);
     } catch (error) {
       console.error("Create CMS product error:", error);
@@ -1908,6 +1919,7 @@ export async function registerRoutes(
       if (!product) {
         return res.status(404).json({ error: "Product not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "update_product", entityType: "product", entityId: id, entityName: product.title, details: req.body });
       res.json(product);
     } catch (error) {
       console.error("Update CMS product error:", error);
@@ -1939,6 +1951,7 @@ export async function registerRoutes(
       if (!deleted) {
         return res.status(404).json({ error: "Product not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "delete_product", entityType: "product", entityId: id, entityName: product.title, severity: "warning" });
       res.json({ message: "Product deleted" });
     } catch (error) {
       console.error("Delete CMS product error:", error);
@@ -1985,6 +1998,7 @@ export async function registerRoutes(
       
       await storage.updateCMSEntityStatus("product", id, newStatus, authResult.userId, notes);
       const updatedProduct = await storage.getCMSProduct(id);
+      logAudit({ req, userId: authResult.userId, action: "change_status", entityType: "product", entityId: id, entityName: product.title, details: { from: currentStatus, to: newStatus, notes } });
       res.json(updatedProduct);
     } catch (error) {
       console.error("Update product status error:", error);
@@ -2269,6 +2283,7 @@ export async function registerRoutes(
         createdBy: authResult.userId,
         updatedBy: authResult.userId,
       });
+      logAudit({ req, userId: authResult.userId, action: "create_module", entityType: "module", entityId: module.moduleId, entityName: title });
       res.status(201).json(module);
     } catch (error) {
       console.error("Create CMS module error:", error);
@@ -2287,6 +2302,7 @@ export async function registerRoutes(
       if (!module) {
         return res.status(404).json({ error: "Module not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "update_module", entityType: "module", entityId: id, entityName: module.title, details: req.body });
       res.json(module);
     } catch (error) {
       console.error("Update CMS module error:", error);
@@ -2316,6 +2332,7 @@ export async function registerRoutes(
       if (!deleted) {
         return res.status(404).json({ error: "Module not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "delete_module", entityType: "module", entityId: id, entityName: module.title, severity: "warning" });
       res.json({ message: "Module deleted" });
     } catch (error) {
       console.error("Delete CMS module error:", error);
@@ -2333,6 +2350,7 @@ export async function registerRoutes(
       
       await storage.updateCMSEntityStatus("module", id, status, authResult.userId, notes);
       const module = await storage.getCMSModule(id);
+      logAudit({ req, userId: authResult.userId, action: "change_status", entityType: "module", entityId: id, entityName: module?.title, details: { status, notes } });
       res.json(module);
     } catch (error) {
       console.error("Update module status error:", error);
@@ -2448,6 +2466,7 @@ export async function registerRoutes(
         createdBy: authResult.userId,
         updatedBy: authResult.userId,
       });
+      logAudit({ req, userId: authResult.userId, action: "create_unit", entityType: "unit", entityId: unit.unitId, entityName: title, details: { unitType, difficulty } });
       res.status(201).json(unit);
     } catch (error) {
       console.error("Create CMS unit error:", error);
@@ -2466,6 +2485,7 @@ export async function registerRoutes(
       if (!unit) {
         return res.status(404).json({ error: "Unit not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "update_unit", entityType: "unit", entityId: id, entityName: unit.title, details: req.body });
       res.json(unit);
     } catch (error) {
       console.error("Update CMS unit error:", error);
@@ -2484,6 +2504,7 @@ export async function registerRoutes(
       if (!unit) {
         return res.status(404).json({ error: "Unit not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "update_unit", entityType: "unit", entityId: id, entityName: unit.title, details: req.body });
       res.json(unit);
     } catch (error) {
       console.error("Update CMS unit error:", error);
@@ -2515,6 +2536,7 @@ export async function registerRoutes(
       if (!deleted) {
         return res.status(404).json({ error: "Unit not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "delete_unit", entityType: "unit", entityId: id, entityName: unit.title, severity: "warning" });
       res.json({ message: "Unit deleted" });
     } catch (error) {
       console.error("Delete CMS unit error:", error);
@@ -2532,6 +2554,7 @@ export async function registerRoutes(
       
       await storage.updateCMSEntityStatus("unit", id, status, authResult.userId, notes);
       const unit = await storage.getCMSLearningUnit(id);
+      logAudit({ req, userId: authResult.userId, action: "change_status", entityType: "unit", entityId: id, entityName: unit?.title, details: { status, notes } });
       res.json(unit);
     } catch (error) {
       console.error("Update unit status error:", error);
@@ -3276,6 +3299,7 @@ export async function registerRoutes(
         createdBy: authResult.userId,
         updatedBy: authResult.userId,
       });
+      logAudit({ req, userId: authResult.userId, action: "create_path", entityType: "path", entityId: path.pathId, entityName: title });
       res.status(201).json(path);
     } catch (error) {
       console.error("Create CMS path error:", error);
@@ -3294,6 +3318,7 @@ export async function registerRoutes(
       if (!path) {
         return res.status(404).json({ error: "Path not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "update_path", entityType: "path", entityId: id, entityName: path.title, details: req.body });
       res.json(path);
     } catch (error) {
       console.error("Update CMS path error:", error);
@@ -3325,6 +3350,7 @@ export async function registerRoutes(
       if (!deleted) {
         return res.status(404).json({ error: "Path not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "delete_path", entityType: "path", entityId: id, entityName: path.title, severity: "warning" });
       res.json({ message: "Path deleted" });
     } catch (error) {
       console.error("Delete CMS path error:", error);
@@ -3342,6 +3368,7 @@ export async function registerRoutes(
       
       await storage.updateCMSEntityStatus("path", id, status, authResult.userId, notes);
       const path = await storage.getCMSLearningPath(id);
+      logAudit({ req, userId: authResult.userId, action: "change_status", entityType: "path", entityId: id, entityName: path?.title, details: { status, notes } });
       res.json(path);
     } catch (error) {
       console.error("Update path status error:", error);
@@ -3473,6 +3500,7 @@ export async function registerRoutes(
         createdBy: authResult.userId,
         updatedBy: authResult.userId,
       });
+      logAudit({ req, userId: authResult.userId, action: "create_assessment", entityType: "assessment", entityId: assessment.assessmentId, entityName: title, details: { assessmentType } });
       res.status(201).json(assessment);
     } catch (error) {
       console.error("Create CMS assessment error:", error);
@@ -3576,6 +3604,7 @@ export async function registerRoutes(
         assessment,
         questionsCreated: createdQuestions.length,
       });
+      logAudit({ req, userId: authResult.userId, action: "import_assessment", entityType: "assessment", entityId: assessment.assessmentId, entityName: assessment.title, details: { questionsCreated: createdQuestions.length } });
     } catch (error: any) {
       console.error("Import assessment error:", error);
       if (error?.message?.includes("unique") || error?.code === "23505") {
@@ -3596,6 +3625,7 @@ export async function registerRoutes(
       if (!assessment) {
         return res.status(404).json({ error: "Assessment not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "update_assessment", entityType: "assessment", entityId: id, entityName: assessment.title, details: req.body });
       res.json(assessment);
     } catch (error) {
       console.error("Update CMS assessment error:", error);
@@ -3627,6 +3657,7 @@ export async function registerRoutes(
       if (!deleted) {
         return res.status(404).json({ error: "Assessment not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "delete_assessment", entityType: "assessment", entityId: id, entityName: assessment.title, severity: "warning" });
       res.json({ message: "Assessment deleted" });
     } catch (error) {
       console.error("Delete CMS assessment error:", error);
@@ -3646,6 +3677,7 @@ export async function registerRoutes(
       if (!assessment) {
         return res.status(404).json({ error: "Assessment not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "change_status", entityType: "assessment", entityId: id, entityName: assessment.title, details: { status } });
       res.json(assessment);
     } catch (error) {
       console.error("Update CMS assessment status error:", error);
@@ -3828,6 +3860,7 @@ export async function registerRoutes(
         description,
         validityDays,
       });
+      logAudit({ req, userId: authResult.userId, action: "create_certification", entityType: "certification", entityId: cert.certId, entityName: title });
       res.status(201).json(cert);
     } catch (error) {
       console.error("Create CMS certification error:", error);
@@ -3860,6 +3893,7 @@ export async function registerRoutes(
       if (!cert) {
         return res.status(404).json({ error: "Certification not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "change_status", entityType: "certification", entityId: id, entityName: cert.title, details: { status } });
       res.json(cert);
     } catch (error) {
       console.error("Update CMS certification status error:", error);
@@ -3876,6 +3910,7 @@ export async function registerRoutes(
       if (!cert) {
         return res.status(404).json({ error: "Certification not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "update_certification", entityType: "certification", entityId: req.params.id, entityName: cert.title, details: req.body });
       res.json(cert);
     } catch (error) {
       console.error("Update CMS certification error:", error);
@@ -3919,6 +3954,7 @@ export async function registerRoutes(
         ...(isLegendary !== undefined && { isLegendary }),
         ...(isHidden !== undefined && { isHidden }),
       });
+      logAudit({ req, userId: authResult.userId, action: "create_badge", entityType: "badge", entityId: badge.badgeId, entityName: title, details: { category, tier, points } });
       res.status(201).json(badge);
     } catch (error) {
       console.error("Create CMS badge error:", error);
@@ -4000,6 +4036,7 @@ export async function registerRoutes(
         imported: created.length,
         badges: created,
       });
+      logAudit({ req, userId: authResult.userId, action: "import_badges", entityType: "badge", details: { importedCount: created.length } });
     } catch (error: any) {
       console.error("Import badges error:", error);
       if (error?.message?.includes("unique") || error?.code === "23505") {
@@ -4034,6 +4071,7 @@ export async function registerRoutes(
       if (!badge) {
         return res.status(404).json({ error: "Badge not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "change_status", entityType: "badge", entityId: id, entityName: badge.title, details: { status } });
       res.json(badge);
     } catch (error) {
       console.error("Update CMS badge status error:", error);
@@ -4050,6 +4088,7 @@ export async function registerRoutes(
       if (!badge) {
         return res.status(404).json({ error: "Badge not found" });
       }
+      logAudit({ req, userId: authResult.userId, action: "update_badge", entityType: "badge", entityId: req.params.id, entityName: badge.title, details: req.body });
       res.json(badge);
     } catch (error) {
       console.error("Update CMS badge error:", error);
@@ -4108,6 +4147,36 @@ export async function registerRoutes(
         return res.status(503).json({ error: error.message });
       }
       res.status(500).json({ error: error.message || "AI badge enhancement failed" });
+    }
+  });
+
+  // =============================================
+  // CMS - Audit Trail
+  // =============================================
+  
+  app.get("/api/cms/audit-logs", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { actorId, entityType, action, severity, fromDate, toDate, limit, offset } = req.query;
+      
+      const filters = {
+        actorId: actorId as string | undefined,
+        entityType: entityType as string | undefined,
+        action: action as string | undefined,
+        severity: severity as string | undefined,
+        fromDate: fromDate ? new Date(fromDate as string) : undefined,
+        toDate: toDate ? new Date(toDate as string) : undefined,
+        limit: limit ? parseInt(limit as string) : 50,
+        offset: offset ? parseInt(offset as string) : 0,
+      };
+      
+      const result = await storage.getAuditLogs(filters);
+      res.json(result);
+    } catch (error) {
+      console.error("CMS audit logs error:", error);
+      res.status(500).json({ error: "Internal server error" });
     }
   });
 

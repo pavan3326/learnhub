@@ -78,6 +78,7 @@ import CMSCertificationDetail from "@/pages/cms/certification-detail";
 import CMSBadgeDetail from "@/pages/cms/badge-detail";
 import CMSBadges from "@/pages/cms/badges";
 import CMSBadgeAnalytics from "@/pages/cms/badge-analytics";
+import CMSAuditTrail from "@/pages/cms/audit-trail";
 import CMSTaxonomy from "@/pages/cms/taxonomy";
 import CMSKnowledge from "@/pages/cms/knowledge";
 import CMSWorkflow from "@/pages/cms/workflow";
@@ -227,6 +228,7 @@ function AuthenticatedRouter() {
             <Route path="/cms/badges/:id" component={CMSBadgeDetail} />
             <Route path="/cms/media" component={CMSMedia} />
             <Route path="/cms/taxonomy" component={CMSTaxonomy} />
+            <Route path="/cms/audit-trail" component={CMSAuditTrail} />
             <Route path="/cms/knowledge" component={CMSKnowledge} />
             <Route path="/cms/workflow" component={CMSWorkflow} />
             <Route path="/cms/settings" component={CMSSettings} />
