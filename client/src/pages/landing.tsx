@@ -36,6 +36,10 @@ import {
   Clock,
   GitBranch,
   Activity,
+  Server,
+  Cloud,
+  Container,
+  Network,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -214,7 +218,7 @@ export default function LandingPage() {
   const [, navigate] = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [stats, setStats] = useState({ productAcademies: 0, learningPaths: 0, certifications: 0, badgesEarned: 0, activeLearners: 0 });
-  const [archView, setArchView] = useState<"functional" | "technical">("functional");
+  const [archView, setArchView] = useState<"functional" | "technical" | "deployment">("functional");
 
   useEffect(() => {
     fetch("/api/public/stats")
@@ -688,6 +692,17 @@ export default function LandingPage() {
               <Code className="h-4 w-4" />
               Technical Architecture
             </button>
+            <button
+              onClick={() => setArchView("deployment")}
+              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                archView === "deployment"
+                  ? "bg-primary text-primary-foreground shadow-md"
+                  : "bg-accent/60 text-muted-foreground hover:text-foreground hover:bg-accent"
+              }`}
+            >
+              <Cloud className="h-4 w-4" />
+              Deployment Architecture
+            </button>
           </div>
 
           {archView === "functional" ? (
@@ -805,7 +820,7 @@ export default function LandingPage() {
                 </div>
               </div>
             </motion.div>
-          ) : (
+          ) : archView === "technical" ? (
             <motion.div
               key="technical"
               initial={{ opacity: 0, y: 10 }}
@@ -885,7 +900,163 @@ export default function LandingPage() {
                 ))}
               </div>
             </motion.div>
-          )}
+          ) : archView === "deployment" ? (
+            <motion.div
+              key="deployment"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              {/* Live Environment Diagram */}
+              <div className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-sm">
+                {/* Internet / Users */}
+                <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 px-5 py-2.5 flex items-center justify-between">
+                  <span className="text-white font-semibold text-sm tracking-wide uppercase">Internet / Users</span>
+                  <span className="text-emerald-200 text-xs hidden sm:block">HTTPS Traffic</span>
+                </div>
+                <div className="p-4">
+                  <div className="flex flex-wrap gap-3 justify-center">
+                    {[
+                      { n: "LearnHub", d: "learnhub.35.200.228.50.sslip.io", icon: "🎓" },
+                      { n: "Video Studio", d: "35.200.228.50.sslip.io", icon: "🎬" },
+                    ].map((item) => (
+                      <div key={item.n} className="px-4 py-3 rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/40 dark:border-emerald-800/20 text-center min-w-[200px]">
+                        <div className="text-lg mb-1">{item.icon}</div>
+                        <div className="font-medium text-sm">{item.n}</div>
+                        <div className="text-[10px] text-muted-foreground font-mono mt-0.5">{item.d}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex justify-center my-3">
+                    <div className="flex flex-col items-center text-muted-foreground">
+                      <div className="w-px h-4 bg-border" />
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-accent/60">HTTPS :443</span>
+                      <div className="w-px h-4 bg-border" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Caddy Reverse Proxy */}
+                <div className="border-t border-border/40">
+                  <div className="bg-gradient-to-r from-amber-600 to-amber-700 px-5 py-2.5 flex items-center justify-between">
+                    <span className="text-white font-semibold text-sm tracking-wide uppercase">Caddy — Reverse Proxy & SSL</span>
+                    <span className="text-amber-200 text-xs hidden sm:block">Auto Let's Encrypt Certificates</span>
+                  </div>
+                  <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {[
+                      { n: "Auto SSL", d: "Let's Encrypt ACME HTTP-01 challenge" },
+                      { n: "HTTP → HTTPS", d: "Port 80 redirects to 443 automatically" },
+                      { n: "Reverse Proxy", d: "Routes subdomains to app containers" },
+                    ].map((item) => (
+                      <div key={item.n} className="p-2.5 rounded-lg bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/40 dark:border-amber-800/20">
+                        <div className="font-medium text-xs">{item.n}</div>
+                        <div className="text-[10px] text-muted-foreground leading-relaxed">{item.d}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Docker Containers */}
+                <div className="border-t border-border/40">
+                  <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-2.5 flex items-center justify-between">
+                    <span className="text-white font-semibold text-sm tracking-wide uppercase">Docker Containers</span>
+                    <span className="text-blue-200 text-xs hidden sm:block">GCP Compute Engine — asia-south1-a</span>
+                  </div>
+                  <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="p-4 rounded-lg bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/40 dark:border-blue-800/20">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Server className="h-4 w-4 text-blue-600" />
+                        <span className="font-semibold text-sm">learnhub</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">:5000</span>
+                      </div>
+                      <div className="space-y-1 text-[11px] text-muted-foreground">
+                        <div>Node.js 20 · Express.js · React 18</div>
+                        <div>4 GB RAM · 1.5 CPU cores</div>
+                        <div>Session auth · Helmet · CORS</div>
+                        <div>Drizzle ORM · 50+ tables</div>
+                      </div>
+                    </div>
+                    <div className="p-4 rounded-lg bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/40 dark:border-blue-800/20">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Server className="h-4 w-4 text-blue-600" />
+                        <span className="font-semibold text-sm">lms-studio</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">:3000</span>
+                      </div>
+                      <div className="space-y-1 text-[11px] text-muted-foreground">
+                        <div>Node.js 20 · Express.js · Vite</div>
+                        <div>Video content authoring</div>
+                        <div>SCORM package creation</div>
+                        <div>API integration with LearnHub</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Data Layer */}
+                <div className="border-t border-border/40">
+                  <div className="bg-gradient-to-r from-violet-600 to-violet-700 px-5 py-2.5 flex items-center justify-between">
+                    <span className="text-white font-semibold text-sm tracking-wide uppercase">Data & Storage</span>
+                    <span className="text-violet-200 text-xs hidden sm:block">Managed Cloud Services</span>
+                  </div>
+                  <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3 rounded-lg bg-violet-50/50 dark:bg-violet-950/20 border border-violet-200/40 dark:border-violet-800/20">
+                      <div className="font-medium text-sm mb-0.5">PostgreSQL</div>
+                      <div className="text-[11px] text-muted-foreground">Cloud SQL · 50+ tables · JSONB · Drizzle migrations · Connection pool (50)</div>
+                    </div>
+                    <div className="p-3 rounded-lg bg-violet-50/50 dark:bg-violet-950/20 border border-violet-200/40 dark:border-violet-800/20">
+                      <div className="font-medium text-sm mb-0.5">Google Cloud Storage</div>
+                      <div className="text-[11px] text-muted-foreground">Media files · SCORM packages · User uploads · Service account auth</div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* CI/CD Pipeline */}
+                <div className="border-t border-border/40">
+                  <div className="bg-gradient-to-r from-slate-600 to-slate-700 px-5 py-2.5 flex items-center justify-between">
+                    <span className="text-white font-semibold text-sm tracking-wide uppercase">CI/CD Pipeline</span>
+                    <span className="text-slate-300 text-xs hidden sm:block">GitHub Actions → GCP</span>
+                  </div>
+                  <div className="p-4">
+                    <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+                      {[
+                        { step: "Push to main", color: "bg-slate-100 dark:bg-slate-800" },
+                        { step: "→" },
+                        { step: "GitHub Actions", color: "bg-slate-100 dark:bg-slate-800" },
+                        { step: "→" },
+                        { step: "npm ci + build", color: "bg-slate-100 dark:bg-slate-800" },
+                        { step: "→" },
+                        { step: "SCP to VM", color: "bg-slate-100 dark:bg-slate-800" },
+                        { step: "→" },
+                        { step: "Docker build", color: "bg-slate-100 dark:bg-slate-800" },
+                        { step: "→" },
+                        { step: "Health check ✓", color: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300" },
+                      ].map((item, i) => (
+                        item.color ? (
+                          <span key={i} className={`px-3 py-1.5 rounded-full font-medium ${item.color}`}>{item.step}</span>
+                        ) : (
+                          <span key={i} className="text-muted-foreground">{item.step}</span>
+                        )
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Deployment Notes */}
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {[
+                  { title: "Zero-Downtime Deploy", desc: "Docker container swap with health check validation — 6 retries at 5s intervals before rollback." },
+                  { title: "Auto SSL Renewal", desc: "Caddy handles certificate lifecycle automatically — no manual intervention or cron jobs needed." },
+                  { title: "Secrets in GitHub", desc: "All credentials stored as GitHub Secrets, injected at deploy time — never committed to code." },
+                ].map((note) => (
+                  <div key={note.title} className="p-4 rounded-xl border border-border/50 bg-accent/20">
+                    <div className="font-medium text-sm mb-1">{note.title}</div>
+                    <div className="text-xs text-muted-foreground leading-relaxed">{note.desc}</div>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          ) : null}
         </div>
       </Section>
 
