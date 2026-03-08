@@ -44,6 +44,7 @@ import {
   Lock,
   Repeat,
   Puzzle,
+  CloudDownload,
 } from "lucide-react";
 
 // ─── Content Hierarchy Node ─────────────────────────────────────────────────
@@ -271,7 +272,7 @@ export default function CMSAbout() {
             </p>
             <div className="flex flex-wrap gap-6 mt-6">
               {[
-                { label: "Content Entities", value: "9 Types" },
+                { label: "Content Entities", value: "10 Types" },
                 { label: "Content Roles", value: "7 Levels" },
                 { label: "Block Editors", value: "8 Formats" },
                 { label: "Workflow States", value: "4 Stages" },
@@ -388,6 +389,7 @@ export default function CMSAbout() {
                     { icon: ImageIcon, label: "Media Library", desc: "Digital asset management", href: "/cms/media", color: "bg-emerald-500" },
                     { icon: Tags, label: "Taxonomy", desc: "Topics, skills & personas", href: "/cms/taxonomy", color: "bg-teal-500" },
                     { icon: HelpCircle, label: "Knowledge Base", desc: "FAQs, glossary & features", href: "/cms/knowledge", color: "bg-cyan-500" },
+                    { icon: CloudDownload, label: "Studio Import", desc: "Import content from Video Studio", href: "/cms/studio-import", color: "bg-orange-500" },
                   ].map((item) => (
                     <a
                       key={item.label}
@@ -669,6 +671,13 @@ export default function CMSAbout() {
                     tags={["Review", "Comments", "Scheduling", "Audit"]}
                     gradient="bg-gradient-to-r from-sky-500 to-sky-600"
                   />
+                  <FeatureCard
+                    icon={CloudDownload}
+                    title="Studio Import"
+                    description="Pull SCORM packages, assessments, and learning context from LMS Video Studio. AI generates taxonomy and badges automatically. 3-step wizard: select target, choose projects, preview & confirm."
+                    tags={["SCORM", "AI Taxonomy", "Auto-Badge", "Bulk Import"]}
+                    gradient="bg-gradient-to-r from-orange-500 to-orange-600"
+                  />
                 </div>
               </div>
             </TabsContent>
@@ -773,7 +782,7 @@ export default function CMSAbout() {
                       items: [
                         "Dashboard", "Products", "Modules", "Units", "Paths",
                         "Assessments", "SimStudio", "Certifications", "Badges",
-                        "Media Library", "Taxonomy", "Analytics",
+                        "Media Library", "Taxonomy", "Analytics", "Studio Import",
                       ],
                     },
                     {
@@ -796,7 +805,7 @@ export default function CMSAbout() {
                       access: "Content creation menus (scoped to assigned products)",
                       items: [
                         "Dashboard", "Products", "Modules", "Units", "Paths",
-                        "Assessments", "SimStudio", "Media Library",
+                        "Assessments", "SimStudio", "Media Library", "Studio Import",
                       ],
                     },
                   ].map((item) => (
