@@ -581,13 +581,39 @@ export default function StudioImport() {
                         )}
                         <span>Shuffle: {previewData.assessment.shuffleQuestions ? "Yes" : "No"}</span>
                       </div>
-                      <div className="space-y-1 max-h-[200px] overflow-y-auto">
+                      <div className="space-y-1 max-h-[400px] overflow-y-auto">
                         {previewData.assessment.questions?.map((q: any, idx: number) => (
-                          <div key={idx} className="flex items-center gap-2 text-sm py-1 border-b last:border-0">
-                            <Badge variant="outline" className="text-xs shrink-0">
-                              {q.type}
-                            </Badge>
-                            <span className="truncate">{q.text}</span>
+                          <div key={idx} className="py-2 border-b last:border-0">
+                            <div className="flex items-center gap-2 text-sm">
+                              <Badge variant="outline" className="text-xs shrink-0">
+                                {q.type}
+                              </Badge>
+                              {q.difficulty && (
+                                <Badge variant="secondary" className="text-xs shrink-0">
+                                  {q.difficulty}
+                                </Badge>
+                              )}
+                              <span className="font-medium">{q.text}</span>
+                            </div>
+                            {q.options?.length > 0 && (
+                              <div className="ml-6 mt-1 space-y-0.5">
+                                {q.options.map((opt: any, oi: number) => {
+                                  const optText = typeof opt === "string" ? opt : (opt.text || opt.label || opt.value || "");
+                                  const isCorrect = typeof opt === "object"
+                                    ? (opt.isCorrect || opt.correct)
+                                    : (q.correctAnswer === oi || q.correctAnswer === optText);
+                                  return (
+                                    <div key={oi} className={`text-xs flex items-center gap-1.5 ${isCorrect ? "text-green-600 dark:text-green-400 font-medium" : "text-muted-foreground"}`}>
+                                      {isCorrect ? <CheckCircle2 className="h-3 w-3 shrink-0" /> : <span className="w-3 h-3 shrink-0 inline-block rounded-full border border-muted-foreground/40" />}
+                                      {optText}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                            {q.explanation && (
+                              <p className="ml-6 mt-1 text-xs text-muted-foreground italic">💡 {q.explanation}</p>
+                            )}
                           </div>
                         ))}
                       </div>

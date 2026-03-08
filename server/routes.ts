@@ -9792,6 +9792,9 @@ export async function registerRoutes(
             text: q.question || q.questionText,
             type: q.type,
             difficulty: q.difficulty,
+            options: q.options || q.answers || [],
+            correctAnswer: q.correctAnswer ?? q.correct ?? null,
+            explanation: q.explanation || null,
           })),
         };
       }
