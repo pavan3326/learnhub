@@ -157,7 +157,7 @@ Generate relevant topics, skills (with categories), and tags for this content.`;
 
   const result = await withRetry(async () => {
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: "gemini-3-flash-preview",
       contents: [{ parts: [{ text: userPrompt }] }],
       config: {
         systemInstruction: TAXONOMY_SYSTEM_PROMPT,
