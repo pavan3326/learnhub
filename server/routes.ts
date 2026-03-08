@@ -12,7 +12,7 @@ import { sql, eq, and, desc, asc, inArray, gte } from "drizzle-orm";
 import { validateStatusChange, getUserCapabilities, getAvailableTransitions, getProductQuickPublishMode } from "./workflow";
 import { logAudit, logActivity, getActorName } from "./audit";
 import { computeUnitDuration, computeModuleDuration, computeProductDuration } from "./duration-engine";
-import { notifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users, cmsUnitBlocks, activityEvents, cmsProductEnrollments, userSessions, cmsAssessments, cmsQuestions, cmsUnitAssessments, cmsLearningUnits, assessmentAttempts, cmsUnitProgress, learnerProfiles, diagnosticResults, cmsAssessmentQuestions, cmsUnitSkills, cmsProductTopics } from "@shared/schema";
+import { notifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users, cmsUnitBlocks, activityEvents, cmsProductEnrollments, userSessions, cmsAssessments, cmsQuestions, cmsUnitAssessments, cmsLearningUnits, assessmentAttempts, cmsUnitProgress, learnerProfiles, diagnosticResults, cmsAssessmentQuestions, cmsUnitSkills, cmsProductTopics, cmsStudioImports } from "@shared/schema";
 import type { CMSStatus } from "@shared/schema";
 import { count } from "drizzle-orm";
 
@@ -9637,13 +9637,18 @@ export async function registerRoutes(
 
       const data = await studioFetch(`/api/v1/projects?${params.toString()}`);
 
-      // Annotate each project with import status from our DB
+      // Annotate each project with import status from our DB (batch query)
       const projects = data.projects || data;
+      const studioIds = projects.map((p: any) => p.vvid || p.projectId).filter(Boolean);
+      const existingImports = studioIds.length > 0
+        ? await db.select().from(cmsStudioImports).where(inArray(cmsStudioImports.studioProjectId, studioIds))
+        : [];
+      const importMap = new Map(existingImports.map((imp: any) => [imp.studioProjectId, imp]));
+
       for (const proj of projects) {
-        // Studio uses vvid as the project identifier; fall back to projectId for compatibility
         const studioId = proj.vvid || proj.projectId;
         proj.vvid = studioId;
-        const existing = await storage.getStudioImportByProjectId(studioId);
+        const existing = importMap.get(studioId);
         proj.importedToLMS = !!existing;
         proj.importedVersion = existing?.studioVersion || null;
         proj.importStatus = existing?.importStatus || null;
