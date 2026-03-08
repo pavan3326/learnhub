@@ -91,6 +91,7 @@ jobs:
                 --restart unless-stopped \
                 --memory=4g \
                 --cpus=1.5 \
+                --add-host=host.docker.internal:host-gateway \
                 -p 5000:5000 \
                 -v $HOME/learnhub/gcs-key.json:/app/gcs-key.json:ro \
                 -v $HOME/learnhub-storage:/app/storage \
