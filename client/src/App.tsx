@@ -103,6 +103,7 @@ const CMSUnitEditor = lazy(() => import("@/pages/cms/unit-editor"));
 const CMSAssessmentDetail = lazy(() => import("@/pages/cms/assessment-detail"));
 const CMSPathDetail = lazy(() => import("@/pages/cms/path-detail"));
 const CMSAbout = lazy(() => import("@/pages/cms/about"));
+const CMSStudioImport = lazy(() => import("@/pages/cms/studio-import"));
 
 function PageLoader() {
   return (
@@ -251,6 +252,7 @@ function AuthenticatedRouter() {
             <Route path="/cms/media" component={CMSMedia} />
             <Route path="/cms/taxonomy" component={CMSTaxonomy} />
             <Route path="/cms/audit-trail" component={CMSAuditTrail} />
+            <Route path="/cms/studio-import" component={CMSStudioImport} />
             <Route path="/cms/knowledge" component={CMSKnowledge} />
             <Route path="/cms/workflow" component={CMSWorkflow} />
             <Route path="/cms/settings" component={CMSSettings} />

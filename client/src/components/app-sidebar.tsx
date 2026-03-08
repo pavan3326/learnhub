@@ -61,6 +61,7 @@ import {
   Building2,
   Briefcase,
   Trophy,
+  CloudDownload,
 } from "lucide-react";
 import type { UserRole } from "@shared/schema";
 
@@ -127,6 +128,7 @@ const cmsMenu: MenuItem[] = [
   { title: "Media Library", icon: ImageIcon, url: "/cms/media", entitlementKey: "media" },
   { title: "Taxonomy", icon: Tags, url: "/cms/taxonomy", entitlementKey: "taxonomy" },
   { title: "Audit Trail", icon: FileText, url: "/cms/audit-trail", entitlementKey: "auditTrail" },
+  { title: "Studio Import", icon: CloudDownload, url: "/cms/studio-import", entitlementKey: "studioImport" },
   { title: "Guide", icon: BookMarked, url: "/cms/about" },
 ];
 

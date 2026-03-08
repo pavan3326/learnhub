@@ -2147,6 +2147,32 @@ export const insertDiagnosticResultSchema = createInsertSchema(diagnosticResults
 export type InsertDiagnosticResult = z.infer<typeof insertDiagnosticResultSchema>;
 export type DiagnosticResult = typeof diagnosticResults.$inferSelect;
 
+// Studio Import Tracking
+export type StudioImportStatus = "completed" | "failed" | "outdated";
+
+export const cmsStudioImports = learnhubSchema.table("cms_studio_imports", {
+  importId: uuid("import_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  studioProjectId: varchar("studio_project_id", { length: 255 }).notNull(),
+  studioProjectTitle: text("studio_project_title"),
+  studioVersion: integer("studio_version").default(1),
+  productId: uuid("product_id").notNull().references(() => cmsProducts.productId),
+  moduleId: uuid("module_id").notNull().references(() => cmsModules.moduleId),
+  unitId: uuid("unit_id").references(() => cmsLearningUnits.unitId),
+  assessmentId: uuid("assessment_id").references(() => cmsAssessments.assessmentId),
+  badgeId: uuid("badge_id").references(() => cmsBadges.badgeId),
+  scormPackageId: uuid("scorm_package_id").references(() => scormPackages.packageId),
+  importStatus: text("import_status").$type<StudioImportStatus>().default("completed"),
+  importMetadata: jsonb("import_metadata").default({}),
+  importedBy: uuid("imported_by").references(() => users.id),
+  importedAt: timestamp("imported_at", { withTimezone: true }).defaultNow(),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+});
+
+export const insertCmsStudioImportSchema = createInsertSchema(cmsStudioImports).omit({ importId: true });
+export type InsertCmsStudioImport = z.infer<typeof insertCmsStudioImportSchema>;
+export type CmsStudioImport = typeof cmsStudioImports.$inferSelect;
+
 // Extended types for user access context
 export interface UserAccessContext {
   userId: string;

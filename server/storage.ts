@@ -289,6 +289,9 @@ import {
   diagnosticResults,
   type DiagnosticResult,
   type InsertDiagnosticResult,
+  cmsStudioImports,
+  type CmsStudioImport,
+  type InsertCmsStudioImport,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -5042,6 +5045,31 @@ export class DatabaseStorage implements IStorage {
       ORDER BY date ASC
     `);
     return (result.rows || result) as Array<{ date: string; count: number }>;
+  }
+
+  // Studio Imports
+  async createStudioImport(data: InsertCmsStudioImport): Promise<CmsStudioImport> {
+    const [created] = await db.insert(cmsStudioImports).values(data as any).returning();
+    return created;
+  }
+
+  async getStudioImportByProjectId(studioProjectId: string): Promise<CmsStudioImport | undefined> {
+    const [existing] = await db.select().from(cmsStudioImports)
+      .where(eq(cmsStudioImports.studioProjectId, studioProjectId));
+    return existing;
+  }
+
+  async getStudioImports(): Promise<CmsStudioImport[]> {
+    return await db.select().from(cmsStudioImports)
+      .orderBy(desc(cmsStudioImports.importedAt));
+  }
+
+  async updateStudioImport(importId: string, data: Partial<CmsStudioImport>): Promise<CmsStudioImport | undefined> {
+    const [updated] = await db.update(cmsStudioImports)
+      .set(data)
+      .where(eq(cmsStudioImports.importId, importId))
+      .returning();
+    return updated;
   }
 }
 
