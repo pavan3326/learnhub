@@ -608,6 +608,116 @@ When adding blocks:
 
 ---
 
+## Studio Import
+
+### Overview
+Studio Import enables CMS authors to pull content directly from **LMS Video Studio** — the companion content creation platform — and automatically generate the full LearnHub learning hierarchy (unit, assessment, badge, SCORM package) within an existing product and module. This eliminates the need to manually recreate learning content that was already authored in Studio.
+
+### What Gets Imported
+Each Studio project export contains:
+
+| Content | How It's Used in LearnHub |
+|---------|--------------------------|
+| **SCORM Package** | Downloaded and registered as a SCORM learning unit |
+| **Learning Objectives** | Mapped to the unit's learning objectives field |
+| **Key Terms** | Stored as unit glossary terms (term + definition pairs) |
+| **Narration Text** | Stored as unit intro content (with `[Slide N]` markers) |
+| **Assessment Questions** | Created as a linked CMS assessment with question options |
+| **Project Metadata** | Used for unit title, description, and duration |
+
+### AI-Powered Enrichment
+During import, LearnHub's AI (Google Gemini) automatically generates:
+- **Taxonomy** — Suggested skills, topics, and role personas based on the content
+- **Badge** — A recommended badge definition with name, description, criteria, tier, and icon
+
+Authors can review and override all AI suggestions before confirming the import.
+
+### How to Use Studio Import
+
+#### Step 1: Select Product & Module
+1. Navigate to **CMS > Studio Import** in the sidebar
+2. Select an existing **Product** as the import target
+3. Select an existing **Module** within that product (or create one first)
+4. Click **Next**
+
+#### Step 2: Choose Studio Projects
+1. The system fetches all available projects from Studio via the API
+2. Each project shows its title, description, slide count, and last updated date
+3. Select one or more projects to import
+4. Click **Next**
+
+> **Note:** Projects that have already been imported are marked and cannot be re-imported to prevent duplicates.
+
+#### Step 3: Preview & Confirm
+For each selected project, a preview panel shows what will be created:
+
+1. **Unit Preview**
+   - Title, description, duration
+   - Learning objectives extracted from Studio
+   - Key terms with definitions
+
+2. **Assessment Preview** (toggleable)
+   - Question count and types
+   - Individual questions with answer options
+   - Pass threshold and time limit settings
+   - Toggle off to skip assessment creation
+
+3. **Taxonomy Preview** (toggleable)
+   - AI-suggested skills and topics
+   - Role persona recommendations
+   - Override or adjust before confirming
+
+4. **Badge Preview** (toggleable)
+   - AI-generated badge name and description
+   - Suggested tier (P0–P3) and criteria
+   - Toggle off to skip badge creation
+
+5. Click **Confirm Import** to execute
+
+#### What Happens on Confirm
+The system performs these operations in sequence:
+1. Downloads the SCORM zip from Studio and registers it as a SCORM asset
+2. Creates a new CMS learning unit (type: `scorm`) with the extracted metadata
+3. Links the unit to the selected module
+4. Creates a CMS assessment with mapped questions (if enabled)
+5. Links the assessment to the unit
+6. Creates a badge definition (if enabled)
+7. Applies taxonomy tags (skills, topics, personas) to the unit (if enabled)
+8. Records the import in the `cms_studio_imports` tracking table
+
+### Import History
+After imports are completed, view the history at the bottom of the Studio Import page:
+- Project title and Studio project ID
+- Target product and module
+- Created unit, assessment, and badge references
+- Import timestamp and status
+- Who performed the import
+
+### Question Type Mapping
+Studio assessment questions are automatically mapped to LearnHub question types:
+
+| Studio Type | LearnHub Type |
+|-------------|---------------|
+| `multiple-choice` | `single_choice` |
+| `multi-select` | `multi_choice` |
+| `true-false` | `true_false` |
+| `short-answer` | `short_answer` |
+| `fill-in-the-blank` | `fill_blank` |
+| `matching` | `matching` |
+
+### Requirements
+- **CMS Role**: Requires `cms_author` or `cms_admin` role with `studioImport` entitlement
+- **Studio Connection**: The LearnHub server must have `STUDIO_API_URL` and `STUDIO_API_KEY` environment variables configured
+- **Target Content**: A product and module must already exist before importing — Studio Import creates units within existing containers
+
+### Tips
+- **Review AI suggestions carefully** — The taxonomy and badge generation is AI-powered and may need adjustments for accuracy
+- **Use consistent naming** — Studio project titles become unit titles; rename in Studio before importing if needed
+- **Check question mapping** — Review the assessment preview to ensure questions imported correctly, especially for matching and fill-in-the-blank types
+- **One import per project** — Each Studio project can only be imported once to a given product/module to prevent duplicates
+
+---
+
 ## Best Practices
 
 ### Content Creation
