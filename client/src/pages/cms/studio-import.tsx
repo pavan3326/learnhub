@@ -624,47 +624,78 @@ export default function StudioImport() {
             )}
 
             {/* Badge */}
-            {previewData.badge && (
-              <AccordionItem value="badge" className="border rounded-lg px-4">
-                <AccordionTrigger className="hover:no-underline">
-                  <div className="flex items-center gap-2">
-                    <BadgeCheck className="h-4 w-4" />
-                    <span>Badge — {previewData.badge.title}</span>
-                    <Switch
-                      checked={!skipBadge}
-                      onCheckedChange={(v) => setSkipBadge(!v)}
-                      onClick={(e) => e.stopPropagation()}
-                    />
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent>
-                  {skipBadge ? (
-                    <p className="text-sm text-muted-foreground italic">Badge creation skipped</p>
-                  ) : (
+            <AccordionItem value="badge" className="border rounded-lg px-4">
+              <AccordionTrigger className="hover:no-underline">
+                <div className="flex items-center gap-2">
+                  <BadgeCheck className="h-4 w-4" />
+                  <span>Badge {previewData.badge ? `— ${previewData.badge.title}` : "(AI generation pending)"}</span>
+                  <Switch
+                    checked={!skipBadge}
+                    onCheckedChange={(v) => setSkipBadge(!v)}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </div>
+              </AccordionTrigger>
+              <AccordionContent>
+                {skipBadge ? (
+                  <p className="text-sm text-muted-foreground italic">Badge creation skipped</p>
+                ) : previewData.badge ? (
+                  <div className="space-y-3">
                     <div className="flex items-center gap-4 text-sm">
                       <Badge>{previewData.badge.tier}</Badge>
                       <Badge variant="secondary">{previewData.badge.category}</Badge>
                       <span>{previewData.badge.points} pts</span>
-                      <span className="text-muted-foreground">{previewData.badge.description}</span>
+                      <span className="text-muted-foreground">{previewData.badge.shape}</span>
                     </div>
-                  )}
-                </AccordionContent>
-              </AccordionItem>
-            )}
+                    <p className="text-sm text-muted-foreground">{previewData.badge.description}</p>
+                    {previewData.badge.colors && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <span className="text-muted-foreground">Colors:</span>
+                        {previewData.badge.colors.map((c: string, i: number) => (
+                          <span key={i} className="inline-flex items-center gap-1">
+                            <span className="w-4 h-4 rounded-full border" style={{ backgroundColor: c }} />
+                            <span className="text-xs text-muted-foreground">{c}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {previewData.badge.rules && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <span className="text-muted-foreground">Rules:</span>
+                        {previewData.badge.rules.map((r: string, i: number) => (
+                          <Badge key={i} variant="outline" className="text-xs">{r}</Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="py-2 text-sm text-muted-foreground flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 text-yellow-500" />
+                    AI badge generation unavailable. A basic badge will be created on import.
+                  </div>
+                )}
+              </AccordionContent>
+            </AccordionItem>
 
             {/* Taxonomy */}
-            {previewData.taxonomy && (
-              <AccordionItem value="taxonomy" className="border rounded-lg px-4">
-                <AccordionTrigger className="hover:no-underline">
-                  <div className="flex items-center gap-2">
-                    <Tags className="h-4 w-4" />
-                    <span>
-                      Taxonomy — {previewData.taxonomy.topics?.length || 0} topics,{" "}
-                      {previewData.taxonomy.skills?.length || 0} skills
-                    </span>
+            <AccordionItem value="taxonomy" className="border rounded-lg px-4">
+              <AccordionTrigger className="hover:no-underline">
+                <div className="flex items-center gap-2">
+                  <Tags className="h-4 w-4" />
+                  <span>
+                    Taxonomy {previewData.taxonomy
+                      ? `— ${previewData.taxonomy.topics?.length || 0} topics, ${previewData.taxonomy.skills?.length || 0} skills`
+                      : "(AI generation pending)"}
+                  </span>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent className="space-y-3">
+                {!previewData.taxonomy ? (
+                  <div className="py-2 text-sm text-muted-foreground flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 text-yellow-500" />
+                    AI taxonomy generation unavailable. No topics or skills will be auto-linked.
                   </div>
-                </AccordionTrigger>
-                <AccordionContent className="space-y-3">
+                ) : (<>
                   {/* Topics */}
                   {previewData.taxonomy.topics?.length > 0 && (
                     <div>
@@ -743,9 +774,9 @@ export default function StudioImport() {
                       </div>
                     </div>
                   )}
-                </AccordionContent>
-              </AccordionItem>
-            )}
+                </>)}
+              </AccordionContent>
+            </AccordionItem>
           </Accordion>
 
           {/* SCORM blocks summary */}
