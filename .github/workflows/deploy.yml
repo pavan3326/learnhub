@@ -110,6 +110,7 @@ jobs:
                 -e SCORM_EXTRACT_PATH=/app/storage/scorm \
                 -e STUDIO_API_URL='"'"'${{ secrets.STUDIO_API_URL }}'"'"' \
                 -e STUDIO_API_KEY='"'"'${{ secrets.STUDIO_API_KEY }}'"'"' \
+                -e GEMINI_API_KEY='"'"'${{ secrets.GEMINI_API_KEY }}'"'"' \
                 learnhub
 
               # Health check with retries
