@@ -84,7 +84,7 @@ app.use(
     resave: false,
     saveUninitialized: false,
     cookie: {
-      secure: IS_PRODUCTION, // HTTPS only in production
+      secure: false, // HTTP access (no SSL termination on port 5000)
       httpOnly: true, // not accessible via JS
       sameSite: "lax", // CSRF protection
       maxAge: 8 * 60 * 60 * 1000, // 8 hours
