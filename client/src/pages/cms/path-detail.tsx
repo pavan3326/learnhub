@@ -39,10 +39,12 @@ import {
   Target,
   ClipboardCheck,
 } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 import { CommentsPanel } from "@/components/cms/comments-panel";
 import { VersionHistoryPanel } from "@/components/cms/version-history-panel";
 import { SchedulePanel } from "@/components/cms/schedule-panel";
+import { AIPathBuilder } from "@/components/ai-path-builder";
 
 interface CMSPath {
   pathId: string;
@@ -111,6 +113,7 @@ export default function CMSPathDetail() {
   const [showAssessmentDialog, setShowAssessmentDialog] = useState(false);
   const [selectedAssessmentId, setSelectedAssessmentId] = useState<string>("");
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const [isAIExtendOpen, setIsAIExtendOpen] = useState(false);
   const [editForm, setEditForm] = useState({
     title: "",
     pathKey: "",
@@ -289,6 +292,10 @@ export default function CMSPathDetail() {
           </div>
           <p className="text-muted-foreground">{path.pathKey}</p>
         </div>
+        <Button variant="outline" onClick={() => setIsAIExtendOpen(true)}>
+          <Sparkles className="h-4 w-4 mr-2" />
+          AI Extend
+        </Button>
         <Button variant="outline" data-testid="button-edit" onClick={openEditDialog}>
           <Edit className="h-4 w-4 mr-2" />
           Edit Path
@@ -630,6 +637,12 @@ export default function CMSPathDetail() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AIPathBuilder
+        open={isAIExtendOpen}
+        onOpenChange={setIsAIExtendOpen}
+        existingPathId={pathId!}
+      />
       </div>
     </div>
   );

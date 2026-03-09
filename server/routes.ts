@@ -4909,6 +4909,280 @@ export async function registerRoutes(
   });
 
   // =============================================
+  // CMS - AI Learning Path Builder
+  // =============================================
+
+  // Mode 1: Goal-Driven Path Generation
+  app.post("/api/cms/ai/generate-path", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { goal, maxDurationMins, difficultyRange, maxUnits } = req.body;
+      if (!goal || typeof goal !== "string" || goal.trim().length < 10) {
+        return res.status(400).json({ error: "goal must be a string with at least 10 characters" });
+      }
+
+      const { generatePathFromGoal } = await import("./ai-path-service");
+      const suggestion = await generatePathFromGoal(goal.trim(), { maxDurationMins, difficultyRange, maxUnits });
+      res.json(suggestion);
+    } catch (error: any) {
+      console.error("AI path generation error:", error);
+      if (error.message?.includes("GEMINI_API_KEY")) return res.status(503).json({ error: error.message });
+      res.status(500).json({ error: error.message || "AI path generation failed" });
+    }
+  });
+
+  // Mode 2: Content-First Clustering
+  app.post("/api/cms/ai/cluster-paths", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { productIds, unitIds } = req.body;
+      const { clusterContentIntoPaths } = await import("./ai-path-service");
+      const result = await clusterContentIntoPaths(
+        (productIds || unitIds) ? { productIds, unitIds } : undefined
+      );
+      res.json(result);
+    } catch (error: any) {
+      console.error("AI path clustering error:", error);
+      if (error.message?.includes("GEMINI_API_KEY")) return res.status(503).json({ error: error.message });
+      res.status(500).json({ error: error.message || "AI path clustering failed" });
+    }
+  });
+
+  // Mode 3: Smart Path Extension
+  app.post("/api/cms/ai/extend-path", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { pathId } = req.body;
+      if (!pathId) return res.status(400).json({ error: "pathId is required" });
+
+      const { extendExistingPath } = await import("./ai-path-service");
+      const suggestion = await extendExistingPath(pathId);
+      res.json(suggestion);
+    } catch (error: any) {
+      console.error("AI path extension error:", error);
+      if (error.message?.includes("GEMINI_API_KEY")) return res.status(503).json({ error: error.message });
+      res.status(500).json({ error: error.message || "AI path extension failed" });
+    }
+  });
+
+  // Auto-Prerequisite Inference
+  app.post("/api/cms/ai/infer-prerequisites", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { unitIds } = req.body;
+      const { inferPrerequisites } = await import("./ai-path-service");
+      const suggestions = await inferPrerequisites(unitIds);
+      res.json({ suggestions, count: suggestions.length });
+    } catch (error: any) {
+      console.error("AI prerequisite inference error:", error);
+      if (error.message?.includes("GEMINI_API_KEY")) return res.status(503).json({ error: error.message });
+      res.status(500).json({ error: error.message || "AI prerequisite inference failed" });
+    }
+  });
+
+  // Apply prerequisite suggestions to units
+  app.post("/api/cms/ai/apply-prerequisites", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { updates } = req.body;
+      if (!Array.isArray(updates)) return res.status(400).json({ error: "updates must be an array" });
+
+      const { db } = await import("./db");
+      const { eq } = await import("drizzle-orm");
+      const { cmsLearningUnits } = await import("@shared/schema");
+
+      let applied = 0;
+      for (const update of updates) {
+        if (!update.unitId || !Array.isArray(update.prerequisiteUnitIds)) continue;
+        await db.update(cmsLearningUnits)
+          .set({ prerequisites: update.prerequisiteUnitIds })
+          .where(eq(cmsLearningUnits.unitId, update.unitId));
+        applied++;
+      }
+
+      res.json({ applied });
+    } catch (error: any) {
+      console.error("Apply prerequisites error:", error);
+      res.status(500).json({ error: error.message || "Failed to apply prerequisites" });
+    }
+  });
+
+  // Generate badge for a learning path
+  app.post("/api/cms/ai/generate-path-badge", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { pathId } = req.body;
+      if (!pathId) return res.status(400).json({ error: "pathId is required" });
+
+      // Gather path info
+      const path = await storage.getCMSLearningPath(pathId);
+      if (!path) return res.status(404).json({ error: "Learning path not found" });
+
+      const { db } = await import("./db");
+      const { eq } = await import("drizzle-orm");
+      const { cmsLearningPathUnits, cmsLearningUnits } = await import("@shared/schema");
+
+      const pathUnitLinks = await db.select().from(cmsLearningPathUnits)
+        .where(eq(cmsLearningPathUnits.pathId, pathId));
+      const unitTitles: string[] = [];
+      for (const link of pathUnitLinks) {
+        const unit = await db.select().from(cmsLearningUnits)
+          .where(eq(cmsLearningUnits.unitId, link.unitId));
+        if (unit[0]) unitTitles.push(unit[0].title);
+      }
+
+      const { generatePathBadge } = await import("./ai-path-service");
+      const badge = await generatePathBadge(pathId, path.title, path.description, unitTitles);
+      res.json(badge);
+    } catch (error: any) {
+      console.error("AI path badge generation error:", error);
+      if (error.message?.includes("GEMINI_API_KEY")) return res.status(503).json({ error: error.message });
+      res.status(500).json({ error: error.message || "AI path badge generation failed" });
+    }
+  });
+
+  // Save AI-generated badge to database
+  app.post("/api/cms/ai/save-path-badge", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { badge } = req.body;
+      if (!badge || !badge.title || !badge.badgeKey) {
+        return res.status(400).json({ error: "badge with title and badgeKey is required" });
+      }
+
+      const { db } = await import("./db");
+      const { cmsBadges, cmsBadgeRules } = await import("@shared/schema");
+
+      const [savedBadge] = await db.insert(cmsBadges).values({
+        badgeKey: badge.badgeKey,
+        title: badge.title,
+        description: badge.description || null,
+        category: badge.category || "learning_path",
+        tier: badge.tier || "gold",
+        track: badge.track || null,
+        shape: badge.shape || "ribbon",
+        colors: badge.colors || ["#065f46", "#6ee7b7"],
+        points: badge.points || 500,
+        status: "published",
+      }).returning();
+
+      // Save rules
+      if (Array.isArray(badge.rules)) {
+        for (const rule of badge.rules) {
+          if (rule.ruleType && rule.ruleParams) {
+            await db.insert(cmsBadgeRules).values({
+              badgeId: savedBadge.badgeId,
+              ruleType: rule.ruleType,
+              ruleParams: rule.ruleParams,
+            });
+          }
+        }
+      }
+
+      res.json({ badge: savedBadge });
+    } catch (error: any) {
+      console.error("Save path badge error:", error);
+      res.status(500).json({ error: error.message || "Failed to save badge" });
+    }
+  });
+
+  // Accept AI-generated path: creates path + links units + optionally generates badge
+  app.post("/api/cms/ai/accept-path", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+      const userId = authResult;
+
+      const { suggestion, generateBadge } = req.body;
+      if (!suggestion || !suggestion.title || !Array.isArray(suggestion.units)) {
+        return res.status(400).json({ error: "suggestion with title and units array is required" });
+      }
+
+      const { db } = await import("./db");
+      const { cmsLearningPaths, cmsLearningPathUnits, cmsBadges, cmsBadgeRules } = await import("@shared/schema");
+
+      // Create the learning path
+      const [newPath] = await db.insert(cmsLearningPaths).values({
+        pathKey: suggestion.pathKey,
+        title: suggestion.title,
+        description: suggestion.description || null,
+        objective: suggestion.objective || null,
+        status: "draft",
+        createdBy: userId,
+        updatedBy: userId,
+      }).returning();
+
+      // Link units in order
+      for (const unit of suggestion.units) {
+        await db.insert(cmsLearningPathUnits).values({
+          pathId: newPath.pathId,
+          unitId: unit.unitId,
+          orderIndex: unit.position,
+          isRequired: true,
+        });
+      }
+
+      // Generate and save badge if requested
+      let savedBadge = null;
+      if (generateBadge) {
+        try {
+          const { generatePathBadge } = await import("./ai-path-service");
+          const badgeSuggestion = await generatePathBadge(
+            newPath.pathId,
+            newPath.title,
+            newPath.description,
+            suggestion.units.map((u: any) => u.title)
+          );
+
+          const [badge] = await db.insert(cmsBadges).values({
+            badgeKey: badgeSuggestion.badgeKey,
+            title: badgeSuggestion.title,
+            description: badgeSuggestion.description,
+            category: badgeSuggestion.category as any,
+            tier: badgeSuggestion.tier as any,
+            track: badgeSuggestion.track,
+            shape: badgeSuggestion.shape as any,
+            colors: badgeSuggestion.colors,
+            points: badgeSuggestion.points,
+            status: "published",
+          }).returning();
+
+          for (const rule of badgeSuggestion.rules) {
+            await db.insert(cmsBadgeRules).values({
+              badgeId: badge.badgeId,
+              ruleType: rule.ruleType as any,
+              ruleParams: rule.ruleParams,
+            });
+          }
+
+          savedBadge = badge;
+        } catch (badgeErr: any) {
+          console.warn("Badge generation failed during path accept:", badgeErr.message);
+        }
+      }
+
+      res.json({ path: newPath, badge: savedBadge });
+    } catch (error: any) {
+      console.error("Accept AI path error:", error);
+      res.status(500).json({ error: error.message || "Failed to create path from AI suggestion" });
+    }
+  });
+
+  // =============================================
   // CMS - Audit Trail
   // =============================================
   

@@ -10,10 +10,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Route, MoreHorizontal, Edit, Trash2, Eye, Send } from "lucide-react";
+import { Plus, Route, MoreHorizontal, Edit, Trash2, Eye, Send, Sparkles, GitBranch } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { CMSLearningPath, CMSStatus } from "@shared/schema";
 import { Link, useLocation } from "wouter";
+import { AIPathBuilder } from "@/components/ai-path-builder";
+import { PrerequisiteInference } from "@/components/prerequisite-inference";
 
 const statusColors: Record<CMSStatus, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -24,6 +26,8 @@ const statusColors: Record<CMSStatus, string> = {
 
 export default function CMSPaths() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isAIBuilderOpen, setIsAIBuilderOpen] = useState(false);
+  const [isPrereqOpen, setIsPrereqOpen] = useState(false);
   const { toast } = useToast();
   const [, navigate] = useLocation();
 
@@ -101,7 +105,16 @@ export default function CMSPaths() {
           <h1 className="text-2xl font-semibold" data-testid="text-page-title">Learning Paths</h1>
           <p className="text-muted-foreground">Manage guided learning paths</p>
         </div>
-        <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => setIsPrereqOpen(true)}>
+            <GitBranch className="h-4 w-4 mr-2" />
+            Infer Prerequisites
+          </Button>
+          <Button variant="outline" onClick={() => setIsAIBuilderOpen(true)}>
+            <Sparkles className="h-4 w-4 mr-2" />
+            AI Path Builder
+          </Button>
+          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
           <DialogTrigger asChild>
             <Button data-testid="button-create-path">
               <Plus className="h-4 w-4 mr-2" />
@@ -140,6 +153,7 @@ export default function CMSPaths() {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {paths?.length === 0 ? (
@@ -218,6 +232,9 @@ export default function CMSPaths() {
         </div>
       )}
       </div>
+
+      <AIPathBuilder open={isAIBuilderOpen} onOpenChange={setIsAIBuilderOpen} />
+      <PrerequisiteInference open={isPrereqOpen} onOpenChange={setIsPrereqOpen} />
     </div>
   );
 }
