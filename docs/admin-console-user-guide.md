@@ -28,7 +28,7 @@ The left sidebar provides access to all admin features:
 | **Courses** | Folder icon | View and manage learning products |
 | **Enrollments** | Graduation cap | Manage user enrollments |
 | **Reports** | Chart icon | Analytics and data exports |
-| **Audit Logs** | Document icon | Track all system activities |
+| **Audit Logs** | Document icon | Audit trail & access log |
 | **Settings** | Gear icon | System configuration |
 
 > **Note:** Menu items are filtered based on your entitlements. You'll only see the sections you have permission to access.
@@ -549,19 +549,25 @@ Three export cards for downloadable data:
 
 ---
 
-## Audit Logs
+## Audit Trail & Access Log
 
 ### Overview
-Track every system activity with detailed, searchable audit logs. Essential for compliance, security, and troubleshooting.
+Track every system activity with a dual-tab audit system. The **Audit Trail** tab shows entity mutations scoped to admin entities (User, Cohort, Course, Enrollment, System). The **Access Log** tab shows login/logout events with user details and IP addresses.
 
-### Filtering
+### Tabs
+| Tab | Scope | Purpose |
+|-----|-------|--------|
+| **Audit Trail** | User, Cohort, Course, Enrollment, System | Entity create/update/delete/link/unlink operations |
+| **Access Log** | Authentication events only | Login and logout events with timestamps, IP, and browser info |
+
+### Filtering (Audit Trail)
 The toolbar provides four filter options:
 - **Search** — Free-text search across actions, actors, and targets
 - **Date Range** — Last 24 hours, 7 days, 30 days, or 90 days
-- **Entity Type** — User, Product, Module, Unit, Course, Cohort, Enrollment, Authentication, System
+- **Entity Type** — User, Cohort, Course, Enrollment, System
 - **Severity** — Info, Warning, Error, Critical
 
-### Audit Log Table
+### Audit Trail Table
 | Column | Sortable | Description |
 |--------|----------|-------------|
 | **Time** | Yes | Relative time + absolute timestamp |
@@ -571,15 +577,31 @@ The toolbar provides four filter options:
 | **Severity** | No | Info (blue), Warning (amber), Error (red), Critical (dark red) |
 | **IP Address** | No | Source IP in monospace font |
 
+### Access Log Table
+| Column | Description |
+|--------|-------------|
+| **Time** | Login or logout timestamp |
+| **Action** | Login (green icon) or Logout (red icon) |
+| **User** | Name and email of the user |
+| **IP Address** | Source IP address |
+| **Browser / Device** | User agent information (browser name and device) |
+
+### Link & Unlink Tracking
+The audit trail tracks all content linking and unlinking operations:
+- Module ↔ Product links
+- Unit ↔ Module links
+- Assessment ↔ Unit / Path associations
+- Topic, Persona, Skill, FAQ, Feature assignments
+- Enrollment creation
+
 ### Color Coding
 | Entity Type | Color |
 |-------------|-------|
 | User | Blue |
-| Product / Module / Unit / Course | Purple |
+| Course | Purple |
 | Cohort | Green |
 | Enrollment | Amber |
 | System | Gray |
-| Authentication | Red |
 
 ### Pagination
 - 25 entries per page
@@ -587,7 +609,7 @@ The toolbar provides four filter options:
 - Shows "Showing X-Y of Z entries"
 
 ### Exporting
-Click **Export CSV** to download up to 1,000 log entries matching your current filters.
+Click **Export CSV** to download up to 1,000 log entries matching your current filters. The export respects the active tab (Audit Trail or Access Log).
 
 ---
 
@@ -676,6 +698,40 @@ Each integration card shows:
 | Secret Key | Shared secret for payload signing |
 
 Click **Save & Enable** to activate the integration.
+
+---
+
+## Platform Settings
+
+### Overview
+Configure system-wide session and security policies. Accessible via **Settings** in the Admin sidebar.
+
+### Session Timeouts
+| Setting | Range | Default | Description |
+|---------|-------|---------|-------------|
+| **Idle Timeout** | 5–480 min | 30 min | Sessions expire after this period of inactivity |
+| **Absolute Timeout** | 1–72 hr | 12 hr | Maximum session duration regardless of activity |
+| **Warning Before Expiry** | 1–30 min | 5 min | Show a warning dialog this many minutes before expiry |
+
+### Concurrent Sessions
+| Setting | Default | Description |
+|---------|---------|-------------|
+| **Allow Concurrent Sessions** | Enabled | When disabled, each new login terminates all existing sessions |
+| **Maximum Concurrent Sessions** | 3 | Oldest sessions are terminated when this limit is exceeded (1–10) |
+
+### Session Timeout Warning
+When a session is about to expire, users see a modal dialog with:
+- A countdown timer showing time remaining
+- **Continue Working** button (for idle timeouts) — extends the session
+- **Log Out Now** button — immediately ends the session
+- For absolute timeouts, only the logout option is shown (session cannot be extended)
+
+### Security Information
+- Sessions are stored server-side in PostgreSQL
+- Cookies are HTTP-only and secure (SameSite=Lax)
+- Passwords are hashed with bcrypt (12 rounds)
+- All authentication events are logged in the audit trail
+- Session policy changes are audit-logged
 
 ---
 

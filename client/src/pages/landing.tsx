@@ -165,7 +165,8 @@ const consoles = [
       "System roles and content role management",
       "Console access control per user",
       "Enrollment, cohort, and course management",
-      "Audit logs and reporting dashboard",
+      "Audit trail & access log with entity scoping",
+      "Platform settings — session & security policies",
     ],
   },
   {
@@ -196,12 +197,12 @@ const capabilities = [
   { icon: Medal, title: "Certifications & Badges", desc: "Rule-based issuance, digital certificates, achievement badges with celebrations." },
   { icon: Sparkles, title: "Gamification & Engagement", desc: "XP points, levels, streaks, leaderboards, confetti celebrations, and achievements." },
   { icon: MessageSquare, title: "Discussion Forums", desc: "Product-linked forums, threaded discussions, and community knowledge sharing." },
-  { icon: Lock, title: "Enterprise Security", desc: "Server-side sessions, helmet headers, rate limiting, global auth middleware, RBAC." },
+  { icon: Lock, title: "Enterprise Security", desc: "Server-side sessions with idle & absolute timeouts, concurrent session control, helmet headers, rate limiting, RBAC, and configurable session policies." },
   { icon: Building2, title: "Org & Access Management", desc: "Multi-level org hierarchy, system roles, content roles, and console access control." },
   { icon: BarChart3, title: "Learner Analytics", desc: "Progress tracking, time-spent analytics, content format breakdown, and reports." },
   { icon: Search, title: "Search & Discovery", desc: "Global search with autocomplete, catalog filters, wishlist, and path discovery." },
   { icon: Smartphone, title: "Mobile Responsive", desc: "Full responsive design with bottom nav, collapsible sidebar, and touch-optimized UX." },
-  { icon: Activity, title: "Enterprise Audit Trail", desc: "Full mutation logging with actor identity, entity tracking, IP address, severity levels, and learner activity events for compliance." },
+  { icon: Activity, title: "Enterprise Audit Trail", desc: "Dual-tab audit (Trail + Access Log), entity-scoped per console, link/unlink tracking, IP address, severity levels, and comprehensive learner activity events." },
 ];
 
 /* ── Roles ── */
@@ -723,7 +724,7 @@ export default function LandingPage() {
                     {[
                       { n: "Learner Portal", d: "Dashboard · Catalog · Progress · Forums · Certificates" },
                       { n: "Instructor Console", d: "Cohorts · Grading · Analytics · Announcements" },
-                      { n: "Admin Console", d: "Users · Orgs · Roles · Access Control · Audit Logs" },
+                      { n: "Admin Console", d: "Users · Orgs · Roles · Access Control · Audit · Session Policies" },
                       { n: "CMS Console", d: "Content Authoring · Workflow · Media · Taxonomy" },
                     ].map((item) => (
                       <div key={item.n} className="p-3 rounded-lg bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/40 dark:border-blue-800/20">
@@ -763,9 +764,9 @@ export default function LandingPage() {
                   </div>
                   <div className="p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                     {[
-                      { n: "Security & RBAC", d: "Auth · Sessions · Roles · Entitlements" },
+                      { n: "Security & RBAC", d: "Auth · Session Timeouts · Concurrent Limits · Roles · Entitlements" },
                       { n: "Workflow Engine", d: "Draft → Review → Publish → Archive" },
-                      { n: "Audit Trail", d: "Mutation Logs · Activity Events · Compliance" },
+                      { n: "Audit Trail", d: "Scoped Audit · Link Tracking · Access Log · Compliance" },
                       { n: "Analytics", d: "Progress · Time-Spent · Scores · Reports" },
                       { n: "Duration Engine", d: "Block Analysis · Buffer · Cascade" },
                       { n: "Version Control", d: "Snapshots · Diff · Restore · History" },

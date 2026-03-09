@@ -640,9 +640,9 @@ export default function AdminGuide() {
                   />
                   <FeatureCard
                     icon={FileText}
-                    title="Audit Logs"
-                    description="Searchable activity log with entity type, severity, actor, target, and IP address. Filter by date range, entity, severity. Paginated with CSV export (up to 1000 entries)."
-                    tags={["Compliance", "Search", "Export", "Severity"]}
+                    title="Audit Trail & Access Log"
+                    description="Dual-tab audit system: Audit Trail tracks all entity mutations (create, update, delete, link, unlink) scoped to admin entities; Access Log shows login/logout events. Filter by date, entity type, severity. CSV export up to 1000 entries."
+                    tags={["Dual Tabs", "Entity Scoped", "Link Tracking", "CSV Export"]}
                     gradient="bg-gradient-to-r from-sky-500 to-sky-600"
                   />
                 </div>
@@ -669,6 +669,18 @@ export default function AdminGuide() {
                         label: "Integrations",
                         desc: "Manage PostgreSQL, Strapi CMS, Email, SSO (SAML), and Webhooks. Status monitoring, manual sync, and configuration dialogs.",
                         color: "bg-rose-500",
+                      },
+                      {
+                        icon: Settings,
+                        label: "Platform Settings",
+                        desc: "Configure enterprise session policies: idle timeout, absolute timeout, concurrent session limits, and warning timers. All changes are audit-logged.",
+                        color: "bg-slate-500",
+                      },
+                      {
+                        icon: Shield,
+                        label: "Session Management",
+                        desc: "Server-enforced idle and absolute timeouts, concurrent session control per user, client-side expiry warning with countdown, and extend-session capability.",
+                        color: "bg-cyan-500",
                       },
                     ].map((item) => (
                       <div key={item.label} className="flex items-start gap-3 p-4 rounded-lg border">

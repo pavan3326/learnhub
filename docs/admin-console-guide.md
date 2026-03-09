@@ -23,7 +23,7 @@ The admin sidebar includes:
 - **Media Library** - File management
 - **Reports** - Analytics and exports
 - **Settings** - System configuration
-- **Audit Logs** - Activity tracking
+- **Audit Logs** - Audit trail & access log with entity scoping
 
 ---
 
@@ -470,33 +470,71 @@ Define platform terminology:
 
 ---
 
-## Audit Logs
+## Audit Trail & Access Log
 
-### What's Logged
-- User actions (login, enrollment)
-- Admin actions (create, update, delete)
+### Dual-Tab System
+The audit page has two tabs:
+- **Audit Trail** — Entity mutations (create, update, delete, link, unlink) scoped to admin entities (User, Cohort, Course, Enrollment, System)
+- **Access Log** — Login and logout events with user details, IP address, and browser/device info
+
+### What's Tracked
+- User actions (create, update, deactivate, role changes)
+- Enrollment creation and management
+- Course and cohort operations
+- All linking/unlinking operations (module↔product, unit↔module, assessment associations, taxonomy assignments)
+- Login/logout events with IP and user agent
 - System events (errors, notifications)
-- Security events (failed logins)
+- Session policy changes
 
 ### Viewing Logs
-- Filter by date range
-- Filter by user
-- Filter by action type
+- Filter by date range (24h, 7d, 30d, 90d)
+- Filter by entity type
+- Filter by severity (Info, Warning, Error, Critical)
 - Search by keyword
 
 ### Log Details
-Each entry includes:
+Each audit trail entry includes:
 - Timestamp
-- User who performed action
-- Action type
+- Actor (user who performed the action)
+- Action type with entity icon
 - Affected resource
+- Severity level
 - IP address
-- Additional details
+
+Each access log entry includes:
+- Timestamp
+- Action (Login/Logout with colored icon)
+- User name and email
+- IP address
+- Browser / Device information
 
 ### Exporting Logs
-- Download as CSV
-- Filter before export
+- Download as CSV (up to 1,000 entries)
+- Export respects active tab and filters
 - Compliance reporting
+
+---
+
+## Platform Settings
+
+### Session Management
+Configure enterprise session policies from the **Settings** page:
+
+#### Session Timeouts
+- **Idle Timeout** (5–480 min, default 30 min) — Sessions expire after inactivity
+- **Absolute Timeout** (1–72 hr, default 12 hr) — Maximum session duration
+- **Warning Before Expiry** (1–30 min, default 5 min) — Shows countdown modal
+
+#### Concurrent Sessions
+- **Allow Concurrent Sessions** (default: enabled) — Toggle multi-device access
+- **Maximum Concurrent Sessions** (1–10, default 3) — Oldest sessions pruned on login
+
+#### Session Warning Modal
+Users see a warning dialog before session expiry with a countdown timer:
+- Idle timeout: "Continue Working" button extends the session
+- Absolute timeout: Only "Log Out Now" is available
+
+All setting changes are audit-logged.
 
 ---
 
