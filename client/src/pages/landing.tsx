@@ -143,8 +143,8 @@ const consoles = [
       "Course catalog with search and filtering",
       "Learning path subscriptions and progress tracking",
       "Discussion forums with threaded replies",
+      "Bell notifications with notification center",
       "Certificate showcase and learning history",
-      "Video bookmarks, document annotations, and notes",
     ],
   },
   {
@@ -156,7 +156,7 @@ const consoles = [
       "Learner progress tracking with analytics",
       "Assessment grading interface",
       "Simulation analytics per cohort",
-      "Announcement broadcasting",
+      "Announcements & learner nudge reminders",
       "Course insights and completion reports",
     ],
   },
@@ -170,8 +170,8 @@ const consoles = [
       "System roles and content role management",
       "Console access control per user",
       "Enrollment, cohort, and course management",
+      "Broadcast notifications & email delivery",
       "Audit trail & access log with entity scoping",
-      "Platform settings — session & security policies",
     ],
   },
   {
@@ -208,6 +208,7 @@ const capabilities = [
   { icon: Search, title: "Search & Discovery", desc: "Global search with autocomplete, catalog filters, wishlist, and path discovery." },
   { icon: Smartphone, title: "Mobile Responsive", desc: "Full responsive design with bottom nav, collapsible sidebar, and touch-optimized UX." },
   { icon: Activity, title: "Enterprise Audit Trail", desc: "Dual-tab audit (Trail + Access Log), entity-scoped per console, link/unlink tracking, IP address, severity levels, and comprehensive learner activity events." },
+  { icon: Bell, title: "Notifications & Email", desc: "Auto-triggered in-app notifications, real-time bell icon, email queue with branded templates, admin broadcast, and user preference controls." },
 ];
 
 /* ── Roles ── */
@@ -914,9 +915,9 @@ export default function LandingPage() {
                   </div>
                   <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     {[
-                      { n: "Learner Portal", d: "Dashboard · Catalog · Progress · Forums · Certificates" },
-                      { n: "Instructor Console", d: "Cohorts · Grading · Analytics · Announcements" },
-                      { n: "Admin Console", d: "Users · Orgs · Roles · Access Control · Audit · Session Policies" },
+                      { n: "Learner Portal", d: "Dashboard · Catalog · Progress · Forums · Certificates · Notifications" },
+                      { n: "Instructor Console", d: "Cohorts · Grading · Analytics · Announcements · Nudges" },
+                      { n: "Admin Console", d: "Users · Orgs · Roles · Audit · Notifications · Broadcast" },
                       { n: "CMS Console", d: "Content Authoring · Workflow · Media · Taxonomy" },
                     ].map((item) => (
                       <div key={item.n} className="p-3 rounded-lg bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/40 dark:border-blue-800/20">
@@ -959,8 +960,9 @@ export default function LandingPage() {
                       { n: "Security & RBAC", d: "Auth · Session Timeouts · Concurrent Limits · Roles · Entitlements" },
                       { n: "Workflow Engine", d: "Draft → Review → Publish → Archive" },
                       { n: "Audit Trail", d: "Scoped Audit · Link Tracking · Access Log · Compliance" },
-                      { n: "Analytics", d: "Progress · Time-Spent · Scores · Reports" },
+                      { n: "Notification Engine", d: "In-App Bell · Email Queue · Broadcast · Auto-Triggers" },
                       { n: "Duration Engine", d: "Block Analysis · Buffer · Cascade" },
+                      { n: "Analytics", d: "Progress · Time-Spent · Scores · Reports" },
                       { n: "Version Control", d: "Snapshots · Diff · Restore · History" },
                     ].map((item) => (
                       <div key={item.n} className="p-2.5 rounded-lg bg-violet-50/50 dark:bg-violet-950/20 border border-violet-200/40 dark:border-violet-800/20">
@@ -1041,7 +1043,7 @@ export default function LandingPage() {
                     sub: "Business Logic",
                     gradient: "from-indigo-600 to-indigo-700",
                     labelColor: "text-indigo-200",
-                    techs: ["Workflow Engine", "Duration Engine", "SCORM Processor", "Audit Service", "Badge Engine", "Email Service", "Version Manager", "SimStudio"],
+                    techs: ["Workflow Engine", "Duration Engine", "SCORM Processor", "Audit Service", "Badge Engine", "Notification Engine", "Email Service", "Version Manager", "SimStudio"],
                   },
                   {
                     label: "Data Access",
