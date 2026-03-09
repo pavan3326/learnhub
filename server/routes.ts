@@ -4470,6 +4470,7 @@ export async function registerRoutes(
       const filters = {
         actorId: actorId as string | undefined,
         entityType: entityType as string | undefined,
+        excludeEntityType: entityType ? undefined : "auth",
         action: action as string | undefined,
         severity: severity as string | undefined,
         fromDate: fromDate ? new Date(fromDate as string) : undefined,
@@ -6607,11 +6608,12 @@ export async function registerRoutes(
   // Get audit logs with filtering and pagination
   app.get("/api/admin/audit-logs", async (req, res) => {
     try {
-      const { actorId, entityType, action, severity, fromDate, toDate, limit, offset } = req.query;
+      const { actorId, entityType, excludeEntityType, action, severity, fromDate, toDate, limit, offset } = req.query;
       
       const filters = {
         actorId: actorId as string | undefined,
         entityType: entityType as string | undefined,
+        excludeEntityType: excludeEntityType as string | undefined,
         action: action as string | undefined,
         severity: severity as string | undefined,
         fromDate: fromDate ? new Date(fromDate as string) : undefined,

@@ -19,7 +19,6 @@ import {
   Settings,
   BookOpen,
   Award,
-  Shield,
   Search,
   AlertTriangle,
   Info,
@@ -120,7 +119,6 @@ export default function CMSAuditTrail() {
     badge: Award,
     certification: GraduationCap,
     user: User,
-    auth: Shield,
     system: Settings,
   };
 
@@ -133,7 +131,6 @@ export default function CMSAuditTrail() {
     badge: "bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300",
     certification: "bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300",
     user: "bg-sky-100 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300",
-    auth: "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300",
     system: "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300",
   };
 
@@ -164,7 +161,6 @@ export default function CMSAuditTrail() {
     update_user: "Updated user",
     deactivate_user: "Deactivated user",
     reset_password: "Reset password",
-    login: "Logged in",
     create_enrollment: "Created enrollment",
     create_cohort: "Created cohort",
     add_cohort_member: "Added cohort member",
@@ -353,7 +349,6 @@ export default function CMSAuditTrail() {
                 <SelectItem value="badge">Badge</SelectItem>
                 <SelectItem value="certification">Certification</SelectItem>
                 <SelectItem value="user">User</SelectItem>
-                <SelectItem value="auth">Authentication</SelectItem>
               </SelectContent>
             </Select>
             <Select value={severity} onValueChange={(v) => { setSeverity(v); setPage(0); }}>

@@ -1,4 +1,4 @@
-import { eq, and, desc, sql, asc, inArray, count, gte, lte, isNull } from "drizzle-orm";
+import { eq, and, desc, sql, asc, inArray, count, gte, lte, isNull, ne } from "drizzle-orm";
 import { db } from "./db";
 import { aggregateEntitlements, type RoleEntitlements } from "@shared/entitlements";
 import type { SystemRole } from "@shared/schema";
@@ -3046,6 +3046,7 @@ export class DatabaseStorage implements IStorage {
   async getAuditLogs(filters: {
     actorId?: string;
     entityType?: string;
+    excludeEntityType?: string;
     action?: string;
     severity?: string;
     fromDate?: Date;
@@ -3060,6 +3061,9 @@ export class DatabaseStorage implements IStorage {
     }
     if (filters.entityType) {
       conditions.push(eq(auditLogs.entityType, filters.entityType));
+    }
+    if (filters.excludeEntityType) {
+      conditions.push(ne(auditLogs.entityType, filters.excludeEntityType));
     }
     if (filters.action) {
       conditions.push(eq(auditLogs.action, filters.action));
