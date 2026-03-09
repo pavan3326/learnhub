@@ -20,7 +20,17 @@
 - [ ] **Draft/Live content isolation**
   All CMS edits are currently in-place — editing a published unit changes it immediately for learners without re-publishing. Consider a staging layer where edits are buffered until explicitly published, so learners always see the last-published snapshot rather than work-in-progress edits.
 
-## Future Enhancements
+## Completed
+
+- [x] **AI-Powered Learning Path Builder** (commit `f063420`)
+  Full Gemini-powered learning path generation with three modes:
+  - **Goal-Driven:** Author describes a learning goal, AI selects and sequences units from the published catalog with gap analysis
+  - **Auto-Cluster:** One-click analysis groups all published content into 2-5 thematic learning paths with cross-path dependencies
+  - **Extend Path:** AI suggests additional units to expand an existing learning path
+  - **Auto-Prerequisite Inference:** AI analyzes topic/skill overlaps and difficulty progression to suggest prerequisite relationships across all units, with confidence scoring and selective apply
+  - **Badge Generation & Linkage:** Automatic badge creation for learning path completion with `path_complete` rule, integrated into the accept-path workflow
+  - CMS paths page: AI Path Builder + Infer Prerequisites buttons
+  - CMS path detail page: AI Extend button for existing paths
 
 - [ ] **Notification rule builder for admins**
   Currently, which events trigger notifications is hardcoded in the backend. Build an admin UI to create custom notification rules, templates, and schedules — enabling admins to define triggers, audiences, and delivery channels without code changes.
