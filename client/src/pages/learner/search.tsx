@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Search as SearchIcon, BookOpen, Package, FileText, Loader2, Route, ClipboardCheck, Clock, X, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { TopBar } from "@/components/top-bar";
 
 interface SearchResults {
   courses: Array<{
@@ -99,11 +100,9 @@ export default function Search() {
   };
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold" data-testid="text-search-title">Search</h1>
-        <p className="text-muted-foreground">Find courses, products, and learning content</p>
-      </div>
+    <div className="flex flex-col h-full">
+      <TopBar title="Search" />
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
 
       <div className="relative">
         <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -436,6 +435,7 @@ export default function Search() {
           </Card>
         </div>
       )}
+    </main>
     </div>
   );
 }

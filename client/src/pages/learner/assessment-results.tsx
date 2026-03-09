@@ -8,6 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/lib/auth-context";
 import { celebrateCompletion } from "@/lib/confetti";
 import { PageTransition, StaggerContainer, StaggerItem, FadeIn } from "@/components/motion";
+import { TopBar } from "@/components/top-bar";
 import { AnimatedCounter, SuccessCheckmark, FloatingXP, LoadingWithTips } from "@/components/ui/animated-components";
 import { 
   ArrowLeft, 
@@ -220,7 +221,9 @@ export default function AssessmentResults() {
   };
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div className="flex flex-col h-full">
+    <TopBar title="Assessment Results" />
+    <div className="flex-1 overflow-y-auto">
     <PageTransition>
     <div className="p-6 max-w-4xl mx-auto space-y-6 pb-12">
       {/* Floating XP */}
@@ -536,6 +539,7 @@ export default function AssessmentResults() {
       </FadeIn>
     </div>
     </PageTransition>
+    </div>
     </div>
   );
 }
