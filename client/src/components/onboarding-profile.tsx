@@ -16,7 +16,8 @@ import {
   ChevronRight, ChevronLeft, Check, Sparkles,
 } from "lucide-react";
 
-const STEPS = [
+// Fallback hardcoded steps used when no CMS questionnaire is published
+const FALLBACK_STEPS = [
   { title: "About You", icon: User, desc: "Your role & experience" },
   { title: "Familiarity", icon: Briefcase, desc: "Product knowledge" },
   { title: "Goals", icon: Target, desc: "What you want to achieve" },
@@ -47,6 +48,10 @@ const STYLES = [
   { value: "mixed", label: "Mixed", desc: "A blend of everything" },
 ];
 
+const ICON_MAP: Record<string, typeof User> = {
+  User, Briefcase, Target, Brain, Clock,
+};
+
 interface ProfileData {
   primaryRole: string;
   experienceLevel: string;
@@ -55,6 +60,40 @@ interface ProfileData {
   stylePreferences: Record<string, boolean>;
   weeklyTimeHours: number;
   skillConfidence: Record<string, number>;
+}
+
+// Dynamic questionnaire types from CMS
+interface QOption {
+  optionId: string;
+  label: string;
+  value: string;
+  description?: string;
+}
+
+interface QQuestion {
+  questionId: string;
+  questionText: string;
+  helpText?: string;
+  questionType: string;
+  isRequired: boolean;
+  config: Record<string, any>;
+  options: QOption[];
+}
+
+interface QStep {
+  stepId: string;
+  title: string;
+  description?: string;
+  icon?: string;
+  questions: QQuestion[];
+}
+
+interface DynamicQuestionnaire {
+  questionnaireId: string;
+  title: string;
+  description?: string;
+  steps: QStep[];
+  existingAnswers?: Record<string, any>;
 }
 
 export function OnboardingProfile({ onComplete }: { onComplete?: () => void }) {
@@ -73,6 +112,17 @@ export function OnboardingProfile({ onComplete }: { onComplete?: () => void }) {
     skillConfidence: {},
   });
 
+  // Answers for dynamic questionnaire keyed by questionId
+  const [dynamicAnswers, setDynamicAnswers] = useState<Record<string, any>>({});
+
+  // Fetch CMS-configured questionnaire
+  const { data: dynamicQ, isLoading: loadingQ } = useQuery<DynamicQuestionnaire | null>({
+    queryKey: ["/api/questionnaire/onboarding"],
+    retry: false,
+  });
+
+  const useDynamic = !!dynamicQ?.steps?.length;
+
   const mutation = useMutation({
     mutationFn: (data: ProfileData) => apiRequest("POST", "/api/learner/profile", data),
     onSuccess: () => {
@@ -86,16 +136,57 @@ export function OnboardingProfile({ onComplete }: { onComplete?: () => void }) {
     },
   });
 
-  const progress = ((step + 1) / STEPS.length) * 100;
+  const dynamicMutation = useMutation({
+    mutationFn: (data: { answers: Record<string, any> }) =>
+      apiRequest("POST", `/api/questionnaire/${dynamicQ!.questionnaireId}/respond`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/questionnaire/onboarding"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/profile"] });
+      toast({ title: "Profile saved!", description: "Your learning experience is now personalized." });
+      setOpen(false);
+      onComplete?.();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to save profile. Please try again.", variant: "destructive" });
+    },
+  });
+
+  const dSteps: QStep[] = dynamicQ?.steps ?? [];
+  const stepTitles: { title: string }[] = useDynamic
+    ? dSteps.map((s) => ({ title: s.title }))
+    : FALLBACK_STEPS;
+  const totalSteps = stepTitles.length;
+  const progress = ((step + 1) / totalSteps) * 100;
+
   const canAdvance = () => {
-    if (step === 0) return profile.primaryRole && profile.experienceLevel;
-    if (step === 2) return profile.learningGoals.length > 0;
-    return true;
+    if (!useDynamic) {
+      if (step === 0) return profile.primaryRole && profile.experienceLevel;
+      if (step === 2) return profile.learningGoals.length > 0;
+      return true;
+    }
+    // For dynamic: check required questions
+    const currentStep = dynamicQ!.steps[step];
+    if (!currentStep) return true;
+    return currentStep.questions
+      .filter((q: QQuestion) => q.isRequired)
+      .every((q: QQuestion) => {
+        const answer = dynamicAnswers[q.questionId];
+        if (answer === undefined || answer === null || answer === "") return false;
+        if (Array.isArray(answer) && answer.length === 0) return false;
+        return true;
+      });
   };
 
   const handleNext = () => {
-    if (step < STEPS.length - 1) setStep(step + 1);
-    else mutation.mutate(profile);
+    if (step < totalSteps - 1) {
+      setStep(step + 1);
+    } else {
+      if (useDynamic) {
+        dynamicMutation.mutate({ answers: dynamicAnswers });
+      } else {
+        mutation.mutate(profile);
+      }
+    }
   };
 
   const handleDismiss = () => {
@@ -103,21 +194,28 @@ export function OnboardingProfile({ onComplete }: { onComplete?: () => void }) {
     onComplete?.();
   };
 
+  const isPending = mutation.isPending || dynamicMutation.isPending;
+
+  // Don't show dialog while loading CMS questionnaire
+  if (loadingQ) return null;
+
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) handleDismiss(); }}>
       <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto" data-testid="onboarding-profile-dialog">
         <DialogTitle className="flex items-center gap-2">
           <Sparkles className="h-5 w-5 text-primary" />
-          Personalize Your Learning
+          {useDynamic ? dynamicQ!.title : "Personalize Your Learning"}
         </DialogTitle>
         <DialogDescription>
-          Help us tailor your experience. This takes about 1 minute.
+          {useDynamic && dynamicQ!.description
+            ? dynamicQ!.description
+            : "Help us tailor your experience. This takes about 1 minute."}
         </DialogDescription>
 
         <Progress value={progress} className="h-1.5" />
 
         <div className="flex gap-1 mb-2">
-          {STEPS.map((s, i) => (
+          {stepTitles.map((s, i) => (
             <button
               key={i}
               onClick={() => i <= step && setStep(i)}
@@ -129,7 +227,205 @@ export function OnboardingProfile({ onComplete }: { onComplete?: () => void }) {
         </div>
 
         <div className="space-y-4 min-h-[200px]">
-          {step === 0 && (
+          {useDynamic ? (
+            <DynamicStepRenderer
+              step={dynamicQ!.steps[step]}
+              answers={dynamicAnswers}
+              setAnswers={setDynamicAnswers}
+            />
+          ) : (
+            <FallbackStepRenderer
+              step={step}
+              profile={profile}
+              setProfile={setProfile}
+            />
+          )}
+        </div>
+
+        <div className="flex justify-between pt-2">
+          <div>
+            {step > 0 ? (
+              <Button variant="outline" onClick={() => setStep(step - 1)} data-testid="btn-profile-back">
+                <ChevronLeft className="h-4 w-4 mr-1" /> Back
+              </Button>
+            ) : (
+              <Button variant="ghost" size="sm" onClick={handleDismiss} data-testid="btn-profile-skip">
+                Skip for now
+              </Button>
+            )}
+          </div>
+          <Button onClick={handleNext} disabled={!canAdvance() || isPending} data-testid="btn-profile-next">
+            {step < totalSteps - 1 ? (
+              <>Next <ChevronRight className="h-4 w-4 ml-1" /></>
+            ) : isPending ? (
+              "Saving..."
+            ) : (
+              <><Check className="h-4 w-4 mr-1" /> Complete</>
+            )}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Dynamic CMS-configured step renderer ──────────────────────────────────
+
+function DynamicStepRenderer({
+  step,
+  answers,
+  setAnswers,
+}: {
+  step: QStep;
+  answers: Record<string, any>;
+  setAnswers: React.Dispatch<React.SetStateAction<Record<string, any>>>;
+}) {
+  if (!step) return null;
+
+  const setAnswer = (questionId: string, value: any) => {
+    setAnswers((prev) => ({ ...prev, [questionId]: value }));
+  };
+
+  return (
+    <div className="space-y-4">
+      {step.description && (
+        <p className="text-sm text-muted-foreground">{step.description}</p>
+      )}
+      {step.questions.map((q) => (
+        <div key={q.questionId} className="space-y-2">
+          <Label className="text-sm font-medium">
+            {q.questionText}
+            {q.isRequired && <span className="text-destructive ml-1">*</span>}
+          </Label>
+          {q.helpText && <p className="text-xs text-muted-foreground">{q.helpText}</p>}
+
+          {q.questionType === "single_select" && (
+            <RadioGroup
+              value={answers[q.questionId] || ""}
+              onValueChange={(v) => setAnswer(q.questionId, v)}
+            >
+              <div className="grid grid-cols-2 gap-2">
+                {q.options.map((o) => (
+                  <label key={o.optionId} className="flex items-center gap-2 p-2 border rounded-md cursor-pointer hover:bg-accent text-sm">
+                    <RadioGroupItem value={o.value} />
+                    <div>
+                      <span>{o.label}</span>
+                      {o.description && <span className="text-xs text-muted-foreground block">{o.description}</span>}
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </RadioGroup>
+          )}
+
+          {q.questionType === "multi_select" && (
+            <div className="grid grid-cols-1 gap-2">
+              {q.options.map((o) => {
+                const selected: string[] = answers[q.questionId] || [];
+                return (
+                  <label key={o.optionId} className="flex items-center gap-2 p-3 border rounded-md cursor-pointer hover:bg-accent">
+                    <Checkbox
+                      checked={selected.includes(o.value)}
+                      onCheckedChange={(checked) => {
+                        setAnswer(
+                          q.questionId,
+                          checked
+                            ? [...selected, o.value]
+                            : selected.filter((v) => v !== o.value)
+                        );
+                      }}
+                    />
+                    <span className="text-sm">{o.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+
+          {q.questionType === "slider" && (
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs text-muted-foreground">
+                <span>{(q.config.labels?.[0]) ? q.config.labels[0] : (q.config.min ?? 0)}</span>
+                <span>{(q.config.labels?.[q.config.labels.length - 1]) ? q.config.labels[q.config.labels.length - 1] : (q.config.max ?? 100)}</span>
+              </div>
+              <Slider
+                min={q.config.min ?? 0}
+                max={q.config.max ?? 100}
+                step={q.config.step ?? 1}
+                value={[answers[q.questionId] ?? q.config.min ?? 0]}
+                onValueChange={([v]) => setAnswer(q.questionId, v)}
+                className="cursor-pointer"
+              />
+              {q.config.labels && (
+                <p className="text-xs text-center text-muted-foreground">
+                  {q.config.labels[answers[q.questionId] ?? 0] || ""}
+                </p>
+              )}
+            </div>
+          )}
+
+          {q.questionType === "number_slider" && (
+            <div className="flex items-center gap-4">
+              <Slider
+                min={q.config.min ?? 1}
+                max={q.config.max ?? 20}
+                step={q.config.step ?? 1}
+                value={[answers[q.questionId] ?? q.config.min ?? 1]}
+                onValueChange={([v]) => setAnswer(q.questionId, v)}
+                className="flex-1 cursor-pointer"
+              />
+              <span className="text-sm font-medium w-16 text-right">
+                {answers[q.questionId] ?? q.config.min ?? 1} {q.config.unit || ""}
+              </span>
+            </div>
+          )}
+
+          {q.questionType === "slider_group" && (
+            <div className="space-y-3">
+              {q.options.map((o) => {
+                const groupAnswers: Record<string, number> = answers[q.questionId] || {};
+                const labels = q.config.labels || [];
+                return (
+                  <div key={o.optionId} className="space-y-1">
+                    <div className="flex justify-between text-sm">
+                      <span>{o.label}</span>
+                      <span className="text-muted-foreground text-xs">
+                        {labels[groupAnswers[o.value] ?? 0] ? labels[groupAnswers[o.value] ?? 0] : (groupAnswers[o.value] ?? "Not set")}
+                      </span>
+                    </div>
+                    <Slider
+                      min={q.config.min ?? 0}
+                      max={q.config.max ?? 3}
+                      step={q.config.step ?? 1}
+                      value={[groupAnswers[o.value] ?? 0]}
+                      onValueChange={([v]) => setAnswer(q.questionId, { ...groupAnswers, [o.value]: v })}
+                      className="cursor-pointer"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ─── Fallback hardcoded step renderer (original behavior) ─────────────────
+
+function FallbackStepRenderer({
+  step,
+  profile,
+  setProfile,
+}: {
+  step: number;
+  profile: ProfileData;
+  setProfile: React.Dispatch<React.SetStateAction<ProfileData>>;
+}) {
+  return (
+    <>
+      {step === 0 && (
             <>
               <div className="space-y-2">
                 <Label className="text-sm font-medium">What's your primary role?</Label>
@@ -273,31 +569,6 @@ export function OnboardingProfile({ onComplete }: { onComplete?: () => void }) {
               </div>
             </div>
           )}
-        </div>
-
-        <div className="flex justify-between pt-2">
-          <div>
-            {step > 0 ? (
-              <Button variant="outline" onClick={() => setStep(step - 1)} data-testid="btn-profile-back">
-                <ChevronLeft className="h-4 w-4 mr-1" /> Back
-              </Button>
-            ) : (
-              <Button variant="ghost" size="sm" onClick={handleDismiss} data-testid="btn-profile-skip">
-                Skip for now
-              </Button>
-            )}
-          </div>
-          <Button onClick={handleNext} disabled={!canAdvance() || mutation.isPending} data-testid="btn-profile-next">
-            {step < STEPS.length - 1 ? (
-              <>Next <ChevronRight className="h-4 w-4 ml-1" /></>
-            ) : mutation.isPending ? (
-              "Saving..."
-            ) : (
-              <><Check className="h-4 w-4 mr-1" /> Complete</>
-            )}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+    </>
   );
 }

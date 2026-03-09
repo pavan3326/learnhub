@@ -103,6 +103,8 @@ const CMSUnitEditor = lazy(() => import("@/pages/cms/unit-editor"));
 const CMSAssessmentDetail = lazy(() => import("@/pages/cms/assessment-detail"));
 const CMSPathDetail = lazy(() => import("@/pages/cms/path-detail"));
 const CMSAbout = lazy(() => import("@/pages/cms/about"));
+const CMSQuestionnaires = lazy(() => import("@/pages/cms/questionnaires"));
+const CMSQuestionnaireBuilder = lazy(() => import("@/pages/cms/questionnaire-builder"));
 const CMSStudioImport = lazy(() => import("@/pages/cms/studio-import"));
 
 function PageLoader() {
@@ -253,6 +255,8 @@ function AuthenticatedRouter() {
             <Route path="/cms/taxonomy" component={CMSTaxonomy} />
             <Route path="/cms/audit-trail" component={CMSAuditTrail} />
             <Route path="/cms/studio-import" component={CMSStudioImport} />
+            <Route path="/cms/questionnaires/:id" component={CMSQuestionnaireBuilder} />
+            <Route path="/cms/questionnaires" component={CMSQuestionnaires} />
             <Route path="/cms/knowledge" component={CMSKnowledge} />
             <Route path="/cms/workflow" component={CMSWorkflow} />
             <Route path="/cms/settings" component={CMSSettings} />

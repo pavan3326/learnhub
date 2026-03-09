@@ -2173,6 +2173,88 @@ export const insertCmsStudioImportSchema = createInsertSchema(cmsStudioImports).
 export type InsertCmsStudioImport = z.infer<typeof insertCmsStudioImportSchema>;
 export type CmsStudioImport = typeof cmsStudioImports.$inferSelect;
 
+// 35) Configurable Questionnaires (onboarding + enrollment)
+export type QuestionnaireType = "onboarding" | "enrollment";
+export type QuestionType = "single_select" | "multi_select" | "slider" | "slider_group" | "number_slider";
+
+export const cmsQuestionnaires = learnhubSchema.table("cms_questionnaires", {
+  questionnaireId: uuid("questionnaire_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  questionnaireType: varchar("questionnaire_type", { length: 50 }).notNull().default("onboarding").$type<QuestionnaireType>(),
+  productId: uuid("product_id").references(() => cmsProducts.productId),
+  title: text("title").notNull(),
+  description: text("description"),
+  status: text("status").$type<CMSStatus>().default("draft"),
+  versionNo: integer("version_no").default(1),
+  createdBy: uuid("created_by").references(() => users.id),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCmsQuestionnaireSchema = createInsertSchema(cmsQuestionnaires).omit({ questionnaireId: true });
+export type InsertCmsQuestionnaire = z.infer<typeof insertCmsQuestionnaireSchema>;
+export type CmsQuestionnaire = typeof cmsQuestionnaires.$inferSelect;
+
+export const cmsQuestionnaireSteps = learnhubSchema.table("cms_questionnaire_steps", {
+  stepId: uuid("step_id").primaryKey().default(sql`gen_random_uuid()`),
+  questionnaireId: uuid("questionnaire_id").notNull().references(() => cmsQuestionnaires.questionnaireId, { onDelete: "cascade" }),
+  title: varchar("title", { length: 100 }).notNull(),
+  description: text("description"),
+  icon: varchar("icon", { length: 50 }),
+  orderIndex: integer("order_index").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCmsQuestionnaireStepSchema = createInsertSchema(cmsQuestionnaireSteps).omit({ stepId: true });
+export type InsertCmsQuestionnaireStep = z.infer<typeof insertCmsQuestionnaireStepSchema>;
+export type CmsQuestionnaireStep = typeof cmsQuestionnaireSteps.$inferSelect;
+
+export const cmsQuestionnaireQuestions = learnhubSchema.table("cms_questionnaire_questions", {
+  questionId: uuid("question_id").primaryKey().default(sql`gen_random_uuid()`),
+  stepId: uuid("step_id").notNull().references(() => cmsQuestionnaireSteps.stepId, { onDelete: "cascade" }),
+  questionText: text("question_text").notNull(),
+  helpText: text("help_text"),
+  questionType: varchar("question_type", { length: 50 }).notNull().$type<QuestionType>(),
+  isRequired: boolean("is_required").default(false),
+  orderIndex: integer("order_index").notNull().default(0),
+  config: jsonb("config").default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCmsQuestionnaireQuestionSchema = createInsertSchema(cmsQuestionnaireQuestions).omit({ questionId: true });
+export type InsertCmsQuestionnaireQuestion = z.infer<typeof insertCmsQuestionnaireQuestionSchema>;
+export type CmsQuestionnaireQuestion = typeof cmsQuestionnaireQuestions.$inferSelect;
+
+export const cmsQuestionnaireOptions = learnhubSchema.table("cms_questionnaire_options", {
+  optionId: uuid("option_id").primaryKey().default(sql`gen_random_uuid()`),
+  questionId: uuid("question_id").notNull().references(() => cmsQuestionnaireQuestions.questionId, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  value: varchar("value", { length: 255 }).notNull(),
+  description: text("description"),
+  orderIndex: integer("order_index").notNull().default(0),
+});
+
+export const insertCmsQuestionnaireOptionSchema = createInsertSchema(cmsQuestionnaireOptions).omit({ optionId: true });
+export type InsertCmsQuestionnaireOption = z.infer<typeof insertCmsQuestionnaireOptionSchema>;
+export type CmsQuestionnaireOption = typeof cmsQuestionnaireOptions.$inferSelect;
+
+export const questionnaireResponses = learnhubSchema.table("questionnaire_responses", {
+  responseId: uuid("response_id").primaryKey().default(sql`gen_random_uuid()`),
+  questionnaireId: uuid("questionnaire_id").notNull().references(() => cmsQuestionnaires.questionnaireId),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  productId: uuid("product_id").references(() => cmsProducts.productId),
+  answers: jsonb("answers").notNull().default({}),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertQuestionnaireResponseSchema = createInsertSchema(questionnaireResponses).omit({ responseId: true });
+export type InsertQuestionnaireResponse = z.infer<typeof insertQuestionnaireResponseSchema>;
+export type QuestionnaireResponse = typeof questionnaireResponses.$inferSelect;
+
 // Extended types for user access context
 export interface UserAccessContext {
   userId: string;
