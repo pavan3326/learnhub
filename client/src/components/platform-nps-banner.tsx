@@ -16,12 +16,12 @@ export function PlatformNpsBanner() {
   const [reason, setReason] = useState("");
   const [showReason, setShowReason] = useState(false);
 
-  const { data: lastNps } = useQuery({
-    queryKey: ["/api/feedback/nps/me"],
+  const { data: eligibility } = useQuery({
+    queryKey: ["/api/feedback/nps/eligibility"],
     queryFn: async () => {
-      const res = await fetch("/api/feedback/nps/me", { credentials: "include" });
-      if (!res.ok) return null;
-      return res.json();
+      const res = await fetch("/api/feedback/nps/eligibility", { credentials: "include" });
+      if (!res.ok) return { eligible: false };
+      return res.json() as Promise<{ eligible: boolean; reason?: string }>;
     },
   });
 
@@ -34,7 +34,7 @@ export function PlatformNpsBanner() {
     },
     onSuccess: () => {
       setDismissed(true);
-      queryClient.invalidateQueries({ queryKey: ["/api/feedback/nps/me"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/feedback/nps/eligibility"] });
       toast({ title: "Thanks!", description: "Your feedback helps us improve the platform." });
     },
     onError: () => {
@@ -42,11 +42,8 @@ export function PlatformNpsBanner() {
     },
   });
 
-  // Don't show if already submitted recently (within 90 days)
-  if (lastNps?.createdAt) {
-    const daysSince = (Date.now() - new Date(lastNps.createdAt).getTime()) / (1000 * 60 * 60 * 24);
-    if (daysSince < 90) return null;
-  }
+  // Don't show if server says user is not eligible
+  if (!eligibility?.eligible) return null;
 
   if (dismissed) return null;
 

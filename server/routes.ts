@@ -8862,6 +8862,41 @@ export async function registerRoutes(
     }
   });
 
+  // NPS eligibility check — decides if the banner should appear
+  app.get("/api/feedback/nps/eligibility", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+
+      const minDaysStr = await storage.getPlatformSetting("platform.nps.min_days_after_signup");
+      const cooldownStr = await storage.getPlatformSetting("platform.nps.cooldown_days");
+      const minDays = parseInt(minDaysStr || "14", 10);
+      const cooldownDays = parseInt(cooldownStr || "90", 10);
+
+      // Check account age
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(404).json({ error: "User not found" });
+      const accountAgeDays = (Date.now() - new Date(user.createdAt).getTime()) / (1000 * 60 * 60 * 24);
+      if (accountAgeDays < minDays) {
+        return res.json({ eligible: false, reason: "account_too_new" });
+      }
+
+      // Check cooldown since last submission
+      const latest = await storage.getLatestUserNps(userId);
+      if (latest?.createdAt) {
+        const daysSince = (Date.now() - new Date(latest.createdAt).getTime()) / (1000 * 60 * 60 * 24);
+        if (daysSince < cooldownDays) {
+          return res.json({ eligible: false, reason: "cooldown_active" });
+        }
+      }
+
+      res.json({ eligible: true });
+    } catch (error) {
+      console.error("NPS eligibility error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Admin feedback analytics
   app.get("/api/admin/feedback/nps-stats", async (req, res) => {
     try {

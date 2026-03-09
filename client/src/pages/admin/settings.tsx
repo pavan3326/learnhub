@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Shield, Clock, Users, Save, Loader2, Paintbrush, KeyRound, UserPlus } from "lucide-react";
+import { Shield, Clock, Users, Save, Loader2, Paintbrush, KeyRound, UserPlus, MessageSquare } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
@@ -52,6 +52,10 @@ export default function AdminSettings() {
   const [emailVerificationRequired, setEmailVerificationRequired] = useState(true);
   const [approvedDomains, setApprovedDomains] = useState("");
 
+  // NPS Survey settings
+  const [npsMinDays, setNpsMinDays] = useState("14");
+  const [npsCooldownDays, setNpsCooldownDays] = useState("90");
+
   useEffect(() => {
     if (!settings) return;
     const sMap: Record<string, string> = {};
@@ -77,6 +81,9 @@ export default function AdminSettings() {
     if (sMap["registration.default_role"]) setDefaultRole(sMap["registration.default_role"]);
     if (sMap["registration.email_verification"] !== undefined) setEmailVerificationRequired(sMap["registration.email_verification"] === "true");
     if (sMap["registration.approved_domains"]) setApprovedDomains(sMap["registration.approved_domains"]);
+    // NPS
+    if (sMap["platform.nps.min_days_after_signup"]) setNpsMinDays(sMap["platform.nps.min_days_after_signup"]);
+    if (sMap["platform.nps.cooldown_days"]) setNpsCooldownDays(sMap["platform.nps.cooldown_days"]);
   }, [settings]);
 
   const saveMutation = useMutation({
@@ -131,6 +138,13 @@ export default function AdminSettings() {
     ]);
   };
 
+  const saveNpsSettings = () => {
+    saveMutation.mutate([
+      { key: "platform.nps.min_days_after_signup", value: npsMinDays },
+      { key: "platform.nps.cooldown_days", value: npsCooldownDays },
+    ]);
+  };
+
   return (
     <div className="flex flex-col h-full">
       <TopBar title="Platform Settings" />
@@ -147,6 +161,7 @@ export default function AdminSettings() {
               <TabsTrigger value="branding">Branding</TabsTrigger>
               <TabsTrigger value="password">Password Policy</TabsTrigger>
               <TabsTrigger value="registration">Registration</TabsTrigger>
+              <TabsTrigger value="nps">NPS Survey</TabsTrigger>
             </TabsList>
 
             {/* ===== Sessions Tab ===== */}
@@ -501,6 +516,60 @@ export default function AdminSettings() {
                 <Button onClick={saveRegistrationSettings} disabled={saveMutation.isPending} size="lg">
                   {saveMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                   Save Registration Settings
+                </Button>
+              </div>
+            </TabsContent>
+
+            {/* ===== NPS Survey Tab ===== */}
+            <TabsContent value="nps" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <MessageSquare className="h-5 w-5" />
+                    NPS Survey Timing
+                  </CardTitle>
+                  <CardDescription>
+                    Control when the Net Promoter Score survey banner appears on the learner dashboard.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="nps-min-days">Minimum Days After Signup</Label>
+                      <Input
+                        id="nps-min-days"
+                        type="number"
+                        min="0"
+                        max="365"
+                        value={npsMinDays}
+                        onChange={e => setNpsMinDays(e.target.value)}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        The NPS survey will not appear until this many days after the user's account was created (0–365)
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="nps-cooldown">Cooldown Between Surveys (days)</Label>
+                      <Input
+                        id="nps-cooldown"
+                        type="number"
+                        min="7"
+                        max="365"
+                        value={npsCooldownDays}
+                        onChange={e => setNpsCooldownDays(e.target.value)}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        After a user submits an NPS response, the survey won't reappear for this many days (7–365)
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <div className="flex justify-end pb-6">
+                <Button onClick={saveNpsSettings} disabled={saveMutation.isPending} size="lg">
+                  {saveMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                  Save NPS Settings
                 </Button>
               </div>
             </TabsContent>
