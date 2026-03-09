@@ -418,6 +418,61 @@ Examples:
 #### Workflow
 - StatusWorkflow, CommentsPanel, SchedulePanel — same workflow as other content types.
 
+### AI Learning Path Builder
+
+**Access:** Author+ | **Trigger:** "AI Path Builder" button (Sparkles icon) on the Paths page
+
+The AI Learning Path Builder uses **Google Gemini** to intelligently create learning paths from your published content catalog. Three modes are available:
+
+#### Mode 1: Goal-Driven Generation
+Describe a learning goal in natural language (e.g., "Build expertise in mutual fund taxation for compliance analysts"). The AI:
+- Analyzes all published units, their topics, skills, difficulty levels, and estimated durations
+- Selects and sequences the optimal units for the goal
+- Detects content gaps and flags them as warnings
+- Scores each unit's relevance to the goal
+- Suggests a difficulty progression (beginner → intermediate → advanced)
+
+**Optional constraints:** max duration (minutes), max number of units.
+
+#### Mode 2: Auto-Cluster
+One-click analysis that groups **all published content** into 2–5 thematic learning paths. Each cluster shows:
+- Suggested title and description
+- Unit count, total duration, difficulty range
+- Cross-path dependencies (if units in path A should precede path B)
+
+Click any cluster card to review and accept it as a new path.
+
+#### Mode 3: Extend Existing Path
+From the **Path Detail** page, click **AI Extend**. The AI identifies units that complement the path's existing theme but aren't yet included, and suggests where to insert them in the sequence.
+
+#### Reviewing AI Suggestions
+The **Path Review Panel** shows:
+- Title, description, and learning objective
+- Difficulty progression indicator
+- Duration, unit count, skills, and topics summary
+- Gap warnings (amber cards when missing content is detected)
+- Scrollable unit list with position numbers, relevance scores (color-coded), and rationale text
+
+#### Badge Generation
+Toggle **Generate Badge** before accepting a path. The AI creates a professional completion badge with:
+- Badge name, description, and criteria derived from the path content
+- Automatically linked via a `path_complete` badge rule
+- Category, tier, shape, colors, and XP points auto-assigned
+
+### AI Prerequisite Inference
+
+**Access:** Author+ | **Trigger:** "Infer Prerequisites" button (GitBranch icon) on the Paths page
+
+Analyzes topic/skill overlaps and difficulty progression across all published units to suggest prerequisite relationships:
+1. Click **Infer Prerequisites** → AI processes the full content catalog
+2. Results show each unit's suggested prerequisites with:
+   - Prerequisite unit name and arrow visualization
+   - Confidence score (green ≥80%, amber ≥60%, red <60%)
+   - Reason for the suggestion
+3. High-confidence suggestions (≥70%) are pre-selected
+4. Check/uncheck individual prerequisites
+5. Click **Apply Selected** to save to the database
+
 ---
 
 ## 9. Assessments & Questions

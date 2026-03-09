@@ -306,6 +306,14 @@ LearnHub can automatically estimate how long a learning unit, module, or product
 - Track path progress
 - Manage access
 
+### AI Learning Path Builder
+CMS authors with Author+ access can use the AI-powered path builder (available in the CMS Console > Learning Paths) to:
+- **Goal-Driven Generation** — Describe a learning objective and let AI select/sequence units from the published catalog
+- **Auto-Cluster** — One-click analysis groups all published content into 2–5 thematic learning paths
+- **Extend Path** — AI suggests additional units to expand an existing path
+- **Prerequisite Inference** — AI analyzes topic/skill overlaps to suggest unit prerequisites with confidence scoring
+- **Badge Linkage** — Optionally auto-generate a completion badge linked to the path via `path_complete` rule
+
 ---
 
 ## Assessments

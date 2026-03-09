@@ -205,6 +205,7 @@ const capabilities = [
   { icon: Lock, title: "Enterprise Security", desc: "Server-side sessions with idle & absolute timeouts, concurrent session control, helmet headers, rate limiting, RBAC, and configurable session policies." },
   { icon: Building2, title: "Org & Access Management", desc: "Multi-level org hierarchy, system roles, content roles, and console access control." },
   { icon: BarChart3, title: "Learner Analytics", desc: "Progress tracking, time-spent analytics, content format breakdown, and reports." },
+  { icon: Brain, title: "AI Learning Path Builder", desc: "Gemini-powered path generation with 3 modes: goal-driven, auto-cluster, and path extension. Includes prerequisite inference and badge linkage." },
   { icon: Search, title: "Search & Discovery", desc: "Global search with autocomplete, catalog filters, wishlist, and path discovery." },
   { icon: Smartphone, title: "Mobile Responsive", desc: "Full responsive design with bottom nav, collapsible sidebar, and touch-optimized UX." },
   { icon: Activity, title: "Enterprise Audit Trail", desc: "Dual-tab audit (Trail + Access Log), entity-scoped per console, link/unlink tracking, IP address, severity levels, and comprehensive learner activity events." },

@@ -38,9 +38,10 @@ export function SessionTimeoutWarning() {
     return () => { events.forEach(e => document.removeEventListener(e, update)); };
   }, [user]);
 
-  const fetchSessionInfo = useCallback(async (): Promise<SessionInfo | null> => {
+  const fetchSessionInfo = useCallback(async (): Promise<SessionInfo | "expired" | null> => {
     try {
       const res = await fetch("/api/auth/session-info", { credentials: "include" });
+      if (res.status === 401) return "expired";
       if (!res.ok) return null;
       return await res.json();
     } catch {
@@ -70,7 +71,12 @@ export function SessionTimeoutWarning() {
 
     const check = async () => {
       const info = await fetchSessionInfo();
-      if (!info) return; // not authenticated or error
+      if (info === "expired") {
+        // Server already destroyed the session — log out immediately
+        handleLogout();
+        return;
+      }
+      if (!info) return; // network error or non-auth failure
       sessionInfoRef.current = info;
 
       const now = Date.now();
@@ -110,7 +116,7 @@ export function SessionTimeoutWarning() {
     };
 
     check();
-    timerRef.current = setInterval(check, 60_000); // poll every minute
+    timerRef.current = setInterval(check, 30_000); // poll every 30 seconds
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);

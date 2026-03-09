@@ -658,6 +658,13 @@ export default function CMSAbout() {
                     gradient="bg-gradient-to-r from-purple-500 to-purple-600"
                   />
                   <FeatureCard
+                    icon={Sparkles}
+                    title="AI Learning Path Builder"
+                    description="Gemini-powered path creation with 3 modes: goal-driven generation, auto-clustering, and path extension. Includes prerequisite inference and auto-badge generation."
+                    tags={["AI Generation", "Auto-Cluster", "Prerequisites", "Badges"]}
+                    gradient="bg-gradient-to-r from-indigo-500 to-indigo-600"
+                  />
+                  <FeatureCard
                     icon={Tags}
                     title="Taxonomy & Classification"
                     description="Four-tab taxonomy manager: Topics, Skills, Personas, and Skill Categories. Tag content for discoverability and learner skill tracking."

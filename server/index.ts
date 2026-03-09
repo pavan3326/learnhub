@@ -189,8 +189,12 @@ app.use(async (req: Request, res: Response, next: NextFunction) => {
       return res.status(401).json({ error: "Session expired", reason: "idle_timeout" });
     }
 
-    // Update last activity timestamp
-    (req.session as any).lastActivity = now;
+    // Update last activity timestamp — but NOT for passive session-check endpoints,
+    // otherwise the polling itself prevents the idle timer from ever firing
+    const PASSIVE_ROUTES = ["/api/auth/session-info"];
+    if (!PASSIVE_ROUTES.includes(req.path)) {
+      (req.session as any).lastActivity = now;
+    }
 
     // Inject userId into header so all downstream code works seamlessly
     (req as any).authenticatedUserId = sessionUserId;

@@ -608,6 +608,60 @@ When adding blocks:
 
 ---
 
+## Learning Paths
+
+### Concept
+A Learning Path is a **guided sequence of learning units** designed to take a learner through a structured curriculum. Unlike modules (which group content), paths define a **progression order** with optional assessment gates.
+
+Examples:
+- "Risk Analyst Certification" — 8 units in sequence with a final assessment gate
+- "New Hire Onboarding Trail" — 5 units, each building on the previous
+
+### Creating a Path
+1. Navigate to **CMS > Learning Paths**
+2. Click **Create Path**
+3. Enter Title, Path Key, Description, and Learning Objective
+4. Add units to the path and arrange in progression order (↑/↓ buttons)
+5. Optionally link assessments with pass-required gates
+6. Submit for review → Publish
+
+### AI Learning Path Builder
+
+The **AI Learning Path Builder** (powered by Google Gemini) provides three intelligent modes for creating and managing learning paths:
+
+#### Mode 1: Goal-Driven Generation
+1. Click **AI Path Builder** (Sparkles icon) on the Paths page
+2. Select the **Goal-Driven** tab
+3. Describe the learning outcome (e.g., "Prepare analysts for hedge fund operations")
+4. Optionally set max duration and max units
+5. AI analyzes all published units — their topics, skills, difficulty, and content — and selects the optimal sequence
+6. Review the suggestion: unit list with relevance scores, difficulty progression, gap warnings, skills/topics coverage
+7. Toggle **Generate Badge** to auto-create a completion badge
+8. Click **Accept & Create** to save the path (and badge if enabled)
+
+#### Mode 2: Auto-Cluster
+1. Select the **Auto-Cluster** tab
+2. Click **Analyze Content** — AI groups all published units into 2–5 thematic learning paths
+3. Each cluster shows title, description, unit count, estimated duration, and difficulty range
+4. Click a cluster card to drill into the full review panel
+5. Accept individual clusters as new learning paths
+
+#### Mode 3: Extend Existing Path
+1. Open an existing path's detail page
+2. Click the **AI Extend** button
+3. AI identifies candidate units that complement the path's theme but aren't yet included
+4. Review the expanded unit list and accept
+
+### AI Prerequisite Inference
+
+Click **Infer Prerequisites** (GitBranch icon) on the Paths page to let AI analyze topic/skill overlaps and difficulty progression across all published units. The system:
+- Suggests which units should be completed before others
+- Shows confidence scores (green ≥80%, amber ≥60%, red <60%)
+- Pre-selects high-confidence suggestions (≥70%)
+- Lets you selectively apply prerequisites to units
+
+---
+
 ## Studio Import
 
 ### Overview
