@@ -640,33 +640,49 @@ export default function StudioImport() {
                 {skipBadge ? (
                   <p className="text-sm text-muted-foreground italic">Badge creation skipped</p>
                 ) : previewData.badge ? (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-4 text-sm">
-                      <Badge>{previewData.badge.tier}</Badge>
-                      <Badge variant="secondary">{previewData.badge.category}</Badge>
-                      <span>{previewData.badge.points} pts</span>
-                      <span className="text-muted-foreground">{previewData.badge.shape}</span>
+                  <div className="flex gap-6 items-start">
+                    {/* Badge visual */}
+                    <div className="flex-shrink-0">
+                      <div
+                        className="w-20 h-20 rounded-full flex items-center justify-center shadow-lg border-4"
+                        style={{
+                          background: `linear-gradient(135deg, ${previewData.badge.colors?.[0] || '#1a365d'}, ${previewData.badge.colors?.[1] || '#63b3ed'})`,
+                          borderColor: previewData.badge.colors?.[0] || '#1a365d',
+                        }}
+                      >
+                        <BadgeCheck className="h-10 w-10 text-white drop-shadow" />
+                      </div>
+                      <p className="text-xs text-center mt-1.5 font-medium">{previewData.badge.shape}</p>
                     </div>
-                    <p className="text-sm text-muted-foreground">{previewData.badge.description}</p>
-                    {previewData.badge.colors && (
-                      <div className="flex items-center gap-2 text-sm">
-                        <span className="text-muted-foreground">Colors:</span>
-                        {previewData.badge.colors.map((c: string, i: number) => (
-                          <span key={i} className="inline-flex items-center gap-1">
-                            <span className="w-4 h-4 rounded-full border" style={{ backgroundColor: c }} />
-                            <span className="text-xs text-muted-foreground">{c}</span>
-                          </span>
-                        ))}
+                    {/* Badge details */}
+                    <div className="flex-1 space-y-2">
+                      <h4 className="font-semibold text-base">{previewData.badge.title}</h4>
+                      <p className="text-sm text-muted-foreground">{previewData.badge.description}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge className="capitalize">{previewData.badge.tier}</Badge>
+                        <Badge variant="secondary">{previewData.badge.category?.replace(/_/g, ' ')}</Badge>
+                        <Badge variant="outline">{previewData.badge.points} pts</Badge>
                       </div>
-                    )}
-                    {previewData.badge.rules && (
-                      <div className="flex items-center gap-2 text-sm">
-                        <span className="text-muted-foreground">Rules:</span>
-                        {previewData.badge.rules.map((r: string, i: number) => (
-                          <Badge key={i} variant="outline" className="text-xs">{r}</Badge>
-                        ))}
-                      </div>
-                    )}
+                      {previewData.badge.colors && (
+                        <div className="flex items-center gap-2 text-sm">
+                          <span className="text-muted-foreground text-xs">Colors:</span>
+                          {previewData.badge.colors.map((c: string, i: number) => (
+                            <span key={i} className="inline-flex items-center gap-1">
+                              <span className="w-4 h-4 rounded-full border" style={{ backgroundColor: c }} />
+                              <span className="text-xs text-muted-foreground">{c}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {previewData.badge.rules && (
+                        <div className="flex flex-wrap items-center gap-2 text-sm">
+                          <span className="text-muted-foreground text-xs">Award rules:</span>
+                          {previewData.badge.rules.map((r: string, i: number) => (
+                            <Badge key={i} variant="outline" className="text-xs">{r.replace(/_/g, ' ')}</Badge>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 ) : (
                   <div className="py-2 text-sm text-muted-foreground flex items-center gap-2">
