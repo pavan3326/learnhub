@@ -118,7 +118,7 @@ export default function CMSAuditTrail() {
     assessment: ClipboardCheck,
     badge: Award,
     certification: GraduationCap,
-    user: User,
+    questionnaire: ClipboardCheck,
     system: Settings,
   };
 
@@ -130,7 +130,7 @@ export default function CMSAuditTrail() {
     assessment: "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300",
     badge: "bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300",
     certification: "bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300",
-    user: "bg-sky-100 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300",
+    questionnaire: "bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-300",
     system: "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300",
   };
 
@@ -165,6 +165,30 @@ export default function CMSAuditTrail() {
     create_cohort: "Created cohort",
     add_cohort_member: "Added cohort member",
     grade_assessment: "Graded assessment",
+    link_module: "Linked module",
+    unlink_module: "Unlinked module",
+    link_path: "Linked path",
+    unlink_path: "Unlinked path",
+    link_unit: "Linked unit",
+    unlink_unit: "Unlinked unit",
+    link_assessment: "Linked assessment",
+    unlink_assessment: "Unlinked assessment",
+    link_topic: "Linked topic",
+    unlink_topic: "Unlinked topic",
+    link_persona: "Linked persona",
+    unlink_persona: "Unlinked persona",
+    link_skill: "Linked skill",
+    unlink_skill: "Unlinked skill",
+    link_faq: "Linked FAQ",
+    unlink_faq: "Unlinked FAQ",
+    link_feature: "Linked feature",
+    unlink_feature: "Unlinked feature",
+    auto_duration_applied: "Auto-calculated duration",
+    restore_version: "Restored version",
+    create_questionnaire: "Created questionnaire",
+    update_questionnaire: "Updated questionnaire",
+    delete_questionnaire: "Deleted questionnaire",
+    update_questionnaire_structure: "Updated questionnaire structure",
   };
 
   const severityIcons: Record<string, typeof Info> = {
@@ -348,7 +372,7 @@ export default function CMSAuditTrail() {
                 <SelectItem value="assessment">Assessment</SelectItem>
                 <SelectItem value="badge">Badge</SelectItem>
                 <SelectItem value="certification">Certification</SelectItem>
-                <SelectItem value="user">User</SelectItem>
+                <SelectItem value="questionnaire">Questionnaire</SelectItem>
               </SelectContent>
             </Select>
             <Select value={severity} onValueChange={(v) => { setSeverity(v); setPage(0); }}>

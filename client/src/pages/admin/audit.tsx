@@ -63,6 +63,8 @@ export default function AuditLogPage() {
     }
   };
 
+  const adminEntityTypes = ["user", "cohort", "course", "enrollment", "system"];
+
   const buildQueryParams = () => {
     const params = new URLSearchParams();
     params.append("limit", String(pageSize));
@@ -75,7 +77,7 @@ export default function AuditLogPage() {
       if (entityType !== "all") {
         params.append("entityType", entityType);
       } else {
-        params.append("excludeEntityType", "auth");
+        params.append("entityTypes", adminEntityTypes.join(","));
       }
       if (severity !== "all") {
         params.append("severity", severity);
@@ -101,7 +103,7 @@ export default function AuditLogPage() {
       if (activeTab === "access") {
         exportParams.append("entityType", "auth");
       } else {
-        exportParams.append("excludeEntityType", "auth");
+        exportParams.append("entityTypes", adminEntityTypes.join(","));
       }
       const response = await fetch(`/api/admin/audit-logs?${exportParams.toString()}`);
       const result = await response.json();
@@ -196,6 +198,7 @@ export default function AuditLogPage() {
     add_cohort_member: "Added cohort member",
     login: "Logged in",
     logout: "Logged out",
+    update_course: "Updated course",
   };
 
   const severityIcons: Record<string, typeof Info> = {
@@ -445,11 +448,8 @@ export default function AuditLogPage() {
                     <SelectContent>
                       <SelectItem value="all">All Types</SelectItem>
                       <SelectItem value="user">User</SelectItem>
-                      <SelectItem value="product">Product</SelectItem>
-                      <SelectItem value="module">Module</SelectItem>
-                      <SelectItem value="unit">Unit</SelectItem>
-                      <SelectItem value="course">Course</SelectItem>
                       <SelectItem value="cohort">Cohort</SelectItem>
+                      <SelectItem value="course">Course</SelectItem>
                       <SelectItem value="enrollment">Enrollment</SelectItem>
                       <SelectItem value="system">System</SelectItem>
                     </SelectContent>

@@ -3046,6 +3046,7 @@ export class DatabaseStorage implements IStorage {
   async getAuditLogs(filters: {
     actorId?: string;
     entityType?: string;
+    entityTypes?: string[];
     excludeEntityType?: string;
     action?: string;
     severity?: string;
@@ -3061,6 +3062,9 @@ export class DatabaseStorage implements IStorage {
     }
     if (filters.entityType) {
       conditions.push(eq(auditLogs.entityType, filters.entityType));
+    }
+    if (filters.entityTypes && filters.entityTypes.length > 0) {
+      conditions.push(inArray(auditLogs.entityType, filters.entityTypes));
     }
     if (filters.excludeEntityType) {
       conditions.push(ne(auditLogs.entityType, filters.excludeEntityType));

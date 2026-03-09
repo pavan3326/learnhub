@@ -609,6 +609,7 @@ export async function registerRoutes(
         dueDate: dueDate.toISOString().split('T')[0],
       });
 
+      logAudit({ req, userId, action: "create_enrollment", entityType: "enrollment", entityId: enrollment.id?.toString(), details: { courseId } });
       logActivity({ userId, eventType: "enroll_course", entityType: "course", entityId: courseId });
       res.status(201).json(enrollment);
     } catch (error) {
@@ -2204,6 +2205,7 @@ export async function registerRoutes(
       
       const { moduleId, orderIndex } = req.body;
       const link = await storage.addModuleToProduct({ productId, moduleId, orderIndex: orderIndex || 0 });
+      logAudit({ req, userId: authResult.userId, action: "link_module", entityType: "product", entityId: productId, details: { moduleId } });
       res.status(201).json(link);
     } catch (error) {
       console.error("Add module to product error:", error);
@@ -2219,6 +2221,7 @@ export async function registerRoutes(
       if (!authResult) return;
       
       await storage.removeModuleFromProduct(productId, moduleId);
+      logAudit({ req, userId: authResult.userId, action: "unlink_module", entityType: "product", entityId: productId, details: { moduleId } });
       res.json({ message: "Module removed from product" });
     } catch (error) {
       console.error("Remove module from product error:", error);
@@ -2263,6 +2266,7 @@ export async function registerRoutes(
       
       const { pathId, orderIndex } = req.body;
       const link = await storage.addPathToProduct({ productId, pathId, orderIndex: orderIndex || 0 });
+      logAudit({ req, userId: authResult.userId, action: "link_path", entityType: "product", entityId: productId, details: { pathId } });
       res.status(201).json(link);
     } catch (error) {
       console.error("Add path to product error:", error);
@@ -2277,6 +2281,7 @@ export async function registerRoutes(
       if (!authResult) return;
       
       await storage.removePathFromProduct(productId, pathId);
+      logAudit({ req, userId: authResult.userId, action: "unlink_path", entityType: "product", entityId: productId, details: { pathId } });
       res.json({ message: "Path removed from product" });
     } catch (error) {
       console.error("Remove path from product error:", error);
@@ -2442,6 +2447,7 @@ export async function registerRoutes(
       const { moduleId } = req.params;
       const { unitId, orderIndex } = req.body;
       const link = await storage.addUnitToModule({ moduleId, unitId, orderIndex: orderIndex || 0 });
+      logAudit({ req, userId: authResult.userId, action: "link_unit", entityType: "module", entityId: moduleId, details: { unitId } });
       res.status(201).json(link);
     } catch (error) {
       console.error("Add unit to module error:", error);
@@ -2457,6 +2463,7 @@ export async function registerRoutes(
       
       const { moduleId, unitId } = req.params;
       await storage.removeUnitFromModule(moduleId, unitId);
+      logAudit({ req, userId: authResult.userId, action: "unlink_unit", entityType: "module", entityId: moduleId, details: { unitId } });
       res.json({ message: "Unit removed from module" });
     } catch (error) {
       console.error("Remove unit from module error:", error);
@@ -2647,6 +2654,7 @@ export async function registerRoutes(
         assessmentPosition: assessmentPosition || "end",
         isRequired: isRequired !== false,
       });
+      logAudit({ req, userId: req.headers["x-user-id"] as string, action: "link_assessment", entityType: "unit", entityId: unitId, details: { assessmentId } });
       res.status(201).json(link);
     } catch (error) {
       console.error("Add assessment to unit error:", error);
@@ -2658,6 +2666,7 @@ export async function registerRoutes(
     try {
       const { unitId, assessmentId } = req.params;
       await storage.removeAssessmentFromUnit(unitId, assessmentId);
+      logAudit({ req, userId: req.headers["x-user-id"] as string, action: "unlink_assessment", entityType: "unit", entityId: unitId, details: { assessmentId } });
       res.json({ message: "Assessment removed from unit" });
     } catch (error) {
       console.error("Remove assessment from unit error:", error);
@@ -2688,6 +2697,7 @@ export async function registerRoutes(
         requiredPass: requiredPass || false,
         orderIndex: orderIndex || 0,
       });
+      logAudit({ req, userId: req.headers["x-user-id"] as string, action: "link_assessment", entityType: "path", entityId: pathId, details: { assessmentId } });
       res.status(201).json(link);
     } catch (error) {
       console.error("Add assessment to path error:", error);
@@ -2699,6 +2709,7 @@ export async function registerRoutes(
     try {
       const { pathId, assessmentId } = req.params;
       await storage.removeAssessmentFromPath(pathId, assessmentId);
+      logAudit({ req, userId: req.headers["x-user-id"] as string, action: "unlink_assessment", entityType: "path", entityId: pathId, details: { assessmentId } });
       res.json({ message: "Assessment removed from path" });
     } catch (error) {
       console.error("Remove assessment from path error:", error);
@@ -2836,6 +2847,7 @@ export async function registerRoutes(
       const { productId } = req.params;
       const { topicId } = req.body;
       const link = await storage.addTopicToProduct(productId, topicId);
+      logAudit({ req, userId: authResult.userId, action: "link_topic", entityType: "product", entityId: productId, details: { topicId } });
       res.status(201).json(link);
     } catch (error) {
       console.error("Add topic to product error:", error);
@@ -2851,6 +2863,7 @@ export async function registerRoutes(
       
       const { productId, topicId } = req.params;
       await storage.removeTopicFromProduct(productId, topicId);
+      logAudit({ req, userId: authResult.userId, action: "unlink_topic", entityType: "product", entityId: productId, details: { topicId } });
       res.json({ message: "Topic removed from product" });
     } catch (error) {
       console.error("Remove topic from product error:", error);
@@ -2878,6 +2891,7 @@ export async function registerRoutes(
       const { productId } = req.params;
       const { personaId } = req.body;
       const link = await storage.addPersonaToProduct(productId, personaId);
+      logAudit({ req, userId: authResult.userId, action: "link_persona", entityType: "product", entityId: productId, details: { personaId } });
       res.status(201).json(link);
     } catch (error) {
       console.error("Add persona to product error:", error);
@@ -2893,6 +2907,7 @@ export async function registerRoutes(
       
       const { productId, personaId } = req.params;
       await storage.removePersonaFromProduct(productId, personaId);
+      logAudit({ req, userId: authResult.userId, action: "unlink_persona", entityType: "product", entityId: productId, details: { personaId } });
       res.json({ message: "Persona removed from product" });
     } catch (error) {
       console.error("Remove persona from product error:", error);
@@ -2920,6 +2935,7 @@ export async function registerRoutes(
       const { productId } = req.params;
       const { faqId, orderIndex } = req.body;
       const link = await storage.addFaqToProduct(productId, faqId, orderIndex || 0);
+      logAudit({ req, userId: authResult.userId, action: "link_faq", entityType: "product", entityId: productId, details: { faqId } });
       res.json(link);
     } catch (error) {
       console.error("Add faq to product error:", error);
@@ -2934,6 +2950,7 @@ export async function registerRoutes(
       
       const { productId, faqId } = req.params;
       await storage.removeFaqFromProduct(productId, faqId);
+      logAudit({ req, userId: authResult.userId, action: "unlink_faq", entityType: "product", entityId: productId, details: { faqId } });
       res.json({ message: "FAQ removed from product" });
     } catch (error) {
       console.error("Remove faq from product error:", error);
@@ -2961,6 +2978,7 @@ export async function registerRoutes(
       const { productId } = req.params;
       const { featureId, orderIndex } = req.body;
       const link = await storage.addFeatureToProduct(productId, featureId, orderIndex || 0);
+      logAudit({ req, userId: authResult.userId, action: "link_feature", entityType: "product", entityId: productId, details: { featureId } });
       res.json(link);
     } catch (error) {
       console.error("Add feature to product error:", error);
@@ -2975,6 +2993,7 @@ export async function registerRoutes(
       
       const { productId, featureId } = req.params;
       await storage.removeFeatureFromProduct(productId, featureId);
+      logAudit({ req, userId: authResult.userId, action: "unlink_feature", entityType: "product", entityId: productId, details: { featureId } });
       res.json({ message: "Feature removed from product" });
     } catch (error) {
       console.error("Remove feature from product error:", error);
@@ -3003,6 +3022,7 @@ export async function registerRoutes(
       const { unitId } = req.params;
       const { skillId, proficiencyLevel } = req.body;
       const link = await storage.addSkillToUnit(unitId, skillId, proficiencyLevel);
+      logAudit({ req, userId: authResult.userId, action: "link_skill", entityType: "unit", entityId: unitId, details: { skillId, proficiencyLevel } });
       res.status(201).json(link);
     } catch (error) {
       console.error("Add skill to unit error:", error);
@@ -3018,6 +3038,7 @@ export async function registerRoutes(
       
       const { unitId, skillId } = req.params;
       await storage.removeSkillFromUnit(unitId, skillId);
+      logAudit({ req, userId: authResult.userId, action: "unlink_skill", entityType: "unit", entityId: unitId, details: { skillId } });
       res.json({ message: "Skill removed from unit" });
     } catch (error) {
       console.error("Remove skill from unit error:", error);
@@ -3045,6 +3066,7 @@ export async function registerRoutes(
       const { unitId } = req.params;
       const { topicId } = req.body;
       const link = await storage.addTopicToUnit(unitId, topicId);
+      logAudit({ req, userId: authResult.userId, action: "link_topic", entityType: "unit", entityId: unitId, details: { topicId } });
       res.status(201).json(link);
     } catch (error) {
       console.error("Add topic to unit error:", error);
@@ -3060,6 +3082,7 @@ export async function registerRoutes(
       
       const { unitId, topicId } = req.params;
       await storage.removeTopicFromUnit(unitId, topicId);
+      logAudit({ req, userId: authResult.userId, action: "unlink_topic", entityType: "unit", entityId: unitId, details: { topicId } });
       res.json({ message: "Topic removed from unit" });
     } catch (error) {
       console.error("Remove topic from unit error:", error);
@@ -4467,10 +4490,11 @@ export async function registerRoutes(
 
       const { actorId, entityType, action, severity, fromDate, toDate, limit, offset } = req.query;
       
+      const cmsEntityTypes = ["product", "module", "unit", "path", "assessment", "badge", "certification", "questionnaire"];
       const filters = {
         actorId: actorId as string | undefined,
         entityType: entityType as string | undefined,
-        excludeEntityType: entityType ? undefined : "auth",
+        entityTypes: entityType ? undefined : cmsEntityTypes,
         action: action as string | undefined,
         severity: severity as string | undefined,
         fromDate: fromDate ? new Date(fromDate as string) : undefined,
@@ -6608,11 +6632,12 @@ export async function registerRoutes(
   // Get audit logs with filtering and pagination
   app.get("/api/admin/audit-logs", async (req, res) => {
     try {
-      const { actorId, entityType, excludeEntityType, action, severity, fromDate, toDate, limit, offset } = req.query;
+      const { actorId, entityType, excludeEntityType, entityTypes, action, severity, fromDate, toDate, limit, offset } = req.query;
       
       const filters = {
         actorId: actorId as string | undefined,
         entityType: entityType as string | undefined,
+        entityTypes: entityTypes ? (entityTypes as string).split(",") : undefined,
         excludeEntityType: excludeEntityType as string | undefined,
         action: action as string | undefined,
         severity: severity as string | undefined,
