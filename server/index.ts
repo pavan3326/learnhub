@@ -14,6 +14,8 @@ import { pool } from "./db";
 declare module "express-session" {
   interface SessionData {
     userId: string;
+    loginAt: number;   // absolute login timestamp (ms)
+    lastActivity: number; // last request timestamp (ms)
   }
 }
 
@@ -87,9 +89,9 @@ app.use(
       secure: IS_PRODUCTION, // HTTPS only in production
       httpOnly: true, // not accessible via JS
       sameSite: "lax", // CSRF protection
-      maxAge: 8 * 60 * 60 * 1000, // 8 hours
+      maxAge: 12 * 60 * 60 * 1000, // 12 hours max (absolute limit, server enforces stricter idle)
     },
-    rolling: true, // reset expiry on every request (activity-based timeout)
+    rolling: true, // reset cookie expiry on every request
   })
 );
 
@@ -125,6 +127,35 @@ function isUserCacheValid(userId: string): boolean {
   return true;
 }
 
+// ─── Session timeout settings cache ───
+let sessionSettings = {
+  idleTimeoutMs: 30 * 60 * 1000,        // 30 minutes default
+  absoluteTimeoutMs: 12 * 60 * 60 * 1000, // 12 hours default
+  warningBeforeMs: 5 * 60 * 1000,        // 5 minutes before expiry
+  concurrentSessions: true,
+  maxConcurrent: 3,
+  lastRefresh: 0,
+};
+
+async function refreshSessionSettings() {
+  const now = Date.now();
+  if (now - sessionSettings.lastRefresh < 60_000) return; // refresh every 60s
+  try {
+    const settings = await storage.getPlatformSettings("session.");
+    const map = new Map(settings.map(s => [s.key, s.value]));
+    sessionSettings = {
+      idleTimeoutMs: (parseInt(map.get("session.idle_timeout_minutes") || "30") || 30) * 60 * 1000,
+      absoluteTimeoutMs: (parseInt(map.get("session.absolute_timeout_hours") || "12") || 12) * 60 * 60 * 1000,
+      warningBeforeMs: (parseInt(map.get("session.warning_before_minutes") || "5") || 5) * 60 * 1000,
+      concurrentSessions: map.get("session.concurrent_sessions") !== "false",
+      maxConcurrent: parseInt(map.get("session.max_concurrent") || "3") || 3,
+      lastRefresh: now,
+    };
+  } catch {
+    // keep existing settings on error
+  }
+}
+
 app.use(async (req: Request, res: Response, next: NextFunction) => {
   // Skip non-API routes (static files, client HTML, health)
   if (!req.path.startsWith("/api/")) return next();
@@ -135,9 +166,31 @@ app.use(async (req: Request, res: Response, next: NextFunction) => {
   // Allow public prefixes
   if (PUBLIC_PREFIXES.some(p => req.path.startsWith(p))) return next();
 
+  // Refresh session settings periodically
+  await refreshSessionSettings();
+
   // Check server-side session first (primary auth)
   const sessionUserId = (req.session as any)?.userId as string | undefined;
   if (sessionUserId) {
+    const now = Date.now();
+    const loginAt = (req.session as any).loginAt as number | undefined;
+    const lastActivity = (req.session as any).lastActivity as number | undefined;
+
+    // Enforce absolute session timeout (force re-auth regardless of activity)
+    if (loginAt && (now - loginAt) > sessionSettings.absoluteTimeoutMs) {
+      req.session.destroy(() => {});
+      return res.status(401).json({ error: "Session expired", reason: "absolute_timeout" });
+    }
+
+    // Enforce idle timeout (no activity for N minutes)
+    if (lastActivity && (now - lastActivity) > sessionSettings.idleTimeoutMs) {
+      req.session.destroy(() => {});
+      return res.status(401).json({ error: "Session expired", reason: "idle_timeout" });
+    }
+
+    // Update last activity timestamp
+    (req.session as any).lastActivity = now;
+
     // Inject userId into header so all downstream code works seamlessly
     (req as any).authenticatedUserId = sessionUserId;
     req.headers["x-user-id"] = sessionUserId;

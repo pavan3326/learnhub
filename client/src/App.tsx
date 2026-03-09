@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
+import { SessionTimeoutWarning } from "@/components/session-timeout-warning";
 import { AppSidebar } from "@/components/app-sidebar";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -18,6 +19,7 @@ import NotFound from "@/pages/not-found";
 
 // Lazy-loaded pages
 const Settings = lazy(() => import("@/pages/settings"));
+const AdminSettings = lazy(() => import("@/pages/admin/settings"));
 
 // Learner
 const LearnerDashboard = lazy(() => import("@/pages/learner/dashboard"));
@@ -230,7 +232,7 @@ function AuthenticatedRouter() {
             <Route path="/admin/audit" component={AuditLog} />
             <Route path="/admin/learner-activity" component={LearnerActivity} />
             <Route path="/admin/guide" component={AdminGuide} />
-            <Route path="/admin/settings" component={Settings} />
+            <Route path="/admin/settings" component={AdminSettings} />
 
             {/* CMS Routes */}
             <Route path="/cms" component={CMSDashboard} />
@@ -308,6 +310,7 @@ function App() {
       <TooltipProvider>
         <AuthProvider>
           <Router />
+          <SessionTimeoutWarning />
           <Toaster />
         </AuthProvider>
       </TooltipProvider>

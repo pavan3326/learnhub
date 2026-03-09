@@ -7,7 +7,7 @@ import { storage } from "./storage";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { extractScormPackage, getScormContentPath, getScormFileMimeType } from "./scorm-processor";
 import * as fs from "fs";
-import { db } from "./db";
+import { db, pool } from "./db";
 import { sql, eq, and, desc, asc, inArray, gte } from "drizzle-orm";
 import { validateStatusChange, getUserCapabilities, getAvailableTransitions, getProductQuickPublishMode } from "./workflow";
 import { logAudit, logActivity, getActorName } from "./audit";
@@ -333,8 +333,42 @@ export async function registerRoutes(
 
       await storage.updateUser(user.id, { lastLoginAt: new Date() });
 
-      // ── Save user ID into the server-side session ──
+      // ── Concurrent session control ──
+      // Destroy other active sessions for this user if concurrent limit is exceeded
+      try {
+        const settings = await storage.getPlatformSettings("session.");
+        const sMap = new Map(settings.map(s => [s.key, s.value]));
+        const concurrentAllowed = sMap.get("session.concurrent_sessions") !== "false";
+        const maxConcurrent = parseInt(sMap.get("session.max_concurrent") || "3") || 3;
+        
+        if (!concurrentAllowed || maxConcurrent === 1) {
+          // Destroy all other sessions for this user
+          await pool.query(
+            `DELETE FROM "session" WHERE sess->>'userId' = $1`,
+            [user.id]
+          );
+        } else {
+          // Check count and prune oldest if over limit (maxConcurrent - 1 to make room for new one)
+          const { rows } = await pool.query(
+            `SELECT sid FROM "session" WHERE sess->>'userId' = $1 ORDER BY expire ASC`,
+            [user.id]
+          );
+          if (rows.length >= maxConcurrent) {
+            const toDelete = rows.slice(0, rows.length - maxConcurrent + 1);
+            for (const row of toDelete) {
+              await pool.query(`DELETE FROM "session" WHERE sid = $1`, [row.sid]);
+            }
+          }
+        }
+      } catch (err) {
+        console.error("Concurrent session cleanup error:", err);
+      }
+
+      // ── Save user ID and timestamps into the server-side session ──
+      const now = Date.now();
       (req.session as any).userId = user.id;
+      (req.session as any).loginAt = now;
+      (req.session as any).lastActivity = now;
 
       const { passwordHash: _, ...userWithoutPassword } = user;
       
@@ -389,6 +423,40 @@ export async function registerRoutes(
       res.clearCookie("learnhub.sid");
       res.json({ success: true });
     });
+  });
+
+  // Session info endpoint — client uses this for timeout warning
+  app.get("/api/auth/session-info", async (req, res) => {
+    try {
+      const sess = req.session as any;
+      if (!sess?.userId) return res.status(401).json({ error: "Not authenticated" });
+
+      const settings = await storage.getPlatformSettings("session.");
+      const sMap = new Map(settings.map(s => [s.key, s.value]));
+
+      const idleTimeoutMs = (parseInt(sMap.get("session.idle_timeout_minutes") || "30") || 30) * 60 * 1000;
+      const absoluteTimeoutMs = (parseInt(sMap.get("session.absolute_timeout_hours") || "12") || 12) * 60 * 60 * 1000;
+      const warningBeforeMs = (parseInt(sMap.get("session.warning_before_minutes") || "5") || 5) * 60 * 1000;
+
+      res.json({
+        loginAt: sess.loginAt || Date.now(),
+        lastActivity: sess.lastActivity || Date.now(),
+        idleTimeoutMs,
+        absoluteTimeoutMs,
+        warningBeforeMs,
+      });
+    } catch (error) {
+      console.error("Session info error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Extend session (called from idle warning modal)
+  app.post("/api/auth/extend-session", (req, res) => {
+    const sess = req.session as any;
+    if (!sess?.userId) return res.status(401).json({ error: "Not authenticated" });
+    sess.lastActivity = Date.now();
+    res.json({ success: true });
   });
 
   // Get user access context (system roles, org assignment, content roles, client info)
@@ -6621,6 +6689,54 @@ export async function registerRoutes(
       res.json({ certifications: enrichedCerts, badges: enrichedBadges });
     } catch (error) {
       console.error("Get credentials error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Admin - Platform Settings (Session Management)
+  // =============================================
+  
+  app.get("/api/admin/platform-settings", async (req, res) => {
+    try {
+      const prefix = req.query.prefix as string | undefined;
+      const settings = await storage.getPlatformSettings(prefix);
+      res.json(settings);
+    } catch (error) {
+      console.error("Platform settings read error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/admin/platform-settings", async (req, res) => {
+    try {
+      const userId = (req.session as any)?.userId || req.headers["x-user-id"] as string;
+      const { settings } = req.body as { settings: { key: string; value: string }[] };
+      if (!Array.isArray(settings)) return res.status(400).json({ error: "settings array required" });
+
+      // Validate keys — only allow known prefixes
+      const allowedPrefixes = ["session."];
+      for (const s of settings) {
+        if (!allowedPrefixes.some(p => s.key.startsWith(p))) {
+          return res.status(400).json({ error: `Setting key not allowed: ${s.key}` });
+        }
+      }
+
+      for (const s of settings) {
+        await storage.setPlatformSetting(s.key, String(s.value), userId);
+      }
+
+      logAudit({
+        req,
+        userId,
+        action: "update_settings",
+        entityType: "system",
+        details: { settings: settings.map(s => ({ key: s.key, value: s.value })) },
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Platform settings update error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

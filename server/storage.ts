@@ -71,6 +71,7 @@ import {
   issuedBadges,
   auditLogs,
   activityEvents,
+  platformSettings,
   simulations,
   simulationSteps,
   simulationHotspots,
@@ -193,6 +194,7 @@ import {
   type InsertAuditLog,
   type ActivityEvent,
   type InsertActivityEvent,
+  type PlatformSetting,
   emailNotifications,
   cmsContentVersions,
   discussionForums,
@@ -3035,6 +3037,26 @@ export class DatabaseStorage implements IStorage {
     }
 
     return { certifications: issuedCerts, badges: issuedBadgesResult };
+  }
+
+  // Platform Settings methods
+  async getPlatformSetting(key: string): Promise<string | null> {
+    const [row] = await db.select().from(platformSettings).where(eq(platformSettings.key, key));
+    return row?.value ?? null;
+  }
+
+  async getPlatformSettings(prefix?: string): Promise<PlatformSetting[]> {
+    if (prefix) {
+      return db.select().from(platformSettings).where(sql`${platformSettings.key} LIKE ${prefix + '%'}`);
+    }
+    return db.select().from(platformSettings);
+  }
+
+  async setPlatformSetting(key: string, value: string, updatedBy?: string): Promise<PlatformSetting> {
+    const [result] = await db.insert(platformSettings).values({ key, value, updatedBy, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: platformSettings.key, set: { value, updatedBy, updatedAt: new Date() } })
+      .returning();
+    return result;
   }
 
   // Audit Log methods
