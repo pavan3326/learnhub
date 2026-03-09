@@ -40,6 +40,11 @@ import {
   Cloud,
   Container,
   Network,
+  Bell,
+  BellRing,
+  Mail,
+  Send,
+  CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -656,6 +661,193 @@ export default function LandingPage() {
               </motion.div>
             ))}
           </div>
+        </div>
+      </Section>
+
+      {/* ═══════════ NOTIFICATIONS & NUDGES ═══════════ */}
+      <Section id="notifications" className="py-20 sm:py-28">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="text-center max-w-3xl mx-auto mb-14">
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Notifications & Nudges</h2>
+            <p className="mt-4 text-muted-foreground text-lg leading-relaxed">
+              An end-to-end notification engine that keeps every user informed across all four consoles —
+              from automated learning nudges to admin broadcasts and email delivery.
+            </p>
+          </div>
+
+          {/* How it works flow */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-14">
+            {[
+              { icon: Zap, title: "Auto-Triggered", desc: "Notifications fire automatically on enrollment, course completion, badge/certification earned, and new account creation.", color: "text-amber-600 bg-amber-50 dark:bg-amber-950/40" },
+              { icon: Bell, title: "Real-Time Bell", desc: "Live bell icon with unread badge across all consoles. Dropdown shows recent notifications with type-specific icons and timestamps.", color: "text-blue-600 bg-blue-50 dark:bg-blue-950/40" },
+              { icon: Mail, title: "Email Delivery", desc: "Queued email notifications with branded templates — Welcome, Enrollment, Completion, and Credential emails sent via configurable providers.", color: "text-green-600 bg-green-50 dark:bg-green-950/40" },
+            ].map((item, i) => (
+              <motion.div
+                key={item.title}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.1 }}
+                className="p-6 rounded-2xl border border-border/60 bg-card text-center"
+              >
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-4 ${item.color}`}>
+                  <item.icon className="h-6 w-6" />
+                </div>
+                <h3 className="font-semibold text-lg mb-2">{item.title}</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">{item.desc}</p>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* Notification types */}
+          <div className="mb-14">
+            <h3 className="text-xl font-semibold text-center mb-8">Six Notification Types</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+              {[
+                { emoji: "📚", type: "Enrollment", desc: "Course enrollment confirmations", bg: "bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800" },
+                { emoji: "🎉", type: "Completion", desc: "Course & path completions", bg: "bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-800" },
+                { emoji: "🏆", type: "Achievement", desc: "Badges & certifications earned", bg: "bg-purple-50 dark:bg-purple-950/30 border-purple-200 dark:border-purple-800" },
+                { emoji: "📢", type: "Announcement", desc: "Admin & instructor broadcasts", bg: "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800" },
+                { emoji: "⏰", type: "Reminder", desc: "Learning nudges & grading alerts", bg: "bg-orange-50 dark:bg-orange-950/30 border-orange-200 dark:border-orange-800" },
+                { emoji: "⚠️", type: "Deadline", desc: "Approaching deadlines & expiry", bg: "bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-800" },
+              ].map((n, i) => (
+                <motion.div
+                  key={n.type}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  whileInView={{ opacity: 1, scale: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: i * 0.06 }}
+                  className={`p-4 rounded-xl border text-center ${n.bg}`}
+                >
+                  <span className="text-2xl block mb-2">{n.emoji}</span>
+                  <h4 className="font-medium text-sm mb-1">{n.type}</h4>
+                  <p className="text-xs text-muted-foreground">{n.desc}</p>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+
+          {/* Console-wise breakdown */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {[
+              {
+                title: "Learner Portal",
+                icon: GraduationCap,
+                color: "text-blue-600 bg-blue-50 dark:bg-blue-950/40",
+                items: [
+                  "Enrollment & completion alerts with deep links",
+                  "Badge & certification earned celebrations",
+                  "Deadline approaching & streak reminders",
+                  "Admin broadcasts & instructor announcements",
+                  "Notification center with All/Unread filters",
+                ],
+              },
+              {
+                title: "Instructor Console",
+                icon: Users,
+                color: "text-green-600 bg-green-50 dark:bg-green-950/40",
+                items: [
+                  "Learner completion milestones & cohort progress",
+                  "Assessments awaiting grading reminders",
+                  "Send announcements to entire cohort",
+                  "Individual learner nudge reminders",
+                  "Teaching achievement milestones",
+                ],
+              },
+              {
+                title: "Admin Console",
+                icon: Shield,
+                color: "text-orange-600 bg-orange-50 dark:bg-orange-950/40",
+                items: [
+                  "Compose & broadcast to All / Learners / Instructors / Admins",
+                  "Toggle notification templates on/off",
+                  "Email delivery history with send status tracking",
+                  "Platform milestone & compliance reminders",
+                  "License renewal & audit review deadlines",
+                ],
+              },
+              {
+                title: "CMS Console",
+                icon: Layers,
+                color: "text-purple-600 bg-purple-50 dark:bg-purple-950/40",
+                items: [
+                  "Content published & version update alerts",
+                  "Drafts pending review in workflow queue",
+                  "Studio import — new videos available",
+                  "Media re-upload & broken reference alerts",
+                  "System-wide announcement visibility",
+                ],
+              },
+            ].map((console, i) => (
+              <motion.div
+                key={console.title}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.1 }}
+                className="p-6 rounded-2xl border border-border/60 bg-card"
+              >
+                <div className="flex items-center gap-3 mb-4">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${console.color}`}>
+                    <console.icon className="h-5 w-5" />
+                  </div>
+                  <h3 className="font-semibold text-lg">{console.title}</h3>
+                </div>
+                <ul className="space-y-2">
+                  {console.items.map((item) => (
+                    <li key={item} className="flex items-start gap-2 text-sm text-muted-foreground">
+                      <CheckCircle2 className="h-4 w-4 mt-0.5 text-primary/60 flex-shrink-0" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* Email templates summary */}
+          <div className="mt-14">
+            <h3 className="text-xl font-semibold text-center mb-8">Branded Email Templates</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              {[
+                { icon: Sparkles, title: "Welcome", desc: "Account creation with Browse Courses CTA" },
+                { icon: BookOpen, title: "Enrollment", desc: "Course enrollment with Start Learning CTA" },
+                { icon: Award, title: "Completion", desc: "Course completion with View Achievements CTA" },
+                { icon: Medal, title: "Credential", desc: "Badge & cert earned with View Credentials CTA" },
+              ].map((tpl, i) => (
+                <motion.div
+                  key={tpl.title}
+                  initial={{ opacity: 0, y: 10 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: i * 0.08 }}
+                  className="p-4 rounded-xl border border-border/50 bg-card/80 text-center"
+                >
+                  <tpl.icon className="h-5 w-5 text-primary mx-auto mb-2" />
+                  <h4 className="font-medium text-sm mb-1">{tpl.title}</h4>
+                  <p className="text-xs text-muted-foreground">{tpl.desc}</p>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+
+          {/* User controls callout */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="mt-10 p-6 rounded-2xl border border-primary/20 bg-primary/5 text-center"
+          >
+            <div className="flex items-center justify-center gap-2 mb-3">
+              <BellRing className="h-5 w-5 text-primary" />
+              <h3 className="font-semibold text-lg">User-Controlled Preferences</h3>
+            </div>
+            <p className="text-sm text-muted-foreground max-w-2xl mx-auto">
+              Every user can manage their notification preferences from Settings — toggle email notifications
+              per category, while in-app notifications always remain active. Admins can enable or disable
+              notification templates platform-wide from the Admin Console.
+            </p>
+          </motion.div>
         </div>
       </Section>
 
