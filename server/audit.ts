@@ -37,21 +37,31 @@ export function logAudit(ctx: AuditContext): void {
     ctx.req.socket?.remoteAddress ||
     undefined;
 
-  const entry: InsertAuditLog = {
-    actorId: ctx.userId,
-    actorName: ctx.userName,
-    action: ctx.action,
-    entityType: ctx.entityType,
-    entityId: ctx.entityId,
-    entityName: ctx.entityName,
-    details: ctx.details ?? null,
-    ipAddress: ip,
-    userAgent: ctx.req.headers["user-agent"] || null,
-    severity: ctx.severity || "info",
+  // Resolve actor name if not provided, then write the log
+  const writeLog = async () => {
+    let actorName = ctx.userName;
+    if (!actorName && ctx.userId && ctx.userId !== "system") {
+      actorName = await getActorName(ctx.userId);
+    }
+
+    const entry: InsertAuditLog = {
+      actorId: ctx.userId,
+      actorName: actorName || null,
+      action: ctx.action,
+      entityType: ctx.entityType,
+      entityId: ctx.entityId,
+      entityName: ctx.entityName,
+      details: ctx.details ?? null,
+      ipAddress: ip,
+      userAgent: ctx.req.headers["user-agent"] || null,
+      severity: ctx.severity || "info",
+    };
+
+    await storage.createAuditLog(entry);
   };
 
   // Fire and forget — never block the response
-  storage.createAuditLog(entry).catch((err) => {
+  writeLog().catch((err) => {
     console.error("[AUDIT] Failed to write audit log:", err);
   });
 }
