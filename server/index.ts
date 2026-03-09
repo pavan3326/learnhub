@@ -9,6 +9,7 @@ import { serveStatic } from "./static";
 import { createServer } from "http";
 import { storage } from "./storage";
 import { pool } from "./db";
+import { emailService } from "./email-service";
 
 // Extend express-session with our custom fields
 declare module "express-session" {
@@ -304,6 +305,18 @@ app.get("/health", (_req, res) => {
     },
     () => {
       log(`serving on port ${port}`);
+
+      // Start email queue processor — processes pending emails every 60 seconds
+      setInterval(async () => {
+        try {
+          const result = await emailService.processQueue();
+          if (result.sent > 0 || result.failed > 0) {
+            log(`Email queue: ${result.sent} sent, ${result.failed} failed`);
+          }
+        } catch (err) {
+          console.error("Email queue processor error:", err);
+        }
+      }, 60_000);
     },
   );
 })();

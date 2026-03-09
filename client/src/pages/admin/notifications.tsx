@@ -32,9 +32,12 @@ import {
   Clock,
   CheckCircle2,
   AlertTriangle,
+  Loader2,
 } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { formatDistanceToNow } from "date-fns";
 
 interface NotificationTemplate {
@@ -46,15 +49,7 @@ interface NotificationTemplate {
   enabled: boolean;
 }
 
-interface SentNotification {
-  id: string;
-  subject: string;
-  recipients: number;
-  sentAt: Date;
-  status: "delivered" | "pending" | "failed";
-}
-
-const notificationTemplates: NotificationTemplate[] = [
+const DEFAULT_TEMPLATES: NotificationTemplate[] = [
   {
     id: "welcome",
     name: "Welcome Email",
@@ -105,49 +100,59 @@ const notificationTemplates: NotificationTemplate[] = [
   },
 ];
 
-const recentNotifications: SentNotification[] = [
-  {
-    id: "1",
-    subject: "New course assigned: Leadership Fundamentals",
-    recipients: 45,
-    sentAt: new Date(Date.now() - 1000 * 60 * 30),
-    status: "delivered",
-  },
-  {
-    id: "2",
-    subject: "Due date reminder: Sales Training Q1",
-    recipients: 12,
-    sentAt: new Date(Date.now() - 1000 * 60 * 60 * 2),
-    status: "delivered",
-  },
-  {
-    id: "3",
-    subject: "Weekly progress digest",
-    recipients: 150,
-    sentAt: new Date(Date.now() - 1000 * 60 * 60 * 24),
-    status: "delivered",
-  },
-];
-
 export default function Notifications() {
   const { toast } = useToast();
-  const [templates, setTemplates] = useState(notificationTemplates);
+  const queryClient = useQueryClient();
   const [isComposeOpen, setIsComposeOpen] = useState(false);
   const [composeSubject, setComposeSubject] = useState("");
   const [composeMessage, setComposeMessage] = useState("");
   const [composeRecipients, setComposeRecipients] = useState("all");
 
-  const handleToggleTemplate = (templateId: string) => {
-    setTemplates(
-      templates.map((t) =>
-        t.id === templateId ? { ...t, enabled: !t.enabled } : t
-      )
-    );
-    toast({
-      title: "Template updated",
-      description: "Notification settings have been saved.",
-    });
-  };
+  // Load template toggle states from backend
+  const { data: templateSettings } = useQuery<Record<string, boolean>>({
+    queryKey: ["/api/admin/notification-templates"],
+  });
+
+  // Load recent sent email notifications from backend
+  const { data: recentHistory, isLoading: historyLoading } = useQuery<any[]>({
+    queryKey: ["/api/admin/notification-history"],
+  });
+
+  // Merge default templates with server-persisted toggle states
+  const templates = DEFAULT_TEMPLATES.map((t) => ({
+    ...t,
+    enabled: templateSettings?.[t.id] !== undefined ? templateSettings[t.id] : t.enabled,
+  }));
+
+  // Toggle template enabled/disabled
+  const toggleTemplate = useMutation({
+    mutationFn: ({ templateId, enabled }: { templateId: string; enabled: boolean }) =>
+      apiRequest("PUT", `/api/admin/notification-templates/${templateId}`, { enabled }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/notification-templates"] });
+      toast({ title: "Template updated", description: "Notification settings have been saved." });
+    },
+  });
+
+  // Broadcast notification
+  const broadcastMutation = useMutation({
+    mutationFn: (data: { subject: string; message: string; recipients: string }) =>
+      apiRequest("POST", "/api/admin/notifications/broadcast", data),
+    onSuccess: (result: any) => {
+      toast({
+        title: "Notification sent",
+        description: `Sent to ${result.sentCount} users.`,
+      });
+      setIsComposeOpen(false);
+      setComposeSubject("");
+      setComposeMessage("");
+      setComposeRecipients("all");
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/notification-history"] });
+    },
+    onError: () => {
+      toast({ title: "Failed to send", description: "An error occurred.", variant: "destructive" });
+    },
+  });
 
   const handleSendNotification = () => {
     if (!composeSubject.trim() || !composeMessage.trim()) {
@@ -158,17 +163,11 @@ export default function Notifications() {
       });
       return;
     }
-
-    toast({
-      title: "Notification sent",
-      description: `Your notification has been sent to ${
-        composeRecipients === "all" ? "all users" : composeRecipients
-      }.`,
+    broadcastMutation.mutate({
+      subject: composeSubject,
+      message: composeMessage,
+      recipients: composeRecipients,
     });
-    setIsComposeOpen(false);
-    setComposeSubject("");
-    setComposeMessage("");
-    setComposeRecipients("all");
   };
 
   const typeColors = {
@@ -177,13 +176,15 @@ export default function Notifications() {
     both: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300",
   };
 
-  const statusColors = {
+  const statusColors: Record<string, string> = {
+    sent: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300",
     delivered: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300",
     pending: "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300",
     failed: "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300",
   };
 
-  const statusIcons = {
+  const statusIcons: Record<string, any> = {
+    sent: CheckCircle2,
     delivered: CheckCircle2,
     pending: Clock,
     failed: AlertTriangle,
@@ -254,9 +255,14 @@ export default function Notifications() {
                 <Button
                   className="gap-2"
                   onClick={handleSendNotification}
+                  disabled={broadcastMutation.isPending}
                   data-testid="button-send"
                 >
-                  <Send className="h-4 w-4" />
+                  {broadcastMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
                   Send Notification
                 </Button>
               </DialogFooter>
@@ -301,7 +307,12 @@ export default function Notifications() {
                     </div>
                     <Switch
                       checked={template.enabled}
-                      onCheckedChange={() => handleToggleTemplate(template.id)}
+                      onCheckedChange={() =>
+                        toggleTemplate.mutate({
+                          templateId: template.id,
+                          enabled: !template.enabled,
+                        })
+                      }
                       data-testid={`switch-${template.id}`}
                     />
                   </div>
@@ -316,35 +327,47 @@ export default function Notifications() {
                 <Clock className="h-5 w-5 text-primary" />
                 <h2 className="text-lg font-semibold">Recent Notifications</h2>
               </div>
-              <div className="space-y-4">
-                {recentNotifications.map((notification) => {
-                  const StatusIcon = statusIcons[notification.status];
-                  return (
-                    <div key={notification.id} className="space-y-2">
-                      <p className="text-sm font-medium line-clamp-2">
-                        {notification.subject}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Users className="h-3 w-3" />
-                          {notification.recipients} recipients
-                        </span>
-                        <span>
-                          {formatDistanceToNow(notification.sentAt, { addSuffix: true })}
-                        </span>
+              {historyLoading ? (
+                <div className="flex items-center justify-center py-6">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : (recentHistory || []).length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-4">
+                  No notifications sent yet.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {(recentHistory || []).slice(0, 10).map((notification: any) => {
+                    const status = notification.status || "pending";
+                    const StatusIcon = statusIcons[status] || Clock;
+                    return (
+                      <div key={notification.notificationId} className="space-y-2">
+                        <p className="text-sm font-medium line-clamp-2">
+                          {notification.subject}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Mail className="h-3 w-3" />
+                            {notification.recipientEmail}
+                          </span>
+                          {notification.createdAt && (
+                            <span>
+                              {formatDistanceToNow(new Date(notification.createdAt), {
+                                addSuffix: true,
+                              })}
+                            </span>
+                          )}
+                        </div>
+                        <Badge className={statusColors[status] || statusColors.pending}>
+                          <StatusIcon className="h-3 w-3 mr-1" />
+                          {status}
+                        </Badge>
+                        <Separator className="mt-3" />
                       </div>
-                      <Badge className={statusColors[notification.status]}>
-                        <StatusIcon className="h-3 w-3 mr-1" />
-                        {notification.status}
-                      </Badge>
-                      <Separator className="mt-3" />
-                    </div>
-                  );
-                })}
-              </div>
-              <Button variant="ghost" className="w-full mt-4" size="sm">
-                View All History
-              </Button>
+                    );
+                  })}
+                </div>
+              )}
             </Card>
           </div>
         </div>

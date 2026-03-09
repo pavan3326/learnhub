@@ -45,6 +45,7 @@ const SavedItems = lazy(() => import("@/pages/learner/saved"));
 const SimulationPlayer = lazy(() => import("@/pages/learner/simulation-player"));
 const Achievements = lazy(() => import("@/pages/learner/achievements"));
 const DiagnosticPreTest = lazy(() => import("@/pages/learner/diagnostic-pretest"));
+const LearnerNotifications = lazy(() => import("@/pages/learner/notifications"));
 
 // Instructor
 const InstructorDashboard = lazy(() => import("@/pages/instructor/dashboard"));
@@ -192,6 +193,7 @@ function AuthenticatedRouter() {
             <Route path="/achievements" component={Achievements} />
             <Route path="/certificates" component={Certificates} />
             <Route path="/settings" component={Settings} />
+            <Route path="/notifications" component={LearnerNotifications} />
             <Route path="/course/:id" component={CourseOverview} />
             <Route path="/course/:id/learn" component={CourseLearnRedirect} />
             <Route path="/lesson/:id" component={LessonViewer} />

@@ -12,7 +12,8 @@ import { sql, eq, and, desc, asc, inArray, gte } from "drizzle-orm";
 import { validateStatusChange, getUserCapabilities, getAvailableTransitions, getProductQuickPublishMode } from "./workflow";
 import { logAudit, logActivity, getActorName } from "./audit";
 import { computeUnitDuration, computeModuleDuration, computeProductDuration } from "./duration-engine";
-import { notifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users, cmsUnitBlocks, activityEvents, cmsProductEnrollments, userSessions, cmsAssessments, cmsQuestions, cmsUnitAssessments, cmsLearningUnits, assessmentAttempts, cmsUnitProgress, learnerProfiles, diagnosticResults, cmsAssessmentQuestions, cmsUnitSkills, cmsProductTopics, cmsStudioImports, cmsQuestionnaires, cmsQuestionnaireSteps, cmsQuestionnaireQuestions, cmsQuestionnaireOptions, questionnaireResponses } from "@shared/schema";
+import { emailService } from "./email-service";
+import { notifications, emailNotifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users, cmsUnitBlocks, activityEvents, cmsProductEnrollments, userSessions, cmsAssessments, cmsQuestions, cmsUnitAssessments, cmsLearningUnits, assessmentAttempts, cmsUnitProgress, learnerProfiles, diagnosticResults, cmsAssessmentQuestions, cmsUnitSkills, cmsProductTopics, cmsStudioImports, cmsQuestionnaires, cmsQuestionnaireSteps, cmsQuestionnaireQuestions, cmsQuestionnaireOptions, questionnaireResponses } from "@shared/schema";
 import type { CMSStatus } from "@shared/schema";
 import { count } from "drizzle-orm";
 
@@ -157,6 +158,57 @@ async function awardXP(userId: string, action: keyof typeof XP_POINTS, storage: 
   }
 }
 
+/**
+ * Create an in-app notification and optionally queue an email.
+ * Checks user notification preferences before sending.
+ */
+async function createNotificationWithEmail(opts: {
+  userId: string;
+  type: "enrollment" | "deadline" | "completion" | "announcement" | "reminder" | "achievement";
+  title: string;
+  message: string;
+  link?: string;
+  metadata?: Record<string, any>;
+  emailTemplate?: { subject: string; bodyHtml: string; bodyText?: string };
+}): Promise<void> {
+  try {
+    // 1. Create in-app notification
+    await db.insert(notifications).values({
+      userId: opts.userId,
+      type: opts.type,
+      title: opts.title,
+      message: opts.message,
+      link: opts.link || null,
+      metadata: opts.metadata || {},
+    });
+
+    // 2. Check user email preferences and queue email if enabled
+    if (opts.emailTemplate) {
+      const prefKey = `user.${opts.userId}.notification.email`;
+      const emailPrefSettings = await storage.getPlatformSettings(prefKey);
+      const emailEnabled = emailPrefSettings.length === 0 || emailPrefSettings[0]?.value !== "false";
+      
+      if (emailEnabled) {
+        const user = await storage.getUser(opts.userId);
+        if (user?.email) {
+          await storage.createEmailNotification({
+            recipientId: opts.userId,
+            recipientEmail: user.email,
+            recipientName: user.name || user.username,
+            notificationType: opts.type === "achievement" ? "credential_issued" : opts.type as any,
+            subject: opts.emailTemplate.subject,
+            bodyHtml: opts.emailTemplate.bodyHtml,
+            bodyText: opts.emailTemplate.bodyText || null,
+            metadata: opts.metadata || {},
+          });
+        }
+      }
+    }
+  } catch (err) {
+    console.error("createNotificationWithEmail error:", err);
+  }
+}
+
 // Helper to check and cascade module/product completion when a unit is completed
 async function checkAndUpdateModuleProductCompletion(
   userId: string, 
@@ -233,6 +285,22 @@ async function checkAndUpdateModuleProductCompletion(
 
       // Award XP for product completion
       await awardXP(userId, "product_complete", s);
+
+      // Notify learner about product completion
+      const prod = await storage.getCMSProduct(productId);
+      const completionUser = await storage.getUser(userId);
+      if (completionUser && prod) {
+        const emailTpl = emailService.generateCompletionEmail(completionUser, prod.title);
+        createNotificationWithEmail({
+          userId,
+          type: "completion",
+          title: `Completed: ${prod.title}`,
+          message: `Congratulations! You've completed ${prod.title}.`,
+          link: `/learn/product/${productId}`,
+          metadata: { productId, productTitle: prod.title },
+          emailTemplate: emailTpl,
+        });
+      }
     } else if (!allUnitsComplete) {
       // Update progress percentage
       const currentStatus = progressPercent > 0 ? "in_progress" : "not_started";
@@ -1644,6 +1712,19 @@ export async function registerRoutes(
 
       const { passwordHash: _, ...userWithoutPassword } = user;
       logAudit({ req, userId: userWithoutPassword.id, userName: name, action: "create_user", entityType: "user", entityId: user.id, entityName: name, details: { email, username, role: role || "learner" } });
+
+      // Send welcome notification + email
+      const emailTpl = emailService.generateWelcomeEmail(user);
+      createNotificationWithEmail({
+        userId: user.id,
+        type: "announcement",
+        title: "Welcome to LearnHub!",
+        message: "Your account has been created. Explore our course catalog to start learning.",
+        link: "/catalog",
+        metadata: { type: "welcome" },
+        emailTemplate: emailTpl,
+      });
+
       res.status(201).json(userWithoutPassword);
     } catch (error) {
       console.error("Create user error:", error);
@@ -1817,6 +1898,204 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error) {
       console.error("Update notification preferences error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ── User Notification Endpoints ──
+
+  // Get user's notifications (paginated)
+  app.get("/api/notifications", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+      const offset = parseInt(req.query.offset as string) || 0;
+      const unreadOnly = req.query.unread === "true";
+
+      let query = db.select().from(notifications)
+        .where(unreadOnly
+          ? and(eq(notifications.userId, userId), eq(notifications.isRead, false))
+          : eq(notifications.userId, userId))
+        .orderBy(desc(notifications.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      const results = await query;
+
+      // Get unread count
+      const [{ value: unreadCount }] = await db.select({ value: count() })
+        .from(notifications)
+        .where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
+
+      res.json({ notifications: results, unreadCount: Number(unreadCount) });
+    } catch (error) {
+      console.error("Get notifications error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get unread count only (lightweight for bell badge)
+  app.get("/api/notifications/unread-count", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      const [{ value: unreadCount }] = await db.select({ value: count() })
+        .from(notifications)
+        .where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
+      res.json({ unreadCount: Number(unreadCount) });
+    } catch (error) {
+      console.error("Unread count error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Mark single notification as read
+  app.patch("/api/notifications/:id/read", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      await db.update(notifications)
+        .set({ isRead: true, readAt: new Date() })
+        .where(and(eq(notifications.id, req.params.id), eq(notifications.userId, userId)));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Mark read error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Mark all notifications as read
+  app.patch("/api/notifications/mark-all-read", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      await db.update(notifications)
+        .set({ isRead: true, readAt: new Date() })
+        .where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Mark all read error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete a notification
+  app.delete("/api/notifications/:id", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      await db.delete(notifications)
+        .where(and(eq(notifications.id, req.params.id), eq(notifications.userId, userId)));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete notification error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ── Admin Notification Endpoints ──
+
+  // Admin: broadcast notification to users
+  app.post("/api/admin/notifications/broadcast", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+      const { subject, message, recipients } = req.body;
+      if (!subject || !message) {
+        return res.status(400).json({ error: "Subject and message are required" });
+      }
+
+      // Determine target users
+      let targetUsers: any[];
+      if (recipients === "all" || !recipients) {
+        targetUsers = await storage.getUsers();
+      } else if (recipients === "learners") {
+        const allUsers = await storage.getUsers();
+        targetUsers = allUsers.filter((u: any) => u.role === "learner");
+      } else if (recipients === "instructors") {
+        const allUsers = await storage.getUsers();
+        targetUsers = allUsers.filter((u: any) => u.role === "instructor");
+      } else if (recipients === "admins") {
+        const allUsers = await storage.getUsers();
+        targetUsers = allUsers.filter((u: any) => u.role === "admin");
+      } else {
+        targetUsers = await storage.getUsers();
+      }
+
+      let sentCount = 0;
+      for (const user of targetUsers) {
+        await createNotificationWithEmail({
+          userId: user.id,
+          type: "announcement",
+          title: subject,
+          message,
+          link: "/notifications",
+          metadata: { broadcastBy: authResult.userId },
+          emailTemplate: {
+            subject,
+            bodyHtml: `
+              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <h2 style="color: #1a56db;">${subject}</h2>
+                <p>${message.replace(/\n/g, '<br>')}</p>
+                <p style="margin-top: 24px; color: #666;">— LearnHub Administration</p>
+              </div>
+            `,
+            bodyText: message,
+          },
+        });
+        sentCount++;
+      }
+
+      logAudit({ req, userId: authResult.userId, action: "broadcast_notification", entityType: "notification", details: { subject, recipients, sentCount } });
+      res.json({ success: true, sentCount });
+    } catch (error) {
+      console.error("Broadcast notification error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Admin: get notification templates (stored in platform_settings)
+  app.get("/api/admin/notification-templates", async (req, res) => {
+    try {
+      const settings = await storage.getPlatformSettings("notification.template.");
+      const templates: Record<string, any> = {};
+      for (const s of settings) {
+        const key = s.key.replace("notification.template.", "");
+        templates[key] = s.value === "true";
+      }
+      res.json(templates);
+    } catch (error) {
+      console.error("Get notification templates error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Admin: toggle notification template
+  app.put("/api/admin/notification-templates/:templateId", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+      const { templateId } = req.params;
+      const { enabled } = req.body;
+      await storage.setPlatformSetting(`notification.template.${templateId}`, String(enabled), authResult.userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Toggle template error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Admin: get recent sent email notifications
+  app.get("/api/admin/notification-history", async (req, res) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+      const results = await db.select().from(emailNotifications)
+        .orderBy(desc(emailNotifications.createdAt))
+        .limit(limit);
+      res.json(results);
+    } catch (error) {
+      console.error("Notification history error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
@@ -5968,6 +6247,22 @@ export async function registerRoutes(
 
       const enrollment = await storage.enrollUserInProduct(userId, productId);
       logActivity({ userId, eventType: "enroll_product", entityType: "product", entityId: productId, entityName: product.title });
+
+      // Notify learner about enrollment
+      const user = await storage.getUser(userId);
+      if (user) {
+        const emailTpl = emailService.generateEnrollmentEmail(user, product.title);
+        createNotificationWithEmail({
+          userId,
+          type: "enrollment",
+          title: `Enrolled: ${product.title}`,
+          message: `You've been enrolled in ${product.title}. Start learning now!`,
+          link: `/learn/product/${productId}`,
+          metadata: { productId, productTitle: product.title },
+          emailTemplate: emailTpl,
+        });
+      }
+
       res.status(201).json(enrollment);
     } catch (error) {
       console.error("Enroll in product error:", error);
@@ -6265,6 +6560,37 @@ export async function registerRoutes(
             })
           );
           credentials.certifications = enrichedCerts;
+        }
+
+        // Notify about earned credentials
+        const credUser = await storage.getUser(userId);
+        if (credUser) {
+          for (const ib of credentials.badges) {
+            const badgeName = ib.badge?.name || "Badge";
+            const emailTpl = emailService.generateCredentialEmail(credUser, badgeName, "badge");
+            createNotificationWithEmail({
+              userId,
+              type: "achievement",
+              title: `Badge Earned: ${badgeName}`,
+              message: `You've earned the "${badgeName}" badge!`,
+              link: "/achievements",
+              metadata: { badgeId: ib.badgeId, badgeName },
+              emailTemplate: emailTpl,
+            });
+          }
+          for (const ic of credentials.certifications) {
+            const certName = ic.certification?.name || "Certification";
+            const emailTpl = emailService.generateCredentialEmail(credUser, certName, "certification");
+            createNotificationWithEmail({
+              userId,
+              type: "achievement",
+              title: `Certification Earned: ${certName}`,
+              message: `You've earned the "${certName}" certification!`,
+              link: "/certificates",
+              metadata: { certId: ic.certId, certName },
+              emailTemplate: emailTpl,
+            });
+          }
         }
       }
       
@@ -6797,7 +7123,7 @@ export async function registerRoutes(
       if (!Array.isArray(settings)) return res.status(400).json({ error: "settings array required" });
 
       // Validate keys — only allow known prefixes
-      const allowedPrefixes = ["session.", "cms.", "platform.", "branding.", "password.", "registration."];
+      const allowedPrefixes = ["session.", "cms.", "platform.", "branding.", "password.", "registration.", "notification.template."];
       for (const s of settings) {
         if (!allowedPrefixes.some(p => s.key.startsWith(p))) {
           return res.status(400).json({ error: `Setting key not allowed: ${s.key}` });
