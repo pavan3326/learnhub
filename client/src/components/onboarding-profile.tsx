@@ -306,11 +306,11 @@ function DynamicStepRenderer({
             >
               <div className="grid grid-cols-2 gap-2">
                 {q.options.map((o) => (
-                  <label key={o.optionId} className="flex items-center gap-2 p-2 border rounded-md cursor-pointer hover:bg-accent text-sm">
-                    <RadioGroupItem value={o.value} />
-                    <div>
-                      <span>{o.label}</span>
-                      {o.description && <span className="text-xs text-muted-foreground block">{o.description}</span>}
+                  <label key={o.optionId} className="flex items-start gap-2 p-3 border rounded-md cursor-pointer hover:bg-accent text-sm min-w-0">
+                    <RadioGroupItem value={o.value} className="mt-0.5 shrink-0" />
+                    <div className="min-w-0">
+                      <span className="break-words">{o.label}</span>
+                      {o.description && <span className="text-xs text-muted-foreground block break-words">{o.description}</span>}
                     </div>
                   </label>
                 ))}
@@ -432,9 +432,9 @@ function FallbackStepRenderer({
                 <RadioGroup value={profile.primaryRole} onValueChange={(v) => setProfile({ ...profile, primaryRole: v })}>
                   <div className="grid grid-cols-2 gap-2">
                     {ROLES.map((role) => (
-                      <label key={role} className="flex items-center gap-2 p-2 border rounded-md cursor-pointer hover:bg-accent text-sm">
-                        <RadioGroupItem value={role} />
-                        {role}
+                      <label key={role} className="flex items-start gap-2 p-3 border rounded-md cursor-pointer hover:bg-accent text-sm min-w-0">
+                        <RadioGroupItem value={role} className="mt-0.5 shrink-0" />
+                        <span className="break-words">{role}</span>
                       </label>
                     ))}
                   </div>
@@ -443,15 +443,17 @@ function FallbackStepRenderer({
               <div className="space-y-2">
                 <Label className="text-sm font-medium">Experience level</Label>
                 <RadioGroup value={profile.experienceLevel} onValueChange={(v) => setProfile({ ...profile, experienceLevel: v })}>
-                  {EXPERIENCE_LEVELS.map((level) => (
-                    <label key={level.value} className="flex items-center gap-3 p-3 border rounded-md cursor-pointer hover:bg-accent">
-                      <RadioGroupItem value={level.value} />
-                      <div>
-                        <div className="text-sm font-medium">{level.label}</div>
-                        <div className="text-xs text-muted-foreground">{level.desc}</div>
-                      </div>
-                    </label>
-                  ))}
+                  <div className="grid grid-cols-2 gap-2">
+                    {EXPERIENCE_LEVELS.map((level) => (
+                      <label key={level.value} className="flex items-start gap-3 p-3 border rounded-md cursor-pointer hover:bg-accent min-w-0">
+                        <RadioGroupItem value={level.value} className="mt-0.5 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium">{level.label}</div>
+                          <div className="text-xs text-muted-foreground break-words">{level.desc}</div>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
                 </RadioGroup>
               </div>
             </>
