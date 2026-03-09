@@ -294,6 +294,18 @@ import {
   cmsStudioImports,
   type CmsStudioImport,
   type InsertCmsStudioImport,
+  unitFeedback,
+  type UnitFeedback,
+  type InsertUnitFeedback,
+  courseCompletionSurveys,
+  type CourseCompletionSurvey,
+  type InsertCourseCompletionSurvey,
+  instructorFeedback,
+  type InstructorFeedback,
+  type InsertInstructorFeedback,
+  platformNps,
+  type PlatformNps,
+  type InsertPlatformNps,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -5100,6 +5112,155 @@ export class DatabaseStorage implements IStorage {
       .where(eq(cmsStudioImports.importId, importId))
       .returning();
     return updated;
+  }
+
+  // ── Feedback System ──
+
+  async createUnitFeedback(data: InsertUnitFeedback): Promise<UnitFeedback> {
+    const [created] = await db.insert(unitFeedback).values(data as any).returning();
+    return created;
+  }
+
+  async getUserUnitFeedback(userId: string, unitId: string): Promise<UnitFeedback | undefined> {
+    const [existing] = await db.select().from(unitFeedback)
+      .where(and(eq(unitFeedback.userId, userId), eq(unitFeedback.unitId, unitId)));
+    return existing;
+  }
+
+  async getUnitFeedbackStats(unitId: string): Promise<{ positive: number; negative: number; tags: Record<string, number>; total: number }> {
+    const rows = await db.select().from(unitFeedback).where(eq(unitFeedback.unitId, unitId));
+    const positive = rows.filter(r => r.sentiment === "positive").length;
+    const negative = rows.filter(r => r.sentiment === "negative").length;
+    const tags: Record<string, number> = {};
+    for (const row of rows) {
+      const t = (row.tags as string[]) || [];
+      for (const tag of t) { tags[tag] = (tags[tag] || 0) + 1; }
+    }
+    return { positive, negative, tags, total: rows.length };
+  }
+
+  async createCourseCompletionSurvey(data: InsertCourseCompletionSurvey): Promise<CourseCompletionSurvey> {
+    const [created] = await db.insert(courseCompletionSurveys).values(data as any).returning();
+    return created;
+  }
+
+  async getUserCourseSurvey(userId: string, productId: string): Promise<CourseCompletionSurvey | undefined> {
+    const [existing] = await db.select().from(courseCompletionSurveys)
+      .where(and(eq(courseCompletionSurveys.userId, userId), eq(courseCompletionSurveys.productId, productId)));
+    return existing;
+  }
+
+  async getProductSurveyStats(productId: string): Promise<{ avgOverall: number; avgRelevance: number; avgDifficulty: number; avgNps: number; total: number }> {
+    const rows = await db.select().from(courseCompletionSurveys)
+      .where(eq(courseCompletionSurveys.productId, productId));
+    if (rows.length === 0) return { avgOverall: 0, avgRelevance: 0, avgDifficulty: 0, avgNps: 0, total: 0 };
+    const avg = (vals: number[]) => vals.reduce((a, b) => a + b, 0) / vals.length;
+    return {
+      avgOverall: +avg(rows.map(r => r.overallRating)).toFixed(1),
+      avgRelevance: +avg(rows.map(r => r.relevanceRating)).toFixed(1),
+      avgDifficulty: +avg(rows.map(r => r.difficultyRating)).toFixed(1),
+      avgNps: +avg(rows.filter(r => r.npsScore != null).map(r => r.npsScore!)).toFixed(1),
+      total: rows.length,
+    };
+  }
+
+  async createInstructorFeedback(data: InsertInstructorFeedback): Promise<InstructorFeedback> {
+    const [created] = await db.insert(instructorFeedback).values(data as any).returning();
+    return created;
+  }
+
+  async getUserInstructorFeedback(userId: string, instructorId: string, cohortId: string): Promise<InstructorFeedback | undefined> {
+    const [existing] = await db.select().from(instructorFeedback)
+      .where(and(
+        eq(instructorFeedback.userId, userId),
+        eq(instructorFeedback.instructorId, instructorId),
+        eq(instructorFeedback.cohortId, cohortId)
+      ));
+    return existing;
+  }
+
+  async getInstructorFeedbackStats(instructorId: string): Promise<{ avgKnowledge: number; avgPace: number; avgEngagement: number; recommendRate: number; total: number }> {
+    const rows = await db.select().from(instructorFeedback)
+      .where(eq(instructorFeedback.instructorId, instructorId));
+    if (rows.length === 0) return { avgKnowledge: 0, avgPace: 0, avgEngagement: 0, recommendRate: 0, total: 0 };
+    const avg = (vals: number[]) => vals.reduce((a, b) => a + b, 0) / vals.length;
+    const recs = rows.filter(r => r.wouldRecommend != null);
+    return {
+      avgKnowledge: +avg(rows.map(r => r.knowledgeRating)).toFixed(1),
+      avgPace: +avg(rows.map(r => r.paceRating)).toFixed(1),
+      avgEngagement: +avg(rows.map(r => r.engagementRating)).toFixed(1),
+      recommendRate: recs.length > 0 ? +(recs.filter(r => r.wouldRecommend).length / recs.length * 100).toFixed(0) : 0,
+      total: rows.length,
+    };
+  }
+
+  async getCohortFeedback(cohortId: string): Promise<InstructorFeedback[]> {
+    return await db.select().from(instructorFeedback)
+      .where(eq(instructorFeedback.cohortId, cohortId))
+      .orderBy(desc(instructorFeedback.createdAt));
+  }
+
+  async createPlatformNps(data: InsertPlatformNps): Promise<PlatformNps> {
+    const [created] = await db.insert(platformNps).values(data as any).returning();
+    return created;
+  }
+
+  async getLatestUserNps(userId: string): Promise<PlatformNps | undefined> {
+    const [latest] = await db.select().from(platformNps)
+      .where(eq(platformNps.userId, userId))
+      .orderBy(desc(platformNps.createdAt))
+      .limit(1);
+    return latest;
+  }
+
+  async getPlatformNpsStats(): Promise<{ avgScore: number; promoters: number; passives: number; detractors: number; npsScore: number; total: number }> {
+    const rows = await db.select().from(platformNps).orderBy(desc(platformNps.createdAt));
+    if (rows.length === 0) return { avgScore: 0, promoters: 0, passives: 0, detractors: 0, npsScore: 0, total: 0 };
+    const promoters = rows.filter(r => r.score >= 9).length;
+    const passives = rows.filter(r => r.score >= 7 && r.score <= 8).length;
+    const detractors = rows.filter(r => r.score <= 6).length;
+    return {
+      avgScore: +(rows.reduce((a, b) => a + b.score, 0) / rows.length).toFixed(1),
+      promoters,
+      passives,
+      detractors,
+      npsScore: +((promoters - detractors) / rows.length * 100).toFixed(0),
+      total: rows.length,
+    };
+  }
+
+  async getAllUnitFeedback(): Promise<(UnitFeedback & { unitTitle?: string; userName?: string })[]> {
+    const rows = await db.select({
+      feedbackId: unitFeedback.feedbackId,
+      userId: unitFeedback.userId,
+      unitId: unitFeedback.unitId,
+      sentiment: unitFeedback.sentiment,
+      tags: unitFeedback.tags,
+      comment: unitFeedback.comment,
+      createdAt: unitFeedback.createdAt,
+      unitTitle: sql<string>`(SELECT title FROM learnhub.cms_learning_units WHERE unit_id = ${unitFeedback.unitId})`,
+      userName: sql<string>`(SELECT name FROM learnhub.users WHERE id = ${unitFeedback.userId})`,
+    }).from(unitFeedback).orderBy(desc(unitFeedback.createdAt));
+    return rows as any;
+  }
+
+  async getAllCourseSurveys(): Promise<(CourseCompletionSurvey & { productTitle?: string; userName?: string })[]> {
+    const rows = await db.select({
+      surveyId: courseCompletionSurveys.surveyId,
+      userId: courseCompletionSurveys.userId,
+      productId: courseCompletionSurveys.productId,
+      overallRating: courseCompletionSurveys.overallRating,
+      relevanceRating: courseCompletionSurveys.relevanceRating,
+      difficultyRating: courseCompletionSurveys.difficultyRating,
+      npsScore: courseCompletionSurveys.npsScore,
+      canApplyInRole: courseCompletionSurveys.canApplyInRole,
+      mostValuable: courseCompletionSurveys.mostValuable,
+      improvements: courseCompletionSurveys.improvements,
+      createdAt: courseCompletionSurveys.createdAt,
+      productTitle: sql<string>`(SELECT title FROM learnhub.cms_products WHERE product_id = ${courseCompletionSurveys.productId})`,
+      userName: sql<string>`(SELECT name FROM learnhub.users WHERE id = ${courseCompletionSurveys.userId})`,
+    }).from(courseCompletionSurveys).orderBy(desc(courseCompletionSurveys.createdAt));
+    return rows as any;
   }
 }
 

@@ -16,6 +16,7 @@ import { CertificateShowcase } from "@/components/certificate-showcase";
 import { StreakWidget } from "@/components/streak-widget";
 import { ActivityHeatmap } from "@/components/activity-heatmap";
 import { OnboardingProfile } from "@/components/onboarding-profile";
+import { PlatformNpsBanner } from "@/components/platform-nps-banner";
 import { Badge } from "@/components/ui/badge";
 import type { CMSProductWithProgress } from "@shared/schema";
 import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play, Sparkles, Star } from "lucide-react";
@@ -78,6 +79,8 @@ export default function LearnerDashboard() {
       
       <main className="flex-1 overflow-auto p-6">
         <PageTransition className="space-y-8">
+
+        <PlatformNpsBanner />
 
         {showOnboarding && (
           <OnboardingProfile onComplete={() => setProfileDismissed(true)} />

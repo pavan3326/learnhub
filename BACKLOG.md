@@ -19,3 +19,21 @@
 
 - [ ] **Draft/Live content isolation**
   All CMS edits are currently in-place — editing a published unit changes it immediately for learners without re-publishing. Consider a staging layer where edits are buffered until explicitly published, so learners always see the last-published snapshot rather than work-in-progress edits.
+
+## Future Enhancements
+
+- [ ] **Notification rule builder for admins**
+  Currently, which events trigger notifications is hardcoded in the backend. Build an admin UI to create custom notification rules, templates, and schedules — enabling admins to define triggers, audiences, and delivery channels without code changes.
+
+- [ ] **Mobile app for learners (Android & iOS)**
+  Native mobile application for the Learner Portal — course consumption, offline downloads, push notifications, progress tracking, and badge/certificate viewing. Consider React Native or Flutter for cross-platform development.
+
+- [ ] **Integration with Click Analytics tool**
+  Connect LearnHub with the Click Analytics platform for unified behavioral tracking — page views, content engagement heatmaps, funnel analysis, drop-off detection, and cross-platform learner journey analytics.
+
+- [ ] **Pre-Quiz & Inline Knowledge Checks**
+  Currently only post-content assessments (graded, pass/fail) are supported. Extend the learning unit model with:
+  - **Pre-Quiz (before content):** Diagnostic baseline check using `assessmentPosition: "start"`. Optional gating — if score ≥ threshold, learner can skip the unit (adaptive learning). Enables learning-gain analytics (pre vs. post score comparison).
+  - **Inline Knowledge Check (during content):** New `knowledge_check` block type in the block-based editor — 1-3 formative questions embedded between content blocks. Instant feedback, not graded toward completion. Optional progression gating (must answer correctly to reveal next block).
+  - **AI auto-generation:** During Studio Import, use narration text + slide topics to auto-generate knowledge check questions and interleave them between SCORM chunks.
+  - Turns passive video consumption into active learning — especially valuable for BFSI compliance content.

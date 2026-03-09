@@ -35,6 +35,7 @@ import { useState, useMemo } from "react";
 import type { CMSProductWithFullContent, CMSProductWithProgress } from "@shared/schema";
 import { ProductThumbnail } from "@/components/product-thumbnail";
 import { formatDuration } from "@/lib/utils";
+import { CourseCompletionSurvey } from "@/components/course-completion-survey";
 
 interface UnitProgressItem {
   unitId: string;
@@ -56,6 +57,7 @@ export default function CMSProductView() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [showSurvey, setShowSurvey] = useState(false);
 
   const { data: product, isLoading } = useQuery<EnrichedProduct>({
     queryKey: ["/api/learner/cms-products", id],
@@ -221,6 +223,11 @@ export default function CMSProductView() {
                         <Award className="h-3 w-3" />
                         Completed
                       </Badge>
+                    )}
+                    {enrollment.enrollmentStatus === "completed" && (
+                      <Button variant="outline" size="sm" onClick={() => setShowSurvey(true)} className="text-xs">
+                        Share Feedback
+                      </Button>
                     )}
                   </div>
                   <div className="max-w-md">
@@ -568,6 +575,16 @@ export default function CMSProductView() {
           </Card>
         )}
       </main>
+
+      {/* Course Completion Survey Dialog */}
+      {product && id && (
+        <CourseCompletionSurvey
+          productId={id}
+          productTitle={product.title}
+          open={showSurvey}
+          onOpenChange={setShowSurvey}
+        />
+      )}
     </div>
   );
 }

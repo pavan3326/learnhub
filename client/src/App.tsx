@@ -79,6 +79,7 @@ const ContentRolesPage = lazy(() => import("@/pages/admin/content-roles"));
 const ConsoleAccessPage = lazy(() => import("@/pages/admin/console-access"));
 const BulkUserImportPage = lazy(() => import("@/pages/admin/bulk-user-import"));
 const AdminGuide = lazy(() => import("@/pages/admin/guide"));
+const AdminFeedback = lazy(() => import("@/pages/admin/feedback"));
 
 // CMS
 const SimStudio = lazy(() => import("@/pages/cms/simstudio"));
@@ -233,6 +234,7 @@ function AuthenticatedRouter() {
             <Route path="/admin/integrations" component={AdminIntegrations} />
             <Route path="/admin/audit" component={AuditLog} />
             <Route path="/admin/learner-activity" component={LearnerActivity} />
+            <Route path="/admin/feedback" component={AdminFeedback} />
             <Route path="/admin/guide" component={AdminGuide} />
             <Route path="/admin/settings" component={AdminSettings} />
 

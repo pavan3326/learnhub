@@ -10,6 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { UnitFeedbackWidget } from "@/components/unit-feedback";
 import {
   ArrowLeft,
   FileText,
@@ -1549,6 +1550,13 @@ export default function LearnerUnitViewer() {
                   <p className="text-muted-foreground">No content blocks in this unit yet.</p>
                 </CardContent>
               </Card>
+            )}
+
+            {/* Unit feedback — shown after completion */}
+            {isUnitCompleted && unitId && (
+              <div className="mt-8">
+                <UnitFeedbackWidget unitId={unitId} />
+              </div>
             )}
 
             {/* Bottom navigation */}

@@ -2264,6 +2264,73 @@ export const insertQuestionnaireResponseSchema = createInsertSchema(questionnair
 export type InsertQuestionnaireResponse = z.infer<typeof insertQuestionnaireResponseSchema>;
 export type QuestionnaireResponse = typeof questionnaireResponses.$inferSelect;
 
+// 36) Unit-Level Feedback — Thumbs up/down + tags after unit completion
+export type FeedbackSentiment = "positive" | "negative";
+
+export const unitFeedback = learnhubSchema.table("unit_feedback", {
+  feedbackId: uuid("feedback_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  unitId: uuid("unit_id").notNull().references(() => cmsLearningUnits.unitId),
+  sentiment: text("sentiment").$type<FeedbackSentiment>().notNull(),
+  tags: jsonb("tags").default([]), // ["too_basic", "too_long", "needs_examples", etc.]
+  comment: text("comment"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertUnitFeedbackSchema = createInsertSchema(unitFeedback).omit({ feedbackId: true });
+export type InsertUnitFeedback = z.infer<typeof insertUnitFeedbackSchema>;
+export type UnitFeedback = typeof unitFeedback.$inferSelect;
+
+// 37) Course Completion Survey — Structured feedback on course/product completion
+export const courseCompletionSurveys = learnhubSchema.table("course_completion_surveys", {
+  surveyId: uuid("survey_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  productId: uuid("product_id").notNull().references(() => cmsProducts.productId),
+  overallRating: integer("overall_rating").notNull(), // 1-5
+  relevanceRating: integer("relevance_rating").notNull(), // 1-5
+  difficultyRating: integer("difficulty_rating").notNull(), // 1-5 (1=too easy, 3=just right, 5=too hard)
+  npsScore: integer("nps_score"), // 0-10
+  canApplyInRole: integer("can_apply_in_role"), // 1-5 Likert
+  mostValuable: text("most_valuable"),
+  improvements: text("improvements"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCourseCompletionSurveySchema = createInsertSchema(courseCompletionSurveys).omit({ surveyId: true });
+export type InsertCourseCompletionSurvey = z.infer<typeof insertCourseCompletionSurveySchema>;
+export type CourseCompletionSurvey = typeof courseCompletionSurveys.$inferSelect;
+
+// 38) Instructor Feedback — Cohort/session-level instructor ratings
+export const instructorFeedback = learnhubSchema.table("instructor_feedback", {
+  feedbackId: uuid("feedback_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  instructorId: uuid("instructor_id").notNull().references(() => users.id),
+  cohortId: uuid("cohort_id").notNull().references(() => cohorts.id),
+  knowledgeRating: integer("knowledge_rating").notNull(), // 1-5
+  paceRating: integer("pace_rating").notNull(), // 1-5 (1=too slow, 3=right, 5=too fast)
+  engagementRating: integer("engagement_rating").notNull(), // 1-5
+  wouldRecommend: boolean("would_recommend"),
+  comment: text("comment"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertInstructorFeedbackSchema = createInsertSchema(instructorFeedback).omit({ feedbackId: true });
+export type InsertInstructorFeedback = z.infer<typeof insertInstructorFeedbackSchema>;
+export type InstructorFeedback = typeof instructorFeedback.$inferSelect;
+
+// 39) Platform NPS — Periodic platform-wide satisfaction survey
+export const platformNps = learnhubSchema.table("platform_nps", {
+  npsId: uuid("nps_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  score: integer("score").notNull(), // 0-10
+  reason: text("reason"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertPlatformNpsSchema = createInsertSchema(platformNps).omit({ npsId: true });
+export type InsertPlatformNps = z.infer<typeof insertPlatformNpsSchema>;
+export type PlatformNps = typeof platformNps.$inferSelect;
+
 // Extended types for user access context
 export interface UserAccessContext {
   userId: string;
