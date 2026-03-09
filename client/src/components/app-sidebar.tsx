@@ -131,6 +131,7 @@ const cmsMenu: MenuItem[] = [
   { title: "Audit Trail", icon: FileText, url: "/cms/audit-trail", entitlementKey: "auditTrail" },
   { title: "Studio Import", icon: CloudDownload, url: "/cms/studio-import", entitlementKey: "studioImport" },
   { title: "Questionnaires", icon: ClipboardList, url: "/cms/questionnaires", entitlementKey: "questionnaires" },
+  { title: "Settings", icon: Settings, url: "/cms/settings", entitlementKey: "settings" },
   { title: "Guide", icon: BookMarked, url: "/cms/about" },
 ];
 

@@ -1724,9 +1724,16 @@ export async function registerRoutes(
   app.put("/api/users/:id/profile", async (req, res) => {
     try {
       const { id } = req.params;
-      const { name, email, username } = req.body;
+      const { name, email, username, department, jobTitle } = req.body;
       
-      const user = await storage.updateUser(id, { name, email, username });
+      const updateData: Record<string, any> = {};
+      if (name !== undefined) updateData.name = name;
+      if (email !== undefined) updateData.email = email;
+      if (username !== undefined) updateData.username = username;
+      if (department !== undefined) updateData.department = department;
+      if (jobTitle !== undefined) updateData.jobTitle = jobTitle;
+
+      const user = await storage.updateUser(id, updateData);
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
@@ -1735,6 +1742,81 @@ export async function registerRoutes(
       res.json(userWithoutPassword);
     } catch (error) {
       console.error("Update profile error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Avatar upload (raw binary PUT with content-type)
+  app.post("/api/users/:id/avatar",
+    express.raw({ type: () => true, limit: "5mb" }),
+    async (req, res) => {
+      try {
+        const { id } = req.params;
+        const user = await storage.getUser(id);
+        if (!user) return res.status(404).json({ error: "User not found" });
+
+        const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body);
+        if (buffer.length === 0) return res.status(400).json({ error: "No file data" });
+
+        const contentType = req.headers["content-type"] || "image/jpeg";
+        const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+        if (!allowedTypes.includes(contentType)) {
+          return res.status(400).json({ error: "Invalid image type. Allowed: JPEG, PNG, GIF, WebP" });
+        }
+
+        const ext = contentType.split("/")[1] === "jpeg" ? "jpg" : contentType.split("/")[1];
+        const filename = `avatar-${id}.${ext}`;
+        const storagePath = process.env.LOCAL_STORAGE_PATH || "./storage";
+        const avatarDir = path.join(storagePath, "avatars");
+        if (!fs.existsSync(avatarDir)) fs.mkdirSync(avatarDir, { recursive: true });
+
+        // Remove old avatar if it exists in a different format
+        for (const e of ["jpg", "png", "gif", "webp"]) {
+          const old = path.join(avatarDir, `avatar-${id}.${e}`);
+          if (fs.existsSync(old) && e !== ext) fs.unlinkSync(old);
+        }
+
+        fs.writeFileSync(path.join(avatarDir, filename), buffer);
+        const avatarUrl = `/storage/avatars/${filename}?t=${Date.now()}`;
+        await storage.updateUser(id, { avatarUrl });
+
+        res.json({ avatarUrl });
+      } catch (error) {
+        console.error("Avatar upload error:", error);
+        res.status(500).json({ error: "Internal server error" });
+      }
+    }
+  );
+
+  // Notification preferences (per-user settings stored in platform_settings with user. prefix)
+  app.get("/api/users/:id/notification-preferences", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const prefix = `user.${id}.notification.`;
+      const settings = await storage.getPlatformSettings(prefix);
+      const prefs: Record<string, boolean> = {};
+      for (const s of settings) {
+        const key = s.key.replace(prefix, "");
+        prefs[key] = s.value === "true";
+      }
+      res.json(prefs);
+    } catch (error) {
+      console.error("Get notification preferences error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/users/:id/notification-preferences", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const prefs = req.body as Record<string, boolean>;
+      const prefix = `user.${id}.notification.`;
+      for (const [key, value] of Object.entries(prefs)) {
+        await storage.setPlatformSetting(`${prefix}${key}`, String(value), id);
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Update notification preferences error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
@@ -6715,7 +6797,7 @@ export async function registerRoutes(
       if (!Array.isArray(settings)) return res.status(400).json({ error: "settings array required" });
 
       // Validate keys — only allow known prefixes
-      const allowedPrefixes = ["session."];
+      const allowedPrefixes = ["session.", "cms.", "platform.", "branding.", "password.", "registration."];
       for (const s of settings) {
         if (!allowedPrefixes.some(p => s.key.startsWith(p))) {
           return res.status(400).json({ error: `Setting key not allowed: ${s.key}` });

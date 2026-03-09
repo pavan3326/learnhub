@@ -49,6 +49,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
+  refreshUser: () => Promise<void>;
   switchRole: (role: UserRole) => void;
   hasConsoleAccess: (console: keyof ConsoleAccess) => boolean;
   hasSystemRole: (role: SystemRole) => boolean;
@@ -140,6 +141,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user]);
 
+  const refreshUser = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me", { credentials: "include" });
+      if (res.ok) {
+        const serverUser = await res.json() as UserWithAccess;
+        setUser(serverUser);
+        localStorage.setItem("lms_user", JSON.stringify(serverUser));
+      }
+    } catch {
+      // Network error — ignore
+    }
+  }, []);
+
   const hasConsoleAccess = useCallback((console: keyof ConsoleAccess): boolean => {
     if (!user?.consoleAccess) return false;
     return user.consoleAccess[console] ?? false;
@@ -193,6 +207,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isLoading, 
     login, 
     logout, 
+    refreshUser,
     switchRole,
     hasConsoleAccess,
     hasSystemRole,
@@ -204,7 +219,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isSuperAdmin,
     isBUAdmin,
     getDataScope
-  }), [user, isLoading, login, logout, switchRole, hasConsoleAccess, hasSystemRole, canAuthorProduct, hasAdminMenu, hasCMSMenu, hasInstructorMenu, hasLearnerMenu, isSuperAdmin, isBUAdmin, getDataScope]);
+  }), [user, isLoading, login, logout, refreshUser, switchRole, hasConsoleAccess, hasSystemRole, canAuthorProduct, hasAdminMenu, hasCMSMenu, hasInstructorMenu, hasLearnerMenu, isSuperAdmin, isBUAdmin, getDataScope]);
 
   return (
     <AuthContext.Provider value={contextValue}>

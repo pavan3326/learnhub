@@ -1,5 +1,5 @@
 import { useAuth } from "@/lib/auth-context";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { TopBar } from "@/components/top-bar";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,18 +15,20 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { User, Bell, Shield, Palette, Camera } from "lucide-react";
+import { User, Bell, Shield, Palette, Camera, Loader2, Save } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 
 const profileSchema = z.object({
   name: z.string().min(1, "Name is required"),
   email: z.string().email("Invalid email"),
   username: z.string().min(3, "Username must be at least 3 characters"),
+  department: z.string().optional(),
+  jobTitle: z.string().optional(),
 });
 
 const passwordSchema = z.object({
@@ -42,11 +44,29 @@ type ProfileForm = z.infer<typeof profileSchema>;
 type PasswordForm = z.infer<typeof passwordSchema>;
 
 export default function Settings() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+
+  // Notification preferences from server
+  const { data: notifPrefs } = useQuery<Record<string, boolean>>({
+    queryKey: [`/api/users/${user?.id}/notification-preferences`],
+    enabled: !!user?.id,
+  });
+
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [courseReminders, setCourseReminders] = useState(true);
   const [achievementNotifications, setAchievementNotifications] = useState(true);
+  const [notifDirty, setNotifDirty] = useState(false);
+
+  useEffect(() => {
+    if (notifPrefs) {
+      setEmailNotifications(notifPrefs.email !== false);
+      setCourseReminders(notifPrefs.courseReminders !== false);
+      setAchievementNotifications(notifPrefs.achievements !== false);
+    }
+  }, [notifPrefs]);
 
   const profileForm = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
@@ -54,6 +74,8 @@ export default function Settings() {
       name: user?.name || "",
       email: user?.email || "",
       username: user?.username || "",
+      department: (user as any)?.department || "",
+      jobTitle: (user as any)?.jobTitle || "",
     },
   });
 
@@ -71,6 +93,7 @@ export default function Settings() {
       return apiRequest("PUT", `/api/users/${user?.id}/profile`, data);
     },
     onSuccess: () => {
+      refreshUser();
       toast({
         title: "Profile updated",
         description: "Your profile has been updated successfully.",
@@ -82,6 +105,49 @@ export default function Settings() {
         description: "Failed to update profile. Please try again.",
         variant: "destructive",
       });
+    },
+  });
+
+  const handleAvatarUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user?.id) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast({ title: "File too large", description: "Avatar must be under 5MB.", variant: "destructive" });
+      return;
+    }
+    setAvatarUploading(true);
+    try {
+      const resp = await fetch(`/api/users/${user.id}/avatar`, {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!resp.ok) throw new Error("Upload failed");
+      refreshUser();
+      toast({ title: "Avatar updated", description: "Your profile photo has been changed." });
+    } catch {
+      toast({ title: "Error", description: "Failed to upload avatar.", variant: "destructive" });
+    } finally {
+      setAvatarUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }, [user?.id, toast, refreshUser]);
+
+  const saveNotificationsMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("PUT", `/api/users/${user?.id}/notification-preferences`, {
+        email: emailNotifications,
+        courseReminders,
+        achievements: achievementNotifications,
+      });
+    },
+    onSuccess: () => {
+      setNotifDirty(false);
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${user?.id}/notification-preferences`] });
+      toast({ title: "Preferences saved", description: "Notification preferences have been updated." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to save notification preferences.", variant: "destructive" });
     },
   });
 
@@ -137,13 +203,22 @@ export default function Settings() {
                     {user?.name ? getInitials(user.name) : "U"}
                   </AvatarFallback>
                 </Avatar>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  className="hidden"
+                  onChange={handleAvatarUpload}
+                />
                 <Button
                   size="icon"
                   variant="secondary"
                   className="absolute -bottom-1 -right-1 h-8 w-8 rounded-full"
+                  disabled={avatarUploading}
+                  onClick={() => fileInputRef.current?.click()}
                   data-testid="button-change-avatar"
                 >
-                  <Camera className="h-4 w-4" />
+                  {avatarUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
                 </Button>
               </div>
               <div>
@@ -196,6 +271,34 @@ export default function Settings() {
                     </FormItem>
                   )}
                 />
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={profileForm.control}
+                    name="department"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Department</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. Engineering" {...field} value={field.value || ""} data-testid="input-settings-department" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={profileForm.control}
+                    name="jobTitle"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Job Title</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. Software Engineer" {...field} value={field.value || ""} data-testid="input-settings-jobtitle" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
                 <div className="flex justify-end">
                   <Button
                     type="submit"
@@ -225,7 +328,7 @@ export default function Settings() {
                 </div>
                 <Switch
                   checked={emailNotifications}
-                  onCheckedChange={setEmailNotifications}
+                  onCheckedChange={(v) => { setEmailNotifications(v); setNotifDirty(true); }}
                   data-testid="switch-email-notifications"
                 />
               </div>
@@ -239,7 +342,7 @@ export default function Settings() {
                 </div>
                 <Switch
                   checked={courseReminders}
-                  onCheckedChange={setCourseReminders}
+                  onCheckedChange={(v) => { setCourseReminders(v); setNotifDirty(true); }}
                   data-testid="switch-course-reminders"
                 />
               </div>
@@ -253,11 +356,28 @@ export default function Settings() {
                 </div>
                 <Switch
                   checked={achievementNotifications}
-                  onCheckedChange={setAchievementNotifications}
+                  onCheckedChange={(v) => { setAchievementNotifications(v); setNotifDirty(true); }}
                   data-testid="switch-achievement-notifications"
                 />
               </div>
             </div>
+
+            {notifDirty && (
+              <div className="flex justify-end mt-4">
+                <Button
+                  onClick={() => saveNotificationsMutation.mutate()}
+                  disabled={saveNotificationsMutation.isPending}
+                  size="sm"
+                >
+                  {saveNotificationsMutation.isPending ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="mr-2 h-4 w-4" />
+                  )}
+                  Save Preferences
+                </Button>
+              </div>
+            )}
           </Card>
 
           <Card className="p-6">

@@ -6,7 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Shield, Clock, Users, Save, Loader2 } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Shield, Clock, Users, Save, Loader2, Paintbrush, KeyRound, UserPlus } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
@@ -22,46 +24,112 @@ export default function AdminSettings() {
   const { toast } = useToast();
 
   const { data: settings, isLoading } = useQuery<PlatformSetting[]>({
-    queryKey: ["/api/admin/platform-settings?prefix=session."],
+    queryKey: ["/api/admin/platform-settings"],
   });
 
+  // Session settings
   const [idleTimeout, setIdleTimeout] = useState("30");
   const [absoluteTimeout, setAbsoluteTimeout] = useState("12");
   const [concurrentSessions, setConcurrentSessions] = useState(true);
   const [maxConcurrent, setMaxConcurrent] = useState("3");
   const [warningBefore, setWarningBefore] = useState("5");
 
+  // Branding settings
+  const [platformName, setPlatformName] = useState("LearnHub");
+  const [supportEmail, setSupportEmail] = useState("");
+  const [primaryColor, setPrimaryColor] = useState("#6366f1");
+
+  // Password policy settings
+  const [minPasswordLength, setMinPasswordLength] = useState("8");
+  const [requireUppercase, setRequireUppercase] = useState(true);
+  const [requireNumbers, setRequireNumbers] = useState(true);
+  const [requireSpecialChars, setRequireSpecialChars] = useState(false);
+  const [passwordExpiryDays, setPasswordExpiryDays] = useState("0");
+
+  // Registration settings
+  const [selfRegistration, setSelfRegistration] = useState(false);
+  const [defaultRole, setDefaultRole] = useState("learner");
+  const [emailVerificationRequired, setEmailVerificationRequired] = useState(true);
+  const [approvedDomains, setApprovedDomains] = useState("");
+
   useEffect(() => {
     if (!settings) return;
     const sMap: Record<string, string> = {};
     settings.forEach((s: PlatformSetting) => { sMap[s.key] = s.value; });
+    // Session
     setIdleTimeout(sMap["session.idle_timeout_minutes"] || "30");
     setAbsoluteTimeout(sMap["session.absolute_timeout_hours"] || "12");
     setConcurrentSessions(sMap["session.concurrent_sessions"] !== "false");
     setMaxConcurrent(sMap["session.max_concurrent"] || "3");
     setWarningBefore(sMap["session.warning_before_minutes"] || "5");
+    // Branding
+    if (sMap["platform.name"]) setPlatformName(sMap["platform.name"]);
+    if (sMap["platform.support_email"]) setSupportEmail(sMap["platform.support_email"]);
+    if (sMap["platform.primary_color"]) setPrimaryColor(sMap["platform.primary_color"]);
+    // Password Policy
+    if (sMap["password.min_length"]) setMinPasswordLength(sMap["password.min_length"]);
+    if (sMap["password.require_uppercase"] !== undefined) setRequireUppercase(sMap["password.require_uppercase"] === "true");
+    if (sMap["password.require_numbers"] !== undefined) setRequireNumbers(sMap["password.require_numbers"] === "true");
+    if (sMap["password.require_special_chars"] !== undefined) setRequireSpecialChars(sMap["password.require_special_chars"] === "true");
+    if (sMap["password.expiry_days"]) setPasswordExpiryDays(sMap["password.expiry_days"]);
+    // Registration
+    if (sMap["registration.self_registration"] !== undefined) setSelfRegistration(sMap["registration.self_registration"] === "true");
+    if (sMap["registration.default_role"]) setDefaultRole(sMap["registration.default_role"]);
+    if (sMap["registration.email_verification"] !== undefined) setEmailVerificationRequired(sMap["registration.email_verification"] === "true");
+    if (sMap["registration.approved_domains"]) setApprovedDomains(sMap["registration.approved_domains"]);
   }, [settings]);
 
   const saveMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (settingsToSave: { key: string; value: string }[]) => {
       await apiRequest("PUT", "/api/admin/platform-settings", {
-        settings: [
-          { key: "session.idle_timeout_minutes", value: idleTimeout },
-          { key: "session.absolute_timeout_hours", value: absoluteTimeout },
-          { key: "session.concurrent_sessions", value: String(concurrentSessions) },
-          { key: "session.max_concurrent", value: maxConcurrent },
-          { key: "session.warning_before_minutes", value: warningBefore },
-        ],
+        settings: settingsToSave,
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/platform-settings"] });
-      toast({ title: "Settings saved", description: "Session management settings have been updated." });
+      toast({ title: "Settings saved", description: "Platform settings have been updated." });
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to save settings.", variant: "destructive" });
     },
   });
+
+  const saveSessionSettings = () => {
+    saveMutation.mutate([
+      { key: "session.idle_timeout_minutes", value: idleTimeout },
+      { key: "session.absolute_timeout_hours", value: absoluteTimeout },
+      { key: "session.concurrent_sessions", value: String(concurrentSessions) },
+      { key: "session.max_concurrent", value: maxConcurrent },
+      { key: "session.warning_before_minutes", value: warningBefore },
+    ]);
+  };
+
+  const saveBrandingSettings = () => {
+    saveMutation.mutate([
+      { key: "platform.name", value: platformName },
+      { key: "platform.support_email", value: supportEmail },
+      { key: "platform.primary_color", value: primaryColor },
+    ]);
+  };
+
+  const savePasswordSettings = () => {
+    saveMutation.mutate([
+      { key: "password.min_length", value: minPasswordLength },
+      { key: "password.require_uppercase", value: String(requireUppercase) },
+      { key: "password.require_numbers", value: String(requireNumbers) },
+      { key: "password.require_special_chars", value: String(requireSpecialChars) },
+      { key: "password.expiry_days", value: passwordExpiryDays },
+    ]);
+  };
+
+  const saveRegistrationSettings = () => {
+    saveMutation.mutate([
+      { key: "registration.self_registration", value: String(selfRegistration) },
+      { key: "registration.default_role", value: defaultRole },
+      { key: "registration.email_verification", value: String(emailVerificationRequired) },
+      { key: "registration.approved_domains", value: approvedDomains },
+    ]);
+  };
 
   return (
     <div className="flex flex-col h-full">
@@ -73,7 +141,16 @@ export default function AdminSettings() {
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <>
+          <Tabs defaultValue="sessions" className="space-y-6">
+            <TabsList>
+              <TabsTrigger value="sessions">Sessions</TabsTrigger>
+              <TabsTrigger value="branding">Branding</TabsTrigger>
+              <TabsTrigger value="password">Password Policy</TabsTrigger>
+              <TabsTrigger value="registration">Registration</TabsTrigger>
+            </TabsList>
+
+            {/* ===== Sessions Tab ===== */}
+            <TabsContent value="sessions" className="space-y-6">
             {/* Session Timeouts */}
             <Card>
               <CardHeader>
@@ -201,7 +278,7 @@ export default function AdminSettings() {
 
             <div className="flex justify-end pb-6">
               <Button
-                onClick={() => saveMutation.mutate()}
+                onClick={saveSessionSettings}
                 disabled={saveMutation.isPending}
                 size="lg"
               >
@@ -210,10 +287,224 @@ export default function AdminSettings() {
                 ) : (
                   <Save className="mr-2 h-4 w-4" />
                 )}
-                Save Settings
+                Save Session Settings
               </Button>
             </div>
-          </>
+            </TabsContent>
+
+            {/* ===== Branding Tab ===== */}
+            <TabsContent value="branding" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Paintbrush className="h-5 w-5" />
+                    Platform Branding
+                  </CardTitle>
+                  <CardDescription>
+                    Customize the platform name and appearance for your organization.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="platform-name">Platform Name</Label>
+                    <Input
+                      id="platform-name"
+                      value={platformName}
+                      onChange={e => setPlatformName(e.target.value)}
+                      placeholder="LearnHub"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Displayed in the browser title bar and emails
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="support-email">Support Email</Label>
+                    <Input
+                      id="support-email"
+                      type="email"
+                      value={supportEmail}
+                      onChange={e => setSupportEmail(e.target.value)}
+                      placeholder="support@example.com"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Contact email shown to users for help and support requests
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="primary-color">Primary Color</Label>
+                    <div className="flex items-center gap-3">
+                      <Input
+                        id="primary-color"
+                        type="color"
+                        value={primaryColor}
+                        onChange={e => setPrimaryColor(e.target.value)}
+                        className="h-10 w-16 p-1 cursor-pointer"
+                      />
+                      <Input
+                        value={primaryColor}
+                        onChange={e => setPrimaryColor(e.target.value)}
+                        placeholder="#6366f1"
+                        className="max-w-[140px]"
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Brand color used for buttons, links, and accents
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <div className="flex justify-end pb-6">
+                <Button onClick={saveBrandingSettings} disabled={saveMutation.isPending} size="lg">
+                  {saveMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                  Save Branding
+                </Button>
+              </div>
+            </TabsContent>
+
+            {/* ===== Password Policy Tab ===== */}
+            <TabsContent value="password" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <KeyRound className="h-5 w-5" />
+                    Password Policy
+                  </CardTitle>
+                  <CardDescription>
+                    Set requirements for user passwords across the platform.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="min-password-length">Minimum Length</Label>
+                      <Input
+                        id="min-password-length"
+                        type="number"
+                        min="6"
+                        max="32"
+                        value={minPasswordLength}
+                        onChange={e => setMinPasswordLength(e.target.value)}
+                      />
+                      <p className="text-xs text-muted-foreground">6–32 characters</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="password-expiry">Password Expiry (days)</Label>
+                      <Input
+                        id="password-expiry"
+                        type="number"
+                        min="0"
+                        max="365"
+                        value={passwordExpiryDays}
+                        onChange={e => setPasswordExpiryDays(e.target.value)}
+                      />
+                      <p className="text-xs text-muted-foreground">0 = never expires</p>
+                    </div>
+                  </div>
+                  <Separator />
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <Label>Require Uppercase Letters</Label>
+                        <p className="text-xs text-muted-foreground mt-1">At least one uppercase letter (A–Z)</p>
+                      </div>
+                      <Switch checked={requireUppercase} onCheckedChange={setRequireUppercase} />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <Label>Require Numbers</Label>
+                        <p className="text-xs text-muted-foreground mt-1">At least one numeric digit (0–9)</p>
+                      </div>
+                      <Switch checked={requireNumbers} onCheckedChange={setRequireNumbers} />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <Label>Require Special Characters</Label>
+                        <p className="text-xs text-muted-foreground mt-1">At least one special character (!@#$%...)</p>
+                      </div>
+                      <Switch checked={requireSpecialChars} onCheckedChange={setRequireSpecialChars} />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <div className="flex justify-end pb-6">
+                <Button onClick={savePasswordSettings} disabled={saveMutation.isPending} size="lg">
+                  {saveMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                  Save Password Policy
+                </Button>
+              </div>
+            </TabsContent>
+
+            {/* ===== Registration Tab ===== */}
+            <TabsContent value="registration" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <UserPlus className="h-5 w-5" />
+                    User Registration
+                  </CardTitle>
+                  <CardDescription>
+                    Control how new users can register and access the platform.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Self-Registration</Label>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Allow users to create their own accounts
+                      </p>
+                    </div>
+                    <Switch checked={selfRegistration} onCheckedChange={setSelfRegistration} />
+                  </div>
+                  <Separator />
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>Email Verification Required</Label>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        New users must verify their email before accessing the platform
+                      </p>
+                    </div>
+                    <Switch checked={emailVerificationRequired} onCheckedChange={setEmailVerificationRequired} />
+                  </div>
+                  <Separator />
+                  <div className="space-y-2">
+                    <Label>Default Role for New Users</Label>
+                    <Select value={defaultRole} onValueChange={setDefaultRole}>
+                      <SelectTrigger className="max-w-[200px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="learner">Learner</SelectItem>
+                        <SelectItem value="instructor">Instructor</SelectItem>
+                        <SelectItem value="cms">CMS Author</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="approved-domains">Approved Email Domains</Label>
+                    <Input
+                      id="approved-domains"
+                      value={approvedDomains}
+                      onChange={e => setApprovedDomains(e.target.value)}
+                      placeholder="example.com, company.org"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Comma-separated list. Leave empty to allow all domains.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <div className="flex justify-end pb-6">
+                <Button onClick={saveRegistrationSettings} disabled={saveMutation.isPending} size="lg">
+                  {saveMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                  Save Registration Settings
+                </Button>
+              </div>
+            </TabsContent>
+          </Tabs>
         )}
       </div>
     </div>

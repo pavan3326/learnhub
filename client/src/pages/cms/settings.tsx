@@ -1,5 +1,5 @@
 import { useAuth } from "@/lib/auth-context";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,19 +30,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { User, Bell, Shield, Settings, Database, Workflow, Globe, Camera, ChevronRight, FileCheck, Award, Image, MessageSquare } from "lucide-react";
+import { User, Bell, Shield, Settings, Database, Workflow, Globe, Camera, ChevronRight, FileCheck, Award, Image, MessageSquare, Loader2, Save } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const profileSchema = z.object({
   name: z.string().min(1, "Name is required"),
   email: z.string().email("Invalid email"),
   username: z.string().min(3, "Username must be at least 3 characters"),
+  department: z.string().optional(),
+  jobTitle: z.string().optional(),
 });
 
 const passwordSchema = z.object({
@@ -58,11 +60,35 @@ type ProfileForm = z.infer<typeof profileSchema>;
 type PasswordForm = z.infer<typeof passwordSchema>;
 
 export default function CMSSettings() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+
+  // Load CMS settings from server
+  interface PlatformSetting { key: string; value: string; }
+  const { data: cmsSettings } = useQuery<PlatformSetting[]>({
+    queryKey: ["/api/admin/platform-settings?prefix=cms."],
+  });
+
+  // Load notification preferences
+  const { data: notifPrefs } = useQuery<Record<string, boolean>>({
+    queryKey: [`/api/users/${user?.id}/notification-preferences`],
+    enabled: !!user?.id,
+  });
+
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [publishNotifications, setPublishNotifications] = useState(true);
   const [reviewNotifications, setReviewNotifications] = useState(true);
+  const [notifDirty, setNotifDirty] = useState(false);
+
+  useEffect(() => {
+    if (notifPrefs) {
+      setEmailNotifications(notifPrefs.email !== false);
+      setPublishNotifications(notifPrefs.publish !== false);
+      setReviewNotifications(notifPrefs.review !== false);
+    }
+  }, [notifPrefs]);
 
   // Dialog states
   const [workflowDialogOpen, setWorkflowDialogOpen] = useState(false);
@@ -126,12 +152,55 @@ export default function CMSSettings() {
   const [defaultReviewPriority, setDefaultReviewPriority] = useState("normal");
   const [blockersPreventsPublish, setBlockersPreventsPublish] = useState(true);
 
+  // Hydrate CMS settings from server
+  useEffect(() => {
+    if (!cmsSettings) return;
+    const m: Record<string, string> = {};
+    cmsSettings.forEach((s: PlatformSetting) => { m[s.key] = s.value; });
+    if (m["cms.workflow.require_approval"] !== undefined) setRequireApproval(m["cms.workflow.require_approval"] === "true");
+    if (m["cms.workflow.auto_archive_days"]) setAutoArchiveDays(m["cms.workflow.auto_archive_days"]);
+    if (m["cms.workflow.draft_auto_save"] !== undefined) setDraftAutoSave(m["cms.workflow.draft_auto_save"] === "true");
+    if (m["cms.permissions.author_can_publish"] !== undefined) setAuthorCanPublish(m["cms.permissions.author_can_publish"] === "true");
+    if (m["cms.permissions.reviewer_can_edit"] !== undefined) setReviewerCanEdit(m["cms.permissions.reviewer_can_edit"] === "true");
+    if (m["cms.permissions.admin_only_delete"] !== undefined) setAdminOnlyDelete(m["cms.permissions.admin_only_delete"] === "true");
+    if (m["cms.schema.allow_custom_fields"] !== undefined) setAllowCustomFields(m["cms.schema.allow_custom_fields"] === "true");
+    if (m["cms.schema.enforce_templates"] !== undefined) setEnforceTemplates(m["cms.schema.enforce_templates"] === "true");
+    if (m["cms.schema.default_content_type"]) setDefaultContentType(m["cms.schema.default_content_type"]);
+    if (m["cms.publishing.schedule_enabled"] !== undefined) setScheduleEnabled(m["cms.publishing.schedule_enabled"] === "true");
+    if (m["cms.publishing.require_preview"] !== undefined) setRequirePreview(m["cms.publishing.require_preview"] === "true");
+    if (m["cms.publishing.publish_channel"]) setPublishChannel(m["cms.publishing.publish_channel"]);
+    if (m["cms.system.content_versioning"] !== undefined) setContentVersioning(m["cms.system.content_versioning"] === "true");
+    if (m["cms.system.workflow_logging"] !== undefined) setWorkflowLogging(m["cms.system.workflow_logging"] === "true");
+    if (m["cms.system.content_reuse"] !== undefined) setContentReuse(m["cms.system.content_reuse"] === "true");
+    if (m["cms.assessment.default_time_limit"]) setDefaultTimeLimit(m["cms.assessment.default_time_limit"]);
+    if (m["cms.assessment.default_max_attempts"]) setDefaultMaxAttempts(m["cms.assessment.default_max_attempts"]);
+    if (m["cms.assessment.default_pass_score"]) setDefaultPassScore(m["cms.assessment.default_pass_score"]);
+    if (m["cms.assessment.shuffle_questions"] !== undefined) setShuffleQuestions(m["cms.assessment.shuffle_questions"] === "true");
+    if (m["cms.assessment.shuffle_options"] !== undefined) setShuffleOptions(m["cms.assessment.shuffle_options"] === "true");
+    if (m["cms.assessment.show_results_mode"]) setShowResultsMode(m["cms.assessment.show_results_mode"]);
+    if (m["cms.credential.auto_issue_certificates"] !== undefined) setAutoIssueCertificates(m["cms.credential.auto_issue_certificates"] === "true");
+    if (m["cms.credential.auto_issue_badges"] !== undefined) setAutoIssueBadges(m["cms.credential.auto_issue_badges"] === "true");
+    if (m["cms.credential.cert_expiry_enabled"] !== undefined) setCertExpiryEnabled(m["cms.credential.cert_expiry_enabled"] === "true");
+    if (m["cms.credential.default_validity_days"]) setDefaultValidityDays(m["cms.credential.default_validity_days"]);
+    if (m["cms.media.max_file_size_mb"]) setMaxFileSizeMB(m["cms.media.max_file_size_mb"]);
+    if (m["cms.media.allow_images"] !== undefined) setAllowedImageTypes(m["cms.media.allow_images"] === "true");
+    if (m["cms.media.allow_videos"] !== undefined) setAllowedVideoTypes(m["cms.media.allow_videos"] === "true");
+    if (m["cms.media.allow_documents"] !== undefined) setAllowedDocumentTypes(m["cms.media.allow_documents"] === "true");
+    if (m["cms.media.require_alt_text"] !== undefined) setRequireAltText(m["cms.media.require_alt_text"] === "true");
+    if (m["cms.review.require_resolved_comments"] !== undefined) setRequireResolvedComments(m["cms.review.require_resolved_comments"] === "true");
+    if (m["cms.review.auto_assign_reviewers"] !== undefined) setAutoAssignReviewers(m["cms.review.auto_assign_reviewers"] === "true");
+    if (m["cms.review.default_review_priority"]) setDefaultReviewPriority(m["cms.review.default_review_priority"]);
+    if (m["cms.review.blockers_prevent_publish"] !== undefined) setBlockersPreventsPublish(m["cms.review.blockers_prevent_publish"] === "true");
+  }, [cmsSettings]);
+
   const profileForm = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
       name: user?.name || "",
       email: user?.email || "",
       username: user?.username || "",
+      department: (user as any)?.department || "",
+      jobTitle: (user as any)?.jobTitle || "",
     },
   });
 
@@ -149,17 +218,66 @@ export default function CMSSettings() {
       return apiRequest("PUT", `/api/users/${user?.id}/profile`, data);
     },
     onSuccess: () => {
-      toast({
-        title: "Profile updated",
-        description: "Your profile has been updated successfully.",
-      });
+      refreshUser();
+      toast({ title: "Profile updated", description: "Your profile has been updated successfully." });
     },
     onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to update profile. Please try again.",
-        variant: "destructive",
+      toast({ title: "Error", description: "Failed to update profile. Please try again.", variant: "destructive" });
+    },
+  });
+
+  const handleAvatarUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user?.id) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast({ title: "File too large", description: "Avatar must be under 5MB.", variant: "destructive" });
+      return;
+    }
+    setAvatarUploading(true);
+    try {
+      const resp = await fetch(`/api/users/${user.id}/avatar`, {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        body: file,
       });
+      if (!resp.ok) throw new Error("Upload failed");
+      refreshUser();
+      toast({ title: "Avatar updated", description: "Your profile photo has been changed." });
+    } catch {
+      toast({ title: "Error", description: "Failed to upload avatar.", variant: "destructive" });
+    } finally {
+      setAvatarUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }, [user?.id, toast, refreshUser]);
+
+  const saveNotificationsMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("PUT", `/api/users/${user?.id}/notification-preferences`, {
+        email: emailNotifications,
+        publish: publishNotifications,
+        review: reviewNotifications,
+      });
+    },
+    onSuccess: () => {
+      setNotifDirty(false);
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${user?.id}/notification-preferences`] });
+      toast({ title: "Preferences saved", description: "Notification preferences have been updated." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to save notification preferences.", variant: "destructive" });
+    },
+  });
+
+  const saveCmsSettingsMutation = useMutation({
+    mutationFn: async (settings: { key: string; value: string }[]) => {
+      return apiRequest("PUT", "/api/admin/platform-settings", { settings });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/platform-settings?prefix=cms."] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to save settings.", variant: "destructive" });
     },
   });
 
@@ -196,9 +314,83 @@ export default function CMSSettings() {
   };
 
   const handleSaveSettings = (settingName: string) => {
-    toast({
-      title: "Settings saved",
-      description: `${settingName} settings have been updated.`,
+    let settings: { key: string; value: string }[] = [];
+    switch (settingName) {
+      case "Workflow":
+        settings = [
+          { key: "cms.workflow.require_approval", value: String(requireApproval) },
+          { key: "cms.workflow.auto_archive_days", value: autoArchiveDays },
+          { key: "cms.workflow.draft_auto_save", value: String(draftAutoSave) },
+        ];
+        break;
+      case "Permissions":
+        settings = [
+          { key: "cms.permissions.author_can_publish", value: String(authorCanPublish) },
+          { key: "cms.permissions.reviewer_can_edit", value: String(reviewerCanEdit) },
+          { key: "cms.permissions.admin_only_delete", value: String(adminOnlyDelete) },
+        ];
+        break;
+      case "Content Schema":
+        settings = [
+          { key: "cms.schema.allow_custom_fields", value: String(allowCustomFields) },
+          { key: "cms.schema.enforce_templates", value: String(enforceTemplates) },
+          { key: "cms.schema.default_content_type", value: defaultContentType },
+        ];
+        break;
+      case "Publishing":
+        settings = [
+          { key: "cms.publishing.schedule_enabled", value: String(scheduleEnabled) },
+          { key: "cms.publishing.require_preview", value: String(requirePreview) },
+          { key: "cms.publishing.publish_channel", value: publishChannel },
+        ];
+        break;
+      case "Assessment":
+        settings = [
+          { key: "cms.assessment.default_time_limit", value: defaultTimeLimit },
+          { key: "cms.assessment.default_max_attempts", value: defaultMaxAttempts },
+          { key: "cms.assessment.default_pass_score", value: defaultPassScore },
+          { key: "cms.assessment.shuffle_questions", value: String(shuffleQuestions) },
+          { key: "cms.assessment.shuffle_options", value: String(shuffleOptions) },
+          { key: "cms.assessment.show_results_mode", value: showResultsMode },
+        ];
+        break;
+      case "Credential":
+        settings = [
+          { key: "cms.credential.auto_issue_certificates", value: String(autoIssueCertificates) },
+          { key: "cms.credential.auto_issue_badges", value: String(autoIssueBadges) },
+          { key: "cms.credential.cert_expiry_enabled", value: String(certExpiryEnabled) },
+          { key: "cms.credential.default_validity_days", value: defaultValidityDays },
+        ];
+        break;
+      case "Media Library":
+        settings = [
+          { key: "cms.media.max_file_size_mb", value: maxFileSizeMB },
+          { key: "cms.media.allow_images", value: String(allowedImageTypes) },
+          { key: "cms.media.allow_videos", value: String(allowedVideoTypes) },
+          { key: "cms.media.allow_documents", value: String(allowedDocumentTypes) },
+          { key: "cms.media.require_alt_text", value: String(requireAltText) },
+        ];
+        break;
+      case "Review Process":
+        settings = [
+          { key: "cms.review.require_resolved_comments", value: String(requireResolvedComments) },
+          { key: "cms.review.auto_assign_reviewers", value: String(autoAssignReviewers) },
+          { key: "cms.review.default_review_priority", value: defaultReviewPriority },
+          { key: "cms.review.blockers_prevent_publish", value: String(blockersPreventsPublish) },
+        ];
+        break;
+      case "System":
+        settings = [
+          { key: "cms.system.content_versioning", value: String(contentVersioning) },
+          { key: "cms.system.workflow_logging", value: String(workflowLogging) },
+          { key: "cms.system.content_reuse", value: String(contentReuse) },
+        ];
+        break;
+    }
+    saveCmsSettingsMutation.mutate(settings, {
+      onSuccess: () => {
+        toast({ title: "Settings saved", description: `${settingName} settings have been updated.` });
+      },
     });
   };
 
@@ -232,13 +424,22 @@ export default function CMSSettings() {
                       {user?.name ? getInitials(user.name) : "U"}
                     </AvatarFallback>
                   </Avatar>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
+                    className="hidden"
+                    onChange={handleAvatarUpload}
+                  />
                   <Button
                     size="icon"
                     variant="secondary"
                     className="absolute -bottom-1 -right-1 h-8 w-8 rounded-full"
+                    disabled={avatarUploading}
+                    onClick={() => fileInputRef.current?.click()}
                     data-testid="button-change-avatar"
                   >
-                    <Camera className="h-4 w-4" />
+                    {avatarUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
                   </Button>
                 </div>
                 <div>
@@ -291,6 +492,34 @@ export default function CMSSettings() {
                       </FormItem>
                     )}
                   />
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={profileForm.control}
+                      name="department"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Department</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g. Content" {...field} value={field.value || ""} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={profileForm.control}
+                      name="jobTitle"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Job Title</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g. Content Manager" {...field} value={field.value || ""} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
                   <div className="flex justify-end">
                     <Button
                       type="submit"
@@ -385,7 +614,7 @@ export default function CMSSettings() {
                   </div>
                   <Switch
                     checked={emailNotifications}
-                    onCheckedChange={setEmailNotifications}
+                    onCheckedChange={(v) => { setEmailNotifications(v); setNotifDirty(true); }}
                     data-testid="switch-email-notifications"
                   />
                 </div>
@@ -399,7 +628,7 @@ export default function CMSSettings() {
                   </div>
                   <Switch
                     checked={publishNotifications}
-                    onCheckedChange={setPublishNotifications}
+                    onCheckedChange={(v) => { setPublishNotifications(v); setNotifDirty(true); }}
                     data-testid="switch-publish-notifications"
                   />
                 </div>
@@ -413,11 +642,28 @@ export default function CMSSettings() {
                   </div>
                   <Switch
                     checked={reviewNotifications}
-                    onCheckedChange={setReviewNotifications}
+                    onCheckedChange={(v) => { setReviewNotifications(v); setNotifDirty(true); }}
                     data-testid="switch-review-notifications"
                   />
                 </div>
               </div>
+
+              {notifDirty && (
+                <div className="flex justify-end mt-4">
+                  <Button
+                    onClick={() => saveNotificationsMutation.mutate()}
+                    disabled={saveNotificationsMutation.isPending}
+                    size="sm"
+                  >
+                    {saveNotificationsMutation.isPending ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Save className="mr-2 h-4 w-4" />
+                    )}
+                    Save Preferences
+                  </Button>
+                </div>
+              )}
             </Card>
           </TabsContent>
 
@@ -616,7 +862,7 @@ export default function CMSSettings() {
                       checked={contentVersioning}
                       onCheckedChange={(checked) => {
                         setContentVersioning(checked);
-                        toast({ title: "Setting updated", description: `Content versioning ${checked ? 'enabled' : 'disabled'}` });
+                        handleSaveSettings("System");
                       }}
                       data-testid="switch-content-versioning"
                     />
@@ -630,7 +876,7 @@ export default function CMSSettings() {
                       checked={workflowLogging}
                       onCheckedChange={(checked) => {
                         setWorkflowLogging(checked);
-                        toast({ title: "Setting updated", description: `Workflow logging ${checked ? 'enabled' : 'disabled'}` });
+                        handleSaveSettings("System");
                       }}
                       data-testid="switch-workflow-logging"
                     />
@@ -644,7 +890,7 @@ export default function CMSSettings() {
                       checked={contentReuse}
                       onCheckedChange={(checked) => {
                         setContentReuse(checked);
-                        toast({ title: "Setting updated", description: `Content reuse ${checked ? 'enabled' : 'disabled'}` });
+                        handleSaveSettings("System");
                       }}
                       data-testid="switch-content-reuse"
                     />
