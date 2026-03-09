@@ -10492,18 +10492,38 @@ export async function registerRoutes(
         return res.status(400).json({ error: "productId, moduleId, studioProjectIds, and preview are required" });
       }
 
+      // SSE setup — stream progress events to the client
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+      res.flushHeaders();
+
+      const sendProgress = (step: number, label: string, detail?: string) => {
+        res.write(`data: ${JSON.stringify({ type: "progress", step, label, detail })}\n\n`);
+      };
+      const sendComplete = (data: any) => {
+        res.write(`data: ${JSON.stringify({ type: "complete", ...data })}\n\n`);
+        res.end();
+      };
+      const sendError = (message: string) => {
+        res.write(`data: ${JSON.stringify({ type: "error", error: message })}\n\n`);
+        res.end();
+      };
+
+      sendProgress(0, "Validating import request", "Checking for duplicates...");
+
       // Re-check duplicate
       for (const pid of studioProjectIds) {
         const existing = await storage.getStudioImportByProjectId(pid);
         if (existing && existing.importStatus === "completed") {
-          return res.status(409).json({ error: `Studio project "${pid}" already imported` });
+          return sendError(`Studio project "${pid}" already imported`);
         }
       }
 
       const product = await storage.getCMSProduct(productId);
-      if (!product) return res.status(404).json({ error: "Product not found" });
+      if (!product) return sendError("Product not found");
       const module_ = await storage.getCMSModule(moduleId);
-      if (!module_) return res.status(404).json({ error: "Module not found" });
+      if (!module_) return sendError("Module not found");
 
       const unitPreview = preview.learningUnit;
       const { extractScormPackage } = await import("./scorm-processor");
@@ -10520,6 +10540,7 @@ export async function registerRoutes(
       const results: any = { unitId: null, blockIds: [], scormPackageIds: [], assessmentId: null, badgeId: null, topicIds: [], skillIds: [], importIds: [] };
 
       // 1) Create or find Learning Unit
+      sendProgress(1, "Creating Learning Unit", `"${finalTitle}"`);
       let unitId: string;
       if (unitPreview.action === "update" && unitPreview.existingUnitId) {
         unitId = unitPreview.existingUnitId;
@@ -10553,6 +10574,7 @@ export async function registerRoutes(
       results.unitId = unitId;
 
       // 2) Create blocks — intro + SCORM blocks
+      sendProgress(2, "Creating content blocks", `${(preview.blocks || []).length} block(s)`);
       const existingBlocks = await storage.getCMSUnitBlocks(unitId);
       let blockOrder = existingBlocks.length > 0
         ? Math.max(...existingBlocks.map(b => b.orderIndex)) + 1
@@ -10572,6 +10594,7 @@ export async function registerRoutes(
           if (!scormInfo?.zipUrl) continue;
 
           // Download SCORM zip
+          sendProgress(2, "Downloading SCORM package", block.studioProject);
           const zipResp = await fetch(scormInfo.zipUrl);
           if (!zipResp.ok) throw new Error(`Failed to download SCORM zip from ${scormInfo.zipUrl}`);
           const arrayBuf = await zipResp.arrayBuffer();
@@ -10624,6 +10647,7 @@ export async function registerRoutes(
 
       // 3) Create Assessment (if not skipped)
       if (!skipAssessment && preview.assessment && preview.assessment.questions?.length > 0) {
+        sendProgress(3, "Building assessment", `${preview.assessment.questions.length} question(s)`);
         const typeMap: Record<string, string> = {
           mcq: "single_choice",
           "multi-select": "multi_choice",
@@ -10709,6 +10733,7 @@ export async function registerRoutes(
 
       // 4) Create Badge (if not skipped)
       if (!skipBadge && preview.badge) {
+        sendProgress(4, "Creating achievement badge", preview.badge.title);
         const badge = await storage.createCMSBadge({
           title: preview.badge.title,
           badgeKey: preview.badge.badgeKey || preview.badge.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
@@ -10739,6 +10764,9 @@ export async function registerRoutes(
 
       // 5) Create Taxonomy (topics, skills, links)
       if (preview.taxonomy) {
+        const topicCount = (preview.taxonomy.topics || []).length;
+        const skillCount = (preview.taxonomy.skills || []).length;
+        sendProgress(5, "Linking taxonomy", `${topicCount} topic(s), ${skillCount} skill(s)`);
         const { cmsUnitTopics, cmsProductTopics, cmsUnitSkills } = await import("@shared/schema");
 
         for (const topic of (preview.taxonomy.topics || [])) {
@@ -10806,6 +10834,7 @@ export async function registerRoutes(
       }
 
       // 6) Record import tracking
+      sendProgress(6, "Recording import", "Finalizing...");
       for (const exp of (preview.studioProjects || [])) {
         const importRecord = await storage.createStudioImport({
           studioProjectId: exp.projectId,
@@ -10846,7 +10875,7 @@ export async function registerRoutes(
         },
       });
 
-      res.status(201).json({
+      sendComplete({
         success: true,
         results,
         message: `Successfully imported ${studioProjectIds.length} Studio project(s) into Learning Unit "${finalTitle}"`,
@@ -10854,7 +10883,16 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("Studio import confirm error:", error);
       if (error?.code === "23505" || error?.message?.includes("unique")) {
+        // If headers already sent (SSE mode), send error event
+        if (res.headersSent) {
+          res.write(`data: ${JSON.stringify({ type: "error", error: "A content key, assessment key, or badge key already exists. Try changing the unit title." })}\n\n`);
+          return res.end();
+        }
         return res.status(409).json({ error: "A content key, assessment key, or badge key already exists. Try changing the unit title." });
+      }
+      if (res.headersSent) {
+        res.write(`data: ${JSON.stringify({ type: "error", error: error.message || "Import failed" })}\n\n`);
+        return res.end();
       }
       res.status(500).json({ error: error.message || "Import failed" });
     }

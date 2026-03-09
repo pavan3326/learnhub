@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -13,6 +13,12 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   CloudDownload,
   Search,
@@ -30,6 +36,7 @@ import {
   Eye,
   AlertTriangle,
   History,
+  Circle,
 } from "lucide-react";
 
 interface StudioProject {
@@ -143,10 +150,47 @@ export default function StudioImport() {
     },
   });
 
-  // Confirm mutation
-  const confirmMutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("POST", "/api/cms/studio/import/confirm", {
+  // ── Import progress state ──
+  interface ImportStep {
+    step: number;
+    label: string;
+    detail?: string;
+    status: "pending" | "active" | "done";
+  }
+
+  const IMPORT_STEP_LABELS = [
+    "Validating import request",
+    "Creating Learning Unit",
+    "Creating content blocks",
+    "Building assessment",
+    "Creating achievement badge",
+    "Linking taxonomy",
+    "Recording import",
+  ];
+
+  const [importProgress, setImportProgress] = useState<ImportStep[]>([]);
+  const [importRunning, setImportRunning] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importComplete, setImportComplete] = useState(false);
+  const [importMessage, setImportMessage] = useState("");
+
+  const startImport = useCallback(async () => {
+    // Initialize all steps as pending
+    const initialSteps: ImportStep[] = IMPORT_STEP_LABELS.map((label, i) => ({
+      step: i,
+      label,
+      status: "pending" as const,
+    }));
+    // Mark step 0 as active
+    initialSteps[0].status = "active";
+    setImportProgress(initialSteps);
+    setImportRunning(true);
+    setImportError(null);
+    setImportComplete(false);
+    setImportMessage("");
+
+    try {
+      const body = JSON.stringify({
         productId: selectedProductId,
         moduleId: selectedModuleId,
         studioProjectIds: Array.from(selectedProjects),
@@ -159,17 +203,67 @@ export default function StudioImport() {
           removedSkills: Array.from(removedSkills),
         },
       });
-    },
-    onSuccess: (data: any) => {
-      toast({
-        title: "Import successful!",
-        description: (data as any).message || "Content imported from Studio",
+
+      const response = await fetch("/api/cms/studio/import/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        credentials: "include",
       });
-      queryClient.invalidateQueries({ queryKey: ["/api/cms/studio"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/cms/units"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/cms/assessments"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/cms/badges"] });
-      // Reset wizard
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("No response stream");
+
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          try {
+            const event = JSON.parse(line.slice(6));
+
+            if (event.type === "progress") {
+              setImportProgress(prev => prev.map(s => {
+                if (s.step < event.step) return { ...s, status: "done" };
+                if (s.step === event.step) return { ...s, status: "active", label: event.label, detail: event.detail };
+                return s;
+              }));
+            } else if (event.type === "complete") {
+              setImportProgress(prev => prev.map(s => ({ ...s, status: "done" as const })));
+              setImportComplete(true);
+              setImportMessage(event.message || "Import completed successfully");
+              // Invalidate queries
+              queryClient.invalidateQueries({ queryKey: ["/api/cms/studio"] });
+              queryClient.invalidateQueries({ queryKey: ["/api/cms/units"] });
+              queryClient.invalidateQueries({ queryKey: ["/api/cms/assessments"] });
+              queryClient.invalidateQueries({ queryKey: ["/api/cms/badges"] });
+            } else if (event.type === "error") {
+              setImportError(event.error);
+            }
+          } catch { /* non-JSON line */ }
+        }
+      }
+    } catch (err: any) {
+      setImportError(err.message || "Import failed");
+    } finally {
+      setImportRunning(false);
+    }
+  }, [selectedProductId, selectedModuleId, selectedProjects, previewData, unitTitle, skipBadge, skipAssessment, removedTopics, removedSkills, queryClient]);
+
+  const closeProgressAndReset = useCallback(() => {
+    setImportProgress([]);
+    setImportComplete(false);
+    setImportError(null);
+    setImportMessage("");
+    if (importComplete) {
       setStep("select");
       setSelectedProjects(new Set());
       setPreviewData(null);
@@ -177,11 +271,8 @@ export default function StudioImport() {
       setSkipAssessment(false);
       setRemovedTopics(new Set());
       setRemovedSkills(new Set());
-    },
-    onError: (error: Error) => {
-      toast({ title: "Import failed", description: error.message, variant: "destructive" });
-    },
-  });
+    }
+  }, [importComplete]);
 
   const toggleProject = (vvid: string) => {
     setSelectedProjects((prev) => {
@@ -815,30 +906,109 @@ export default function StudioImport() {
 
           {/* Actions */}
           <div className="flex items-center justify-between pt-2">
-            <Button variant="outline" onClick={() => setStep("projects")}>
+            <Button variant="outline" onClick={() => setStep("projects")} disabled={importRunning}>
               <ArrowLeft className="mr-1 h-4 w-4" />
               Back to Projects
             </Button>
             <Button
               size="lg"
-              disabled={confirmMutation.isPending}
-              onClick={() => confirmMutation.mutate()}
+              disabled={importRunning}
+              onClick={startImport}
             >
-              {confirmMutation.isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Importing...
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="mr-2 h-4 w-4" />
-                  Confirm Import
-                </>
-              )}
+              <CheckCircle2 className="mr-2 h-4 w-4" />
+              Confirm Import
             </Button>
           </div>
         </div>
       )}
+
+      {/* ── Import Progress Modal ── */}
+      <Dialog
+        open={importProgress.length > 0}
+        onOpenChange={() => { if (!importRunning) closeProgressAndReset(); }}
+      >
+        <DialogContent
+          className="sm:max-w-md"
+          onPointerDownOutside={e => { if (importRunning) e.preventDefault(); }}
+          onEscapeKeyDown={e => { if (importRunning) e.preventDefault(); }}
+        >
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {importComplete ? (
+                <>
+                  <CheckCircle2 className="h-5 w-5 text-green-600" />
+                  Import Complete
+                </>
+              ) : importError ? (
+                <>
+                  <XCircle className="h-5 w-5 text-red-600" />
+                  Import Failed
+                </>
+              ) : (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
+                  Importing from Studio...
+                </>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="py-4 space-y-1">
+            {importProgress.map((s) => (
+              <div
+                key={s.step}
+                className={`flex items-start gap-3 py-2 px-3 rounded-lg transition-all duration-300 ${
+                  s.status === "active" ? "bg-blue-50 dark:bg-blue-950/30" :
+                  s.status === "done" ? "bg-green-50/50 dark:bg-green-950/20" :
+                  "opacity-50"
+                }`}
+              >
+                <div className="mt-0.5 flex-shrink-0">
+                  {s.status === "done" ? (
+                    <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  ) : s.status === "active" ? (
+                    <Loader2 className="h-4 w-4 text-blue-600 animate-spin" />
+                  ) : (
+                    <Circle className="h-4 w-4 text-muted-foreground/40" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className={`text-sm leading-tight ${
+                    s.status === "active" ? "font-medium text-blue-900 dark:text-blue-100" :
+                    s.status === "done" ? "text-green-800 dark:text-green-200" :
+                    "text-muted-foreground"
+                  }`}>
+                    {s.label}
+                  </p>
+                  {s.detail && s.status === "active" && (
+                    <p className="text-xs text-muted-foreground mt-0.5 truncate">{s.detail}</p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {importError && (
+            <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800">
+              <p className="text-sm text-red-800 dark:text-red-200">{importError}</p>
+            </div>
+          )}
+
+          {importComplete && (
+            <div className="p-3 rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800">
+              <p className="text-sm text-green-800 dark:text-green-200">{importMessage}</p>
+            </div>
+          )}
+
+          {!importRunning && (
+            <div className="flex justify-end pt-2">
+              <Button onClick={closeProgressAndReset}>
+                {importComplete ? "Done" : "Close"}
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
