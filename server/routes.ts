@@ -11080,9 +11080,7 @@ export async function registerRoutes(
             profileData[value._profileField] = value.value;
           }
         }
-        if (Object.keys(profileData).length > 1) {
-          await storage.upsertLearnerProfile(userId, profileData);
-        }
+        await storage.upsertLearnerProfile(userId, profileData);
       }
 
       logActivity(userId, "complete_questionnaire", "questionnaire", id, qnr.title);

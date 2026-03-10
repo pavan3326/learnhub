@@ -981,11 +981,19 @@ export class DatabaseStorage implements IStorage {
 
     const productModuleLinks = await db.select().from(cmsProductModules).where(eq(cmsProductModules.productId, productId)).orderBy(asc(cmsProductModules.orderIndex));
     
+    if (productModuleLinks.length === 0) {
+      return { ...product, modules: [], moduleCount: 0 };
+    }
+
+    const moduleIds = productModuleLinks.map(l => l.moduleId);
+    const allModules = await db.select().from(cmsModules).where(inArray(cmsModules.moduleId, moduleIds));
+    const moduleMap = new Map(allModules.map(m => [m.moduleId, m]));
+
     const modulesWithOrder: (CMSModule & { orderIndex: number })[] = [];
     for (const link of productModuleLinks) {
-      const mod = await db.select().from(cmsModules).where(eq(cmsModules.moduleId, link.moduleId)).limit(1);
-      if (mod[0]) {
-        modulesWithOrder.push({ ...mod[0], orderIndex: link.orderIndex });
+      const mod = moduleMap.get(link.moduleId);
+      if (mod) {
+        modulesWithOrder.push({ ...mod, orderIndex: link.orderIndex });
       }
     }
 
@@ -1182,19 +1190,16 @@ export class DatabaseStorage implements IStorage {
       .where(eq(cmsProductModules.productId, productId))
       .orderBy(asc(cmsProductModules.orderIndex));
     
-    const result = [];
-    for (const link of links) {
-      const module = await db.select().from(cmsModules).where(eq(cmsModules.moduleId, link.moduleId)).limit(1);
-      if (module[0]) {
-        result.push({
-          ...module[0],
-          linkId: `${link.productId}-${link.moduleId}`,
-          orderIndex: link.orderIndex,
-          isRequired: link.isRequired,
-        });
-      }
-    }
-    return result;
+    if (links.length === 0) return [];
+    const moduleIds = links.map(l => l.moduleId);
+    const modules = await db.select().from(cmsModules).where(inArray(cmsModules.moduleId, moduleIds));
+    const moduleMap = new Map(modules.map(m => [m.moduleId, m]));
+    return links
+      .map(link => {
+        const mod = moduleMap.get(link.moduleId);
+        return mod ? { ...mod, linkId: `${link.productId}-${link.moduleId}`, orderIndex: link.orderIndex, isRequired: link.isRequired } : null;
+      })
+      .filter(Boolean);
   }
 
   // CMS Product-Path Links
@@ -1255,19 +1260,16 @@ export class DatabaseStorage implements IStorage {
       .where(eq(cmsModuleUnits.moduleId, moduleId))
       .orderBy(asc(cmsModuleUnits.orderIndex));
     
-    const result = [];
-    for (const link of links) {
-      const unit = await db.select().from(cmsLearningUnits).where(eq(cmsLearningUnits.unitId, link.unitId)).limit(1);
-      if (unit[0]) {
-        result.push({
-          ...unit[0],
-          linkId: `${link.moduleId}-${link.unitId}`,
-          orderIndex: link.orderIndex,
-          isRequired: link.isRequired,
-        });
-      }
-    }
-    return result;
+    if (links.length === 0) return [];
+    const unitIds = links.map(l => l.unitId);
+    const units = await db.select().from(cmsLearningUnits).where(inArray(cmsLearningUnits.unitId, unitIds));
+    const unitMap = new Map(units.map(u => [u.unitId, u]));
+    return links
+      .map(link => {
+        const unit = unitMap.get(link.unitId);
+        return unit ? { ...unit, linkId: `${link.moduleId}-${link.unitId}`, orderIndex: link.orderIndex, isRequired: link.isRequired } : null;
+      })
+      .filter(Boolean);
   }
 
   // CMS Unit Blocks
@@ -1537,12 +1539,9 @@ export class DatabaseStorage implements IStorage {
   // CMS Product Taxonomy Links
   async getProductTopics(productId: string): Promise<CMSTopic[]> {
     const links = await db.select().from(cmsProductTopics).where(eq(cmsProductTopics.productId, productId));
-    const result = [];
-    for (const link of links) {
-      const topic = await db.select().from(cmsTopics).where(eq(cmsTopics.topicId, link.topicId)).limit(1);
-      if (topic[0]) result.push(topic[0]);
-    }
-    return result;
+    if (links.length === 0) return [];
+    const topicIds = links.map(l => l.topicId);
+    return db.select().from(cmsTopics).where(inArray(cmsTopics.topicId, topicIds));
   }
 
   async getAllProductTopicLinks(): Promise<{ productId: string; topicId: string }[]> {
@@ -1577,12 +1576,9 @@ export class DatabaseStorage implements IStorage {
 
   async getProductPersonas(productId: string): Promise<CMSRolePersona[]> {
     const links = await db.select().from(cmsProductPersonas).where(eq(cmsProductPersonas.productId, productId));
-    const result = [];
-    for (const link of links) {
-      const persona = await db.select().from(cmsRolePersonas).where(eq(cmsRolePersonas.personaId, link.personaId)).limit(1);
-      if (persona[0]) result.push(persona[0]);
-    }
-    return result;
+    if (links.length === 0) return [];
+    const personaIds = links.map(l => l.personaId);
+    return db.select().from(cmsRolePersonas).where(inArray(cmsRolePersonas.personaId, personaIds));
   }
 
   async addPersonaToProduct(productId: string, personaId: string): Promise<any> {
@@ -1598,12 +1594,11 @@ export class DatabaseStorage implements IStorage {
   // CMS Product FAQs
   async getProductFaqs(productId: string): Promise<CMSFaq[]> {
     const links = await db.select().from(cmsProductFaqs).where(eq(cmsProductFaqs.productId, productId)).orderBy(cmsProductFaqs.orderIndex);
-    const result = [];
-    for (const link of links) {
-      const faq = await db.select().from(cmsFaqs).where(eq(cmsFaqs.faqId, link.faqId)).limit(1);
-      if (faq[0]) result.push(faq[0]);
-    }
-    return result;
+    if (links.length === 0) return [];
+    const faqIds = links.map(l => l.faqId);
+    const faqs = await db.select().from(cmsFaqs).where(inArray(cmsFaqs.faqId, faqIds));
+    const faqMap = new Map(faqs.map(f => [f.faqId, f]));
+    return links.map(l => faqMap.get(l.faqId)).filter(Boolean) as CMSFaq[];
   }
 
   async addFaqToProduct(productId: string, faqId: string, orderIndex: number): Promise<any> {
@@ -1619,12 +1614,11 @@ export class DatabaseStorage implements IStorage {
   // CMS Product Features
   async getProductFeatures(productId: string): Promise<CMSFeature[]> {
     const links = await db.select().from(cmsProductFeatures).where(eq(cmsProductFeatures.productId, productId)).orderBy(cmsProductFeatures.orderIndex);
-    const result = [];
-    for (const link of links) {
-      const feature = await db.select().from(cmsFeatures).where(eq(cmsFeatures.featureId, link.featureId)).limit(1);
-      if (feature[0]) result.push(feature[0]);
-    }
-    return result;
+    if (links.length === 0) return [];
+    const featureIds = links.map(l => l.featureId);
+    const features = await db.select().from(cmsFeatures).where(inArray(cmsFeatures.featureId, featureIds));
+    const featureMap = new Map(features.map(f => [f.featureId, f]));
+    return links.map(l => featureMap.get(l.featureId)).filter(Boolean) as CMSFeature[];
   }
 
   async addFeatureToProduct(productId: string, featureId: string, orderIndex: number): Promise<any> {
