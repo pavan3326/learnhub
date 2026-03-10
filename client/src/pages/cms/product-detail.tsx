@@ -372,11 +372,26 @@ export default function CMSProductDetail() {
     mutationFn: async (moduleIds: string[]) => {
       return apiRequest("PUT", `/api/cms/products/${productId}/modules/reorder`, { moduleIds });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "modules"] });
+    onMutate: async (moduleIds: string[]) => {
+      await queryClient.cancelQueries({ queryKey: ["/api/cms/products", productId, "modules"] });
+      const previous = queryClient.getQueryData<LinkedModule[]>(["/api/cms/products", productId, "modules"]);
+      if (previous) {
+        const updated = moduleIds.map((id, idx) => {
+          const mod = previous.find(m => m.moduleId === id)!;
+          return { ...mod, orderIndex: idx };
+        });
+        queryClient.setQueryData(["/api/cms/products", productId, "modules"], updated);
+      }
+      return { previous };
     },
-    onError: (error: Error) => {
+    onError: (error: Error, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["/api/cms/products", productId, "modules"], context.previous);
+      }
       toast({ title: "Failed to reorder", description: error.message, variant: "destructive" });
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/products", productId, "modules"] });
     },
   });
 
@@ -513,10 +528,11 @@ export default function CMSProductDetail() {
 
   const moveModule = (index: number, direction: "up" | "down") => {
     if (!linkedModules) return;
+    const sorted = [...linkedModules].sort((a, b) => a.orderIndex - b.orderIndex);
     const newIndex = direction === "up" ? index - 1 : index + 1;
-    if (newIndex < 0 || newIndex >= linkedModules.length) return;
+    if (newIndex < 0 || newIndex >= sorted.length) return;
     
-    const newOrder = [...linkedModules];
+    const newOrder = [...sorted];
     [newOrder[index], newOrder[newIndex]] = [newOrder[newIndex], newOrder[index]];
     reorderModulesMutation.mutate(newOrder.map(m => m.moduleId));
   };
@@ -824,37 +840,37 @@ export default function CMSProductDetail() {
             </div>
           ) : linkedModules && linkedModules.length > 0 ? (
             <div className="space-y-2">
-              {linkedModules.sort((a, b) => a.orderIndex - b.orderIndex).map((module, index) => (
+              {[...linkedModules].sort((a, b) => a.orderIndex - b.orderIndex).map((module, index) => (
                 <div
                   key={module.linkId}
                   className="flex items-center gap-3 p-3 border rounded-lg hover-elevate"
                   data-testid={`linked-module-${module.moduleId}`}
                 >
-                  {isEditing && (
-                    <div className="flex flex-col gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        disabled={index === 0}
-                        onClick={() => moveModule(index, "up")}
-                        data-testid={`button-move-up-${module.moduleId}`}
-                      >
-                        <ChevronUp className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        disabled={index === linkedModules.length - 1}
-                        onClick={() => moveModule(index, "down")}
-                        data-testid={`button-move-down-${module.moduleId}`}
-                      >
-                        <ChevronDown className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  )}
-                  {isEditing && <GripVertical className="h-4 w-4 text-muted-foreground" />}
+                  <div className="flex flex-col gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      disabled={index === 0 || reorderModulesMutation.isPending}
+                      onClick={() => moveModule(index, "up")}
+                      data-testid={`button-move-up-${module.moduleId}`}
+                    >
+                      <ChevronUp className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      disabled={index === linkedModules.length - 1 || reorderModulesMutation.isPending}
+                      onClick={() => moveModule(index, "down")}
+                      data-testid={`button-move-down-${module.moduleId}`}
+                    >
+                      <ChevronDown className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="flex items-center justify-center h-6 w-6 rounded-full bg-muted text-xs font-bold text-muted-foreground shrink-0">
+                    {index + 1}
+                  </div>
                   <div className="flex-1">
                     <div className="font-medium">{module.title}</div>
                     <div className="text-sm text-muted-foreground">{module.moduleKey}</div>
