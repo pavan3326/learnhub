@@ -403,7 +403,7 @@ async function callGeminiForBadges(userPrompt: string): Promise<AIBadgeResult[]>
 
   const result = await withRetry(async () => {
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+      model: "gemini-2.5-flash",
       contents: [{ parts: [{ text: userPrompt }] }],
       config: {
         systemInstruction: BADGE_SYSTEM_PROMPT,

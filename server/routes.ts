@@ -11191,6 +11191,7 @@ export async function registerRoutes(
             studioProject: exp.title,
             studioProjectId: studioId,
             durationMins: exp.estimatedDurationMins,
+            totalSlides: exp.totalSlides || null,
             scormVersion: exp.scorm.version,
           });
           const safeTitle = exp.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -11202,6 +11203,8 @@ export async function registerRoutes(
             scormVersion: exp.scorm.version,
             launchUrl: exp.scorm.launchUrl,
             fileSizeBytes: exp.scorm.fileSizeBytes || null,
+            totalSlides: exp.totalSlides || null,
+            estimatedDurationMins: exp.estimatedDurationMins || null,
           });
         }
       }
@@ -11354,7 +11357,7 @@ export async function registerRoutes(
           action: createNewUnit ? "create" : "update",
           title: mergedTitle,
           contentKey: mergedTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
-          unitType: "scorm",
+          unitType: "video",
           difficulty: firstDifficulty,
           estimatedDurationMins: mergedDuration,
           summary: mergedDescription,
@@ -11500,7 +11503,7 @@ export async function registerRoutes(
           title: finalTitle,
           contentKey,
           summary: finalSummary,
-          unitType: "scorm",
+          unitType: "video",
           difficulty: finalDifficulty,
           estimatedDurationMins: unitPreview.estimatedDurationMins,
           status: "draft",
@@ -11573,6 +11576,8 @@ export async function registerRoutes(
             launchUrl: manifest.launchUrl,
             extractedPath,
             manifestData: manifest as any,
+            totalSlides: scormInfo.totalSlides || null,
+            estimatedDurationMins: scormInfo.estimatedDurationMins || block.durationMins || null,
             processedBy: authResult.userId,
             status: "ready",
           });

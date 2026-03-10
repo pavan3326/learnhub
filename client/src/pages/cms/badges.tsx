@@ -16,6 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Link, useLocation } from "wouter";
+import { BadgeCard } from "@/components/badge-card";
 import type { CMSBadge } from "@shared/schema";
 
 export default function CMSBadges() {
@@ -287,28 +288,42 @@ export default function CMSBadges() {
           <p className="text-muted-foreground mt-1">Create your first achievement badge.</p>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {badges?.map((badge) => (
             <Link key={badge.badgeId} href={`/cms/badges/${badge.badgeId}`}>
-              <Card className="hover-elevate cursor-pointer h-full" data-testid={`card-badge-${badge.badgeId}`}>
+              <Card className="hover-elevate cursor-pointer h-full group transition-shadow" data-testid={`card-badge-${badge.badgeId}`}>
                 <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-2">
-                  <div className="flex-1 min-w-0">
-                    <CardTitle className="text-base truncate">{badge.title}</CardTitle>
-                    <CardDescription className="text-xs">{badge.badgeKey}</CardDescription>
-                    <div className="flex items-center gap-1.5 mt-1.5">
-                      {(badge as any).tier && (
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${tierColors[(badge as any).tier] || "bg-muted text-muted-foreground"}`}>
-                          {(badge as any).tier}
-                        </span>
-                      )}
-                      {(badge as any).category && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground font-medium">
-                          {(badge as any).category.replace(/_/g, " ")}
-                        </span>
-                      )}
-                      {(badge as any).points > 0 && (
-                        <span className="text-[10px] text-muted-foreground">{(badge as any).points} XP</span>
-                      )}
+                  <div className="flex items-start gap-3 flex-1 min-w-0">
+                    <div className="flex-shrink-0 pt-0.5">
+                      <BadgeCard
+                        title={badge.title}
+                        tier={(badge as any).tier}
+                        category={(badge as any).category}
+                        shape={(badge as any).shape}
+                        colors={(badge as any).colors}
+                        points={(badge as any).points}
+                        size="sm"
+                        showLabel={false}
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <CardTitle className="text-sm font-semibold truncate">{badge.title}</CardTitle>
+                      <CardDescription className="text-[11px] font-mono break-all leading-snug mt-0.5">{badge.badgeKey}</CardDescription>
+                      <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                        {(badge as any).tier && (
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${tierColors[(badge as any).tier] || "bg-muted text-muted-foreground"}`}>
+                            {(badge as any).tier}
+                          </span>
+                        )}
+                        {(badge as any).category && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground font-medium">
+                            {(badge as any).category.replace(/_/g, " ")}
+                          </span>
+                        )}
+                        {(badge as any).points > 0 && (
+                          <span className="text-[10px] text-muted-foreground font-medium">{(badge as any).points} XP</span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <DropdownMenu>

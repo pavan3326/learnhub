@@ -1004,22 +1004,51 @@ export class DatabaseStorage implements IStorage {
     const product = await this.getCMSProduct(productId);
     if (!product || product.status !== "published") return undefined;
 
+    // Single query: fetch all module links for this product
     const productModuleLinks = await db.select().from(cmsProductModules).where(eq(cmsProductModules.productId, productId)).orderBy(asc(cmsProductModules.orderIndex));
     
+    if (productModuleLinks.length === 0) {
+      return { ...product, modules: [], moduleCount: 0 };
+    }
+
+    const moduleIds = productModuleLinks.map(l => l.moduleId);
+
+    // Batch: fetch all modules and all unit links in parallel
+    const [allModules, allUnitLinks] = await Promise.all([
+      db.select().from(cmsModules).where(and(inArray(cmsModules.moduleId, moduleIds), eq(cmsModules.status, "published"))),
+      db.select().from(cmsModuleUnits).where(inArray(cmsModuleUnits.moduleId, moduleIds)).orderBy(asc(cmsModuleUnits.orderIndex)),
+    ]);
+
+    const moduleMap = new Map(allModules.map(m => [m.moduleId, m]));
+
+    // Collect all unit IDs and batch-fetch them
+    const allUnitIds = [...new Set(allUnitLinks.map(l => l.unitId))];
+    const allUnits = allUnitIds.length > 0
+      ? await db.select().from(cmsLearningUnits).where(and(inArray(cmsLearningUnits.unitId, allUnitIds), eq(cmsLearningUnits.status, "published")))
+      : [];
+    const unitMap = new Map(allUnits.map(u => [u.unitId, u]));
+
+    // Group unit links by module
+    const unitLinksByModule = new Map<string, typeof allUnitLinks>();
+    for (const link of allUnitLinks) {
+      const arr = unitLinksByModule.get(link.moduleId) || [];
+      arr.push(link);
+      unitLinksByModule.set(link.moduleId, arr);
+    }
+
+    // Assemble in order
     const modulesWithOrder: any[] = [];
     for (const link of productModuleLinks) {
-      const mod = await db.select().from(cmsModules).where(and(eq(cmsModules.moduleId, link.moduleId), eq(cmsModules.status, "published"))).limit(1);
-      if (mod[0]) {
-        const moduleUnitLinks = await db.select().from(cmsModuleUnits).where(eq(cmsModuleUnits.moduleId, mod[0].moduleId)).orderBy(asc(cmsModuleUnits.orderIndex));
-        const publishedUnits: any[] = [];
-        for (const unitLink of moduleUnitLinks) {
-          const unit = await db.select().from(cmsLearningUnits).where(and(eq(cmsLearningUnits.unitId, unitLink.unitId), eq(cmsLearningUnits.status, "published"))).limit(1);
-          if (unit[0]) {
-            publishedUnits.push({ ...unit[0], orderIndex: unitLink.orderIndex });
-          }
-        }
-        modulesWithOrder.push({ ...mod[0], orderIndex: link.orderIndex, units: publishedUnits });
-      }
+      const mod = moduleMap.get(link.moduleId);
+      if (!mod) continue;
+      const unitLinks = unitLinksByModule.get(mod.moduleId) || [];
+      const publishedUnits = unitLinks
+        .map(ul => {
+          const unit = unitMap.get(ul.unitId);
+          return unit ? { ...unit, orderIndex: ul.orderIndex } : null;
+        })
+        .filter(Boolean);
+      modulesWithOrder.push({ ...mod, orderIndex: link.orderIndex, units: publishedUnits });
     }
 
     return {
@@ -1062,13 +1091,20 @@ export class DatabaseStorage implements IStorage {
 
     const moduleUnitLinks = await db.select().from(cmsModuleUnits).where(eq(cmsModuleUnits.moduleId, moduleId)).orderBy(asc(cmsModuleUnits.orderIndex));
     
-    const unitsWithOrder: (CMSLearningUnit & { orderIndex: number })[] = [];
-    for (const link of moduleUnitLinks) {
-      const unit = await db.select().from(cmsLearningUnits).where(eq(cmsLearningUnits.unitId, link.unitId)).limit(1);
-      if (unit[0]) {
-        unitsWithOrder.push({ ...unit[0], orderIndex: link.orderIndex });
-      }
+    if (moduleUnitLinks.length === 0) {
+      return { ...module, units: [], unitCount: 0 };
     }
+
+    const unitIds = moduleUnitLinks.map(l => l.unitId);
+    const units = await db.select().from(cmsLearningUnits).where(inArray(cmsLearningUnits.unitId, unitIds));
+    const unitMap = new Map(units.map(u => [u.unitId, u]));
+
+    const unitsWithOrder = moduleUnitLinks
+      .map(link => {
+        const unit = unitMap.get(link.unitId);
+        return unit ? { ...unit, orderIndex: link.orderIndex } : null;
+      })
+      .filter(Boolean) as (CMSLearningUnit & { orderIndex: number })[];
 
     return {
       ...module,
@@ -1183,18 +1219,18 @@ export class DatabaseStorage implements IStorage {
       .where(eq(cmsProductPaths.productId, productId))
       .orderBy(asc(cmsProductPaths.orderIndex));
     
-    const result = [];
-    for (const link of links) {
-      const path = await db.select().from(cmsLearningPaths).where(eq(cmsLearningPaths.pathId, link.pathId)).limit(1);
-      if (path[0]) {
-        result.push({
-          ...path[0],
-          linkId: `${link.productId}-${link.pathId}`,
-          orderIndex: link.orderIndex,
-        });
-      }
-    }
-    return result;
+    if (links.length === 0) return [];
+
+    const pathIds = links.map(l => l.pathId);
+    const paths = await db.select().from(cmsLearningPaths).where(inArray(cmsLearningPaths.pathId, pathIds));
+    const pathMap = new Map(paths.map(p => [p.pathId, p]));
+
+    return links
+      .map(link => {
+        const path = pathMap.get(link.pathId);
+        return path ? { ...path, linkId: `${link.productId}-${link.pathId}`, orderIndex: link.orderIndex } : null;
+      })
+      .filter(Boolean);
   }
 
   // CMS Module-Unit Links
@@ -4336,11 +4372,41 @@ export class DatabaseStorage implements IStorage {
       .where(eq(cmsProductEnrollments.userId, userId))
       .orderBy(desc(cmsProductEnrollments.enrolledAt));
 
+    if (enrolledProducts.length === 0) return [];
+
     // Fetch all unit progress for this user once
     const allUnitProgress = await this.getUserUnitProgress(userId);
     const completedUnitIds = new Set(
       allUnitProgress.filter((p: any) => p.status === "completed").map((p: any) => p.unitId)
     );
+
+    // Batch: fetch all product-module links for all enrolled products in one query
+    const productIds = enrolledProducts.map(ep => ep.product.productId);
+    const allProdModLinks = await db.select().from(cmsProductModules)
+      .where(inArray(cmsProductModules.productId, productIds))
+      .orderBy(asc(cmsProductModules.orderIndex));
+
+    // Batch: fetch all module-unit links for all modules in one query
+    const allModuleIds = [...new Set(allProdModLinks.map(l => l.moduleId))];
+    const allModUnitLinks = allModuleIds.length > 0
+      ? await db.select().from(cmsModuleUnits).where(inArray(cmsModuleUnits.moduleId, allModuleIds))
+      : [];
+
+    // Index: module-unit links by moduleId
+    const unitsByModule = new Map<string, typeof allModUnitLinks>();
+    for (const link of allModUnitLinks) {
+      const arr = unitsByModule.get(link.moduleId) || [];
+      arr.push(link);
+      unitsByModule.set(link.moduleId, arr);
+    }
+
+    // Index: product-module links by productId
+    const modulesByProduct = new Map<string, typeof allProdModLinks>();
+    for (const link of allProdModLinks) {
+      const arr = modulesByProduct.get(link.productId) || [];
+      arr.push(link);
+      modulesByProduct.set(link.productId, arr);
+    }
 
     const results: CMSProductWithProgress[] = [];
 
@@ -4351,17 +4417,13 @@ export class DatabaseStorage implements IStorage {
         return String(val);
       };
 
-      // Get product structure: modules and units
-      const prodModLinks = await db.select().from(cmsProductModules)
-        .where(eq(cmsProductModules.productId, ep.product.productId))
-        .orderBy(asc(cmsProductModules.orderIndex));
+      const prodModLinks = modulesByProduct.get(ep.product.productId) || [];
 
       let totalUnitCount = 0;
       let completedUnitCount = 0;
       let completedModuleCount = 0;
       for (const pmLink of prodModLinks) {
-        const muLinks = await db.select().from(cmsModuleUnits)
-          .where(eq(cmsModuleUnits.moduleId, pmLink.moduleId));
+        const muLinks = unitsByModule.get(pmLink.moduleId) || [];
         totalUnitCount += muLinks.length;
         const doneInModule = muLinks.filter(mu => completedUnitIds.has(mu.unitId)).length;
         completedUnitCount += doneInModule;

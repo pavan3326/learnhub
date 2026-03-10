@@ -361,7 +361,7 @@ Select and sequence the most relevant units from the catalog to create a learnin
   const ai = getGeminiClient();
   const result = await withRetry(async () => {
     const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash",
+      model: "gemini-2.5-flash",
       contents: [{ parts: [{ text: userPrompt }] }],
       config: {
         systemInstruction: PATH_GENERATION_SYSTEM_PROMPT,
@@ -415,7 +415,7 @@ Identify 2-5 natural learning paths from this content. Return as a JSON object.`
   const ai = getGeminiClient();
   const result = await withRetry(async () => {
     const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash",
+      model: "gemini-2.5-flash",
       contents: [{ parts: [{ text: userPrompt }] }],
       config: {
         systemInstruction: CLUSTER_SYSTEM_PROMPT,
@@ -475,7 +475,7 @@ Analyze the current path's topic and skill coverage. Identify gaps and suggest a
   const ai = getGeminiClient();
   const result = await withRetry(async () => {
     const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash",
+      model: "gemini-2.5-flash",
       contents: [{ parts: [{ text: userPrompt }] }],
       config: {
         systemInstruction: PATH_GENERATION_SYSTEM_PROMPT,
@@ -517,7 +517,7 @@ Infer prerequisite relationships between these units. Return as a JSON array.`;
   const ai = getGeminiClient();
   const result = await withRetry(async () => {
     const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash",
+      model: "gemini-2.5-flash",
       contents: [{ parts: [{ text: userPrompt }] }],
       config: {
         systemInstruction: PREREQUISITE_SYSTEM_PROMPT,
@@ -565,7 +565,7 @@ Generate a SINGLE professional credential badge for completing this entire learn
 
   const result = await withRetry(async () => {
     const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash",
+      model: "gemini-2.5-flash",
       contents: [{ parts: [{ text: userPrompt }] }],
       config: {
         systemInstruction: `You are an enterprise BFSI credentialing designer. Generate a single professional badge for learning path completion.
