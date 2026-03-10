@@ -8,7 +8,7 @@ import { registerObjectStorageRoutes } from "./replit_integrations/object_storag
 import { extractScormPackage, getScormContentPath, getScormFileMimeType } from "./scorm-processor";
 import * as fs from "fs";
 import { db, pool } from "./db";
-import { sql, eq, and, desc, asc, inArray, gte } from "drizzle-orm";
+import { sql, eq, and, desc, asc, inArray, gte, like } from "drizzle-orm";
 import { validateStatusChange, getUserCapabilities, getAvailableTransitions, getProductQuickPublishMode } from "./workflow";
 import { logAudit, logActivity, getActorName } from "./audit";
 import { computeUnitDuration, computeModuleDuration, computeProductDuration } from "./duration-engine";
@@ -11193,10 +11193,11 @@ export async function registerRoutes(
             durationMins: exp.estimatedDurationMins,
             scormVersion: exp.scorm.version,
           });
+          const safeTitle = exp.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
           scormAssets.push({
             action: "create",
             studioProjectId: studioId,
-            fileName: `${studioId}-scorm.zip`,
+            fileName: `${safeTitle}-scorm.zip`,
             zipUrl: exp.scorm.zipUrl,
             scormVersion: exp.scorm.version,
             launchUrl: exp.scorm.launchUrl,
@@ -11411,6 +11412,20 @@ export async function registerRoutes(
     }
   });
 
+  // Helper: generate a unique key by appending -2, -3, etc. if the base key already exists
+  async function makeUniqueKey(
+    baseKey: string,
+    table: any,
+    keyColumn: any,
+  ): Promise<string> {
+    const existing = await db.select({ key: keyColumn }).from(table).where(like(keyColumn, `${baseKey}%`));
+    const existingKeys = new Set(existing.map((r: any) => r.key));
+    if (!existingKeys.has(baseKey)) return baseKey;
+    let suffix = 2;
+    while (existingKeys.has(`${baseKey}-${suffix}`)) suffix++;
+    return `${baseKey}-${suffix}`;
+  }
+
   // Confirm import — executes the full transaction
   app.post("/api/cms/studio/import/confirm", async (req, res) => {
     try {
@@ -11479,7 +11494,8 @@ export async function registerRoutes(
           estimatedDurationMins: (unitPreview.estimatedDurationMins || 0),
         });
       } else {
-        const contentKey = unitPreview.contentKey || finalTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        const baseContentKey = unitPreview.contentKey || finalTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        const contentKey = await makeUniqueKey(baseContentKey, cmsLearningUnits, cmsLearningUnits.contentKey);
         const newUnit = await storage.createCMSLearningUnit({
           title: finalTitle,
           contentKey,
@@ -11532,9 +11548,12 @@ export async function registerRoutes(
           const zipBuffer = Buffer.from(arrayBuf);
 
           // Create asset record
+          const projectTitle = block.studioProject || block.studioProjectId;
+          const safeProjectName = projectTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+          const assetFileName = scormInfo.fileName || `${safeProjectName}-scorm.zip`;
           const asset = await storage.createCMSAsset({
-            name: scormInfo.fileName || `${block.studioProjectId}-scorm.zip`,
-            originalFilename: scormInfo.fileName,
+            name: assetFileName,
+            originalFilename: assetFileName,
             fileType: "application/zip",
             category: "scorm",
             url: scormInfo.zipUrl,
@@ -11595,7 +11614,8 @@ export async function registerRoutes(
           if (exp.assessment?.questions) fullQuestions.push(...exp.assessment.questions);
         }
 
-        const assessmentKey = `${finalTitle}-assessment`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        const baseAssessmentKey = `${finalTitle}-assessment`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        const assessmentKey = await makeUniqueKey(baseAssessmentKey, cmsAssessments, cmsAssessments.assessmentKey);
 
         const assessment = await storage.createCMSAssessment({
           title: preview.assessment.title || `${finalTitle} Assessment`,
@@ -11614,7 +11634,8 @@ export async function registerRoutes(
         for (let idx = 0; idx < fullQuestions.length; idx++) {
           const q = fullQuestions[idx];
           const dbType = typeMap[q.type] || q.type;
-          const questionKey = `${assessmentKey}-q${idx + 1}`;
+          const baseQuestionKey = `${assessmentKey}-q${idx + 1}`;
+          const questionKey = await makeUniqueKey(baseQuestionKey, cmsQuestions, cmsQuestions.questionKey);
 
           const metadata: Record<string, any> = {};
           if (q.difficulty) metadata.difficulty = q.difficulty;
@@ -11667,7 +11688,10 @@ export async function registerRoutes(
         sendProgress(4, "Creating achievement badge", preview.badge.title);
         const badge = await storage.createCMSBadge({
           title: preview.badge.title,
-          badgeKey: preview.badge.badgeKey || preview.badge.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+          badgeKey: await makeUniqueKey(
+            preview.badge.badgeKey || preview.badge.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+            cmsBadges, cmsBadges.badgeKey
+          ),
           description: preview.badge.description,
           category: preview.badge.category || "domain_mastery",
           tier: preview.badge.tier || "bronze",

@@ -37,6 +37,7 @@ import {
   AlertTriangle,
   History,
   Circle,
+  BookOpen,
 } from "lucide-react";
 
 interface StudioProject {
@@ -460,6 +461,18 @@ export default function StudioImport() {
             <CardDescription>
               Select one or more published projects from LMS Video Studio to import as SCORM blocks
             </CardDescription>
+            {/* Context banner — selected product, module, LU */}
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+              <Badge variant="outline" className="gap-1"><Package className="h-3 w-3" />{products?.find((p: CMSProduct) => p.productId === selectedProductId)?.title}</Badge>
+              <ArrowRight className="h-3 w-3 text-muted-foreground" />
+              <Badge variant="outline" className="gap-1"><BookOpen className="h-3 w-3" />{modules?.find((m: CMSModule) => m.moduleId === selectedModuleId)?.title}</Badge>
+              {unitTitle && (
+                <>
+                  <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                  <Badge variant="outline" className="gap-1"><FileCode className="h-3 w-3" />{unitTitle}</Badge>
+                </>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Search bar */}
@@ -510,18 +523,20 @@ export default function StudioImport() {
                   return (
                     <div
                       key={project.vvid}
-                      className={`flex items-center gap-3 p-3 border rounded-lg cursor-pointer transition-colors ${
-                        isSelected
-                          ? "border-primary bg-primary/5"
+                      className={`flex items-center gap-3 p-3 border rounded-lg transition-colors ${
+                        previewMutation.isPending
+                          ? "opacity-60 cursor-not-allowed"
+                          : isSelected
+                          ? "border-primary bg-primary/5 cursor-pointer"
                           : alreadyImported
-                          ? "border-green-200 bg-green-50 dark:bg-green-950/20"
-                          : "hover:bg-muted/50"
+                          ? "border-green-200 bg-green-50 dark:bg-green-950/20 cursor-default"
+                          : "hover:bg-muted/50 cursor-pointer"
                       }`}
-                      onClick={() => !alreadyImported && toggleProject(project.vvid)}
+                      onClick={() => !alreadyImported && !previewMutation.isPending && toggleProject(project.vvid)}
                     >
                       <Checkbox
                         checked={isSelected}
-                        disabled={!!alreadyImported}
+                        disabled={!!alreadyImported || previewMutation.isPending}
                         onCheckedChange={() => toggleProject(project.vvid)}
                       />
                       <div className="flex-1 min-w-0">
@@ -601,6 +616,14 @@ export default function StudioImport() {
               <CardDescription>
                 Review everything that will be created. Toggle sections on or off, then confirm.
               </CardDescription>
+              {/* Context banner — selected product, module, LU */}
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                <Badge variant="outline" className="gap-1"><Package className="h-3 w-3" />{products?.find((p: CMSProduct) => p.productId === selectedProductId)?.title}</Badge>
+                <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                <Badge variant="outline" className="gap-1"><BookOpen className="h-3 w-3" />{modules?.find((m: CMSModule) => m.moduleId === selectedModuleId)?.title}</Badge>
+                <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                <Badge variant="outline" className="gap-1"><FileCode className="h-3 w-3" />{unitTitle || previewData.learningUnit?.title || "Auto-generated"}</Badge>
+              </div>
             </CardHeader>
             <CardContent>
               <div className="grid gap-3 md:grid-cols-4">
