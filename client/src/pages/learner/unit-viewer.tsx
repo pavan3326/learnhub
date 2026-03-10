@@ -934,6 +934,7 @@ function ContentBlock({ block, onBlockComplete, unitId, blockIndex }: { block: C
   const data = block.contentData;
 
   switch (block.blockType) {
+    case "rich_text":
     case "text":
       return <TextBlock data={data} />;
     case "video":
@@ -959,8 +960,8 @@ function ContentBlock({ block, onBlockComplete, unitId, blockIndex }: { block: C
     case "tabs":
       return <TabsBlock data={data} />;
     case "scorm":
-      return data?.packageId && unitId ? (
-        <ScormPlayer packageId={data.packageId} unitId={unitId} onComplete={onBlockComplete} />
+      return (data?.packageId || data?.scormPackageId) && unitId ? (
+        <ScormPlayer packageId={data.packageId || data.scormPackageId} unitId={unitId} onComplete={onBlockComplete} />
       ) : (
         <div className="p-4 bg-muted rounded-lg">
           <p className="text-muted-foreground">SCORM package not configured</p>
@@ -981,6 +982,7 @@ function getStepLabel(block: CMSUnitBlock, index: number): string {
   if (data?.title) return data.title;
   const typeLabels: Record<string, string> = {
     text: "Reading",
+    rich_text: "Reading",
     video: "Video",
     image: "Visual",
     file: "Resource",

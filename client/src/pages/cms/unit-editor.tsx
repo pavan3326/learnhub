@@ -1317,6 +1317,7 @@ function TabsBlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (
 
 function BlockEditor({ block, onUpdate }: { block: CMSUnitBlock; onUpdate: (data: Record<string, any>) => void }) {
   switch (block.blockType) {
+    case "rich_text":
     case "text":
       return <TextBlockEditor block={block} onUpdate={onUpdate} />;
     case "video":

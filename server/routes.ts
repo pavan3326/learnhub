@@ -11646,7 +11646,7 @@ export async function registerRoutes(
             blockType: "scorm",
             orderIndex: blockOrder++,
             contentData: {
-              scormPackageId: pkg.packageId,
+              packageId: pkg.packageId,
               assetId: asset.assetId,
               title: block.studioProject,
               durationMins: block.durationMins,
