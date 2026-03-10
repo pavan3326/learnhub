@@ -361,89 +361,91 @@ function PathReviewPanel({
   };
 
   return (
-    <div className="flex flex-col gap-4 flex-1 overflow-hidden">
-      {/* Header info */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold">{suggestion.title}</h3>
-          <Badge className={difficultyBadge(suggestion.difficultyProgression)}>
-            {suggestion.difficultyProgression}
-          </Badge>
-        </div>
-        <p className="text-sm text-muted-foreground">{suggestion.description}</p>
-        {suggestion.objective && (
-          <p className="text-sm"><strong>Objective:</strong> {suggestion.objective}</p>
-        )}
-        <div className="flex items-center gap-4 text-sm text-muted-foreground">
-          <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {suggestion.estimatedDurationMins > 0 ? `~${Math.round(suggestion.estimatedDurationMins / 60 * 10) / 10}h` : "Duration TBD"}</span>
-          <span>{suggestion.units.length} units</span>
-          <span>{suggestion.skillsCovered.length} skills</span>
-          <span>{suggestion.topicsCovered.length} topics</span>
-        </div>
-      </div>
-
-      {/* Gaps warning */}
-      {suggestion.gaps.length > 0 && (
-        <Card className="p-3 border-amber-200 bg-amber-50 dark:bg-amber-900/10 dark:border-amber-800">
-          <div className="flex items-start gap-2">
-            <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
-            <div>
-              <h4 className="text-sm font-medium text-amber-800 dark:text-amber-400">Knowledge Gaps Detected</h4>
-              {suggestion.gaps.map((gap, i) => (
-                <p key={i} className="text-xs text-amber-700 dark:text-amber-500 mt-1">
-                  <strong>{gap.description}</strong> — {gap.suggestedAction}
-                </p>
-              ))}
+    <div className="flex flex-col gap-4 flex-1 min-h-0">
+      <ScrollArea className="flex-1 min-h-0">
+        <div className="space-y-4 pr-3">
+          {/* Header info */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold">{suggestion.title}</h3>
+              <Badge className={difficultyBadge(suggestion.difficultyProgression)}>
+                {suggestion.difficultyProgression}
+              </Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">{suggestion.description}</p>
+            {suggestion.objective && (
+              <p className="text-sm"><strong>Objective:</strong> {suggestion.objective}</p>
+            )}
+            <div className="flex items-center gap-4 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {suggestion.estimatedDurationMins > 0 ? `~${Math.round(suggestion.estimatedDurationMins / 60 * 10) / 10}h` : "Duration TBD"}</span>
+              <span>{suggestion.units.length} units</span>
+              <span>{suggestion.skillsCovered.length} skills</span>
+              <span>{suggestion.topicsCovered.length} topics</span>
             </div>
           </div>
-        </Card>
-      )}
 
-      {/* Unit list */}
-      <ScrollArea className="flex-1 -mx-1 px-1">
-        <div className="space-y-2">
-          {suggestion.units.map((unit, i) => (
-            <div key={unit.unitId} className="flex items-start gap-3 p-3 rounded-lg border">
-              <div className="flex flex-col items-center gap-1">
-                <span className="text-xs font-mono text-muted-foreground w-6 text-center">{i + 1}</span>
-                <GripVertical className="h-3.5 w-3.5 text-muted-foreground/50" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium truncate">{unit.title}</span>
-                  <Badge variant="outline" className={`text-xs shrink-0 ${relevanceColor(unit.relevanceScore)}`}>
-                    {unit.relevanceScore}%
-                  </Badge>
+          {/* Gaps warning */}
+          {suggestion.gaps.length > 0 && (
+            <Card className="p-3 border-amber-200 bg-amber-50 dark:bg-amber-900/10 dark:border-amber-800">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
+                <div>
+                  <h4 className="text-sm font-medium text-amber-800 dark:text-amber-400">Knowledge Gaps Detected</h4>
+                  {suggestion.gaps.map((gap, i) => (
+                    <p key={i} className="text-xs text-amber-700 dark:text-amber-500 mt-1">
+                      <strong>{gap.description}</strong> — {gap.suggestedAction}
+                    </p>
+                  ))}
                 </div>
-                <p className="text-xs text-muted-foreground mt-0.5">{unit.rationale}</p>
               </div>
-            </div>
-          ))}
+            </Card>
+          )}
+
+          {/* Unit list */}
+          <div className="space-y-2">
+            {suggestion.units.map((unit, i) => (
+              <div key={unit.unitId} className="flex items-start gap-3 p-3 rounded-lg border">
+                <div className="flex flex-col items-center gap-1">
+                  <span className="text-xs font-mono text-muted-foreground w-6 text-center">{i + 1}</span>
+                  <GripVertical className="h-3.5 w-3.5 text-muted-foreground/50" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium truncate">{unit.title}</span>
+                    <Badge variant="outline" className={`text-xs shrink-0 ${relevanceColor(unit.relevanceScore)}`}>
+                      {unit.relevanceScore}%
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-0.5">{unit.rationale}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Topics & Skills */}
+          <div className="grid grid-cols-2 gap-3">
+            {suggestion.topicsCovered.length > 0 && (
+              <div>
+                <h4 className="text-xs font-semibold mb-1">Topics Covered</h4>
+                <div className="flex flex-wrap gap-1">
+                  {suggestion.topicsCovered.map(t => <Badge key={t} variant="secondary" className="text-xs">{t}</Badge>)}
+                </div>
+              </div>
+            )}
+            {suggestion.skillsCovered.length > 0 && (
+              <div>
+                <h4 className="text-xs font-semibold mb-1">Skills Built</h4>
+                <div className="flex flex-wrap gap-1">
+                  {suggestion.skillsCovered.map(s => <Badge key={s} variant="outline" className="text-xs">{s}</Badge>)}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </ScrollArea>
 
-      {/* Topics & Skills */}
-      <div className="grid grid-cols-2 gap-3">
-        {suggestion.topicsCovered.length > 0 && (
-          <div>
-            <h4 className="text-xs font-semibold mb-1">Topics Covered</h4>
-            <div className="flex flex-wrap gap-1">
-              {suggestion.topicsCovered.map(t => <Badge key={t} variant="secondary" className="text-xs">{t}</Badge>)}
-            </div>
-          </div>
-        )}
-        {suggestion.skillsCovered.length > 0 && (
-          <div>
-            <h4 className="text-xs font-semibold mb-1">Skills Built</h4>
-            <div className="flex flex-wrap gap-1">
-              {suggestion.skillsCovered.map(s => <Badge key={s} variant="outline" className="text-xs">{s}</Badge>)}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Actions */}
-      <div className="flex items-center justify-between pt-2 border-t">
+      {/* Actions — pinned at bottom */}
+      <div className="flex items-center justify-between pt-2 border-t shrink-0">
         <Button variant="outline" onClick={onBack}>Back</Button>
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">

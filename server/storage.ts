@@ -2524,6 +2524,22 @@ export class DatabaseStorage implements IStorage {
     await db.delete(cmsAssets).where(eq(cmsAssets.assetId, assetId));
   }
 
+  async getAssetUsage(assetId: string): Promise<{ unitBlocks: any[]; products: any[]; badges: any[]; certifications: any[]; scormPackages: any[] }> {
+    const [unitBlocks, products, badges, certifications, scormPkgs] = await Promise.all([
+      db.select({ blockId: cmsUnitBlocks.blockId, unitId: cmsUnitBlocks.unitId, blockType: cmsUnitBlocks.blockType })
+        .from(cmsUnitBlocks).where(eq(cmsUnitBlocks.assetId, assetId)),
+      db.select({ productId: cmsProducts.productId, title: cmsProducts.title })
+        .from(cmsProducts).where(eq(cmsProducts.thumbnailAssetId, assetId)),
+      db.select({ badgeId: cmsBadges.badgeId, title: cmsBadges.title })
+        .from(cmsBadges).where(eq(cmsBadges.iconAssetId, assetId)),
+      db.select({ certificationId: cmsCertifications.certificationId, title: cmsCertifications.title })
+        .from(cmsCertifications).where(eq(cmsCertifications.certificateTemplateAssetId, assetId)),
+      db.select({ packageId: scormPackages.packageId, title: scormPackages.title })
+        .from(scormPackages).where(eq(scormPackages.assetId, assetId)),
+    ]);
+    return { unitBlocks, products, badges, certifications, scormPackages: scormPkgs };
+  }
+
   async getCMSAssetFolders(parentFolderId?: string): Promise<CMSAssetFolder[]> {
     if (parentFolderId) {
       return await db.select().from(cmsAssetFolders)
@@ -2534,6 +2550,19 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(cmsAssetFolders)
       .where(isNull(cmsAssetFolders.parentFolderId))
       .orderBy(cmsAssetFolders.name);
+  }
+
+  async getCMSAssetFolderCounts(folderIds: string[]): Promise<Record<string, number>> {
+    if (folderIds.length === 0) return {};
+    const rows = await db.select({ folderId: cmsAssets.folderId, cnt: count() })
+      .from(cmsAssets)
+      .where(inArray(cmsAssets.folderId, folderIds))
+      .groupBy(cmsAssets.folderId);
+    const result: Record<string, number> = {};
+    for (const row of rows) {
+      if (row.folderId) result[row.folderId] = row.cnt;
+    }
+    return result;
   }
 
   async getCMSAssetFolder(folderId: string): Promise<CMSAssetFolder | undefined> {

@@ -94,6 +94,7 @@ interface CMSAssetFolder {
   path: string;
   createdBy: string | null;
   createdAt: string;
+  assetCount?: number;
 }
 
 function getCategoryIcon(category: AssetCategory) {
@@ -145,6 +146,13 @@ export default function CMSMedia() {
   const [moveTargetFolderId, setMoveTargetFolderId] = useState<string>("__root__");
   const [renamingAsset, setRenamingAsset] = useState(false);
   const [renameAssetName, setRenameAssetName] = useState("");
+  const [deletingAsset, setDeletingAsset] = useState<CMSAsset | null>(null);
+  const [assetUsage, setAssetUsage] = useState<{ unitBlocks: any[]; products: any[]; badges: any[]; certifications: any[]; scormPackages: any[]; totalReferences: number } | null>(null);
+  const [selectedAssetIds, setSelectedAssetIds] = useState<Set<string>>(new Set());
+  const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
+  const [bulkMoveTargetFolderId, setBulkMoveTargetFolderId] = useState<string>("__root__");
+  const [movingFolder, setMovingFolder] = useState<CMSAssetFolder | null>(null);
+  const [moveFolderTargetId, setMoveFolderTargetId] = useState<string>("__root__");
 
   const { data: assets, isLoading: loadingAssets } = useQuery<CMSAsset[]>({
     queryKey: ["/api/cms/assets", categoryFilter, currentFolderId],
@@ -181,12 +189,30 @@ export default function CMSMedia() {
   });
 
   const deleteAssetMutation = useMutation({
-    mutationFn: async (assetId: string) => {
-      return apiRequest("DELETE", `/api/cms/assets/${assetId}`);
+    mutationFn: async ({ assetId, force }: { assetId: string; force?: boolean }) => {
+      const url = force ? `/api/cms/assets/${assetId}?force=true` : `/api/cms/assets/${assetId}`;
+      const res = await fetch(url, { method: "DELETE", credentials: "include" });
+      const data = await res.json();
+      if (res.status === 409) {
+        return { conflict: true, ...data };
+      }
+      if (!res.ok) throw new Error(data.error || "Delete failed");
+      return { conflict: false };
     },
-    onSuccess: () => {
+    onSuccess: (result, variables) => {
+      if (result.conflict) {
+        // Show usage warning — find asset in current data
+        const asset = assets?.find(a => a.assetId === variables.assetId) || selectedAsset;
+        if (asset) {
+          setDeletingAsset(asset);
+          setAssetUsage(result as any);
+        }
+        return;
+      }
       queryClient.invalidateQueries({ queryKey: ["/api/cms/assets"] });
       setSelectedAsset(null);
+      setDeletingAsset(null);
+      setAssetUsage(null);
       toast({ title: "Asset deleted successfully" });
     },
     onError: (error: Error) => {
@@ -271,6 +297,21 @@ export default function CMSMedia() {
     },
   });
 
+  const moveFolderMutation = useMutation({
+    mutationFn: async ({ folderId, parentFolderId }: { folderId: string; parentFolderId: string | null }) => {
+      return apiRequest("PATCH", `/api/cms/asset-folders/${folderId}`, { parentFolderId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cms/asset-folders"] });
+      setMovingFolder(null);
+      setMoveFolderTargetId("__root__");
+      toast({ title: "Folder moved successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to move folder", description: error.message, variant: "destructive" });
+    },
+  });
+
   // Fetch all folders for the move-to-folder picker
   const { data: allFolders } = useQuery<CMSAssetFolder[]>({
     queryKey: ["/api/cms/asset-folders/all"],
@@ -278,7 +319,7 @@ export default function CMSMedia() {
       const res = await fetch("/api/cms/asset-folders/all");
       return res.json();
     },
-    enabled: !!movingAsset,
+    enabled: !!movingAsset || bulkMoveOpen || !!movingFolder,
   });
 
   const handleUploadComplete = async (result: { successful?: Array<{ uploadURL?: string; size?: number; name?: string; type?: string; meta?: Record<string, unknown> }> }) => {
@@ -477,6 +518,19 @@ export default function CMSMedia() {
         </div>
       </div>
 
+      {selectedAssetIds.size > 0 && (
+        <div className="flex items-center gap-3 px-4 py-2 bg-primary/10 border border-primary/20 rounded-lg">
+          <span className="text-sm font-medium">{selectedAssetIds.size} selected</span>
+          <Button size="sm" variant="outline" onClick={() => setBulkMoveOpen(true)}>
+            <FolderInput className="h-4 w-4 mr-1" />
+            Move Selected
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelectedAssetIds(new Set())}>
+            Clear Selection
+          </Button>
+        </div>
+      )}
+
       {loadingAssets ? (
         <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {[...Array(12)].map((_, i) => (
@@ -510,6 +564,14 @@ export default function CMSMedia() {
                           <Pencil className="h-4 w-4 mr-2" />
                           Rename
                         </DropdownMenuItem>
+                        <DropdownMenuItem onClick={(e) => {
+                          e.stopPropagation();
+                          setMovingFolder(folder);
+                          setMoveFolderTargetId(folder.parentFolderId || "__root__");
+                        }}>
+                          <FolderInput className="h-4 w-4 mr-2" />
+                          Move to Folder
+                        </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           className="text-destructive"
@@ -529,6 +591,11 @@ export default function CMSMedia() {
                     <span className="text-sm font-medium text-center truncate w-full">
                       {folder.name}
                     </span>
+                    {typeof folder.assetCount === "number" && (
+                      <span className="text-xs text-muted-foreground mt-1">
+                        {folder.assetCount} {folder.assetCount === 1 ? "item" : "items"}
+                      </span>
+                    )}
                   </CardContent>
                 </Card>
               ))}
@@ -542,10 +609,25 @@ export default function CMSMedia() {
                 return (
                   <Card
                     key={asset.assetId}
-                    className="hover-elevate cursor-pointer overflow-hidden group relative"
+                    className={`hover-elevate cursor-pointer overflow-hidden group relative ${selectedAssetIds.has(asset.assetId) ? "ring-2 ring-primary" : ""}`}
                     onClick={() => setSelectedAsset(asset)}
                     data-testid={`asset-${asset.assetId}`}
                   >
+                    <div className="absolute top-2 right-2 z-10" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-gray-300 accent-primary cursor-pointer"
+                        checked={selectedAssetIds.has(asset.assetId)}
+                        onChange={() => {
+                          setSelectedAssetIds(prev => {
+                            const next = new Set(prev);
+                            if (next.has(asset.assetId)) next.delete(asset.assetId);
+                            else next.add(asset.assetId);
+                            return next;
+                          });
+                        }}
+                      />
+                    </div>
                     <div className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
@@ -574,7 +656,7 @@ export default function CMSMedia() {
                             className="text-destructive"
                             onClick={(e) => {
                               e.stopPropagation();
-                              deleteAssetMutation.mutate(asset.assetId);
+                              deleteAssetMutation.mutate({ assetId: asset.assetId });
                             }}
                           >
                             <Trash2 className="h-4 w-4 mr-2" />
@@ -593,7 +675,7 @@ export default function CMSMedia() {
                       ) : (
                         <IconComponent className="h-12 w-12 text-muted-foreground" />
                       )}
-                      <Badge className="absolute top-2 right-2" variant="secondary">
+                      <Badge className="absolute bottom-2 right-2" variant="secondary">
                         {asset.category}
                       </Badge>
                     </div>
@@ -614,6 +696,20 @@ export default function CMSMedia() {
               <table className="w-full">
                 <thead className="bg-muted/50">
                   <tr>
+                    <th className="p-3 w-[40px]">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-gray-300 accent-primary cursor-pointer"
+                        checked={filteredAssets?.length ? filteredAssets.every(a => selectedAssetIds.has(a.assetId)) : false}
+                        onChange={() => {
+                          if (filteredAssets?.every(a => selectedAssetIds.has(a.assetId))) {
+                            setSelectedAssetIds(new Set());
+                          } else {
+                            setSelectedAssetIds(new Set(filteredAssets?.map(a => a.assetId) || []));
+                          }
+                        }}
+                      />
+                    </th>
                     <th className="text-left p-3 text-sm font-medium">Name</th>
                     <th className="text-left p-3 text-sm font-medium">Type</th>
                     <th className="text-left p-3 text-sm font-medium">Size</th>
@@ -627,10 +723,25 @@ export default function CMSMedia() {
                     return (
                       <tr
                         key={asset.assetId}
-                        className="border-t hover-elevate cursor-pointer"
+                        className={`border-t hover-elevate cursor-pointer ${selectedAssetIds.has(asset.assetId) ? "bg-primary/5" : ""}`}
                         onClick={() => setSelectedAsset(asset)}
                         data-testid={`asset-row-${asset.assetId}`}
                       >
+                        <td className="p-3" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 rounded border-gray-300 accent-primary cursor-pointer"
+                            checked={selectedAssetIds.has(asset.assetId)}
+                            onChange={() => {
+                              setSelectedAssetIds(prev => {
+                                const next = new Set(prev);
+                                if (next.has(asset.assetId)) next.delete(asset.assetId);
+                                else next.add(asset.assetId);
+                                return next;
+                              });
+                            }}
+                          />
+                        </td>
                         <td className="p-3">
                           <div className="flex items-center gap-3">
                             <div className="h-10 w-10 rounded bg-muted flex items-center justify-center">
@@ -686,7 +797,7 @@ export default function CMSMedia() {
                                 className="text-destructive"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  deleteAssetMutation.mutate(asset.assetId);
+                                  deleteAssetMutation.mutate({ assetId: asset.assetId });
                                 }}
                               >
                                 <Trash2 className="h-4 w-4 mr-2" />
@@ -851,7 +962,7 @@ export default function CMSMedia() {
                 <div className="flex gap-2">
                   <Button
                     variant="destructive"
-                    onClick={() => deleteAssetMutation.mutate(selectedAsset.assetId)}
+                    onClick={() => deleteAssetMutation.mutate({ assetId: selectedAsset.assetId })}
                     data-testid="button-delete-asset"
                   >
                     <Trash2 className="h-4 w-4 mr-2" />
@@ -1025,6 +1136,159 @@ export default function CMSMedia() {
                 }}
                 disabled={moveAssetMutation.isPending}
                 data-testid="button-move-asset-confirm"
+              >
+                <FolderInput className="h-4 w-4 mr-2" />
+                Move Here
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Asset Usage Warning */}
+      <AlertDialog open={!!deletingAsset && !!assetUsage} onOpenChange={(v) => { if (!v) { setDeletingAsset(null); setAssetUsage(null); } }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Asset is in use</AlertDialogTitle>
+            <AlertDialogDescription>
+              "{deletingAsset?.name || deletingAsset?.originalFilename}" is referenced by {assetUsage?.totalReferences} item(s). Deleting it will break these references:
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {assetUsage && (
+            <div className="space-y-2 text-sm max-h-48 overflow-auto">
+              {assetUsage.unitBlocks.length > 0 && (
+                <div><span className="font-medium">Learning Unit Blocks:</span> {assetUsage.unitBlocks.length} block(s)</div>
+              )}
+              {assetUsage.products.length > 0 && (
+                <div><span className="font-medium">Products:</span> {assetUsage.products.map((p: any) => p.title).join(", ")}</div>
+              )}
+              {assetUsage.badges.length > 0 && (
+                <div><span className="font-medium">Badges:</span> {assetUsage.badges.map((b: any) => b.title).join(", ")}</div>
+              )}
+              {assetUsage.certifications.length > 0 && (
+                <div><span className="font-medium">Certifications:</span> {assetUsage.certifications.map((c: any) => c.title).join(", ")}</div>
+              )}
+              {assetUsage.scormPackages.length > 0 && (
+                <div><span className="font-medium">SCORM Packages:</span> {assetUsage.scormPackages.map((s: any) => s.title).join(", ")}</div>
+              )}
+            </div>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (deletingAsset) {
+                  deleteAssetMutation.mutate({ assetId: deletingAsset.assetId, force: true });
+                }
+              }}
+            >
+              Delete Anyway
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk Move Assets Dialog */}
+      <Dialog open={bulkMoveOpen} onOpenChange={(v) => { if (!v) { setBulkMoveOpen(false); setBulkMoveTargetFolderId("__root__"); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Move {selectedAssetIds.size} Asset(s)</DialogTitle>
+            <DialogDescription>Select a destination folder for the selected assets.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={bulkMoveTargetFolderId} onValueChange={setBulkMoveTargetFolderId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select folder..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__root__">
+                  <span className="flex items-center gap-2">
+                    <Folder className="h-4 w-4" />
+                    Root (no folder)
+                  </span>
+                </SelectItem>
+                {allFolders?.map((f) => (
+                  <SelectItem key={f.folderId} value={f.folderId}>
+                    <span className="flex items-center gap-2">
+                      <Folder className="h-4 w-4" />
+                      {f.path === "/" ? f.name : `${f.path.replace(/^\//, "")}/${f.name}`}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => { setBulkMoveOpen(false); setBulkMoveTargetFolderId("__root__"); }}>
+                Cancel
+              </Button>
+              <Button
+                onClick={async () => {
+                  const folderId = bulkMoveTargetFolderId === "__root__" ? null : bulkMoveTargetFolderId;
+                  for (const assetId of selectedAssetIds) {
+                    await moveAssetMutation.mutateAsync({ assetId, folderId });
+                  }
+                  setSelectedAssetIds(new Set());
+                  setBulkMoveOpen(false);
+                  setBulkMoveTargetFolderId("__root__");
+                  queryClient.invalidateQueries({ queryKey: ["/api/cms/assets"] });
+                  toast({ title: `${selectedAssetIds.size} asset(s) moved successfully` });
+                }}
+                disabled={moveAssetMutation.isPending}
+              >
+                <FolderInput className="h-4 w-4 mr-2" />
+                Move All Here
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Move Folder Dialog */}
+      <Dialog open={!!movingFolder} onOpenChange={(v) => { if (!v) { setMovingFolder(null); setMoveFolderTargetId("__root__"); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Move Folder</DialogTitle>
+            <DialogDescription>
+              Select a destination for "{movingFolder?.name}"
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={moveFolderTargetId} onValueChange={setMoveFolderTargetId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select folder..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__root__">
+                  <span className="flex items-center gap-2">
+                    <Folder className="h-4 w-4" />
+                    Root (no folder)
+                  </span>
+                </SelectItem>
+                {allFolders?.filter(f => f.folderId !== movingFolder?.folderId).map((f) => (
+                  <SelectItem key={f.folderId} value={f.folderId}>
+                    <span className="flex items-center gap-2">
+                      <Folder className="h-4 w-4" />
+                      {f.path === "/" ? f.name : `${f.path.replace(/^\//, "")}/${f.name}`}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => { setMovingFolder(null); setMoveFolderTargetId("__root__"); }}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  if (movingFolder) {
+                    moveFolderMutation.mutate({
+                      folderId: movingFolder.folderId,
+                      parentFolderId: moveFolderTargetId === "__root__" ? null : moveFolderTargetId,
+                    });
+                  }
+                }}
+                disabled={moveFolderMutation.isPending}
               >
                 <FolderInput className="h-4 w-4 mr-2" />
                 Move Here

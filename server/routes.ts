@@ -5105,7 +5105,7 @@ export async function registerRoutes(
     try {
       const authResult = await requireSystemRole(req, res, ['admin', 'author']);
       if (!authResult) return;
-      const userId = authResult;
+      const userId = authResult.userId;
 
       const { suggestion, generateBadge } = req.body;
       if (!suggestion || !suggestion.title || !Array.isArray(suggestion.units)) {
@@ -6246,6 +6246,20 @@ export async function registerRoutes(
     }
   });
 
+  // Get asset usage (where it's referenced)
+  app.get("/api/cms/assets/:id/usage", async (req, res) => {
+    try {
+      const asset = await storage.getCMSAsset(req.params.id);
+      if (!asset) return res.status(404).json({ error: "Asset not found" });
+      const usage = await storage.getAssetUsage(req.params.id);
+      const totalReferences = usage.unitBlocks.length + usage.products.length + usage.badges.length + usage.certifications.length + usage.scormPackages.length;
+      res.json({ ...usage, totalReferences });
+    } catch (error) {
+      console.error("Get asset usage error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Delete asset (requires manage_assets permission or admin/author system role)
   app.delete("/api/cms/assets/:id", async (req, res) => {
     try {
@@ -6260,6 +6274,20 @@ export async function registerRoutes(
       if (!hasAssetAccess) {
         return res.status(403).json({ error: "Insufficient permissions to manage assets" });
       }
+      // Check usage before deleting — warn if asset is linked to content
+      const force = req.query.force === "true";
+      if (!force) {
+        const usage = await storage.getAssetUsage(req.params.id);
+        const totalReferences = usage.unitBlocks.length + usage.products.length + usage.badges.length + usage.certifications.length + usage.scormPackages.length;
+        if (totalReferences > 0) {
+          return res.status(409).json({
+            error: "Asset is in use",
+            message: `This asset is referenced by ${totalReferences} item(s). Deleting it will break those references.`,
+            usage,
+            totalReferences,
+          });
+        }
+      }
       await storage.deleteCMSAsset(req.params.id);
       res.json({ message: "Asset deleted successfully" });
     } catch (error) {
@@ -6268,12 +6296,18 @@ export async function registerRoutes(
     }
   });
 
-  // Get asset folders
+  // Get asset folders (with asset counts)
   app.get("/api/cms/asset-folders", async (req, res) => {
     try {
       const { parentId } = req.query;
       const folders = await storage.getCMSAssetFolders(parentId as string | undefined);
-      res.json(folders);
+      const folderIds = folders.map(f => f.folderId);
+      const counts = await storage.getCMSAssetFolderCounts(folderIds);
+      const foldersWithCounts = folders.map(f => ({
+        ...f,
+        assetCount: counts[f.folderId] || 0,
+      }));
+      res.json(foldersWithCounts);
     } catch (error) {
       console.error("Get asset folders error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -6309,7 +6343,7 @@ export async function registerRoutes(
     }
   });
 
-  // Rename asset folder
+  // Update asset folder (rename or move)
   app.patch("/api/cms/asset-folders/:id", async (req, res) => {
     try {
       const actorId = req.headers["x-user-id"] as string;
@@ -6323,17 +6357,37 @@ export async function registerRoutes(
       if (!hasAssetAccess) {
         return res.status(403).json({ error: "Insufficient permissions to manage assets" });
       }
-      const { name } = req.body;
-      if (!name) {
-        return res.status(400).json({ error: "name is required" });
+      const { name, parentFolderId } = req.body;
+      if (!name && parentFolderId === undefined) {
+        return res.status(400).json({ error: "name or parentFolderId is required" });
       }
-      const updated = await storage.updateCMSAssetFolder(req.params.id, { name });
+      // Prevent moving a folder into itself
+      if (parentFolderId === req.params.id) {
+        return res.status(400).json({ error: "Cannot move a folder into itself" });
+      }
+      const updateData: Record<string, any> = {};
+      if (name) updateData.name = name;
+      if (parentFolderId !== undefined) {
+        updateData.parentFolderId = parentFolderId;
+        // Update path based on new parent
+        if (parentFolderId) {
+          const parentFolder = await storage.getCMSAssetFolder(parentFolderId);
+          if (parentFolder) {
+            const folderName = name || (await storage.getCMSAssetFolder(req.params.id))?.name || "folder";
+            updateData.path = parentFolder.path === "/" ? `/${folderName}` : `${parentFolder.path}/${folderName}`;
+          }
+        } else {
+          const folderName = name || (await storage.getCMSAssetFolder(req.params.id))?.name || "folder";
+          updateData.path = `/${folderName}`;
+        }
+      }
+      const updated = await storage.updateCMSAssetFolder(req.params.id, updateData);
       if (!updated) {
         return res.status(404).json({ error: "Folder not found" });
       }
       res.json(updated);
     } catch (error) {
-      console.error("Rename asset folder error:", error);
+      console.error("Update asset folder error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
