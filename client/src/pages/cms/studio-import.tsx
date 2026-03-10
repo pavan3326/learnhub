@@ -38,6 +38,7 @@ import {
   History,
   Circle,
   BookOpen,
+  RefreshCw,
 } from "lucide-react";
 
 interface StudioProject {
@@ -475,15 +476,26 @@ export default function StudioImport() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            {/* Search bar */}
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search projects..."
-                className="pl-9"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
+            {/* Search bar + refresh */}
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search projects..."
+                  className="pl-9"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+              <Button
+                variant="outline"
+                size="icon"
+                disabled={loadingStudio}
+                onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/cms/studio/projects"] })}
+                title="Refresh projects from Studio"
+              >
+                <RefreshCw className={`h-4 w-4 ${loadingStudio ? "animate-spin" : ""}`} />
+              </Button>
             </div>
 
             {/* Error state */}
