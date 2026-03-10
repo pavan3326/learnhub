@@ -4806,6 +4806,73 @@ export async function registerRoutes(
     }
   });
 
+  // Badge Analytics (must be before :id route)
+  app.get("/api/cms/badges/analytics", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      // Get all badges
+      const allBadges = await storage.getCMSBadges();
+      
+      // Get issuance counts per badge
+      const badgeStats = await Promise.all(allBadges.map(async (badge: any) => {
+        let issuedCount = 0;
+        try {
+          const deps = await storage.getBadgeDependencies(badge.badgeId);
+          issuedCount = deps.issuedCount;
+        } catch { /* table may not exist */ }
+        return {
+          badgeId: badge.badgeId,
+          title: badge.title,
+          category: badge.category,
+          tier: badge.tier,
+          points: badge.points,
+          status: badge.status,
+          issuedCount,
+        };
+      }));
+
+      // Aggregate stats
+      const totalBadges = allBadges.length;
+      const publishedBadges = allBadges.filter((b: any) => b.status === "published").length;
+      const totalIssued = badgeStats.reduce((sum, b) => sum + b.issuedCount, 0);
+      
+      const byCategory: Record<string, { count: number; issued: number }> = {};
+      const byTier: Record<string, { count: number; issued: number }> = {};
+      
+      for (const b of badgeStats) {
+        const cat = b.category || "uncategorized";
+        if (!byCategory[cat]) byCategory[cat] = { count: 0, issued: 0 };
+        byCategory[cat].count++;
+        byCategory[cat].issued += b.issuedCount;
+
+        const tier = b.tier || "untiered";
+        if (!byTier[tier]) byTier[tier] = { count: 0, issued: 0 };
+        byTier[tier].count++;
+        byTier[tier].issued += b.issuedCount;
+      }
+
+      // Top badges by issuance
+      const topBadges = [...badgeStats]
+        .sort((a, b) => b.issuedCount - a.issuedCount)
+        .slice(0, 10);
+
+      res.json({
+        totalBadges,
+        publishedBadges,
+        totalIssued,
+        byCategory,
+        byTier,
+        topBadges,
+        badges: badgeStats,
+      });
+    } catch (error: any) {
+      console.error("Badge analytics error:", error);
+      res.status(500).json({ error: "Failed to load badge analytics" });
+    }
+  });
+
   app.get("/api/cms/badges/:id", async (req, res) => {
     try {
       const badge = await storage.getCMSBadge(req.params.id);
@@ -5214,73 +5281,6 @@ export async function registerRoutes(
     } catch (error) {
       console.error("CMS audit logs error:", error);
       res.status(500).json({ error: "Internal server error" });
-    }
-  });
-
-  // Badge Analytics
-  app.get("/api/cms/badges/analytics", async (req, res) => {
-    try {
-      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
-      if (!authResult) return;
-
-      // Get all badges
-      const allBadges = await storage.getCMSBadges();
-      
-      // Get issuance counts per badge
-      const badgeStats = await Promise.all(allBadges.map(async (badge: any) => {
-        let issuedCount = 0;
-        try {
-          const deps = await storage.getBadgeDependencies(badge.badgeId);
-          issuedCount = deps.issuedCount;
-        } catch { /* table may not exist */ }
-        return {
-          badgeId: badge.badgeId,
-          title: badge.title,
-          category: badge.category,
-          tier: badge.tier,
-          points: badge.points,
-          status: badge.status,
-          issuedCount,
-        };
-      }));
-
-      // Aggregate stats
-      const totalBadges = allBadges.length;
-      const publishedBadges = allBadges.filter((b: any) => b.status === "published").length;
-      const totalIssued = badgeStats.reduce((sum, b) => sum + b.issuedCount, 0);
-      
-      const byCategory: Record<string, { count: number; issued: number }> = {};
-      const byTier: Record<string, { count: number; issued: number }> = {};
-      
-      for (const b of badgeStats) {
-        const cat = b.category || "uncategorized";
-        if (!byCategory[cat]) byCategory[cat] = { count: 0, issued: 0 };
-        byCategory[cat].count++;
-        byCategory[cat].issued += b.issuedCount;
-
-        const tier = b.tier || "untiered";
-        if (!byTier[tier]) byTier[tier] = { count: 0, issued: 0 };
-        byTier[tier].count++;
-        byTier[tier].issued += b.issuedCount;
-      }
-
-      // Top badges by issuance
-      const topBadges = [...badgeStats]
-        .sort((a, b) => b.issuedCount - a.issuedCount)
-        .slice(0, 10);
-
-      res.json({
-        totalBadges,
-        publishedBadges,
-        totalIssued,
-        byCategory,
-        byTier,
-        topBadges,
-        badges: badgeStats,
-      });
-    } catch (error: any) {
-      console.error("Badge analytics error:", error);
-      res.status(500).json({ error: "Failed to load badge analytics" });
     }
   });
 
