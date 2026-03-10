@@ -398,6 +398,7 @@ export type AssetKind = "image" | "video" | "file";
 export type BadgeCategory = "domain_mastery" | "regulatory" | "advisory" | "wealthtech" | "architecture" | "operations" | "analytics" | "security" | "learning_path" | "legendary";
 export type BadgeTier = "bronze" | "silver" | "gold" | "platinum";
 export type BadgeShape = "seal" | "shield" | "hexagon" | "column" | "ribbon" | "circle";
+export type BadgeSource = "manual" | "ai" | "import";
 
 // 1) CMS Tenants
 export const cmsTenants = learnhubSchema.table("cms_tenants", {
@@ -752,6 +753,7 @@ export const cmsBadges = learnhubSchema.table("cms_badges", {
   points: integer("points").default(0),
   shape: text("shape").$type<BadgeShape>(),
   colors: jsonb("colors").$type<string[]>(),
+  source: text("source").$type<BadgeSource>().default("manual"),
   isLegendary: boolean("is_legendary").default(false),
   isHidden: boolean("is_hidden").default(false),
   status: text("status").$type<CMSStatus>().default("draft"),

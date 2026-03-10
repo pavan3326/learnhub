@@ -2035,8 +2035,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   // CMS Badges
-  async getCMSBadges(): Promise<CMSBadge[]> {
-    return await db.select().from(cmsBadges).orderBy(desc(cmsBadges.createdAt));
+  async getCMSBadges(): Promise<(CMSBadge & { rules: { ruleType: string; ruleParams: any }[] })[]> {
+    const badges = await db.select().from(cmsBadges).orderBy(desc(cmsBadges.createdAt));
+    if (badges.length === 0) return [];
+    const badgeIds = badges.map(b => b.badgeId);
+    const allRules = await db.select().from(cmsBadgeRules).where(inArray(cmsBadgeRules.badgeId, badgeIds));
+    const rulesMap = new Map<string, { ruleType: string; ruleParams: any }[]>();
+    for (const rule of allRules) {
+      if (!rulesMap.has(rule.badgeId)) rulesMap.set(rule.badgeId, []);
+      rulesMap.get(rule.badgeId)!.push({ ruleType: rule.ruleType, ruleParams: rule.ruleParams });
+    }
+    return badges.map(b => ({ ...b, rules: rulesMap.get(b.badgeId) || [] }));
   }
 
   async getCMSBadge(badgeId: string): Promise<CMSBadge | undefined> {

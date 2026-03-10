@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, BadgeCheck, MoreHorizontal, Edit, Trash2, Upload, Sparkles, Loader2, BarChart3 } from "lucide-react";
+import { Plus, BadgeCheck, MoreHorizontal, Edit, Trash2, Upload, Sparkles, Loader2, BarChart3, Search, Filter } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -32,9 +32,45 @@ export default function CMSBadges() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const [, navigate] = useLocation();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterCategory, setFilterCategory] = useState("all");
+  const [filterTier, setFilterTier] = useState("all");
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [filterSource, setFilterSource] = useState("all");
+  const [filterLinkedTo, setFilterLinkedTo] = useState("all");
 
-  const { data: badges, isLoading } = useQuery<CMSBadge[]>({
+  const { data: badges, isLoading } = useQuery<(CMSBadge & { rules?: { ruleType: string; ruleParams: any }[] })[]>({
     queryKey: ["/api/cms/badges"],
+  });
+
+  // Derive linked-to type from rules
+  const getBadgeLinkedTo = (badge: any): string | null => {
+    const rules = badge.rules || [];
+    if (rules.some((r: any) => r.ruleType === "path_complete")) return "Learning Path";
+    if (rules.some((r: any) => r.ruleType === "product_complete")) return "Product";
+    if (rules.some((r: any) => r.ruleType === "unit_complete")) return "Learning Unit";
+    if (rules.some((r: any) => r.ruleType === "assessment_pass")) return "Assessment";
+    return null;
+  };
+
+  const filteredBadges = badges?.filter((badge) => {
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      if (!badge.title.toLowerCase().includes(q) && !badge.badgeKey.toLowerCase().includes(q)) return false;
+    }
+    if (filterCategory !== "all" && (badge as any).category !== filterCategory) return false;
+    if (filterTier !== "all" && (badge as any).tier !== filterTier) return false;
+    if (filterStatus !== "all" && badge.status !== filterStatus) return false;
+    if (filterSource !== "all" && (badge as any).source !== filterSource) return false;
+    if (filterLinkedTo !== "all") {
+      const linkedTo = getBadgeLinkedTo(badge);
+      if (filterLinkedTo === "path" && linkedTo !== "Learning Path") return false;
+      if (filterLinkedTo === "unit" && linkedTo !== "Learning Unit") return false;
+      if (filterLinkedTo === "product" && linkedTo !== "Product") return false;
+      if (filterLinkedTo === "assessment" && linkedTo !== "Assessment") return false;
+      if (filterLinkedTo === "none" && linkedTo !== null) return false;
+    }
+    return true;
   });
 
   const createMutation = useMutation({
@@ -142,7 +178,7 @@ export default function CMSBadges() {
   };
 
   const handleAIImport = () => {
-    const selected = aiPreview.filter((_, i) => aiSelected.has(i));
+    const selected = aiPreview.filter((_, i) => aiSelected.has(i)).map(b => ({ ...b, source: "ai" }));
     if (selected.length === 0) {
       toast({ title: "No badges selected", variant: "destructive" });
       return;
@@ -281,15 +317,92 @@ export default function CMSBadges() {
         </div>
       </div>
 
+      {/* Filter Bar */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search badges..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        <Select value={filterCategory} onValueChange={setFilterCategory}>
+          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Category" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Categories</SelectItem>
+            <SelectItem value="domain_mastery">Domain Mastery</SelectItem>
+            <SelectItem value="regulatory">Regulatory</SelectItem>
+            <SelectItem value="advisory">Advisory</SelectItem>
+            <SelectItem value="wealthtech">WealthTech</SelectItem>
+            <SelectItem value="architecture">Architecture</SelectItem>
+            <SelectItem value="operations">Operations</SelectItem>
+            <SelectItem value="analytics">Analytics</SelectItem>
+            <SelectItem value="security">Security</SelectItem>
+            <SelectItem value="learning_path">Learning Path</SelectItem>
+            <SelectItem value="legendary">Legendary</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={filterTier} onValueChange={setFilterTier}>
+          <SelectTrigger className="w-[130px]"><SelectValue placeholder="Tier" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Tiers</SelectItem>
+            <SelectItem value="bronze">Bronze</SelectItem>
+            <SelectItem value="silver">Silver</SelectItem>
+            <SelectItem value="gold">Gold</SelectItem>
+            <SelectItem value="platinum">Platinum</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={filterSource} onValueChange={setFilterSource}>
+          <SelectTrigger className="w-[130px]"><SelectValue placeholder="Source" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Sources</SelectItem>
+            <SelectItem value="manual">Manual</SelectItem>
+            <SelectItem value="ai">AI Generated</SelectItem>
+            <SelectItem value="import">Imported</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={filterLinkedTo} onValueChange={setFilterLinkedTo}>
+          <SelectTrigger className="w-[155px]"><SelectValue placeholder="Linked To" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Types</SelectItem>
+            <SelectItem value="path">Learning Path</SelectItem>
+            <SelectItem value="unit">Learning Unit</SelectItem>
+            <SelectItem value="product">Product</SelectItem>
+            <SelectItem value="assessment">Assessment</SelectItem>
+            <SelectItem value="none">Unlinked</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={filterStatus} onValueChange={setFilterStatus}>
+          <SelectTrigger className="w-[130px]"><SelectValue placeholder="Status" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Statuses</SelectItem>
+            <SelectItem value="draft">Draft</SelectItem>
+            <SelectItem value="published">Published</SelectItem>
+            <SelectItem value="archived">Archived</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       {badges?.length === 0 ? (
         <Card className="p-12 text-center">
           <BadgeCheck className="h-12 w-12 mx-auto text-muted-foreground" />
           <h3 className="mt-4 text-lg font-medium">No badges yet</h3>
           <p className="text-muted-foreground mt-1">Create your first achievement badge.</p>
         </Card>
+      ) : filteredBadges?.length === 0 ? (
+        <Card className="p-12 text-center">
+          <Filter className="h-12 w-12 mx-auto text-muted-foreground" />
+          <h3 className="mt-4 text-lg font-medium">No badges match filters</h3>
+          <p className="text-muted-foreground mt-1">Try adjusting your search or filter criteria.</p>
+        </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {badges?.map((badge) => (
+          {filteredBadges?.map((badge) => {
+            const linkedTo = getBadgeLinkedTo(badge);
+            const badgeSource = (badge as any).source;
+            return (
             <Link key={badge.badgeId} href={`/cms/badges/${badge.badgeId}`}>
               <Card className="hover-elevate cursor-pointer h-full group transition-shadow" data-testid={`card-badge-${badge.badgeId}`}>
                 <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-2">
@@ -322,6 +435,32 @@ export default function CMSBadges() {
                         )}
                         {(badge as any).points > 0 && (
                           <span className="text-[10px] text-muted-foreground font-medium">{(badge as any).points} XP</span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1 mt-1">
+                        {linkedTo && (
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
+                            linkedTo === "Learning Path" ? "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300" :
+                            linkedTo === "Learning Unit" ? "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300" :
+                            linkedTo === "Product" ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300" :
+                            "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300"
+                          }`}>
+                            {linkedTo === "Learning Path" ? "LP" : linkedTo === "Learning Unit" ? "LU" : linkedTo === "Product" ? "Product" : "Assessment"}
+                          </span>
+                        )}
+                        {badgeSource === "ai" && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 font-medium flex items-center gap-0.5">
+                            <Sparkles className="h-2.5 w-2.5" /> AI
+                          </span>
+                        )}
+                        {badge.status && (
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
+                            badge.status === "published" ? "bg-green-100 text-green-800 dark:bg-green-900/30" :
+                            badge.status === "draft" ? "bg-gray-100 text-gray-600 dark:bg-gray-800/50" :
+                            "bg-red-100 text-red-800 dark:bg-red-900/30"
+                          }`}>
+                            {badge.status}
+                          </span>
                         )}
                       </div>
                     </div>
@@ -375,7 +514,7 @@ export default function CMSBadges() {
                 </CardContent>
               </Card>
             </Link>
-          ))}
+          ); })}
         </div>
       )}
       {/* Import Preview Dialog */}

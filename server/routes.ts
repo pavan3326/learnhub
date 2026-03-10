@@ -4703,6 +4703,7 @@ export async function registerRoutes(
         title,
         badgeKey,
         description,
+        source: "manual",
         ...(category && { category }),
         ...(tier && { tier }),
         ...(track && { track }),
@@ -4751,6 +4752,7 @@ export async function registerRoutes(
           badgeKey,
           description: b.description ?? null,
           iconAssetId: b.iconAssetId ?? null,
+          source: b.source || "import",
           ...(b.category && { category: b.category }),
           ...(b.tier && { tier: b.tier }),
           ...(b.track && { track: b.track }),
@@ -5158,6 +5160,7 @@ export async function registerRoutes(
             shape: badgeSuggestion.shape as any,
             colors: badgeSuggestion.colors,
             points: badgeSuggestion.points,
+            source: "ai",
             status: "published",
           }).returning();
 
