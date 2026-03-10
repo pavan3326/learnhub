@@ -91,6 +91,8 @@ export default function CMSModuleDetail() {
   const [selectedUnitId, setSelectedUnitId] = useState<string>("");
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [inlineTitle, setInlineTitle] = useState("");
   const [editForm, setEditForm] = useState({
     title: "",
     moduleKey: "",
@@ -242,7 +244,44 @@ export default function CMSModuleDetail() {
         </Link>
         <div className="flex-1">
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold" data-testid="text-module-title">{module.title}</h1>
+            {editingTitle ? (
+              <Input
+                value={inlineTitle}
+                onChange={(e) => setInlineTitle(e.target.value)}
+                className="text-2xl font-semibold h-auto py-1 px-2"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && inlineTitle.trim()) {
+                    updateModuleMutation.mutate({ ...editForm, title: inlineTitle.trim() });
+                    setEditingTitle(false);
+                  } else if (e.key === "Escape") {
+                    setEditingTitle(false);
+                  }
+                }}
+                onBlur={() => {
+                  if (inlineTitle.trim() && inlineTitle.trim() !== module?.title) {
+                    updateModuleMutation.mutate({ ...editForm, title: inlineTitle.trim() });
+                  }
+                  setEditingTitle(false);
+                }}
+                data-testid="input-inline-title"
+              />
+            ) : (
+              <h1
+                className={`text-2xl font-semibold ${isEditing ? "cursor-pointer hover:bg-muted/50 px-2 py-1 rounded -mx-2" : ""}`}
+                data-testid="text-module-title"
+                onClick={() => {
+                  if (isEditing && module) {
+                    setInlineTitle(module.title);
+                    setEditingTitle(true);
+                  }
+                }}
+                title={isEditing ? "Click to edit title" : undefined}
+              >
+                {module.title}
+                {isEditing && <Edit className="inline h-3.5 w-3.5 ml-2 text-muted-foreground" />}
+              </h1>
+            )}
             <StatusWorkflow 
               entityType="modules" 
               entityId={moduleId!} 
