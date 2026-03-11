@@ -4965,7 +4965,7 @@ export async function registerRoutes(
       res.json({ badges, count: badges.length });
     } catch (error: any) {
       console.error("AI badge generation error:", error);
-      if (error.message?.includes("GEMINI_API_KEY")) {
+      if (error.message?.includes("OPENAI_API_KEY")) {
         return res.status(503).json({ error: error.message });
       }
       res.status(500).json({ error: error.message || "AI badge generation failed" });
@@ -4986,7 +4986,7 @@ export async function registerRoutes(
       res.json(enhanced);
     } catch (error: any) {
       console.error("AI badge enhance error:", error);
-      if (error.message?.includes("GEMINI_API_KEY")) {
+      if (error.message?.includes("OPENAI_API_KEY")) {
         return res.status(503).json({ error: error.message });
       }
       res.status(500).json({ error: error.message || "AI badge enhancement failed" });
@@ -5013,7 +5013,7 @@ export async function registerRoutes(
       res.json(suggestion);
     } catch (error: any) {
       console.error("AI path generation error:", error);
-      if (error.message?.includes("GEMINI_API_KEY")) return res.status(503).json({ error: error.message });
+      if (error.message?.includes("OPENAI_API_KEY")) return res.status(503).json({ error: error.message });
       res.status(500).json({ error: error.message || "AI path generation failed" });
     }
   });
@@ -5032,7 +5032,7 @@ export async function registerRoutes(
       res.json(result);
     } catch (error: any) {
       console.error("AI path clustering error:", error);
-      if (error.message?.includes("GEMINI_API_KEY")) return res.status(503).json({ error: error.message });
+      if (error.message?.includes("OPENAI_API_KEY")) return res.status(503).json({ error: error.message });
       res.status(500).json({ error: error.message || "AI path clustering failed" });
     }
   });
@@ -5051,7 +5051,7 @@ export async function registerRoutes(
       res.json(suggestion);
     } catch (error: any) {
       console.error("AI path extension error:", error);
-      if (error.message?.includes("GEMINI_API_KEY")) return res.status(503).json({ error: error.message });
+      if (error.message?.includes("OPENAI_API_KEY")) return res.status(503).json({ error: error.message });
       res.status(500).json({ error: error.message || "AI path extension failed" });
     }
   });
@@ -5068,7 +5068,7 @@ export async function registerRoutes(
       res.json({ suggestions, count: suggestions.length });
     } catch (error: any) {
       console.error("AI prerequisite inference error:", error);
-      if (error.message?.includes("GEMINI_API_KEY")) return res.status(503).json({ error: error.message });
+      if (error.message?.includes("OPENAI_API_KEY")) return res.status(503).json({ error: error.message });
       res.status(500).json({ error: error.message || "AI prerequisite inference failed" });
     }
   });
@@ -5133,7 +5133,7 @@ export async function registerRoutes(
       res.json(badge);
     } catch (error: any) {
       console.error("AI path badge generation error:", error);
-      if (error.message?.includes("GEMINI_API_KEY")) return res.status(503).json({ error: error.message });
+      if (error.message?.includes("OPENAI_API_KEY")) return res.status(503).json({ error: error.message });
       res.status(500).json({ error: error.message || "AI path badge generation failed" });
     }
   });
@@ -9821,7 +9821,7 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("Generate simulation from SCORM error:", error?.message || error);
       const msg = error?.message || "Failed to generate simulation";
-      const status = msg.includes("GEMINI_API_KEY") ? 503 : msg.includes("not found") ? 404 : 500;
+      const status = msg.includes("OPENAI_API_KEY") ? 503 : msg.includes("not found") ? 404 : 500;
       res.status(status).json({ error: msg });
     }
   });
@@ -11483,7 +11483,7 @@ export async function registerRoutes(
 
         const hasRichContext = allObjectives.length > 0 || allNarration.length > 100 || allSlideTopics.length > 0;
 
-        if (hasRichContext && process.env.GEMINI_API_KEY) {
+        if (hasRichContext && process.env.OPENAI_API_KEY) {
           const { generateTaxonomy } = await import("./ai-taxonomy-service");
           taxonomyPreview = await generateTaxonomy(
             {
@@ -11531,7 +11531,7 @@ export async function registerRoutes(
         const badgeTier = studioHint?.tier || tierMap[firstDifficulty] || "bronze";
         const tierPoints: Record<string, number> = { bronze: 100, silver: 250, gold: 500, platinum: 1000 };
 
-        if (process.env.GEMINI_API_KEY) {
+        if (process.env.OPENAI_API_KEY) {
           const { enhanceBadge } = await import("./ai-badge-service");
           const enhanced = await enhanceBadge(
             { title: badgeTitle, description: studioHint?.description || mergedDescription, tier: badgeTier },

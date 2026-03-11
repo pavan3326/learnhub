@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { generateJSON, parseJsonObject } from "./ai-client";
 import { storage } from "./storage";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -76,54 +76,7 @@ export interface PathBadgeSuggestion {
   rules: Array<{ ruleType: string; ruleParams: Record<string, any> }>;
 }
 
-// ─── Retry & JSON Parsing ──────────────────────────────────────────────────
-
-async function withRetry<T>(fn: () => Promise<T>, maxRetries = 3, initialDelay = 2000): Promise<T> {
-  let lastError: any;
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      return await fn();
-    } catch (err: any) {
-      lastError = err;
-      const status = err?.status || err?.httpStatusCode;
-      if (status === 429 || status === 500 || status === 503) {
-        if (attempt < maxRetries) {
-          const delay = initialDelay * Math.pow(2, attempt);
-          await new Promise((r) => setTimeout(r, delay));
-          continue;
-        }
-      }
-      throw err;
-    }
-  }
-  throw lastError;
-}
-
-function parseJsonObject(text: string): any {
-  try { return JSON.parse(text); } catch { /* continue */ }
-  const fenceMatch = text.match(/```(?:json)?\s*\n?([\s\S]*?)\n?```/);
-  if (fenceMatch) {
-    try { return JSON.parse(fenceMatch[1].trim()); } catch { /* continue */ }
-  }
-  const objStart = text.indexOf("{");
-  const objEnd = text.lastIndexOf("}");
-  if (objStart !== -1 && objEnd > objStart) {
-    try { return JSON.parse(text.substring(objStart, objEnd + 1)); } catch { /* continue */ }
-  }
-  // Try array
-  const arrStart = text.indexOf("[");
-  const arrEnd = text.lastIndexOf("]");
-  if (arrStart !== -1 && arrEnd > arrStart) {
-    try { return JSON.parse(text.substring(arrStart, arrEnd + 1)); } catch { /* continue */ }
-  }
-  throw new Error("Failed to parse AI response as JSON");
-}
-
-function getGeminiClient(): GoogleGenAI {
-  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
-  if (!apiKey) throw new Error("GEMINI_API_KEY environment variable is not set.");
-  return new GoogleGenAI({ apiKey });
-}
+// Retry, JSON parsing, and AI client imported from ./ai-client
 
 // ─── Content Catalog Assembly ──────────────────────────────────────────────
 
@@ -358,20 +311,10 @@ ${catalogText}
 
 Select and sequence the most relevant units from the catalog to create a learning path that achieves this goal. Use ONLY unitIds from the catalog. Return the path as a JSON object.`;
 
-  const ai = getGeminiClient();
-  const result = await withRetry(async () => {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [{ parts: [{ text: userPrompt }] }],
-      config: {
-        systemInstruction: PATH_GENERATION_SYSTEM_PROMPT,
-        responseMimeType: "application/json",
-        temperature: 0.5,
-      },
-    });
-    const text = response.text || "";
-    if (!text.trim()) throw new Error("Empty response from AI");
-    return text;
+  const result = await generateJSON({
+    systemPrompt: PATH_GENERATION_SYSTEM_PROMPT,
+    userPrompt,
+    temperature: 0.5,
   });
 
   const parsed = parseJsonObject(result);
@@ -412,20 +355,10 @@ ${catalogText}
 
 Identify 2-5 natural learning paths from this content. Return as a JSON object.`;
 
-  const ai = getGeminiClient();
-  const result = await withRetry(async () => {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [{ parts: [{ text: userPrompt }] }],
-      config: {
-        systemInstruction: CLUSTER_SYSTEM_PROMPT,
-        responseMimeType: "application/json",
-        temperature: 0.5,
-      },
-    });
-    const text = response.text || "";
-    if (!text.trim()) throw new Error("Empty response from AI");
-    return text;
+  const result = await generateJSON({
+    systemPrompt: CLUSTER_SYSTEM_PROMPT,
+    userPrompt,
+    temperature: 0.5,
   });
 
   const parsed = parseJsonObject(result);
@@ -472,20 +405,10 @@ ${candidateText}
 
 Analyze the current path's topic and skill coverage. Identify gaps and suggest additional units from the available catalog to make this path more complete. Return a complete suggested path (existing + new units, properly sequenced). Mark new additions with higher rationale detail.`;
 
-  const ai = getGeminiClient();
-  const result = await withRetry(async () => {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [{ parts: [{ text: userPrompt }] }],
-      config: {
-        systemInstruction: PATH_GENERATION_SYSTEM_PROMPT,
-        responseMimeType: "application/json",
-        temperature: 0.5,
-      },
-    });
-    const text = response.text || "";
-    if (!text.trim()) throw new Error("Empty response from AI");
-    return text;
+  const result = await generateJSON({
+    systemPrompt: PATH_GENERATION_SYSTEM_PROMPT,
+    userPrompt,
+    temperature: 0.5,
   });
 
   const parsed = parseJsonObject(result);
@@ -514,20 +437,10 @@ ${targetText}
 
 Infer prerequisite relationships between these units. Return as a JSON array.`;
 
-  const ai = getGeminiClient();
-  const result = await withRetry(async () => {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [{ parts: [{ text: userPrompt }] }],
-      config: {
-        systemInstruction: PREREQUISITE_SYSTEM_PROMPT,
-        responseMimeType: "application/json",
-        temperature: 0.3,
-      },
-    });
-    const text = response.text || "";
-    if (!text.trim()) throw new Error("Empty response from AI");
-    return text;
+  const result = await generateJSON({
+    systemPrompt: PREREQUISITE_SYSTEM_PROMPT,
+    userPrompt,
+    temperature: 0.3,
   });
 
   const parsed = parseJsonObject(result);
@@ -550,8 +463,6 @@ export async function generatePathBadge(
   pathDescription: string | null,
   unitTitles: string[]
 ): Promise<PathBadgeSuggestion> {
-  const ai = getGeminiClient();
-
   const userPrompt = `Generate a professional BFSI competency badge for completing this learning path:
 
 LEARNING PATH: ${pathTitle}
@@ -563,12 +474,8 @@ ${unitTitles.map((t, i) => `${i + 1}. ${t}`).join("\n")}
 
 Generate a SINGLE professional credential badge for completing this entire learning path. Use the path_complete rule type with the exact pathId. Return a JSON object.`;
 
-  const result = await withRetry(async () => {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [{ parts: [{ text: userPrompt }] }],
-      config: {
-        systemInstruction: `You are an enterprise BFSI credentialing designer. Generate a single professional badge for learning path completion.
+  const result = await generateJSON({
+    systemPrompt: `You are an enterprise BFSI credentialing designer. Generate a single professional badge for learning path completion.
 
 Return ONLY a JSON object:
 {
@@ -583,13 +490,8 @@ Return ONLY a JSON object:
   "points": 500,
   "rules": [{ "ruleType": "path_complete", "ruleParams": { "pathId": "<exact-uuid>" } }]
 }`,
-        responseMimeType: "application/json",
-        temperature: 0.5,
-      },
-    });
-    const text = response.text || "";
-    if (!text.trim()) throw new Error("Empty response from AI");
-    return text;
+    userPrompt,
+    temperature: 0.5,
   });
 
   const parsed = parseJsonObject(result);

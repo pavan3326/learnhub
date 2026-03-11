@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { generateJSON, parseJsonArray } from "./ai-client";
 import { storage } from "./storage";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -319,13 +319,6 @@ OUTPUT FORMAT: Return ONLY a JSON array (no markdown, no explanation):
 
 // ─── AI Badge Generation ───────────────────────────────────────────────────
 
-function getGeminiClient(): GoogleGenAI {
-  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY environment variable is not set. Add it to your .env file.");
-  }
-  return new GoogleGenAI({ apiKey });
-}
 
 export async function generateBadgesForProduct(productId: string): Promise<AIBadgeResult[]> {
   const context = await gatherProductContext(productId);
@@ -354,7 +347,7 @@ PRODUCT ID: ${context.product.productId}
 
 Generate badges for unit completions, module mastery, path completions, and overall product mastery. Use the exact IDs provided above in rule params.`;
 
-  return callGeminiForBadges(userPrompt);
+  return callAIForBadges(userPrompt);
 }
 
 export async function generateBadgesForPath(pathId: string): Promise<AIBadgeResult[]> {
@@ -373,7 +366,7 @@ ${context.units.map((u, i) => `Unit ${i + 1}: ${u.title}${u.summary ? ` — ${u.
 
 Generate badges for individual unit completions, assessment passes, and path completion. Use the exact IDs provided above in rule params.`;
 
-  return callGeminiForBadges(userPrompt);
+  return callAIForBadges(userPrompt);
 }
 
 export async function enhanceBadge(badge: {
@@ -394,27 +387,15 @@ ${entityContext ? `Context: ${entityContext}` : ""}
 
 Return a single JSON object with improved title, description, category, tier, track, shape, colors, and points. The badge should sound like a professional BFSI competency credential.`;
 
-  const results = await callGeminiForBadges(userPrompt);
+  const results = await callAIForBadges(userPrompt);
   return results[0] || {};
 }
 
-async function callGeminiForBadges(userPrompt: string): Promise<AIBadgeResult[]> {
-  const ai = getGeminiClient();
-
-  const result = await withRetry(async () => {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [{ parts: [{ text: userPrompt }] }],
-      config: {
-        systemInstruction: BADGE_SYSTEM_PROMPT,
-        responseMimeType: "application/json",
-        temperature: 0.7,
-      },
-    });
-
-    const text = response.text || "";
-    if (!text.trim()) throw new Error("Empty response from AI");
-    return text;
+async function callAIForBadges(userPrompt: string): Promise<AIBadgeResult[]> {
+  const result = await generateJSON({
+    systemPrompt: BADGE_SYSTEM_PROMPT,
+    userPrompt,
+    temperature: 0.7,
   });
 
   const parsed = parseJsonArray(result);

@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { generateJSON, parseJsonObject } from "./ai-client";
 import { storage } from "./storage";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -36,51 +36,7 @@ interface ContentContext {
   assessmentTopics?: string[];
 }
 
-// ─── Retry & JSON Parsing ──────────────────────────────────────────────────
-
-async function withRetry<T>(fn: () => Promise<T>, maxRetries = 3, initialDelay = 2000): Promise<T> {
-  let lastError: any;
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      return await fn();
-    } catch (err: any) {
-      lastError = err;
-      const status = err?.status || err?.httpStatusCode;
-      if (status === 429 || status === 500 || status === 503) {
-        if (attempt < maxRetries) {
-          const delay = initialDelay * Math.pow(2, attempt);
-          await new Promise((r) => setTimeout(r, delay));
-          continue;
-        }
-      }
-      throw err;
-    }
-  }
-  throw lastError;
-}
-
-function parseJsonObject(text: string): any {
-  try {
-    return JSON.parse(text);
-  } catch { /* continue */ }
-
-  const fenceMatch = text.match(/```(?:json)?\s*\n?([\s\S]*?)\n?```/);
-  if (fenceMatch) {
-    try {
-      return JSON.parse(fenceMatch[1].trim());
-    } catch { /* continue */ }
-  }
-
-  const objStart = text.indexOf("{");
-  const objEnd = text.lastIndexOf("}");
-  if (objStart !== -1 && objEnd > objStart) {
-    try {
-      return JSON.parse(text.substring(objStart, objEnd + 1));
-    } catch { /* continue */ }
-  }
-
-  throw new Error("Failed to parse AI response as JSON");
-}
+// Retry, JSON parsing, and AI client imported from ./ai-client
 
 // ─── System Prompt ─────────────────────────────────────────────────────────
 
@@ -110,14 +66,6 @@ OUTPUT FORMAT: Return ONLY a JSON object (no markdown, no explanation):
 }`;
 
 // ─── Taxonomy Generation ───────────────────────────────────────────────────
-
-function getGeminiClient(): GoogleGenAI {
-  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY environment variable is not set.");
-  }
-  return new GoogleGenAI({ apiKey });
-}
 
 export async function generateTaxonomy(
   context: ContentContext,
@@ -153,21 +101,10 @@ ${existingCategories.length > 0 ? existingCategories.map(c => `- "${c.name}" (ke
 
 Generate relevant topics, skills (with categories), and tags for this content.`;
 
-  const ai = getGeminiClient();
-
-  const result = await withRetry(async () => {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [{ parts: [{ text: userPrompt }] }],
-      config: {
-        systemInstruction: TAXONOMY_SYSTEM_PROMPT,
-        responseMimeType: "application/json",
-        temperature: 0.5,
-      },
-    });
-    const text = response.text || "";
-    if (!text.trim()) throw new Error("Empty response from AI");
-    return text;
+  const result = await generateJSON({
+    systemPrompt: TAXONOMY_SYSTEM_PROMPT,
+    userPrompt,
+    temperature: 0.5,
   });
 
   const parsed = parseJsonObject(result);

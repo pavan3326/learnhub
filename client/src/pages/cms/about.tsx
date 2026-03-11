@@ -664,7 +664,7 @@ export default function CMSAbout() {
                   <FeatureCard
                     icon={Sparkles}
                     title="AI Learning Path Builder"
-                    description="Gemini-powered path creation with 3 modes: goal-driven generation, auto-clustering, and path extension. Includes prerequisite inference and auto-badge generation."
+                    description="AI-powered path creation with 3 modes: goal-driven generation, auto-clustering, and path extension. Includes prerequisite inference and auto-badge generation."
                     tags={["AI Generation", "Auto-Cluster", "Prerequisites", "Badges"]}
                     gradient="bg-gradient-to-r from-indigo-500 to-indigo-600"
                   />
