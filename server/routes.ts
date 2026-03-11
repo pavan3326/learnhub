@@ -9617,7 +9617,7 @@ export async function registerRoutes(
     }
   });
 
-  // Delete simulation (admin only)
+  // Delete simulation (admin or creator)
   app.delete("/api/simulations/:simulationId", async (req, res) => {
     try {
       const userId = req.headers["x-user-id"] as string;
@@ -9626,11 +9626,18 @@ export async function registerRoutes(
       }
       
       const user = await storage.getUser(userId);
-      if (!user || user.role !== "admin") {
-        return res.status(403).json({ error: "Only admins can delete simulations" });
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
       }
-      
+
       const { simulationId } = req.params;
+      // Instructors can only delete their own simulations
+      if (user.role === "instructor") {
+        const sim = await storage.getSimulation(simulationId);
+        if (!sim || sim.createdBy !== userId) {
+          return res.status(403).json({ error: "You can only delete simulations you created" });
+        }
+      }
       await storage.deleteSimulation(simulationId);
       res.status(204).send();
     } catch (error) {
