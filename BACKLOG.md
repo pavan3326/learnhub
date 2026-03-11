@@ -47,3 +47,20 @@
   - **Inline Knowledge Check (during content):** New `knowledge_check` block type in the block-based editor — 1-3 formative questions embedded between content blocks. Instant feedback, not graded toward completion. Optional progression gating (must answer correctly to reveal next block).
   - **AI auto-generation:** During Studio Import, use narration text + slide topics to auto-generate knowledge check questions and interleave them between SCORM chunks.
   - Turns passive video consumption into active learning — especially valuable for BFSI compliance content.
+
+## Learner Dashboard — Phase 2 Insight Widgets
+
+- [ ] **Learning Journey Timeline (Milestone Rail)**
+  A chronological timeline plotting the learner's key milestones — enrollments, first unit completions, badges earned, assessments passed, certificates issued. Shows a narrative of "where they've been" with insight callouts like "You earned 3 badges in the last 30 days — your fastest month yet!" Data sources: `activityEvents`, `issuedBadges`, `issuedCertifications`, `assessmentAttempts`, `cmsUnitProgress`.
+
+- [ ] **Skill Competency Radar (Spider Chart)**
+  A radar/spider chart showing proficiency levels across skill areas derived from completed content topics and assessment scores. Surfaces strengths and gaps, e.g. "Your strongest area is Compliance. Consider focusing on Communication next." Data sources: `cmsProductTopics`, `assessmentAttempts.percentScore`, `diagnosticResults.skillScores`, `cmsUnitSkills`.
+
+- [ ] **Productivity Insights Card**
+  Surface behavioral patterns to help learners optimize — peak learning times (day-of-week + time-of-day analysis), average session duration, percentile ranking vs. peers, total time invested. Example: "Your peak learning time: Tue & Thu, 9-11 AM. Average session: 42 mins (top 20% of learners)." Data sources: `activityEvents.createdAt`, `cmsUnitProgress.timeSpentSecs`, `userPoints`.
+
+- [ ] **Peer Comparison Insights (Anonymized)**
+  Contextual comparison without being demotivating — "You're in the top 25% of learners in your team", "You completed Module 2 faster than 70% of peers", "Your assessment average (84%) is above the company average (76%)". Data sources: `userPoints` (ranking), `cmsProductEnrollments` (completion times), `assessmentAttempts` (scores), `userOrgAssignments` (team/BU context).
+
+- [ ] **Configurable logo upload (SVG/PNG)**
+  Add logo URL field + MediaPicker upload to Admin Settings → Branding tab. Store as `site_logo_url` platform setting (schema already has the column). Replace hardcoded `GraduationCap` icon in sidebar and landing page with conditional `<img>` tag that falls back to the icon when no logo is uploaded. Support SVG and PNG.

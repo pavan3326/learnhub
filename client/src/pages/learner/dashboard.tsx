@@ -17,6 +17,10 @@ import { StreakWidget } from "@/components/streak-widget";
 import { ActivityHeatmap } from "@/components/activity-heatmap";
 import { OnboardingProfile } from "@/components/onboarding-profile";
 import { PlatformNpsBanner } from "@/components/platform-nps-banner";
+import { WhatsNextWidget } from "@/components/whats-next-widget";
+import { WeeklyGoalsWidget } from "@/components/weekly-goals-widget";
+import { LearningPathMap } from "@/components/learning-path-map";
+import { AssessmentTrendWidget } from "@/components/assessment-trend-widget";
 import { Badge } from "@/components/ui/badge";
 import type { CMSProductWithProgress } from "@shared/schema";
 import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play, Sparkles, Star } from "lucide-react";
@@ -150,6 +154,11 @@ export default function LearnerDashboard() {
             </>
           )}
         </StaggerContainer>
+
+        {/* Smart What's Next — context-aware nudges */}
+        <FadeIn>
+          <WhatsNextWidget />
+        </FadeIn>
 
         <section>
           <div className="flex items-center justify-between gap-4 mb-4">
@@ -325,6 +334,16 @@ export default function LearnerDashboard() {
             </StaggerContainer>
           </section>
         )}
+
+        {/* Journey Insights Row: Weekly Goals + Assessment Trend + Learning Path Map */}
+        <section>
+          <h2 className="text-xl font-semibold text-foreground mb-4">Your Journey</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <WeeklyGoalsWidget />
+            <AssessmentTrendWidget />
+            <LearningPathMap />
+          </div>
+        </section>
 
         <section>
           <h2 className="text-xl font-semibold text-foreground mb-4">Your Learning Stats</h2>

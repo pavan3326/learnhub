@@ -14,9 +14,16 @@ import { validateStatusChange, getUserCapabilities, getAvailableTransitions, get
 import { logAudit, logActivity, getActorName } from "./audit";
 import { computeUnitDuration, computeModuleDuration, computeProductDuration } from "./duration-engine";
 import { emailService } from "./email-service";
-import { notifications, emailNotifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users, cmsUnitBlocks, activityEvents, cmsProductEnrollments, userSessions, cmsAssessments, cmsQuestions, cmsUnitAssessments, cmsLearningUnits, assessmentAttempts, cmsUnitProgress, learnerProfiles, diagnosticResults, cmsAssessmentQuestions, cmsUnitSkills, cmsProductTopics, cmsStudioImports, cmsQuestionnaires, cmsQuestionnaireSteps, cmsQuestionnaireQuestions, cmsQuestionnaireOptions, questionnaireResponses, scormPackages } from "@shared/schema";
+import { notifications, emailNotifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users, cmsUnitBlocks, activityEvents, cmsProductEnrollments, userSessions, cmsAssessments, cmsQuestions, cmsUnitAssessments, cmsLearningUnits, assessmentAttempts, cmsUnitProgress, learnerProfiles, diagnosticResults, cmsAssessmentQuestions, cmsUnitSkills, cmsProductTopics, cmsStudioImports, cmsQuestionnaires, cmsQuestionnaireSteps, cmsQuestionnaireQuestions, cmsQuestionnaireOptions, questionnaireResponses, scormPackages, cmsProductPaths } from "@shared/schema";
 import type { CMSStatus } from "@shared/schema";
 import { count } from "drizzle-orm";
+
+function getWeekNumber(d: Date): number {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  date.setUTCDate(date.getUTCDate() + 4 - (date.getUTCDay() || 7));
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
 
 /**
  * Recompute a unit's duration from its blocks, then cascade up to parent modules/products.
@@ -11989,6 +11996,358 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Studio imports list error:", error);
       res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // =============================================
+  // Dashboard Insight Widgets
+  // =============================================
+
+  // Smart "What's Next" nudges — context-aware actionable suggestions
+  app.get("/api/learner/whats-next", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "Authentication required" });
+
+      const nudges: Array<{ type: string; icon: string; title: string; description: string; link?: string; priority: number }> = [];
+      const enrollments = await storage.getUserProductsWithProgress(userId);
+      const now = new Date();
+
+      // 1. Overdue items — highest priority
+      const overdue = enrollments.filter((e: any) => e.dueDate && new Date(e.dueDate) < now && e.enrollmentStatus !== "completed");
+      for (const item of overdue.slice(0, 2)) {
+        nudges.push({
+          type: "overdue",
+          icon: "AlertTriangle",
+          title: `Overdue: ${item.title}`,
+          description: `This was due ${Math.ceil((now.getTime() - new Date(item.dueDate!).getTime()) / 86400000)} days ago. Resume to get back on track.`,
+          link: `/learn/product/${item.productId}`,
+          priority: 100,
+        });
+      }
+
+      // 2. Upcoming deadlines (next 3 days)
+      const upcoming = enrollments.filter((e: any) => {
+        if (!e.dueDate || e.enrollmentStatus === "completed") return false;
+        const diff = (new Date(e.dueDate).getTime() - now.getTime()) / 86400000;
+        return diff >= 0 && diff <= 3;
+      });
+      for (const item of upcoming.slice(0, 2)) {
+        const hoursLeft = Math.round((new Date(item.dueDate!).getTime() - now.getTime()) / 3600000);
+        nudges.push({
+          type: "deadline",
+          icon: "Clock",
+          title: `Due soon: ${item.title}`,
+          description: hoursLeft < 24 ? `Due in ${hoursLeft} hours — ${100 - (item.progress || 0)}% remaining.` : `Due in ${Math.ceil(hoursLeft / 24)} days — you're at ${item.progress || 0}%.`,
+          link: `/learn/product/${item.productId}`,
+          priority: 90,
+        });
+      }
+
+      // 3. Almost done — products near completion (>75%)
+      const almostDone = enrollments.filter((e: any) => e.enrollmentStatus === "in_progress" && (e.progress || 0) >= 75 && (e.progress || 0) < 100);
+      for (const item of almostDone.slice(0, 2)) {
+        const unitsLeft = (item.unitCount || 0) - (item.completedUnits || 0);
+        nudges.push({
+          type: "almost_done",
+          icon: "Target",
+          title: `Almost there: ${item.title}`,
+          description: unitsLeft > 0 ? `Just ${unitsLeft} unit${unitsLeft > 1 ? "s" : ""} left to complete this product!` : `You're at ${item.progress}% — finish up to earn your completion!`,
+          link: `/learn/product/${item.productId}`,
+          priority: 80,
+        });
+      }
+
+      // 4. Assessment retry suggestion — check recent failed attempts
+      try {
+        const recentAttempts = await db.select({
+          assessmentId: assessmentAttempts.assessmentId,
+          percentScore: assessmentAttempts.percentScore,
+          passed: assessmentAttempts.passed,
+          submittedAt: assessmentAttempts.submittedAt,
+        }).from(assessmentAttempts)
+          .where(and(
+            eq(assessmentAttempts.userId, userId),
+            eq(assessmentAttempts.status, "graded"),
+            eq(assessmentAttempts.passed, false),
+          ))
+          .orderBy(desc(assessmentAttempts.submittedAt))
+          .limit(2);
+
+        for (const attempt of recentAttempts) {
+          const assessment = await storage.getCMSAssessment(attempt.assessmentId);
+          if (assessment) {
+            nudges.push({
+              type: "retry_assessment",
+              icon: "RefreshCw",
+              title: `Retry: ${assessment.title}`,
+              description: `You scored ${attempt.percentScore}% — review the material and try again.`,
+              priority: 60,
+            });
+          }
+        }
+      } catch (_) { /* assessment table may not have data */ }
+
+      // 5. Idle nudge — haven't accessed anything in 3+ days
+      const lastAccessed = enrollments
+        .filter((e: any) => e.lastAccessedAt && e.enrollmentStatus === "in_progress")
+        .sort((a: any, b: any) => new Date(b.lastAccessedAt!).getTime() - new Date(a.lastAccessedAt!).getTime())[0];
+      if (lastAccessed) {
+        const daysSince = Math.floor((now.getTime() - new Date(lastAccessed.lastAccessedAt!).getTime()) / 86400000);
+        if (daysSince >= 3) {
+          nudges.push({
+            type: "idle",
+            icon: "Zap",
+            title: `Welcome back!`,
+            description: `It's been ${daysSince} days. Pick up "${lastAccessed.title}" where you left off.`,
+            link: `/learn/product/${lastAccessed.productId}`,
+            priority: 50,
+          });
+        }
+      }
+
+      // 6. Not started — enrolled but never accessed
+      const notStarted = enrollments.filter((e: any) => e.enrollmentStatus === "not_started");
+      if (notStarted.length > 0) {
+        nudges.push({
+          type: "start",
+          icon: "Play",
+          title: `Get started: ${notStarted[0].title}`,
+          description: notStarted.length > 1 ? `You have ${notStarted.length} products waiting — start with this one!` : `You enrolled but haven't started yet. Dive in!`,
+          link: `/learn/product/${notStarted[0].productId}`,
+          priority: 40,
+        });
+      }
+
+      // Sort by priority and return top 4
+      nudges.sort((a, b) => b.priority - a.priority);
+      res.json(nudges.slice(0, 4));
+    } catch (error) {
+      console.error("What's next error:", error);
+      res.json([]);
+    }
+  });
+
+  // Weekly goals & velocity — progress toward weekly time/unit targets
+  app.get("/api/learner/weekly-goals", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "Authentication required" });
+
+      const profile = await storage.getLearnerProfile(userId);
+      const weeklyGoalHours = profile?.weeklyTimeHours || 4;
+
+      // Current week boundaries (Mon-Sun)
+      const today = new Date();
+      const dayOfWeek = today.getDay() || 7; // convert Sun=0 to 7
+      const weekStart = new Date(today);
+      weekStart.setDate(today.getDate() - dayOfWeek + 1);
+      weekStart.setHours(0, 0, 0, 0);
+
+      // Get this week's activity events
+      const weekEvents = await db.select({ count: count() })
+        .from(activityEvents)
+        .where(and(
+          eq(activityEvents.userId, userId),
+          gte(activityEvents.createdAt, weekStart),
+        ));
+
+      // Get this week's unit completions
+      const weekUnitsResult = await db.execute(sql`
+        SELECT COUNT(*)::int as units_completed,
+               COALESCE(SUM(time_spent_secs), 0)::int as total_secs
+        FROM learnhub.cms_unit_progress
+        WHERE user_id = ${userId}
+          AND completed_at >= ${weekStart}
+          AND status = 'completed'
+      `);
+      const weekRow = (weekUnitsResult.rows || weekUnitsResult)[0] as any || {};
+      const weekUnitsCompleted = parseInt(weekRow.units_completed) || 0;
+      const weekTimeSecs = parseInt(weekRow.total_secs) || 0;
+
+      // Last 4 weeks velocity (units per week)
+      const fourWeeksAgo = new Date(weekStart);
+      fourWeeksAgo.setDate(fourWeeksAgo.getDate() - 28);
+      const velocityResult = await db.execute(sql`
+        SELECT
+          EXTRACT(WEEK FROM completed_at)::int as week_num,
+          COUNT(*)::int as units_completed,
+          COALESCE(SUM(time_spent_secs), 0)::int as total_secs
+        FROM learnhub.cms_unit_progress
+        WHERE user_id = ${userId}
+          AND completed_at >= ${fourWeeksAgo}
+          AND status = 'completed'
+        GROUP BY EXTRACT(WEEK FROM completed_at)
+        ORDER BY week_num ASC
+      `);
+      const weeklyHistory = ((velocityResult.rows || velocityResult) as any[]).map((r: any) => ({
+        weekNum: parseInt(r.week_num),
+        unitsCompleted: parseInt(r.units_completed) || 0,
+        timeSecs: parseInt(r.total_secs) || 0,
+      }));
+
+      // Calculate averages from previous weeks
+      const prevWeeks = weeklyHistory.filter(w => w.weekNum !== getWeekNumber(today));
+      const avgUnitsPerWeek = prevWeeks.length > 0 ? Math.round(prevWeeks.reduce((s, w) => s + w.unitsCompleted, 0) / prevWeeks.length * 10) / 10 : 0;
+      const avgTimeSecsPerWeek = prevWeeks.length > 0 ? Math.round(prevWeeks.reduce((s, w) => s + w.timeSecs, 0) / prevWeeks.length) : 0;
+
+      res.json({
+        weeklyGoalHours,
+        thisWeek: {
+          timeSpentMins: Math.round(weekTimeSecs / 60),
+          unitsCompleted: weekUnitsCompleted,
+          activeDays: weekEvents[0]?.count || 0,
+        },
+        velocity: {
+          avgUnitsPerWeek,
+          avgTimePerWeekMins: Math.round(avgTimeSecsPerWeek / 60),
+          weeklyHistory,
+          trend: weekUnitsCompleted > avgUnitsPerWeek ? "up" : weekUnitsCompleted < avgUnitsPerWeek ? "down" : "flat",
+        },
+      });
+    } catch (error) {
+      console.error("Weekly goals error:", error);
+      res.json({
+        weeklyGoalHours: 4,
+        thisWeek: { timeSpentMins: 0, unitsCompleted: 0, activeDays: 0 },
+        velocity: { avgUnitsPerWeek: 0, avgTimePerWeekMins: 0, weeklyHistory: [], trend: "flat" },
+      });
+    }
+  });
+
+  // Learning path progress map
+  app.get("/api/learner/path-progress", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "Authentication required" });
+
+      const { cmsLearningPathUnits } = await import("@shared/schema");
+
+      // Get all paths (published) and user's progress
+      const allPaths = await storage.getPublishedCMSPaths();
+      const userProgress = await storage.getUserPathProgress(userId);
+      const progressMap = new Map(userProgress.map((p: any) => [p.pathId, p]));
+
+      // Also check if user has enrollments in path products
+      const enrollments = await storage.getUserProductsWithProgress(userId);
+      const enrolledProductIds = new Set(enrollments.map((e: any) => e.productId));
+
+      const paths = await Promise.all(allPaths.map(async (path: any) => {
+        const progress = progressMap.get(path.pathId);
+
+        // Get products in this path
+        const pathProducts = await db.select({
+          productId: cmsProductPaths.productId,
+          orderIndex: cmsProductPaths.orderIndex,
+        }).from(cmsProductPaths)
+          .where(eq(cmsProductPaths.pathId, path.pathId))
+          .orderBy(asc(cmsProductPaths.orderIndex));
+
+        // Get units in this path
+        const pathUnits = await db.select().from(cmsLearningPathUnits)
+          .where(eq(cmsLearningPathUnits.pathId, path.pathId))
+          .orderBy(asc(cmsLearningPathUnits.orderIndex));
+
+        // Check if user has any enrollment in path products
+        const hasEnrollment = pathProducts.some(pp => enrolledProductIds.has(pp.productId));
+        if (!hasEnrollment && !progress) return null; // Skip paths user isn't involved with
+
+        // Get product details for milestone display
+        const products = await Promise.all(pathProducts.map(async (pp) => {
+          const product = await storage.getCMSProduct(pp.productId);
+          const enrollment = enrollments.find((e: any) => e.productId === pp.productId);
+          return {
+            productId: pp.productId,
+            title: product?.title || "Unknown",
+            orderIndex: pp.orderIndex,
+            status: enrollment?.enrollmentStatus || "not_enrolled",
+            progress: enrollment?.progress || 0,
+          };
+        }));
+
+        return {
+          pathId: path.pathId,
+          title: path.title,
+          description: path.description,
+          totalUnits: progress?.totalUnits || pathUnits.length,
+          completedUnits: progress?.unitsCompleted || 0,
+          progressPercent: progress?.progressPercent || 0,
+          status: progress?.status || "not_started",
+          products,
+        };
+      }));
+
+      res.json(paths.filter(Boolean));
+    } catch (error) {
+      console.error("Path progress error:", error);
+      res.json([]);
+    }
+  });
+
+  // Assessment performance trend
+  app.get("/api/learner/assessment-trend", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "Authentication required" });
+
+      // Get all graded/submitted attempts ordered by date
+      const attempts = await db.select({
+        attemptId: assessmentAttempts.attemptId,
+        assessmentId: assessmentAttempts.assessmentId,
+        percentScore: assessmentAttempts.percentScore,
+        passed: assessmentAttempts.passed,
+        submittedAt: assessmentAttempts.submittedAt,
+      }).from(assessmentAttempts)
+        .where(and(
+          eq(assessmentAttempts.userId, userId),
+          eq(assessmentAttempts.status, "graded"),
+        ))
+        .orderBy(asc(assessmentAttempts.submittedAt))
+        .limit(30);
+
+      // Enrich with assessment titles
+      const enriched = await Promise.all(attempts.map(async (a) => {
+        const assessment = await storage.getCMSAssessment(a.assessmentId);
+        return {
+          attemptId: a.attemptId,
+          assessmentTitle: assessment?.title || "Assessment",
+          percentScore: a.percentScore || 0,
+          passed: a.passed,
+          submittedAt: a.submittedAt,
+        };
+      }));
+
+      // Summary stats
+      const scores = enriched.map(a => a.percentScore);
+      const avgScore = scores.length > 0 ? Math.round(scores.reduce((s, v) => s + v, 0) / scores.length) : 0;
+      const passRate = enriched.length > 0 ? Math.round(enriched.filter(a => a.passed).length / enriched.length * 100) : 0;
+      const recent5 = enriched.slice(-5);
+      const recentPassRate = recent5.length > 0 ? Math.round(recent5.filter(a => a.passed).length / recent5.length * 100) : 0;
+
+      // Score trend (comparing first half vs second half)
+      let trend: "improving" | "declining" | "steady" = "steady";
+      if (scores.length >= 4) {
+        const mid = Math.floor(scores.length / 2);
+        const firstHalf = scores.slice(0, mid).reduce((s, v) => s + v, 0) / mid;
+        const secondHalf = scores.slice(mid).reduce((s, v) => s + v, 0) / (scores.length - mid);
+        if (secondHalf - firstHalf > 5) trend = "improving";
+        else if (firstHalf - secondHalf > 5) trend = "declining";
+      }
+
+      res.json({
+        attempts: enriched,
+        summary: {
+          totalAttempts: enriched.length,
+          avgScore,
+          passRate,
+          recentPassRate,
+          trend,
+          bestScore: scores.length > 0 ? Math.max(...scores) : 0,
+        },
+      });
+    } catch (error) {
+      console.error("Assessment trend error:", error);
+      res.json({ attempts: [], summary: { totalAttempts: 0, avgScore: 0, passRate: 0, recentPassRate: 0, trend: "steady", bestScore: 0 } });
     }
   });
 
