@@ -2,13 +2,22 @@ import { TopBar } from "@/components/top-bar";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { EmptyState } from "@/components/empty-state";
+import { PageTransition, StaggerContainer, StaggerItem } from "@/components/motion";
 import {
   Bell,
   CheckCheck,
   Trash2,
   Filter,
   Loader2,
+  BookOpen,
+  PartyPopper,
+  Trophy,
+  Megaphone,
+  AlarmClock,
+  AlertTriangle,
+  BellRing,
+  Inbox,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -16,39 +25,25 @@ import { useAuth } from "@/lib/auth-context";
 import { useLocation } from "wouter";
 import { formatDistanceToNow } from "date-fns";
 import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 
-const typeIcons: Record<string, string> = {
-  enrollment: "📚",
-  completion: "🎉",
-  achievement: "🏆",
-  announcement: "📢",
-  reminder: "⏰",
-  deadline: "⚠️",
+const typeConfig: Record<string, { icon: React.ComponentType<{ className?: string }>; bg: string; fg: string; label: string }> = {
+  enrollment: { icon: BookOpen, bg: "bg-blue-100 dark:bg-blue-900/30", fg: "text-blue-600 dark:text-blue-400", label: "Enrollment" },
+  completion: { icon: PartyPopper, bg: "bg-green-100 dark:bg-green-900/30", fg: "text-green-600 dark:text-green-400", label: "Completion" },
+  achievement: { icon: Trophy, bg: "bg-purple-100 dark:bg-purple-900/30", fg: "text-purple-600 dark:text-purple-400", label: "Achievement" },
+  announcement: { icon: Megaphone, bg: "bg-amber-100 dark:bg-amber-900/30", fg: "text-amber-600 dark:text-amber-400", label: "Announcement" },
+  reminder: { icon: AlarmClock, bg: "bg-orange-100 dark:bg-orange-900/30", fg: "text-orange-600 dark:text-orange-400", label: "Reminder" },
+  deadline: { icon: AlertTriangle, bg: "bg-red-100 dark:bg-red-900/30", fg: "text-red-600 dark:text-red-400", label: "Deadline" },
 };
 
-const typeLabels: Record<string, string> = {
-  enrollment: "Enrollment",
-  completion: "Completion",
-  achievement: "Achievement",
-  announcement: "Announcement",
-  reminder: "Reminder",
-  deadline: "Deadline",
-};
-
-const typeBadgeColors: Record<string, string> = {
-  enrollment: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300",
-  completion: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300",
-  achievement: "bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300",
-  announcement: "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300",
-  reminder: "bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300",
-  deadline: "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300",
-};
+const defaultConfig = { icon: BellRing, bg: "bg-gray-100 dark:bg-gray-800", fg: "text-gray-600 dark:text-gray-400", label: "Notification" };
 
 export default function Notifications() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
   const [filter, setFilter] = useState<"all" | "unread">("all");
+  const { toast } = useToast();
 
   const { data, isLoading } = useQuery<{ notifications: any[]; unreadCount: number }>({
     queryKey: ["/api/notifications", { limit: 50, unread: filter === "unread" }],
@@ -63,6 +58,7 @@ export default function Notifications() {
     mutationFn: () => apiRequest("PATCH", "/api/notifications/mark-all-read"),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+      toast({ title: "All notifications marked as read" });
     },
   });
 
@@ -88,13 +84,21 @@ export default function Notifications() {
       <TopBar title="Notifications" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
+        <PageTransition>
+        {/* Header controls */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <p className="text-muted-foreground">
-              {unreadCount > 0
-                ? `You have ${unreadCount} unread notification${unreadCount > 1 ? "s" : ""}`
-                : "All caught up!"}
-            </p>
+            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+              <Inbox className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <p className="font-medium">
+                {unreadCount > 0
+                  ? `${unreadCount} unread notification${unreadCount > 1 ? "s" : ""}`
+                  : "All caught up!"}
+              </p>
+              <p className="text-xs text-muted-foreground">{notificationList.length} total</p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -129,73 +133,77 @@ export default function Notifications() {
         </div>
 
         {isLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <div className="space-y-3">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-20 skeleton-shimmer rounded-xl" />
+            ))}
           </div>
         ) : notificationList.length === 0 ? (
-          <Card className="p-12 text-center">
-            <Bell className="h-12 w-12 mx-auto mb-4 text-muted-foreground/30" />
-            <h3 className="text-lg font-semibold mb-2">
-              {filter === "unread" ? "No unread notifications" : "No notifications yet"}
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              {filter === "unread"
-                ? "You've read all your notifications."
-                : "Notifications about enrollments, completions, and announcements will appear here."}
-            </p>
-          </Card>
+          <EmptyState
+            title={filter === "unread" ? "No unread notifications" : "No notifications yet"}
+            description={filter === "unread"
+              ? "You've read all your notifications."
+              : "Notifications about enrollments, completions, and announcements will appear here."}
+            variant="default"
+          />
         ) : (
-          <Card>
-            {notificationList.map((n: any, idx: number) => (
-              <div key={n.id}>
-                <div
-                  className={`flex items-start gap-4 p-4 transition-colors hover:bg-muted/50 cursor-pointer ${
-                    !n.isRead ? "bg-primary/5" : ""
-                  }`}
-                  onClick={() => {
-                    if (!n.isRead) markOneRead.mutate(n.id);
-                    if (n.link) setLocation(n.link);
-                  }}
-                >
-                  <span className="text-2xl mt-0.5 shrink-0">
-                    {typeIcons[n.type] || "🔔"}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <p className={`text-sm ${!n.isRead ? "font-semibold" : "font-medium"}`}>
-                        {n.title}
-                      </p>
-                      {!n.isRead && (
-                        <span className="h-2 w-2 rounded-full bg-primary shrink-0" />
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground">{n.message}</p>
-                    <div className="flex items-center gap-2 mt-2">
-                      <Badge className={typeBadgeColors[n.type] || "bg-gray-100 text-gray-700"}>
-                        {typeLabels[n.type] || n.type}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">
-                        {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
-                      </span>
-                    </div>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="shrink-0 h-8 w-8 text-muted-foreground hover:text-destructive"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteNotification.mutate(n.id);
+          <StaggerContainer className="space-y-2">
+            {notificationList.map((n: any) => {
+              const config = typeConfig[n.type] || defaultConfig;
+              const IconComp = config.icon;
+              return (
+                <StaggerItem key={n.id}>
+                  <Card
+                    className={`overflow-hidden transition-all hover:shadow-md cursor-pointer ${
+                      !n.isRead ? "ring-1 ring-primary/20 bg-primary/[0.02]" : ""
+                    }`}
+                    onClick={() => {
+                      if (!n.isRead) markOneRead.mutate(n.id);
+                      if (n.link) setLocation(n.link);
                     }}
                   >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-                {idx < notificationList.length - 1 && <Separator />}
-              </div>
-            ))}
-          </Card>
+                    <div className="flex items-start gap-4 p-4">
+                      <div className={`w-10 h-10 rounded-full shrink-0 flex items-center justify-center ${config.bg}`}>
+                        <IconComp className={`h-5 w-5 ${config.fg}`} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 mb-0.5">
+                          <p className={`text-sm ${!n.isRead ? "font-semibold" : "font-medium"}`}>
+                            {n.title}
+                          </p>
+                          {!n.isRead && (
+                            <span className="h-2 w-2 rounded-full bg-primary shrink-0" />
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground line-clamp-2">{n.message}</p>
+                        <div className="flex items-center gap-2 mt-2">
+                          <Badge variant="secondary" className={`text-xs ${config.bg} ${config.fg} border-0`}>
+                            {config.label}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
+                          </span>
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0 h-8 w-8 text-muted-foreground hover:text-destructive"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteNotification.mutate(n.id);
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </Card>
+                </StaggerItem>
+              );
+            })}
+          </StaggerContainer>
         )}
+        </PageTransition>
       </main>
     </div>
   );

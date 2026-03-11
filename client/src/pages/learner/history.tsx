@@ -8,10 +8,10 @@ import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { CMSProductWithProgress } from "@shared/schema";
 import { format } from "date-fns";
 import { CheckCircle2, Clock, BookOpen, ArrowRight } from "lucide-react";
+import { PageTransition } from "@/components/motion";
 
 interface HistoryItem extends CMSProductWithProgress {
   status: string;
@@ -115,10 +115,11 @@ export default function LearningHistory() {
       <TopBar title="Learning History" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
+        <PageTransition>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {isLoading ? (
             Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-20" />
+              <div key={i} className="h-20 skeleton-shimmer rounded-xl" />
             ))
           ) : (
             <>
@@ -176,6 +177,7 @@ export default function LearningHistory() {
             testIdPrefix="history-table"
           />
         )}
+        </PageTransition>
       </main>
     </div>
   );

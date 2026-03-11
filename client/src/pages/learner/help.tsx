@@ -3,7 +3,6 @@ import { TopBar } from "@/components/top-bar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Accordion,
@@ -146,7 +145,7 @@ export default function LearnerHelp() {
               {isLoading ? (
                 <div className="space-y-4">
                   {Array.from({ length: 5 }).map((_, i) => (
-                    <Skeleton key={i} className="h-16" />
+                    <div key={i} className="h-16 skeleton-shimmer rounded-xl" />
                   ))}
                 </div>
               ) : filteredFaqs.length === 0 ? (
@@ -222,7 +221,7 @@ export default function LearnerHelp() {
               {isLoading ? (
                 <div className="space-y-4">
                   {Array.from({ length: 5 }).map((_, i) => (
-                    <Skeleton key={i} className="h-20" />
+                    <div key={i} className="h-20 skeleton-shimmer rounded-xl" />
                   ))}
                 </div>
               ) : sortedGlossary.length === 0 ? (

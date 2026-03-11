@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { MessageSquare, ArrowLeft, Plus, Eye, MessageCircle, Clock, Pin, Search } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/empty-state";
 import { useState, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -85,12 +85,15 @@ export default function ForumDetail() {
 
   if (forumLoading || threadsLoading) {
     return (
-      <div className="p-4 md:p-6 space-y-4">
-        <Skeleton className="h-8 w-48" />
-        <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-24" />
-          ))}
+      <div className="flex flex-col h-full">
+        <TopBar title="Forum" />
+        <div className="p-4 md:p-6 space-y-4 overflow-auto">
+          <div className="h-8 w-48 skeleton-shimmer rounded-md" />
+          <div className="space-y-4">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-24 skeleton-shimmer rounded-xl" />
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -180,15 +183,11 @@ export default function ForumDetail() {
       </div>
 
       {!threads || threads.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <MessageSquare className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium">No Threads Yet</h3>
-            <p className="text-muted-foreground text-center mt-2">
-              Be the first to start a discussion!
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          title="No Threads Yet"
+          description="Be the first to start a discussion!"
+          variant="default"
+        />
       ) : (
         <>
         <div className="relative max-w-md">

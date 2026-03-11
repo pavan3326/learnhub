@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowLeft, MessageCircle, ThumbsUp, Clock, Send, ArrowUpDown, Pencil, Trash2, Check, X } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/empty-state";
 import { useState, useMemo } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -138,13 +138,16 @@ export default function ThreadDetail() {
 
   if (threadLoading || repliesLoading) {
     return (
-      <div className="p-4 md:p-6 space-y-4">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-40" />
-        <div className="space-y-4">
-          {[1, 2].map((i) => (
-            <Skeleton key={i} className="h-24" />
-          ))}
+      <div className="flex flex-col h-full">
+        <TopBar title="Discussion" />
+        <div className="p-4 md:p-6 space-y-4 overflow-auto">
+          <div className="h-8 w-48 skeleton-shimmer rounded-md" />
+          <div className="h-40 skeleton-shimmer rounded-xl" />
+          <div className="space-y-4">
+            {[1, 2].map((i) => (
+              <div key={i} className="h-24 skeleton-shimmer rounded-xl" />
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -254,11 +257,11 @@ export default function ThreadDetail() {
         )}
 
         {!replies || replies.length === 0 ? (
-          <Card>
-            <CardContent className="py-8 text-center text-muted-foreground">
-              No replies yet. Be the first to respond!
-            </CardContent>
-          </Card>
+          <EmptyState
+            title="No replies yet"
+            description="Be the first to respond!"
+            variant="default"
+          />
         ) : (
           <div className="space-y-3">
             {sortedReplies.map((reply) => {

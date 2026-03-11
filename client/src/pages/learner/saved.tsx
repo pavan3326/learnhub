@@ -3,12 +3,13 @@ import { useLocation } from "wouter";
 import { TopBar } from "@/components/top-bar";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import type { Course, CMSProduct, CMSLearningPath } from "@shared/schema";
-import { Heart, Clock, BookOpen, GraduationCap, Sparkles, Trash2, Bookmark } from "lucide-react";
+import { Heart, Clock, BookOpen, GraduationCap, Sparkles, Trash2, Bookmark, Route } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { ProductThumbnail } from "@/components/product-thumbnail";
+import { EmptyState } from "@/components/empty-state";
+import { PageTransition, StaggerContainer, StaggerItem } from "@/components/motion";
 import { useToast } from "@/hooks/use-toast";
 import { formatDuration } from "@/lib/utils";
 
@@ -96,6 +97,7 @@ export default function SavedItems() {
       <TopBar title="Saved Items" />
 
       <main className="flex-1 overflow-auto p-6 space-y-6">
+        <PageTransition>
         <div className="flex items-center gap-3 mb-6">
           <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
             <Heart className="h-6 w-6 text-red-500" />
@@ -113,22 +115,17 @@ export default function SavedItems() {
         {wishlistLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-72" />
+              <div key={i} className="h-72 skeleton-shimmer rounded-xl" />
             ))}
           </div>
         ) : totalSaved === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16">
-            <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mb-4">
-              <Bookmark className="h-10 w-10 text-muted-foreground" />
-            </div>
-            <h3 className="text-lg font-semibold mb-1">No saved items yet</h3>
-            <p className="text-muted-foreground text-center mb-4">
-              Browse the catalog and click the heart icon to save items for later
-            </p>
-            <Button onClick={() => navigate("/catalog")} data-testid="button-browse-catalog">
-              Browse Catalog
-            </Button>
-          </div>
+          <EmptyState
+            title="No saved items yet"
+            description="Browse the catalog and click the heart icon to save items for later."
+            actionLabel="Browse Catalog"
+            onAction={() => navigate("/catalog")}
+            variant="default"
+          />
         ) : (
           <div className="space-y-8">
             {savedCourses.length > 0 && (
@@ -137,9 +134,9 @@ export default function SavedItems() {
                   <BookOpen className="h-5 w-5" />
                   Courses ({savedCourses.length})
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {savedCourses.map((course) => (
-                    <Card
+                    <StaggerItem key={course.id}><Card
                       key={course.id}
                       className="overflow-hidden hover-elevate cursor-pointer group"
                       onClick={() => navigate(`/course/${course.id}`)}
@@ -179,9 +176,9 @@ export default function SavedItems() {
                           <span>{formatDuration(course.estimatedCompletionHours ? course.estimatedCompletionHours * 60 : null) || "—"}</span>
                         </div>
                       </div>
-                    </Card>
+                    </Card></StaggerItem>
                   ))}
-                </div>
+                </StaggerContainer>
               </div>
             )}
 
@@ -191,9 +188,9 @@ export default function SavedItems() {
                   <Sparkles className="h-5 w-5" />
                   CMS Products ({savedProducts.length})
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {savedProducts.map((product) => (
-                    <Card
+                    <StaggerItem key={product.productId}><Card
                       key={product.productId}
                       className="overflow-hidden hover-elevate cursor-pointer group"
                       onClick={() => navigate(`/learn/product/${product.productId}`)}
@@ -228,9 +225,9 @@ export default function SavedItems() {
                           </p>
                         )}
                       </div>
-                    </Card>
+                    </Card></StaggerItem>
                   ))}
-                </div>
+                </StaggerContainer>
               </div>
             )}
 
@@ -240,16 +237,15 @@ export default function SavedItems() {
                   <GraduationCap className="h-5 w-5" />
                   Learning Paths ({savedPaths.length})
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {savedPaths.map((path) => (
-                    <Card
-                      key={path.pathId}
+                <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {savedPaths.map((lPath) => (
+                    <StaggerItem key={lPath.pathId}><Card
                       className="overflow-hidden hover-elevate cursor-pointer group"
-                      onClick={() => navigate(`/path/${path.pathId}`)}
-                      data-testid={`saved-path-${path.pathId}`}
+                      onClick={() => navigate(`/path/${lPath.pathId}`)}
+                      data-testid={`saved-path-${lPath.pathId}`}
                     >
-                      <div className="relative">
-                        <ProductThumbnail title={path.title} />
+                      <div className="relative h-36 bg-gradient-to-br from-primary/20 via-primary/10 to-accent/20 flex items-center justify-center">
+                        <Route className="h-10 w-10 text-primary/40" />
                         <Badge className="absolute top-3 left-3">
                           Learning Path
                         </Badge>
@@ -259,30 +255,31 @@ export default function SavedItems() {
                           className="absolute top-3 right-3 bg-black/30 backdrop-blur-sm hover:bg-black/50 text-red-500 hover:text-red-400"
                           onClick={(e) => {
                             e.stopPropagation();
-                            removeMutation.mutate({ itemType: "learning_path", itemId: path.pathId });
+                            removeMutation.mutate({ itemType: "learning_path", itemId: lPath.pathId });
                           }}
-                          data-testid={`button-remove-path-${path.pathId}`}
+                          data-testid={`button-remove-path-${lPath.pathId}`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
                       <div className="p-4 space-y-2">
                         <h3 className="font-semibold text-foreground line-clamp-2 group-hover:text-primary transition-colors">
-                          {path.title}
+                          {lPath.title}
                         </h3>
-                        {path.description && (
+                        {lPath.description && (
                           <p className="text-sm text-muted-foreground line-clamp-2">
-                            {path.description}
+                            {lPath.description}
                           </p>
                         )}
                       </div>
-                    </Card>
+                    </Card></StaggerItem>
                   ))}
-                </div>
+                </StaggerContainer>
               </div>
             )}
           </div>
         )}
+        </PageTransition>
       </main>
     </div>
   );

@@ -3,10 +3,10 @@ import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MessageSquare, Users, Clock, ChevronRight, Search } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { MessageSquare, Users, Clock, ChevronRight, Search, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { TopBar } from "@/components/top-bar";
+import { EmptyState } from "@/components/empty-state";
 import { PageTransition, StaggerContainer, StaggerItem } from "@/components/motion";
 import { useState } from "react";
 import { formatDistanceToNow } from "date-fns";
@@ -42,7 +42,7 @@ export default function Forums() {
         <div className="p-4 md:p-6 space-y-4 overflow-auto">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-40" />
+              <div key={i} className="h-40 skeleton-shimmer rounded-xl" />
             ))}
           </div>
         </div>
@@ -73,15 +73,11 @@ export default function Forums() {
       </div>
 
       {!filteredForums || filteredForums.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <MessageSquare className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium">No Forums Available</h3>
-            <p className="text-muted-foreground text-center mt-2">
-              Discussion forums will appear here once they are created.
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          title="No Forums Available"
+          description={searchQuery ? "No forums match your search." : "Discussion forums will appear here once they are created."}
+          variant="default"
+        />
       ) : (
         <StaggerContainer className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filteredForums.map((forum) => (

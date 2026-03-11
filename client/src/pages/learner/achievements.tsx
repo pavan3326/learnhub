@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { TopBar } from "@/components/top-bar";
@@ -175,7 +174,7 @@ export default function Achievements() {
               {badgesLoading ? (
                 <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4">
                   {Array.from({ length: 8 }).map((_, i) => (
-                    <Skeleton key={i} className="h-24 rounded-lg" />
+                    <div key={i} className="h-24 skeleton-shimmer rounded-xl" />
                   ))}
                 </div>
               ) : earnedBadges.length === 0 ? (
@@ -309,7 +308,7 @@ export default function Achievements() {
               {leaderboardLoading ? (
                 <div className="space-y-3">
                   {Array.from({ length: 5 }).map((_, i) => (
-                    <Skeleton key={i} className="h-12" />
+                    <div key={i} className="h-12 skeleton-shimmer rounded-xl" />
                   ))}
                 </div>
               ) : leaderboardEntries.length > 0 ? (

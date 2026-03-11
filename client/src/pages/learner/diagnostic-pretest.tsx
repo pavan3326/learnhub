@@ -4,7 +4,7 @@ import { useLocation, useParams } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Progress } from "@/components/ui/progress";
+import { ProgressBar } from "@/components/progress-bar";
 import { Badge } from "@/components/ui/badge";
 import { TopBar } from "@/components/top-bar";
 import { apiRequest } from "@/lib/queryClient";
@@ -209,7 +209,7 @@ export default function DiagnosticPreTest() {
             <Badge variant="outline" className="capitalize">{currentQ.difficulty}</Badge>
           </div>
 
-          <Progress value={progress} className="h-1.5" />
+          <ProgressBar value={progress} size="sm" />
 
           <Card className="p-6">
             <p className="text-lg font-medium mb-6" data-testid="diagnostic-question-text">

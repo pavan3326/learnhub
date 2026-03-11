@@ -3,7 +3,6 @@ import { TopBar } from "@/components/top-bar";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -193,7 +192,7 @@ export default function Certificates() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {isLoading ? (
             Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-24" />
+              <div key={i} className="h-24 skeleton-shimmer rounded-xl" />
             ))
           ) : (
             <>
@@ -244,7 +243,7 @@ export default function Certificates() {
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-48" />
+              <div key={i} className="h-48 skeleton-shimmer rounded-xl" />
             ))}
           </div>
         ) : activeCerts.length === 0 ? (
