@@ -15,10 +15,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
   Sparkles,
   Target,
@@ -27,10 +26,15 @@ import {
   Clock,
   AlertTriangle,
   CheckCircle2,
-  GripVertical,
   Award,
   Loader2,
   ArrowRight,
+  ArrowLeft,
+  BookOpen,
+  Tags,
+  Hash,
+  BarChart3,
+  Eye,
 } from "lucide-react";
 import { useLocation } from "wouter";
 
@@ -163,10 +167,17 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
     ? clusterResult.paths[selectedClusterIndex]
     : suggestion;
 
+  // Determine current phase
+  const phase: "input" | "cluster-list" | "review" = activeSuggestion
+    ? "review"
+    : clusterResult
+    ? "cluster-list"
+    : "input";
+
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) resetState(); onOpenChange(v); }}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-        <DialogHeader>
+      <DialogContent className="max-w-5xl max-h-[92vh] overflow-hidden flex flex-col p-0">
+        <DialogHeader className="px-6 pt-6 pb-0">
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />
             AI Learning Path Builder
@@ -176,158 +187,346 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
           </DialogDescription>
         </DialogHeader>
 
-        {!activeSuggestion ? (
-          // ─── Input Phase ────────────────────────────────
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="goal" className="gap-1"><Target className="h-3.5 w-3.5" /> Goal-Driven</TabsTrigger>
-              <TabsTrigger value="cluster" className="gap-1"><Layers className="h-3.5 w-3.5" /> Auto-Cluster</TabsTrigger>
-              <TabsTrigger value="extend" disabled={!existingPathId} className="gap-1"><Expand className="h-3.5 w-3.5" /> Extend Path</TabsTrigger>
-            </TabsList>
+        <div className="flex-1 overflow-auto px-6 pb-6">
+          {phase === "input" && (
+            // ─── Input Phase ────────────────────────────────
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-4">
+              <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="goal" className="gap-1"><Target className="h-3.5 w-3.5" /> Goal-Driven</TabsTrigger>
+                <TabsTrigger value="cluster" className="gap-1"><Layers className="h-3.5 w-3.5" /> Auto-Cluster</TabsTrigger>
+                <TabsTrigger value="extend" disabled={!existingPathId} className="gap-1"><Expand className="h-3.5 w-3.5" /> Extend Path</TabsTrigger>
+              </TabsList>
 
-            <TabsContent value="goal" className="space-y-4 mt-4">
-              <div className="space-y-2">
-                <Label htmlFor="goal">Describe your learning goal</Label>
-                <Textarea
-                  id="goal"
-                  value={goal}
-                  onChange={(e) => setGoal(e.target.value)}
-                  placeholder="e.g., Create a path that takes a new relationship manager from zero to independently advising HNI clients on mutual fund portfolio construction, including regulatory compliance..."
-                  rows={4}
-                  className="resize-none"
-                />
-                <p className="text-xs text-muted-foreground">Be specific about target persona, competency level, and domain areas.</p>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
+              <TabsContent value="goal" className="space-y-4 mt-4">
                 <div className="space-y-2">
-                  <Label htmlFor="maxDuration">Max Duration (minutes)</Label>
-                  <Input
-                    id="maxDuration"
-                    type="number"
-                    value={maxDuration}
-                    onChange={(e) => setMaxDuration(e.target.value)}
-                    placeholder="e.g., 480"
+                  <Label htmlFor="goal">Describe your learning goal</Label>
+                  <Textarea
+                    id="goal"
+                    value={goal}
+                    onChange={(e) => setGoal(e.target.value)}
+                    placeholder="e.g., Create a path that takes a new relationship manager from zero to independently advising HNI clients on mutual fund portfolio construction, including regulatory compliance..."
+                    rows={4}
+                    className="resize-none"
                   />
+                  <p className="text-xs text-muted-foreground">Be specific about target persona, competency level, and domain areas.</p>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="maxUnits">Max Units</Label>
-                  <Input
-                    id="maxUnits"
-                    type="number"
-                    value={maxUnits}
-                    onChange={(e) => setMaxUnits(e.target.value)}
-                    placeholder="e.g., 15"
-                  />
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="maxDuration">Max Duration (minutes)</Label>
+                    <Input
+                      id="maxDuration"
+                      type="number"
+                      value={maxDuration}
+                      onChange={(e) => setMaxDuration(e.target.value)}
+                      placeholder="e.g., 480"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="maxUnits">Max Units</Label>
+                    <Input
+                      id="maxUnits"
+                      type="number"
+                      value={maxUnits}
+                      onChange={(e) => setMaxUnits(e.target.value)}
+                      placeholder="e.g., 15"
+                    />
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Switch checked={generateBadge} onCheckedChange={setGenerateBadge} id="badge" />
-                <Label htmlFor="badge" className="flex items-center gap-1">
-                  <Award className="h-4 w-4" /> Auto-generate completion badge
-                </Label>
-              </div>
-              <Button
-                className="w-full"
-                onClick={() => goalMutation.mutate()}
-                disabled={goal.trim().length < 10 || isLoading}
-              >
-                {goalMutation.isPending ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Generating...</> : <><Sparkles className="h-4 w-4 mr-2" /> Generate Learning Path</>}
-              </Button>
-            </TabsContent>
-
-            <TabsContent value="cluster" className="space-y-4 mt-4">
-              <Card className="p-4">
-                <p className="text-sm text-muted-foreground">AI will analyze all your published content and identify natural learning path clusters based on topic overlap, skill progression, and difficulty levels.</p>
-              </Card>
-              <div className="flex items-center gap-2">
-                <Switch checked={generateBadge} onCheckedChange={setGenerateBadge} id="badge-cluster" />
-                <Label htmlFor="badge-cluster" className="flex items-center gap-1">
-                  <Award className="h-4 w-4" /> Auto-generate completion badges
-                </Label>
-              </div>
-              <Button
-                className="w-full"
-                onClick={() => clusterMutation.mutate()}
-                disabled={isLoading}
-              >
-                {clusterMutation.isPending ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Analyzing content...</> : <><Layers className="h-4 w-4 mr-2" /> Discover Learning Paths</>}
-              </Button>
-
-              {/* Cluster results list */}
-              {clusterResult && (
-                <div className="space-y-3">
-                  <h3 className="text-sm font-semibold">{clusterResult.paths.length} learning paths identified</h3>
-                  {clusterResult.paths.map((p, i) => (
-                    <Card
-                      key={i}
-                      className="p-4 cursor-pointer hover:border-primary transition-colors"
-                      onClick={() => { setSelectedClusterIndex(i); }}
-                    >
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h4 className="font-medium">{p.title}</h4>
-                          <p className="text-sm text-muted-foreground mt-1">{p.description}</p>
-                          <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
-                            <span>{p.units.length} units</span>
-                            <span><Clock className="h-3 w-3 inline" /> {p.estimatedDurationMins}min</span>
-                            <Badge variant="outline" className="text-xs">{p.difficultyProgression}</Badge>
-                          </div>
-                        </div>
-                        <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0" />
-                      </div>
-                    </Card>
-                  ))}
-
-                  {clusterResult.crossPathDependencies.length > 0 && (
-                    <Card className="p-3 bg-muted/50">
-                      <h4 className="text-xs font-semibold mb-1">Cross-Path Dependencies</h4>
-                      {clusterResult.crossPathDependencies.map((dep, i) => (
-                        <p key={i} className="text-xs text-muted-foreground">
-                          {dep.from} → {dep.to}: {dep.reason}
-                        </p>
-                      ))}
-                    </Card>
-                  )}
+                <div className="flex items-center gap-2">
+                  <Switch checked={generateBadge} onCheckedChange={setGenerateBadge} id="badge" />
+                  <Label htmlFor="badge" className="flex items-center gap-1">
+                    <Award className="h-4 w-4" /> Auto-generate completion badge
+                  </Label>
                 </div>
-              )}
-            </TabsContent>
+                <Button
+                  className="w-full"
+                  onClick={() => goalMutation.mutate()}
+                  disabled={goal.trim().length < 10 || isLoading}
+                >
+                  {goalMutation.isPending ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Generating...</> : <><Sparkles className="h-4 w-4 mr-2" /> Generate Learning Path</>}
+                </Button>
+              </TabsContent>
 
-            <TabsContent value="extend" className="space-y-4 mt-4">
-              <Card className="p-4">
-                <p className="text-sm text-muted-foreground">AI will analyze the current path's topic and skill coverage, identify gaps, and suggest additional units from your published catalog to make it more complete.</p>
-              </Card>
-              <Button
-                className="w-full"
-                onClick={() => extendMutation.mutate()}
-                disabled={!existingPathId || isLoading}
-              >
-                {extendMutation.isPending ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Analyzing path...</> : <><Expand className="h-4 w-4 mr-2" /> Suggest Extensions</>}
-              </Button>
-            </TabsContent>
-          </Tabs>
-        ) : (
-          // ─── Review Phase ───────────────────────────────
-          <PathReviewPanel
-            suggestion={activeSuggestion}
-            generateBadge={generateBadge}
-            onGenerateBadgeChange={setGenerateBadge}
-            onAccept={() => acceptMutation.mutate(activeSuggestion)}
-            onBack={() => {
-              if (selectedClusterIndex !== null) {
-                setSelectedClusterIndex(null);
-              } else {
-                setSuggestion(null);
-              }
-            }}
-            isAccepting={acceptMutation.isPending}
-          />
-        )}
+              <TabsContent value="cluster" className="space-y-4 mt-4">
+                <Card className="p-4">
+                  <p className="text-sm text-muted-foreground">AI will analyze all your published content and identify natural learning path clusters based on topic overlap, skill progression, and difficulty levels.</p>
+                </Card>
+                <div className="flex items-center gap-2">
+                  <Switch checked={generateBadge} onCheckedChange={setGenerateBadge} id="badge-cluster" />
+                  <Label htmlFor="badge-cluster" className="flex items-center gap-1">
+                    <Award className="h-4 w-4" /> Auto-generate completion badges
+                  </Label>
+                </div>
+                <Button
+                  className="w-full"
+                  onClick={() => clusterMutation.mutate()}
+                  disabled={isLoading}
+                >
+                  {clusterMutation.isPending ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Analyzing content...</> : <><Layers className="h-4 w-4 mr-2" /> Discover Learning Paths</>}
+                </Button>
+              </TabsContent>
+
+              <TabsContent value="extend" className="space-y-4 mt-4">
+                <Card className="p-4">
+                  <p className="text-sm text-muted-foreground">AI will analyze the current path's topic and skill coverage, identify gaps, and suggest additional units from your published catalog to make it more complete.</p>
+                </Card>
+                <Button
+                  className="w-full"
+                  onClick={() => extendMutation.mutate()}
+                  disabled={!existingPathId || isLoading}
+                >
+                  {extendMutation.isPending ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Analyzing path...</> : <><Expand className="h-4 w-4 mr-2" /> Suggest Extensions</>}
+                </Button>
+              </TabsContent>
+            </Tabs>
+          )}
+
+          {phase === "cluster-list" && clusterResult && (
+            // ─── Cluster Results Phase ────────────────────
+            <ClusterResultsPanel
+              clusterResult={clusterResult}
+              generateBadge={generateBadge}
+              onGenerateBadgeChange={setGenerateBadge}
+              onSelectPath={(index) => setSelectedClusterIndex(index)}
+              onAcceptPath={(pathSuggestion) => acceptMutation.mutate(pathSuggestion)}
+              onBack={() => setClusterResult(null)}
+              isAccepting={acceptMutation.isPending}
+            />
+          )}
+
+          {phase === "review" && activeSuggestion && (
+            // ─── Single Path Review Phase ─────────────────
+            <PathReviewPanel
+              suggestion={activeSuggestion}
+              generateBadge={generateBadge}
+              onGenerateBadgeChange={setGenerateBadge}
+              onAccept={() => acceptMutation.mutate(activeSuggestion)}
+              onBack={() => {
+                if (selectedClusterIndex !== null) {
+                  setSelectedClusterIndex(null);
+                } else {
+                  setSuggestion(null);
+                }
+              }}
+              isAccepting={acceptMutation.isPending}
+              backLabel={selectedClusterIndex !== null ? "Back to All Paths" : "Back"}
+            />
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );
 }
 
-// ─── Path Review Panel ─────────────────────────────────────────────────────
+// ─── Cluster Results Panel (Studio-Import-inspired layout) ─────────────────
+
+function ClusterResultsPanel({
+  clusterResult,
+  generateBadge,
+  onGenerateBadgeChange,
+  onSelectPath,
+  onAcceptPath,
+  onBack,
+  isAccepting,
+}: {
+  clusterResult: ClusterResult;
+  generateBadge: boolean;
+  onGenerateBadgeChange: (v: boolean) => void;
+  onSelectPath: (index: number) => void;
+  onAcceptPath: (path: PathSuggestion) => void;
+  onBack: () => void;
+  isAccepting: boolean;
+}) {
+  const totalUnits = clusterResult.paths.reduce((sum, p) => sum + p.units.length, 0);
+  const totalDuration = clusterResult.paths.reduce((sum, p) => sum + p.estimatedDurationMins, 0);
+  const allSkills = new Set(clusterResult.paths.flatMap(p => p.skillsCovered));
+  const allTopics = new Set(clusterResult.paths.flatMap(p => p.topicsCovered));
+
+  return (
+    <div className="space-y-5 mt-4">
+      {/* Summary stat cards */}
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+        {[
+          { label: "Learning Paths", count: clusterResult.paths.length, icon: Layers, color: "text-blue-600" },
+          { label: "Total Units", count: totalUnits, icon: BookOpen, color: "text-green-600" },
+          { label: "Total Duration", count: `${Math.round(totalDuration / 60 * 10) / 10}h`, icon: Clock, color: "text-purple-600" },
+          { label: "Skills Covered", count: allSkills.size, icon: BarChart3, color: "text-orange-600" },
+        ].map(({ label, count, icon: Icon, color }) => (
+          <div key={label} className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border">
+            <Icon className={`h-5 w-5 ${color} shrink-0`} />
+            <div>
+              <p className="text-lg font-bold">{count}</p>
+              <p className="text-xs text-muted-foreground">{label}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Badge toggle */}
+      <div className="flex items-center gap-2">
+        <Switch checked={generateBadge} onCheckedChange={onGenerateBadgeChange} id="badge-cluster-review" />
+        <Label htmlFor="badge-cluster-review" className="flex items-center gap-1 text-sm">
+          <Award className="h-4 w-4" /> Auto-generate completion badges on accept
+        </Label>
+      </div>
+
+      {/* Path cards with full details */}
+      <Accordion type="multiple" defaultValue={clusterResult.paths.map((_, i) => `path-${i}`)} className="space-y-3">
+        {clusterResult.paths.map((path, index) => {
+          const avgRelevance = path.units.length > 0
+            ? Math.round(path.units.reduce((s, u) => s + u.relevanceScore, 0) / path.units.length)
+            : 0;
+
+          return (
+            <AccordionItem key={index} value={`path-${index}`} className="border rounded-lg">
+              <AccordionTrigger className="px-4 hover:no-underline">
+                <div className="flex items-center gap-3 flex-1 min-w-0 text-left">
+                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary text-sm font-bold shrink-0">
+                    {index + 1}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-semibold text-sm truncate">{path.title}</h4>
+                    <div className="flex items-center gap-3 mt-0.5 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1"><BookOpen className="h-3 w-3" /> {path.units.length} units</span>
+                      <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {path.estimatedDurationMins}min</span>
+                      <Badge variant="outline" className="text-[10px] py-0 h-4">{path.difficultyProgression}</Badge>
+                      {path.gaps.length > 0 && (
+                        <span className="flex items-center gap-0.5 text-amber-600"><AlertTriangle className="h-3 w-3" /> {path.gaps.length} gap{path.gaps.length > 1 ? "s" : ""}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent className="px-4 pb-4">
+                <div className="space-y-4">
+                  {/* Description and Objective */}
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">{path.description}</p>
+                    {path.objective && (
+                      <p className="text-sm"><span className="font-medium">Objective:</span> {path.objective}</p>
+                    )}
+                  </div>
+
+                  {/* Mini stat row */}
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <Badge variant="secondary" className="gap-1"><Clock className="h-3 w-3" /> {path.estimatedDurationMins > 60 ? `${(path.estimatedDurationMins / 60).toFixed(1)}h` : `${path.estimatedDurationMins}min`}</Badge>
+                    <Badge variant="secondary" className="gap-1"><BarChart3 className="h-3 w-3" /> Avg relevance: {avgRelevance}%</Badge>
+                    <Badge variant="secondary" className="gap-1"><Tags className="h-3 w-3" /> {path.skillsCovered.length} skills</Badge>
+                    <Badge variant="secondary" className="gap-1"><Hash className="h-3 w-3" /> {path.topicsCovered.length} topics</Badge>
+                  </div>
+
+                  {/* Units table */}
+                  <div>
+                    <h5 className="text-xs font-semibold mb-2 uppercase tracking-wider text-muted-foreground">Units Sequence</h5>
+                    <div className="border rounded-lg overflow-hidden">
+                      <div className="grid grid-cols-[2rem_1fr_4rem] gap-2 px-3 py-1.5 bg-muted/50 text-xs font-medium text-muted-foreground border-b">
+                        <span>#</span>
+                        <span>Unit Title & Rationale</span>
+                        <span className="text-right">Score</span>
+                      </div>
+                      <div className="max-h-[240px] overflow-y-auto divide-y">
+                        {path.units.map((unit, ui) => (
+                          <div key={unit.unitId} className="grid grid-cols-[2rem_1fr_4rem] gap-2 px-3 py-2 hover:bg-muted/30 items-start">
+                            <span className="text-xs font-mono text-muted-foreground pt-0.5">{ui + 1}</span>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium leading-tight">{unit.title}</p>
+                              <p className="text-xs text-muted-foreground mt-0.5 leading-snug">{unit.rationale}</p>
+                            </div>
+                            <div className="text-right">
+                              <Badge variant="outline" className={`text-xs ${relevanceColor(unit.relevanceScore)}`}>
+                                {unit.relevanceScore}%
+                              </Badge>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Gaps */}
+                  {path.gaps.length > 0 && (
+                    <div className="p-3 rounded-lg border-amber-200 bg-amber-50 dark:bg-amber-900/10 dark:border-amber-800 border">
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
+                        <div>
+                          <h5 className="text-xs font-semibold text-amber-800 dark:text-amber-400">Knowledge Gaps</h5>
+                          {path.gaps.map((gap, gi) => (
+                            <p key={gi} className="text-xs text-amber-700 dark:text-amber-500 mt-1">
+                              <strong>{gap.description}</strong> — {gap.suggestedAction}
+                            </p>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Topics and Skills */}
+                  <div className="grid grid-cols-2 gap-3">
+                    {path.topicsCovered.length > 0 && (
+                      <div>
+                        <h5 className="text-xs font-semibold mb-1.5 uppercase tracking-wider text-muted-foreground">Topics</h5>
+                        <div className="flex flex-wrap gap-1">
+                          {path.topicsCovered.map(t => <Badge key={t} variant="secondary" className="text-xs">{t}</Badge>)}
+                        </div>
+                      </div>
+                    )}
+                    {path.skillsCovered.length > 0 && (
+                      <div>
+                        <h5 className="text-xs font-semibold mb-1.5 uppercase tracking-wider text-muted-foreground">Skills</h5>
+                        <div className="flex flex-wrap gap-1">
+                          {path.skillsCovered.map(s => <Badge key={s} variant="outline" className="text-xs">{s}</Badge>)}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Action buttons for this path */}
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <Button variant="outline" size="sm" onClick={() => onSelectPath(index)}>
+                      <Eye className="h-3.5 w-3.5 mr-1" /> Full Review
+                    </Button>
+                    <Button size="sm" onClick={() => onAcceptPath(path)} disabled={isAccepting}>
+                      {isAccepting ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <CheckCircle2 className="h-3.5 w-3.5 mr-1" />}
+                      Accept & Create
+                    </Button>
+                  </div>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          );
+        })}
+      </Accordion>
+
+      {/* Cross-path dependencies */}
+      {clusterResult.crossPathDependencies.length > 0 && (
+        <Card className="bg-muted/30">
+          <CardContent className="pt-4">
+            <h4 className="text-xs font-semibold mb-2 uppercase tracking-wider text-muted-foreground">Cross-Path Dependencies</h4>
+            <div className="space-y-1">
+              {clusterResult.crossPathDependencies.map((dep, i) => (
+                <div key={i} className="flex items-center gap-2 text-sm">
+                  <Badge variant="outline" className="text-xs">{dep.from}</Badge>
+                  <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                  <Badge variant="outline" className="text-xs">{dep.to}</Badge>
+                  <span className="text-xs text-muted-foreground">— {dep.reason}</span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Bottom actions */}
+      <div className="flex items-center justify-between pt-2 border-t">
+        <Button variant="outline" onClick={onBack}>
+          <ArrowLeft className="h-4 w-4 mr-1" /> Back
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Path Review Panel (full detail view for single path) ──────────────────
 
 function PathReviewPanel({
   suggestion,
@@ -336,6 +535,7 @@ function PathReviewPanel({
   onAccept,
   onBack,
   isAccepting,
+  backLabel = "Back",
 }: {
   suggestion: PathSuggestion;
   generateBadge: boolean;
@@ -343,110 +543,144 @@ function PathReviewPanel({
   onAccept: () => void;
   onBack: () => void;
   isAccepting: boolean;
+  backLabel?: string;
 }) {
-  const relevanceColor = (score: number) => {
-    if (score >= 80) return "text-green-600 bg-green-100 dark:bg-green-900/30";
-    if (score >= 60) return "text-amber-600 bg-amber-100 dark:bg-amber-900/30";
-    return "text-red-600 bg-red-100 dark:bg-red-900/30";
-  };
-
-  const difficultyBadge = (prog: string) => {
-    const map: Record<string, string> = {
-      "beginner-to-intermediate": "bg-blue-100 text-blue-800 dark:bg-blue-900/30",
-      "beginner-to-advanced": "bg-purple-100 text-purple-800 dark:bg-purple-900/30",
-      "intermediate-to-advanced": "bg-orange-100 text-orange-800 dark:bg-orange-900/30",
-      "single-level": "bg-gray-100 text-gray-800 dark:bg-gray-900/30",
-    };
-    return map[prog] || "";
-  };
+  const avgRelevance = suggestion.units.length > 0
+    ? Math.round(suggestion.units.reduce((s, u) => s + u.relevanceScore, 0) / suggestion.units.length)
+    : 0;
 
   return (
-    <div className="flex flex-col gap-4 flex-1 min-h-0">
-      <ScrollArea className="flex-1 min-h-0">
-        <div className="space-y-4 pr-3">
-          {/* Header info */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold">{suggestion.title}</h3>
-              <Badge className={difficultyBadge(suggestion.difficultyProgression)}>
-                {suggestion.difficultyProgression}
-              </Badge>
+    <div className="space-y-5 mt-4">
+      {/* Path header card */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1 flex-1 min-w-0">
+              <CardTitle className="text-xl">{suggestion.title}</CardTitle>
+              <CardDescription className="text-sm">{suggestion.description}</CardDescription>
+              {suggestion.objective && (
+                <p className="text-sm pt-1"><span className="font-medium">Objective:</span> {suggestion.objective}</p>
+              )}
             </div>
-            <p className="text-sm text-muted-foreground">{suggestion.description}</p>
-            {suggestion.objective && (
-              <p className="text-sm"><strong>Objective:</strong> {suggestion.objective}</p>
-            )}
-            <div className="flex items-center gap-4 text-sm text-muted-foreground">
-              <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {suggestion.estimatedDurationMins > 0 ? `~${Math.round(suggestion.estimatedDurationMins / 60 * 10) / 10}h` : "Duration TBD"}</span>
-              <span>{suggestion.units.length} units</span>
-              <span>{suggestion.skillsCovered.length} skills</span>
-              <span>{suggestion.topicsCovered.length} topics</span>
-            </div>
+            <Badge className={`shrink-0 ${difficultyBadge(suggestion.difficultyProgression)}`}>
+              {suggestion.difficultyProgression}
+            </Badge>
           </div>
-
-          {/* Gaps warning */}
-          {suggestion.gaps.length > 0 && (
-            <Card className="p-3 border-amber-200 bg-amber-50 dark:bg-amber-900/10 dark:border-amber-800">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
+        </CardHeader>
+        <CardContent className="pt-0">
+          <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+            {[
+              { label: "Units", count: suggestion.units.length, icon: BookOpen, color: "text-blue-600" },
+              { label: "Duration", count: suggestion.estimatedDurationMins > 60 ? `${(suggestion.estimatedDurationMins / 60).toFixed(1)}h` : `${suggestion.estimatedDurationMins}min`, icon: Clock, color: "text-green-600" },
+              { label: "Avg Relevance", count: `${avgRelevance}%`, icon: BarChart3, color: "text-purple-600" },
+              { label: "Skills + Topics", count: `${suggestion.skillsCovered.length} + ${suggestion.topicsCovered.length}`, icon: Tags, color: "text-orange-600" },
+            ].map(({ label, count, icon: Icon, color }) => (
+              <div key={label} className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg">
+                <Icon className={`h-5 w-5 ${color} shrink-0`} />
                 <div>
-                  <h4 className="text-sm font-medium text-amber-800 dark:text-amber-400">Knowledge Gaps Detected</h4>
-                  {suggestion.gaps.map((gap, i) => (
-                    <p key={i} className="text-xs text-amber-700 dark:text-amber-500 mt-1">
-                      <strong>{gap.description}</strong> — {gap.suggestedAction}
-                    </p>
-                  ))}
-                </div>
-              </div>
-            </Card>
-          )}
-
-          {/* Unit list */}
-          <div className="space-y-2">
-            {suggestion.units.map((unit, i) => (
-              <div key={unit.unitId} className="flex items-start gap-3 p-3 rounded-lg border">
-                <div className="flex flex-col items-center gap-1">
-                  <span className="text-xs font-mono text-muted-foreground w-6 text-center">{i + 1}</span>
-                  <GripVertical className="h-3.5 w-3.5 text-muted-foreground/50" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium truncate">{unit.title}</span>
-                    <Badge variant="outline" className={`text-xs shrink-0 ${relevanceColor(unit.relevanceScore)}`}>
-                      {unit.relevanceScore}%
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">{unit.rationale}</p>
+                  <p className="text-lg font-bold">{count}</p>
+                  <p className="text-xs text-muted-foreground">{label}</p>
                 </div>
               </div>
             ))}
           </div>
+        </CardContent>
+      </Card>
 
-          {/* Topics & Skills */}
-          <div className="grid grid-cols-2 gap-3">
+      {/* Gaps warning */}
+      {suggestion.gaps.length > 0 && (
+        <Card className="border-amber-200 bg-amber-50 dark:bg-amber-900/10 dark:border-amber-800">
+          <CardContent className="pt-4 pb-4">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
+              <div className="space-y-1">
+                <h4 className="text-sm font-semibold text-amber-800 dark:text-amber-400">Knowledge Gaps Detected</h4>
+                {suggestion.gaps.map((gap, i) => (
+                  <p key={i} className="text-sm text-amber-700 dark:text-amber-500">
+                    <strong>{gap.description}</strong> — {gap.suggestedAction}
+                  </p>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Expandable sections */}
+      <Accordion type="multiple" defaultValue={["units", "taxonomy"]} className="space-y-2">
+        {/* Units sequence */}
+        <AccordionItem value="units" className="border rounded-lg px-4">
+          <AccordionTrigger className="hover:no-underline">
+            <div className="flex items-center gap-2">
+              <BookOpen className="h-4 w-4" />
+              <span className="font-medium">Learning Units — {suggestion.units.length} units in sequence</span>
+            </div>
+          </AccordionTrigger>
+          <AccordionContent>
+            <div className="border rounded-lg overflow-hidden">
+              <div className="grid grid-cols-[2.5rem_1fr_4.5rem] gap-2 px-3 py-2 bg-muted/50 text-xs font-medium text-muted-foreground border-b">
+                <span>Step</span>
+                <span>Unit Title & Rationale</span>
+                <span className="text-right">Relevance</span>
+              </div>
+              <div className="divide-y">
+                {suggestion.units.map((unit, i) => (
+                  <div key={unit.unitId} className="grid grid-cols-[2.5rem_1fr_4.5rem] gap-2 px-3 py-2.5 hover:bg-muted/30 items-start">
+                    <div className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold">
+                      {i + 1}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium leading-tight">{unit.title}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{unit.rationale}</p>
+                    </div>
+                    <div className="text-right">
+                      <Badge variant="outline" className={`text-xs ${relevanceColor(unit.relevanceScore)}`}>
+                        {unit.relevanceScore}%
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* Skills & Topics */}
+        <AccordionItem value="taxonomy" className="border rounded-lg px-4">
+          <AccordionTrigger className="hover:no-underline">
+            <div className="flex items-center gap-2">
+              <Tags className="h-4 w-4" />
+              <span className="font-medium">
+                Taxonomy — {suggestion.skillsCovered.length} skills, {suggestion.topicsCovered.length} topics
+              </span>
+            </div>
+          </AccordionTrigger>
+          <AccordionContent className="space-y-3">
             {suggestion.topicsCovered.length > 0 && (
               <div>
-                <h4 className="text-xs font-semibold mb-1">Topics Covered</h4>
-                <div className="flex flex-wrap gap-1">
+                <p className="text-sm font-medium mb-2">Topics Covered</p>
+                <div className="flex flex-wrap gap-1.5">
                   {suggestion.topicsCovered.map(t => <Badge key={t} variant="secondary" className="text-xs">{t}</Badge>)}
                 </div>
               </div>
             )}
             {suggestion.skillsCovered.length > 0 && (
               <div>
-                <h4 className="text-xs font-semibold mb-1">Skills Built</h4>
-                <div className="flex flex-wrap gap-1">
+                <p className="text-sm font-medium mb-2">Skills Built</p>
+                <div className="flex flex-wrap gap-1.5">
                   {suggestion.skillsCovered.map(s => <Badge key={s} variant="outline" className="text-xs">{s}</Badge>)}
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      </ScrollArea>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
 
       {/* Actions — pinned at bottom */}
-      <div className="flex items-center justify-between pt-2 border-t shrink-0">
-        <Button variant="outline" onClick={onBack}>Back</Button>
+      <div className="flex items-center justify-between pt-3 border-t">
+        <Button variant="outline" onClick={onBack}>
+          <ArrowLeft className="h-4 w-4 mr-1" /> {backLabel}
+        </Button>
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
             <Switch checked={generateBadge} onCheckedChange={onGenerateBadgeChange} id="badge-review" />
@@ -454,11 +688,29 @@ function PathReviewPanel({
               <Award className="h-3.5 w-3.5" /> Badge
             </Label>
           </div>
-          <Button onClick={onAccept} disabled={isAccepting}>
+          <Button size="lg" onClick={onAccept} disabled={isAccepting}>
             {isAccepting ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Creating...</> : <><CheckCircle2 className="h-4 w-4 mr-2" /> Accept & Create Path</>}
           </Button>
         </div>
       </div>
     </div>
   );
+}
+
+// ─── Shared Helpers ────────────────────────────────────────────────────────
+
+function relevanceColor(score: number) {
+  if (score >= 80) return "text-green-600 bg-green-100 dark:bg-green-900/30";
+  if (score >= 60) return "text-amber-600 bg-amber-100 dark:bg-amber-900/30";
+  return "text-red-600 bg-red-100 dark:bg-red-900/30";
+}
+
+function difficultyBadge(prog: string) {
+  const map: Record<string, string> = {
+    "beginner-to-intermediate": "bg-blue-100 text-blue-800 dark:bg-blue-900/30",
+    "beginner-to-advanced": "bg-purple-100 text-purple-800 dark:bg-purple-900/30",
+    "intermediate-to-advanced": "bg-orange-100 text-orange-800 dark:bg-orange-900/30",
+    "single-level": "bg-gray-100 text-gray-800 dark:bg-gray-900/30",
+  };
+  return map[prog] || "";
 }

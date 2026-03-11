@@ -35,67 +35,7 @@ interface ProductContext {
   topics: string[];
 }
 
-// ─── Retry & JSON Parsing (reused from lms-video-studio patterns) ──────────
-
-async function withRetry<T>(fn: () => Promise<T>, maxRetries = 3, initialDelay = 2000): Promise<T> {
-  let lastError: any;
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      return await fn();
-    } catch (err: any) {
-      lastError = err;
-      const status = err?.status || err?.httpStatusCode;
-      if (status === 429 || status === 500 || status === 503) {
-        if (attempt < maxRetries) {
-          const delay = initialDelay * Math.pow(2, attempt);
-          await new Promise((r) => setTimeout(r, delay));
-          continue;
-        }
-      }
-      throw err;
-    }
-  }
-  throw lastError;
-}
-
-function parseJsonArray(text: string): any[] {
-  // 1. Direct parse
-  try {
-    const parsed = JSON.parse(text);
-    return Array.isArray(parsed) ? parsed : [parsed];
-  } catch { /* continue */ }
-
-  // 2. Strip markdown fences
-  const fenceMatch = text.match(/```(?:json)?\s*\n?([\s\S]*?)\n?```/);
-  if (fenceMatch) {
-    try {
-      const parsed = JSON.parse(fenceMatch[1].trim());
-      return Array.isArray(parsed) ? parsed : [parsed];
-    } catch { /* continue */ }
-  }
-
-  // 3. Find [ ... ] boundaries with bracket depth tracking
-  const start = text.indexOf("[");
-  const end = text.lastIndexOf("]");
-  if (start !== -1 && end > start) {
-    try {
-      const parsed = JSON.parse(text.substring(start, end + 1));
-      return Array.isArray(parsed) ? parsed : [parsed];
-    } catch { /* continue */ }
-  }
-
-  // 4. Find { ... } for single object
-  const objStart = text.indexOf("{");
-  const objEnd = text.lastIndexOf("}");
-  if (objStart !== -1 && objEnd > objStart) {
-    try {
-      const parsed = JSON.parse(text.substring(objStart, objEnd + 1));
-      return Array.isArray(parsed) ? parsed : [parsed];
-    } catch { /* continue */ }
-  }
-
-  throw new Error("Failed to parse AI response as JSON");
-}
+// Retry, JSON parsing, and AI client imported from ./ai-client
 
 // ─── Context Assembly ──────────────────────────────────────────────────────
 
