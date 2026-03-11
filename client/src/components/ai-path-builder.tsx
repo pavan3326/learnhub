@@ -35,6 +35,7 @@ import {
   Hash,
   BarChart3,
   Eye,
+  Medal,
 } from "lucide-react";
 import { useLocation } from "wouter";
 
@@ -78,6 +79,7 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
   const [maxDuration, setMaxDuration] = useState("");
   const [maxUnits, setMaxUnits] = useState("");
   const [generateBadge, setGenerateBadge] = useState(true);
+  const [generateCert, setGenerateCert] = useState(true);
   const [suggestion, setSuggestion] = useState<PathSuggestion | null>(null);
   const [clusterResult, setClusterResult] = useState<ClusterResult | null>(null);
   const [selectedClusterIndex, setSelectedClusterIndex] = useState<number | null>(null);
@@ -136,13 +138,15 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
       return await apiRequest("POST", "/api/cms/ai/accept-path", {
         suggestion: pathSuggestion,
         generateBadge,
-      }) as { path: { pathId: string }; badge: { title: string } | null };
+        generateCert,
+      }) as { path: { pathId: string }; badge: { title: string } | null; certification: { title: string } | null };
     },
-    onSuccess: (data: { path: { pathId: string }; badge: { title: string } | null }) => {
+    onSuccess: (data: { path: { pathId: string }; badge: { title: string } | null; certification: { title: string } | null }) => {
       queryClient.invalidateQueries({ queryKey: ["/api/cms/paths"] });
+      const extras = [data.badge && `Badge "${data.badge.title}"`, data.certification && `Certification "${data.certification.title}"`].filter(Boolean).join(" + ");
       toast({
         title: "Learning path created!",
-        description: data.badge ? `Badge "${data.badge.title}" also generated.` : "Navigate to path to review and publish.",
+        description: extras ? `${extras} also generated.` : "Navigate to path to review and publish.",
       });
       onOpenChange(false);
       resetState();
@@ -236,8 +240,12 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
                   <Switch checked={generateBadge} onCheckedChange={setGenerateBadge} id="badge" />
                   <Label htmlFor="badge" className="flex items-center gap-1">
                     <Award className="h-4 w-4" /> Auto-generate completion badge
-                  </Label>
-                </div>
+                  </Label>              </div>
+              <div className="flex items-center gap-2">
+                <Switch checked={generateCert} onCheckedChange={setGenerateCert} id="cert" />
+                <Label htmlFor="cert" className="flex items-center gap-1">
+                  <Medal className="h-4 w-4" /> Auto-generate certification
+                </Label>                </div>
                 <Button
                   className="w-full"
                   onClick={() => goalMutation.mutate()}
@@ -255,8 +263,12 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
                   <Switch checked={generateBadge} onCheckedChange={setGenerateBadge} id="badge-cluster" />
                   <Label htmlFor="badge-cluster" className="flex items-center gap-1">
                     <Award className="h-4 w-4" /> Auto-generate completion badges
-                  </Label>
-                </div>
+                  </Label>              </div>
+              <div className="flex items-center gap-2">
+                <Switch checked={generateCert} onCheckedChange={setGenerateCert} id="cert-cluster" />
+                <Label htmlFor="cert-cluster" className="flex items-center gap-1">
+                  <Medal className="h-4 w-4" /> Auto-generate certifications
+                </Label>                </div>
                 <Button
                   className="w-full"
                   onClick={() => clusterMutation.mutate()}
@@ -287,6 +299,8 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
               clusterResult={clusterResult}
               generateBadge={generateBadge}
               onGenerateBadgeChange={setGenerateBadge}
+              generateCert={generateCert}
+              onGenerateCertChange={setGenerateCert}
               onSelectPath={(index) => setSelectedClusterIndex(index)}
               onAcceptPath={(pathSuggestion) => acceptMutation.mutate(pathSuggestion)}
               onBack={() => setClusterResult(null)}
@@ -300,6 +314,8 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
               suggestion={activeSuggestion}
               generateBadge={generateBadge}
               onGenerateBadgeChange={setGenerateBadge}
+              generateCert={generateCert}
+              onGenerateCertChange={setGenerateCert}
               onAccept={() => acceptMutation.mutate(activeSuggestion)}
               onBack={() => {
                 if (selectedClusterIndex !== null) {
@@ -324,6 +340,8 @@ function ClusterResultsPanel({
   clusterResult,
   generateBadge,
   onGenerateBadgeChange,
+  generateCert,
+  onGenerateCertChange,
   onSelectPath,
   onAcceptPath,
   onBack,
@@ -332,6 +350,8 @@ function ClusterResultsPanel({
   clusterResult: ClusterResult;
   generateBadge: boolean;
   onGenerateBadgeChange: (v: boolean) => void;
+  generateCert: boolean;
+  onGenerateCertChange: (v: boolean) => void;
   onSelectPath: (index: number) => void;
   onAcceptPath: (path: PathSuggestion) => void;
   onBack: () => void;
@@ -362,12 +382,20 @@ function ClusterResultsPanel({
         ))}
       </div>
 
-      {/* Badge toggle */}
-      <div className="flex items-center gap-2">
-        <Switch checked={generateBadge} onCheckedChange={onGenerateBadgeChange} id="badge-cluster-review" />
-        <Label htmlFor="badge-cluster-review" className="flex items-center gap-1 text-sm">
-          <Award className="h-4 w-4" /> Auto-generate completion badges on accept
-        </Label>
+      {/* Badge & Cert toggles */}
+      <div className="flex items-center gap-4 flex-wrap">
+        <div className="flex items-center gap-2">
+          <Switch checked={generateBadge} onCheckedChange={onGenerateBadgeChange} id="badge-cluster-review" />
+          <Label htmlFor="badge-cluster-review" className="flex items-center gap-1 text-sm">
+            <Award className="h-4 w-4" /> Auto-generate badges
+          </Label>
+        </div>
+        <div className="flex items-center gap-2">
+          <Switch checked={generateCert} onCheckedChange={onGenerateCertChange} id="cert-cluster-review" />
+          <Label htmlFor="cert-cluster-review" className="flex items-center gap-1 text-sm">
+            <Medal className="h-4 w-4" /> Auto-generate certification
+          </Label>
+        </div>
       </div>
 
       {/* Path cards with full details */}
@@ -532,6 +560,8 @@ function PathReviewPanel({
   suggestion,
   generateBadge,
   onGenerateBadgeChange,
+  generateCert,
+  onGenerateCertChange,
   onAccept,
   onBack,
   isAccepting,
@@ -540,6 +570,8 @@ function PathReviewPanel({
   suggestion: PathSuggestion;
   generateBadge: boolean;
   onGenerateBadgeChange: (v: boolean) => void;
+  generateCert: boolean;
+  onGenerateCertChange: (v: boolean) => void;
   onAccept: () => void;
   onBack: () => void;
   isAccepting: boolean;
@@ -686,6 +718,12 @@ function PathReviewPanel({
             <Switch checked={generateBadge} onCheckedChange={onGenerateBadgeChange} id="badge-review" />
             <Label htmlFor="badge-review" className="text-sm flex items-center gap-1">
               <Award className="h-3.5 w-3.5" /> Badge
+            </Label>
+          </div>
+          <div className="flex items-center gap-2">
+            <Switch checked={generateCert} onCheckedChange={onGenerateCertChange} id="cert-review" />
+            <Label htmlFor="cert-review" className="text-sm flex items-center gap-1">
+              <Medal className="h-3.5 w-3.5" /> Cert
             </Label>
           </div>
           <Button size="lg" onClick={onAccept} disabled={isAccepting}>

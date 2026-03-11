@@ -5193,13 +5193,13 @@ export async function registerRoutes(
       if (!authResult) return;
       const userId = authResult.userId;
 
-      const { suggestion, generateBadge } = req.body;
+      const { suggestion, generateBadge, generateCert } = req.body;
       if (!suggestion || !suggestion.title || !Array.isArray(suggestion.units)) {
         return res.status(400).json({ error: "suggestion with title and units array is required" });
       }
 
       const { db } = await import("./db");
-      const { cmsLearningPaths, cmsLearningPathUnits, cmsBadges, cmsBadgeRules } = await import("@shared/schema");
+      const { cmsLearningPaths, cmsLearningPathUnits, cmsBadges, cmsBadgeRules, cmsCertifications, cmsCertificationRules } = await import("@shared/schema");
 
       // Create the learning path
       const [newPath] = await db.insert(cmsLearningPaths).values({
@@ -5262,7 +5262,32 @@ export async function registerRoutes(
         }
       }
 
-      res.json({ path: newPath, badge: savedBadge });
+      // Generate and save certification if requested
+      let savedCert = null;
+      if (generateCert) {
+        try {
+          const certKey = `cert-${suggestion.pathKey || newPath.pathId}`;
+          const [cert] = await db.insert(cmsCertifications).values({
+            certKey,
+            title: `${newPath.title} Certification`,
+            description: `Awarded upon successful completion of the "${newPath.title}" learning path.`,
+            validityDays: 365,
+            status: "published",
+          }).returning();
+
+          await db.insert(cmsCertificationRules).values({
+            certId: cert.certId,
+            ruleType: "path_complete",
+            ruleParams: { pathId: newPath.pathId },
+          });
+
+          savedCert = cert;
+        } catch (certErr: any) {
+          console.warn("Certification generation failed during path accept:", certErr.message);
+        }
+      }
+
+      res.json({ path: newPath, badge: savedBadge, certification: savedCert });
     } catch (error: any) {
       console.error("Accept AI path error:", error);
       res.status(500).json({ error: error.message || "Failed to create path from AI suggestion" });
