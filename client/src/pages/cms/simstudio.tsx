@@ -61,6 +61,9 @@ import {
   RotateCcw,
   ZoomIn,
   ZoomOut,
+  FileText,
+  PanelRightClose,
+  PanelRight,
 } from "lucide-react";
 import type { Simulation, SimulationStep, SimulationHotspot, CMSLearningUnit, SimulationUnitLink } from "@shared/schema";
 
@@ -585,6 +588,7 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
   const [previewMode, setPreviewMode] = useState(false);
   const [confirmDeleteStep, setConfirmDeleteStep] = useState<string | null>(null);
   const [confirmDeleteHotspot, setConfirmDeleteHotspot] = useState<string | null>(null);
+  const [showRightPanel, setShowRightPanel] = useState(true);
 
   // Hotspot drag/resize state
   const [draggingHotspot, setDraggingHotspot] = useState<string | null>(null);
@@ -1183,80 +1187,13 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
             )}
           </div>
 
-          {/* Center: Canvas area */}
+          {/* Center: Canvas area — THE HERO */}
           <div className="flex-1 flex flex-col min-h-0 min-w-0">
             {currentStep ? (
               <>
-                {/* Step header */}
-                <div className="flex items-center gap-2 mb-2 flex-shrink-0">
-                  <DebouncedInput
-                    value={currentStep.title || ""}
-                    onSave={(v) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { title: v } })}
-                    placeholder="Step title"
-                    className="flex-1 font-medium"
-                  />
-                  <Button
-                    variant={hotspotMode === "add" ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setHotspotMode(hotspotMode === "add" ? "select" : "add")}
-                  >
-                    <Target className="h-4 w-4 mr-1" />
-                    {hotspotMode === "add" ? "Adding..." : "Add Hotspot"}
-                  </Button>
-                </div>
-
-                {/* Instructions */}
-                <DebouncedTextarea
-                  value={currentStep.instructions || ""}
-                  onSave={(v) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { instructions: v } })}
-                  placeholder="Instructions for the learner (e.g., 'Click on the Submit button')"
-                  className="mb-2 text-sm flex-shrink-0"
-                  rows={2}
-                />
-
-                {/* Voice-over script */}
-                {simulation.enableVoiceOver && (
-                  <div className="mb-2 flex-shrink-0">
-                    <div className="flex items-center justify-between mb-1">
-                      <Label className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Volume2 className="h-3 w-3" /> Voice-Over Script
-                      </Label>
-                      {(currentStep as any).voiceOverUrl && (
-                        <Button variant="ghost" size="sm" className="h-5 px-2 text-xs gap-1"
-                          onClick={() => { const a = new Audio((currentStep as any).voiceOverUrl); a.play(); }}>
-                          <Headphones className="h-3 w-3" /> Play
-                        </Button>
-                      )}
-                    </div>
-                    <DebouncedTextarea
-                      value={currentStep.voiceOverText || ""}
-                      onSave={(v) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { voiceOverText: v } })}
-                      placeholder="Voice narration for this step..."
-                      className="text-xs"
-                      rows={2}
-                    />
-                  </div>
-                )}
-
-                {/* Hint */}
-                {simulation.showHints && (
-                  <div className="mb-2 flex-shrink-0">
-                    <Label className="text-xs text-muted-foreground flex items-center gap-1 mb-1">
-                      <Lightbulb className="h-3 w-3" /> Hint Text
-                    </Label>
-                    <DebouncedTextarea
-                      value={currentStep.hintText || ""}
-                      onSave={(v) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { hintText: v } })}
-                      placeholder="Hint shown after wrong attempts..."
-                      className="text-xs"
-                      rows={1}
-                    />
-                  </div>
-                )}
-
-                {/* Canvas */}
-                <Card className="flex-1 relative">
-                  {/* Zoom controls */}
+                {/* Canvas with floating toolbar */}
+                <Card className="flex-1 relative min-h-0">
+                  {/* Top-left: Zoom controls */}
                   <div className="absolute top-2 left-2 z-30 flex items-center gap-1 bg-background/90 border rounded-md p-0.5 shadow-sm">
                     <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setCanvasZoom(z => Math.max(50, z - 25))} disabled={canvasZoom <= 50}>
                       <ZoomOut className="h-3 w-3" />
@@ -1271,6 +1208,61 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
                       </Button>
                     )}
                   </div>
+
+                  {/* Top-right: Canvas action toolbar */}
+                  <div className="absolute top-2 right-2 z-30 flex items-center gap-1">
+                    <Button
+                      variant={hotspotMode === "add" ? "default" : "secondary"}
+                      size="sm"
+                      className="h-7 text-xs shadow-sm"
+                      onClick={() => setHotspotMode(hotspotMode === "add" ? "select" : "add")}
+                    >
+                      <Target className="h-3 w-3 mr-1" />
+                      {hotspotMode === "add" ? "Adding..." : "Add Hotspot"}
+                    </Button>
+                    {currentStep.screenshotUrl && (
+                      <MediaPicker
+                        value={{ url: currentStep.screenshotUrl, type: "url" }}
+                        onChange={(value) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { screenshotUrl: value.url } })}
+                        accept={["image"]}
+                        title="Change Screenshot"
+                      >
+                        <Button size="sm" variant="secondary" className="h-7 text-xs shadow-sm">
+                          <ImageIcon className="h-3 w-3 mr-1" /> Change
+                        </Button>
+                      </MediaPicker>
+                    )}
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      className="h-7 w-7 shadow-sm"
+                      onClick={() => setShowRightPanel(!showRightPanel)}
+                      title={showRightPanel ? "Hide properties panel" : "Show properties panel"}
+                    >
+                      {showRightPanel ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRight className="h-3.5 w-3.5" />}
+                    </Button>
+                  </div>
+
+                  {/* Bottom-center: Step navigation */}
+                  <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 bg-background/90 border rounded-md px-2 py-0.5 shadow-sm">
+                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setSelectedStepIndex(Math.max(0, selectedStepIndex - 1))} disabled={selectedStepIndex === 0}>
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                    </Button>
+                    <span className="text-[10px] font-medium px-1">
+                      Step {selectedStepIndex + 1} / {simulation.steps.length}
+                    </span>
+                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setSelectedStepIndex(Math.min(simulation.steps.length - 1, selectedStepIndex + 1))} disabled={selectedStepIndex === simulation.steps.length - 1}>
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </Button>
+                    <Separator orientation="vertical" className="h-4 mx-1" />
+                    <span className="text-[10px] text-muted-foreground">
+                      {currentStep.hotspots?.length || 0} hotspot{(currentStep.hotspots?.length || 0) !== 1 ? "s" : ""}
+                    </span>
+                    {!currentStep.hotspots?.some((h: SimulationHotspot) => h.isCorrect) && (
+                      <AlertTriangle className="h-3 w-3 text-amber-500" />
+                    )}
+                  </div>
+
                   <div className="w-full h-full overflow-auto">
                   <div
                     ref={canvasRef}
@@ -1282,32 +1274,18 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
                   >
                     <div className="relative" style={canvasZoom !== 100 ? { transform: `scale(${canvasZoom / 100})`, transformOrigin: "top left", width: `${10000 / canvasZoom}%` } : undefined}>
                     {currentStep.screenshotUrl ? (
-                      <>
-                        <img
-                          ref={imgRef}
-                          src={currentStep.screenshotUrl}
-                          alt="Step screenshot"
-                          className="w-full block"
-                          draggable={false}
-                        />
-                        <div className="absolute top-2 right-2 z-10">
-                          <MediaPicker
-                            value={{ url: currentStep.screenshotUrl, type: "url" }}
-                            onChange={(value) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { screenshotUrl: value.url } })}
-                            accept={["image"]}
-                            title="Change Screenshot"
-                          >
-                            <Button size="sm" variant="secondary" className="h-7 text-xs">
-                              <ImageIcon className="h-3 w-3 mr-1" /> Change
-                            </Button>
-                          </MediaPicker>
-                        </div>
-                      </>
+                      <img
+                        ref={imgRef}
+                        src={currentStep.screenshotUrl}
+                        alt="Step screenshot"
+                        className="w-full block"
+                        draggable={false}
+                      />
                     ) : (
-                      <div className="flex items-center justify-center h-full">
+                      <div className="flex items-center justify-center min-h-[400px]">
                         <div className="text-center">
                           <ImageIcon className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
-                          <p className="text-sm text-muted-foreground mb-2">Upload a screenshot</p>
+                          <p className="text-sm text-muted-foreground mb-2">Upload a screenshot for this step</p>
                           <MediaPicker
                             onChange={(value) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { screenshotUrl: value.url } })}
                             accept={["image"]}
@@ -1385,29 +1363,6 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
                   </div>
                   </div>{/* end scroll wrapper */}
                 </Card>
-
-                {/* Step footer with nav */}
-                <div className="flex items-center justify-between mt-2 flex-shrink-0">
-                  <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => setSelectedStepIndex(Math.max(0, selectedStepIndex - 1))} disabled={selectedStepIndex === 0}>
-                      <ChevronLeft className="h-4 w-4" />
-                    </Button>
-                    <span className="text-xs text-muted-foreground px-1">
-                      Step {selectedStepIndex + 1} of {simulation.steps.length}
-                    </span>
-                    <Button variant="ghost" size="sm" onClick={() => setSelectedStepIndex(Math.min(simulation.steps.length - 1, selectedStepIndex + 1))} disabled={selectedStepIndex === simulation.steps.length - 1}>
-                      <ChevronRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    {currentStep.hotspots?.length || 0} hotspot{(currentStep.hotspots?.length || 0) !== 1 ? "s" : ""}
-                    {currentStep.hotspots?.some((h: SimulationHotspot) => h.isCorrect) ? (
-                      <Badge variant="outline" className="text-[10px] h-4"><CheckCircle className="h-2.5 w-2.5 mr-0.5" /> Has correct</Badge>
-                    ) : (
-                      <Badge variant="outline" className="text-[10px] h-4 border-amber-300 text-amber-600"><AlertTriangle className="h-2.5 w-2.5 mr-0.5" /> No correct hotspot</Badge>
-                    )}
-                  </div>
-                </div>
               </>
             ) : (
               <Card className="flex-1 flex items-center justify-center">
@@ -1421,20 +1376,210 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
             )}
           </div>
 
-          {/* Right sidebar: Hotspot properties */}
-          {selectedHotspot && currentStep && (() => {
-            const hotspot = currentStep.hotspots.find((h: SimulationHotspot) => h.hotspotId === selectedHotspot);
-            if (!hotspot) return null;
-            return (
-              <HotspotPropertiesPanel
-                hotspot={hotspot}
-                allHotspots={currentStep.hotspots}
-                onUpdate={(data) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data })}
-                onDelete={() => setConfirmDeleteHotspot(selectedHotspot)}
-                onClose={() => setSelectedHotspot(null)}
-              />
-            );
-          })()}
+          {/* Right sidebar: Unified Properties Panel (always visible when panel open + step exists) */}
+          {showRightPanel && currentStep && (
+            <div className="w-72 flex-shrink-0 flex flex-col bg-muted/30 rounded-lg overflow-hidden border">
+              {/* Panel header */}
+              <div className="flex items-center justify-between px-3 py-2 border-b bg-background">
+                <span className="text-sm font-semibold flex items-center gap-1.5">
+                  <FileText className="h-3.5 w-3.5" /> Properties
+                </span>
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setShowRightPanel(false)}>
+                  <XCircle className="h-4 w-4" />
+                </Button>
+              </div>
+              <ScrollArea className="flex-1">
+                <div className="p-3 space-y-3">
+                  {/* ─── Hotspot Properties (shown when a hotspot is selected) ─── */}
+                  {selectedHotspot && (() => {
+                    const hotspot = currentStep.hotspots.find((h: SimulationHotspot) => h.hotspotId === selectedHotspot);
+                    if (!hotspot) return null;
+                    return (
+                      <>
+                        <div className="flex items-center justify-between">
+                          <Label className="text-xs font-semibold uppercase tracking-wider text-primary">Hotspot</Label>
+                          <Button variant="ghost" size="sm" className="h-5 px-1.5 text-[10px]" onClick={() => setSelectedHotspot(null)}>
+                            Done
+                          </Button>
+                        </div>
+                        <div>
+                          <Label className="text-xs">Label</Label>
+                          <DebouncedInput value={hotspot.label || ""} onSave={(v) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data: { label: v } })} placeholder="e.g., Submit Button" className="h-8 text-sm" />
+                        </div>
+                        <div>
+                          <Label className="text-xs">Type</Label>
+                          <Select value={hotspot.hotspotType || "click"} onValueChange={(v) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data: { hotspotType: v as any, dropTargetId: v !== "drag" ? null : hotspot.dropTargetId } })}>
+                            <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="click">Click</SelectItem>
+                              <SelectItem value="type">Type Text</SelectItem>
+                              <SelectItem value="select">Select Option</SelectItem>
+                              <SelectItem value="drag">Drag & Drop</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        {hotspot.hotspotType === "type" && (
+                          <div>
+                            <Label className="text-xs">Expected Input</Label>
+                            <DebouncedInput value={hotspot.expectedValue || ""} onSave={(v) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data: { expectedValue: v } })} placeholder="Expected text..." className="h-8 text-sm" />
+                          </div>
+                        )}
+                        {hotspot.hotspotType === "drag" && (
+                          <div>
+                            <Label className="text-xs">Drop Target</Label>
+                            <Select value={hotspot.dropTargetId || "none"} onValueChange={(v) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data: { dropTargetId: v === "none" ? null : v } })}>
+                              <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select drop target..." /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">No target</SelectItem>
+                                {currentStep.hotspots.filter((h: SimulationHotspot) => h.hotspotId !== hotspot.hotspotId).map((t: SimulationHotspot) => (
+                                  <SelectItem key={t.hotspotId} value={t.hotspotId}>{t.label || `Hotspot ${t.xPercent}%,${t.yPercent}%`}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+                        <div>
+                          <Label className="text-xs font-medium">Position & Size</Label>
+                          <div className="grid grid-cols-2 gap-2 mt-1">
+                            <div>
+                              <Label className="text-[10px] text-muted-foreground">X %</Label>
+                              <Input type="number" step="0.1" min={0} max={100} value={hotspot.xPercent} onChange={(e) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data: { xPercent: parseFloat(e.target.value) || 0 } })} className="h-7 text-xs" />
+                            </div>
+                            <div>
+                              <Label className="text-[10px] text-muted-foreground">Y %</Label>
+                              <Input type="number" step="0.1" min={0} max={100} value={hotspot.yPercent} onChange={(e) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data: { yPercent: parseFloat(e.target.value) || 0 } })} className="h-7 text-xs" />
+                            </div>
+                            <div>
+                              <Label className="text-[10px] text-muted-foreground">Width %</Label>
+                              <Input type="number" step="0.1" min={2} max={50} value={hotspot.widthPercent || 10} onChange={(e) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data: { widthPercent: parseFloat(e.target.value) || 10 } })} className="h-7 text-xs" />
+                            </div>
+                            <div>
+                              <Label className="text-[10px] text-muted-foreground">Height %</Label>
+                              <Input type="number" step="0.1" min={2} max={50} value={hotspot.heightPercent || 8} onChange={(e) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data: { heightPercent: parseFloat(e.target.value) || 8 } })} className="h-7 text-xs" />
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <Label className="text-xs">Correct Answer</Label>
+                          <Switch checked={hotspot.isCorrect || false} onCheckedChange={(v) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data: { isCorrect: v } })} />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <Label className="text-xs">Required</Label>
+                          <Switch checked={hotspot.isRequired || false} onCheckedChange={(v) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data: { isRequired: v } })} />
+                        </div>
+                        <div>
+                          <Label className="text-xs">Feedback (Correct)</Label>
+                          <DebouncedTextarea value={hotspot.feedbackCorrect || ""} onSave={(v) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data: { feedbackCorrect: v } })} placeholder="Great job!" className="text-xs" rows={2} />
+                        </div>
+                        <div>
+                          <Label className="text-xs">Feedback (Incorrect)</Label>
+                          <DebouncedTextarea value={hotspot.feedbackIncorrect || ""} onSave={(v) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data: { feedbackIncorrect: v } })} placeholder="Try again..." className="text-xs" rows={2} />
+                        </div>
+                        {simulation.enableVoiceOver && (
+                          <div>
+                            <div className="flex items-center justify-between mb-1">
+                              <Label className="text-xs flex items-center gap-1"><Volume2 className="h-3 w-3" /> Voice-Over</Label>
+                              {(hotspot as any).voiceOverUrl && (
+                                <Button variant="ghost" size="sm" className="h-5 px-2 text-[10px] gap-1"
+                                  onClick={() => { const a = new Audio((hotspot as any).voiceOverUrl); a.play(); }}>
+                                  <Headphones className="h-3 w-3" /> Play
+                                </Button>
+                              )}
+                            </div>
+                            <DebouncedTextarea value={hotspot.voiceOverText || ""} onSave={(v) => updateHotspotMutation.mutate({ hotspotId: selectedHotspot, data: { voiceOverText: v } })} placeholder="Narration text..." className="text-xs" rows={2} />
+                          </div>
+                        )}
+                        <Button variant="destructive" size="sm" className="w-full" onClick={() => setConfirmDeleteHotspot(selectedHotspot)}>
+                          <Trash2 className="h-3 w-3 mr-1" /> Delete Hotspot
+                        </Button>
+                        <Separator />
+                      </>
+                    );
+                  })()}
+
+                  {/* ─── Step Properties (always shown) ─── */}
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Step Details</Label>
+                  </div>
+                  <div>
+                    <Label className="text-xs">Title</Label>
+                    <DebouncedInput
+                      value={currentStep.title || ""}
+                      onSave={(v) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { title: v } })}
+                      placeholder="Step title"
+                      className="h-8 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Instructions</Label>
+                    <DebouncedTextarea
+                      value={currentStep.instructions || ""}
+                      onSave={(v) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { instructions: v } })}
+                      placeholder="Instructions for the learner (e.g., 'Click on the Submit button')"
+                      className="text-xs"
+                      rows={3}
+                    />
+                  </div>
+                  {simulation.enableVoiceOver && (
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <Label className="text-xs text-muted-foreground flex items-center gap-1">
+                          <Volume2 className="h-3 w-3" /> Voice-Over Script
+                        </Label>
+                        {(currentStep as any).voiceOverUrl && (
+                          <Button variant="ghost" size="sm" className="h-5 px-2 text-[10px] gap-1"
+                            onClick={() => { const a = new Audio((currentStep as any).voiceOverUrl); a.play(); }}>
+                            <Headphones className="h-3 w-3" /> Play
+                          </Button>
+                        )}
+                      </div>
+                      <DebouncedTextarea
+                        value={currentStep.voiceOverText || ""}
+                        onSave={(v) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { voiceOverText: v } })}
+                        placeholder="Voice narration for this step..."
+                        className="text-xs"
+                        rows={2}
+                      />
+                    </div>
+                  )}
+                  {simulation.showHints && (
+                    <div>
+                      <Label className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Lightbulb className="h-3 w-3" /> Hint Text
+                      </Label>
+                      <DebouncedTextarea
+                        value={currentStep.hintText || ""}
+                        onSave={(v) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { hintText: v } })}
+                        placeholder="Hint shown after wrong attempts..."
+                        className="text-xs"
+                        rows={2}
+                      />
+                    </div>
+                  )}
+                  <div>
+                    <Label className="text-xs">Success Message</Label>
+                    <DebouncedTextarea
+                      value={currentStep.successMessage || ""}
+                      onSave={(v) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { successMessage: v } })}
+                      placeholder="Correct! Well done."
+                      className="text-xs"
+                      rows={1}
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Failure Message</Label>
+                    <DebouncedTextarea
+                      value={currentStep.failureMessage || ""}
+                      onSave={(v) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { failureMessage: v } })}
+                      placeholder="Not quite. Try again!"
+                      className="text-xs"
+                      rows={1}
+                    />
+                  </div>
+                </div>
+              </ScrollArea>
+            </div>
+          )}
         </div>
       )}
 
