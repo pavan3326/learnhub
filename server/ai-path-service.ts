@@ -518,6 +518,110 @@ Return ONLY a JSON object:
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
+// ─── AI Assessment Generation for Path ─────────────────────────────────────
+
+export interface PathAssessmentSuggestion {
+  title: string;
+  assessmentKey: string;
+  description: string;
+  passScorePercent: number;
+  questions: Array<{
+    questionText: string;
+    questionType: "single_choice" | "true_false";
+    explanation: string;
+    difficulty: "easy" | "medium" | "hard";
+    points: number;
+    options: Array<{ optionText: string; isCorrect: boolean }>;
+  }>;
+}
+
+export async function generatePathAssessment(
+  pathTitle: string,
+  pathDescription: string | null,
+  unitTitles: string[],
+  skillsCovered: string[],
+  topicsCovered: string[]
+): Promise<PathAssessmentSuggestion> {
+  const userPrompt = `Generate a final assessment quiz for this learning path:
+
+LEARNING PATH: ${pathTitle}
+${pathDescription ? `Description: ${pathDescription}` : ""}
+
+UNITS (${unitTitles.length}):
+${unitTitles.map((t, i) => `${i + 1}. ${t}`).join("\n")}
+
+SKILLS COVERED: ${skillsCovered.join(", ") || "General"}
+TOPICS COVERED: ${topicsCovered.join(", ") || "General"}
+
+Generate 8-12 assessment questions that test comprehension across the entire learning path. Mix difficulty levels. Return as a JSON object.`;
+
+  const result = await generateJSON({
+    systemPrompt: `You are an expert assessment designer for enterprise BFSI training. Generate a final assessment quiz for a completed learning path.
+
+RULES:
+1. Questions should cover material across ALL units in the path, not just one
+2. Mix difficulty: ~30% easy, ~50% medium, ~20% hard
+3. Each question must have 4 options for single_choice, or 2 for true_false
+4. Exactly one option must be correct per question
+5. Include a clear explanation for the correct answer
+6. Questions should test real understanding, not just memorization
+
+Return ONLY a JSON object:
+{
+  "title": "string — assessment title",
+  "assessmentKey": "string (lowercase-hyphenated)",
+  "description": "string — 1-2 sentences about the assessment",
+  "passScorePercent": 70,
+  "questions": [
+    {
+      "questionText": "string",
+      "questionType": "single_choice" or "true_false",
+      "explanation": "string — why the correct answer is correct",
+      "difficulty": "easy" | "medium" | "hard",
+      "points": 1-3,
+      "options": [
+        { "optionText": "string", "isCorrect": true/false }
+      ]
+    }
+  ]
+}`,
+    userPrompt,
+    temperature: 0.5,
+  });
+
+  const parsed = parseJsonObject(result);
+  const assessment = Array.isArray(parsed) ? parsed[0] : parsed;
+
+  // Validate and sanitize
+  const questions = (assessment.questions || []).map((q: any) => {
+    const options = (q.options || []).map((o: any) => ({
+      optionText: o.optionText || o.text || String(o),
+      isCorrect: !!o.isCorrect,
+    }));
+    // Ensure exactly one correct option
+    const hasCorrect = options.some((o: any) => o.isCorrect);
+    if (!hasCorrect && options.length > 0) options[0].isCorrect = true;
+
+    return {
+      questionText: q.questionText || q.question || "",
+      questionType: q.questionType === "true_false" ? "true_false" as const : "single_choice" as const,
+      explanation: q.explanation || "",
+      difficulty: (["easy", "medium", "hard"].includes(q.difficulty) ? q.difficulty : "medium") as "easy" | "medium" | "hard",
+      points: typeof q.points === "number" ? q.points : 1,
+      options,
+    };
+  }).filter((q: any) => q.questionText && q.options.length >= 2);
+
+  return {
+    title: assessment.title || `${pathTitle} — Final Assessment`,
+    assessmentKey: assessment.assessmentKey || pathTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-assessment",
+    description: assessment.description || `Final assessment for the "${pathTitle}" learning path.`,
+    passScorePercent: typeof assessment.passScorePercent === "number" ? assessment.passScorePercent : 70,
+    questions,
+  };
+}
+
+
 function buildCatalogText(catalog: { units: ContentCatalogUnit[]; products: ContentCatalogProduct[] }): string {
   let text = `=== UNITS (${catalog.units.length}) ===\n`;
   text += buildUnitCatalogText(catalog.units);

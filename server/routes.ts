@@ -5186,20 +5186,20 @@ export async function registerRoutes(
     }
   });
 
-  // Accept AI-generated path: creates path + links units + optionally generates badge
+  // Accept AI-generated path: creates path + links units + optionally generates badge, cert, assessment
   app.post("/api/cms/ai/accept-path", async (req, res) => {
     try {
       const authResult = await requireSystemRole(req, res, ['admin', 'author']);
       if (!authResult) return;
       const userId = authResult.userId;
 
-      const { suggestion, generateBadge, generateCert } = req.body;
+      const { suggestion, generateBadge, generateCert, generateAssessment } = req.body;
       if (!suggestion || !suggestion.title || !Array.isArray(suggestion.units)) {
         return res.status(400).json({ error: "suggestion with title and units array is required" });
       }
 
       const { db } = await import("./db");
-      const { cmsLearningPaths, cmsLearningPathUnits, cmsBadges, cmsBadgeRules, cmsCertifications, cmsCertificationRules } = await import("@shared/schema");
+      const { cmsLearningPaths, cmsLearningPathUnits, cmsBadges, cmsBadgeRules, cmsCertifications, cmsCertificationRules, cmsAssessments, cmsQuestions, cmsQuestionOptions, cmsAssessmentQuestions, cmsPathAssessments } = await import("@shared/schema");
 
       // Create the learning path
       const [newPath] = await db.insert(cmsLearningPaths).values({
@@ -5287,7 +5287,83 @@ export async function registerRoutes(
         }
       }
 
-      res.json({ path: newPath, badge: savedBadge, certification: savedCert });
+      // Generate and save assessment if requested
+      let savedAssessment = null;
+      if (generateAssessment) {
+        try {
+          const { generatePathAssessment } = await import("./ai-path-service");
+          const assessmentSuggestion = await generatePathAssessment(
+            newPath.title,
+            newPath.description,
+            suggestion.units.map((u: any) => u.title),
+            suggestion.skillsCovered || [],
+            suggestion.topicsCovered || []
+          );
+
+          // Create the assessment
+          const [assessment] = await db.insert(cmsAssessments).values({
+            assessmentKey: assessmentSuggestion.assessmentKey,
+            title: assessmentSuggestion.title,
+            description: assessmentSuggestion.description,
+            assessmentType: "quiz",
+            passScorePercent: assessmentSuggestion.passScorePercent,
+            maxAttempts: 3,
+            shuffleQuestions: true,
+            shuffleOptions: true,
+            status: "published",
+            createdBy: userId,
+            updatedBy: userId,
+          }).returning();
+
+          // Create questions with options and link to assessment
+          for (let qi = 0; qi < assessmentSuggestion.questions.length; qi++) {
+            const q = assessmentSuggestion.questions[qi];
+            const questionKey = `${assessmentSuggestion.assessmentKey}-q${qi + 1}`;
+
+            const [question] = await db.insert(cmsQuestions).values({
+              questionKey,
+              questionType: q.questionType,
+              questionText: q.questionText,
+              explanation: q.explanation,
+              difficulty: q.difficulty,
+              points: q.points,
+              metadata: {},
+            }).returning();
+
+            // Create options
+            for (let oi = 0; oi < q.options.length; oi++) {
+              await db.insert(cmsQuestionOptions).values({
+                questionId: question.questionId,
+                optionText: q.options[oi].optionText,
+                isCorrect: q.options[oi].isCorrect,
+                orderIndex: oi,
+              });
+            }
+
+            // Link question to assessment
+            await db.insert(cmsAssessmentQuestions).values({
+              assessmentId: assessment.assessmentId,
+              questionId: question.questionId,
+              orderIndex: qi,
+            });
+          }
+
+          // Link assessment to learning path
+          await db.insert(cmsPathAssessments).values({
+            pathId: newPath.pathId,
+            assessmentId: assessment.assessmentId,
+            mode: "required",
+            requiredPass: true,
+            orderIndex: 1,
+          });
+
+          savedAssessment = { ...assessment, questionsCreated: assessmentSuggestion.questions.length };
+        } catch (assessErr: any) {
+          console.warn("Assessment generation failed during path accept:", assessErr.message);
+        }
+      }
+
+      res.json({ path: newPath, badge: savedBadge, certification: savedCert, assessment: savedAssessment });
     } catch (error: any) {
       console.error("Accept AI path error:", error);
       res.status(500).json({ error: error.message || "Failed to create path from AI suggestion" });
