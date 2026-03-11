@@ -7,6 +7,7 @@ import { storage } from "./storage";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { extractScormPackage, getScormContentPath, getScormFileMimeType } from "./scorm-processor";
 import { getScormSlides, generateSimulationFromScorm } from "./ai-simulation-service";
+import { generateTTSAudio, generateSimulationAudio, getTTSFilePath } from "./tts-service";
 import * as fs from "fs";
 import { db, pool } from "./db";
 import { sql, eq, and, desc, asc, inArray, gte, like } from "drizzle-orm";
@@ -9823,6 +9824,82 @@ export async function registerRoutes(
       const msg = error?.message || "Failed to generate simulation";
       const status = msg.includes("OPENAI_API_KEY") ? 503 : msg.includes("not found") ? 404 : 500;
       res.status(status).json({ error: msg });
+    }
+  });
+
+  // --- TTS Voice-Over Audio ---
+
+  // Serve generated TTS audio files
+  app.get("/api/tts/audio/:filename", (req, res) => {
+    const filePath = getTTSFilePath(req.params.filename);
+    if (!filePath) return res.status(404).json({ error: "Audio file not found" });
+    res.setHeader("Content-Type", "audio/mpeg");
+    res.setHeader("Cache-Control", "public, max-age=31536000");
+    fs.createReadStream(filePath).pipe(res);
+  });
+
+  // Generate TTS audio for a single text
+  app.post("/api/tts/generate", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "Not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+
+      const { text, voice } = req.body;
+      if (!text || typeof text !== "string" || text.trim().length === 0) {
+        return res.status(400).json({ error: "Text is required" });
+      }
+
+      const audioUrl = await generateTTSAudio(text.trim(), voice || "nova");
+      res.json({ audioUrl });
+    } catch (error: any) {
+      console.error("TTS generation error:", error?.message || error);
+      res.status(500).json({ error: error?.message || "Failed to generate audio" });
+    }
+  });
+
+  // Generate TTS audio for all voice-over text in a simulation
+  app.post("/api/simulations/:simulationId/generate-audio", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "Not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+
+      const { simulationId } = req.params;
+      const { voice } = req.body;
+      const sim = await storage.getSimulationWithSteps(simulationId);
+      if (!sim) return res.status(404).json({ error: "Simulation not found" });
+
+      const { stepAudioUrls, hotspotAudioUrls } = await generateSimulationAudio(
+        sim.steps,
+        voice || "nova"
+      );
+
+      // Update steps with audio URLs
+      for (const [stepId, audioUrl] of Object.entries(stepAudioUrls)) {
+        await storage.updateSimulationStep(stepId, { voiceOverUrl: audioUrl });
+      }
+
+      // Update hotspots with audio URLs
+      for (const [hotspotId, audioUrl] of Object.entries(hotspotAudioUrls)) {
+        await storage.updateHotspot(hotspotId, { voiceOverUrl: audioUrl });
+      }
+
+      res.json({
+        stepsGenerated: Object.keys(stepAudioUrls).length,
+        hotspotsGenerated: Object.keys(hotspotAudioUrls).length,
+        stepAudioUrls,
+        hotspotAudioUrls,
+      });
+    } catch (error: any) {
+      console.error("Simulation audio generation error:", error?.message || error);
+      res.status(500).json({ error: error?.message || "Failed to generate audio" });
     }
   });
 

@@ -1,4 +1,5 @@
 import { generateJSON, parseJsonObject } from "./ai-client";
+import { generateSimulationAudio } from "./tts-service";
 import * as fs from "fs";
 import * as path from "path";
 import { getScormContentPath } from "./scorm-processor";
@@ -303,6 +304,22 @@ Create a simulation using these images as step screenshots. Map each selected im
     // Clean up the partially-created simulation so orphan records don't accumulate
     try { await storage.deleteSimulation(simulation.simulationId); } catch {}
     throw new Error(`Failed to save generated simulation: ${dbError.message}`);
+  }
+
+  // Auto-generate TTS audio for all voice-over text (non-blocking — don't fail the whole operation)
+  try {
+    const sim = await storage.getSimulationWithSteps(simulation.simulationId);
+    if (sim) {
+      const { stepAudioUrls, hotspotAudioUrls } = await generateSimulationAudio(sim.steps);
+      for (const [stepId, audioUrl] of Object.entries(stepAudioUrls)) {
+        await storage.updateSimulationStep(stepId, { voiceOverUrl: audioUrl });
+      }
+      for (const [hotspotId, audioUrl] of Object.entries(hotspotAudioUrls)) {
+        await storage.updateHotspot(hotspotId, { voiceOverUrl: audioUrl });
+      }
+    }
+  } catch (ttsError: any) {
+    console.warn("TTS audio generation failed (non-fatal):", ttsError?.message);
   }
   
   return { simulationId: simulation.simulationId };

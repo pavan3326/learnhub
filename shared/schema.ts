@@ -1620,6 +1620,7 @@ export const simulationSteps = learnhubSchema.table("simulation_steps", {
   isBranching: boolean("is_branching").default(false), // Has multiple paths
   nextStepId: uuid("next_step_id"), // Default next step (self-ref, can't use references here)
   voiceOverText: text("voice_over_text"), // TTS narration text for this step
+  voiceOverUrl: text("voice_over_url"), // Generated audio file URL
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
@@ -1648,6 +1649,7 @@ export const simulationHotspots = learnhubSchema.table("simulation_hotspots", {
   dropTargetId: uuid("drop_target_id"), // For drag hotspots: the hotspot ID to drop onto
   orderIndex: integer("order_index").default(0), // For multi-hotspot steps
   voiceOverText: text("voice_over_text"), // TTS narration when interacting with this hotspot
+  voiceOverUrl: text("voice_over_url"), // Generated audio file URL
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 

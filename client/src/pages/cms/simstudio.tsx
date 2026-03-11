@@ -46,8 +46,11 @@ import {
   GripHorizontal,
   Square,
   Volume2,
+  VolumeX,
   Wand2,
   Loader2,
+  Headphones,
+  ExternalLink,
 } from "lucide-react";
 import type { Simulation, SimulationStep, SimulationHotspot, CMSLearningUnit, SimulationUnitLink } from "@shared/schema";
 
@@ -682,6 +685,8 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
   const [editingSettings, setEditingSettings] = useState(false);
   const [hotspotMode, setHotspotMode] = useState<"select" | "add">("select");
   const [selectedHotspot, setSelectedHotspot] = useState<string | null>(null);
+  const [generatingAudio, setGeneratingAudio] = useState(false);
+  const audioRef = useState<HTMLAudioElement | null>(null);
 
   const { data: simulation, isLoading } = useQuery<SimulationWithSteps>({
     queryKey: ["/api/simulations", simulationId, "full"],
@@ -772,6 +777,25 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
     },
   });
 
+  const generateAudioMutation = useMutation({
+    mutationFn: async (voice?: string) => {
+      setGeneratingAudio(true);
+      return await apiRequest("POST", `/api/simulations/${simulationId}/generate-audio`, { voice: voice || "nova" }) as {
+        stepsGenerated: number;
+        hotspotsGenerated: number;
+      };
+    },
+    onSuccess: (data) => {
+      setGeneratingAudio(false);
+      queryClient.invalidateQueries({ queryKey: ["/api/simulations", simulationId, "full"] });
+      toast({ title: "Audio Generated!", description: `Generated ${data.stepsGenerated} step + ${data.hotspotsGenerated} hotspot audio files` });
+    },
+    onError: (error: any) => {
+      setGeneratingAudio(false);
+      toast({ title: "Error", description: error?.message || "Failed to generate audio", variant: "destructive" });
+    },
+  });
+
   if (isLoading || !simulation) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -822,6 +846,28 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {simulation.enableVoiceOver && (
+            <Button
+              variant="outline"
+              onClick={() => generateAudioMutation.mutate()}
+              disabled={generatingAudio || simulation.steps.length === 0}
+            >
+              {generatingAudio ? (
+                <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Generating Audio...</>
+              ) : (
+                <><Headphones className="h-4 w-4 mr-2" /> Generate Audio</>
+              )}
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            onClick={() => window.open(`/learn/simulations/${simulationId}`, '_blank')}
+            disabled={simulation.status !== "published"}
+            title={simulation.status !== "published" ? "Publish the simulation first to preview" : "Preview as learner"}
+          >
+            <ExternalLink className="h-4 w-4 mr-2" />
+            Preview
+          </Button>
           <Button variant="outline" onClick={() => setEditingSettings(true)}>
             <Settings className="h-4 w-4 mr-2" />
             Settings
@@ -908,9 +954,24 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
 
               {simulation.enableVoiceOver && (
                 <div className="mb-3">
-                  <Label className="text-xs text-muted-foreground flex items-center gap-1 mb-1">
-                    <Volume2 className="h-3 w-3" /> Voice-Over Script
-                  </Label>
+                  <div className="flex items-center justify-between mb-1">
+                    <Label className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Volume2 className="h-3 w-3" /> Voice-Over Script
+                    </Label>
+                    {(currentStep as any).voiceOverUrl && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-2 text-xs gap-1"
+                        onClick={() => {
+                          const audio = new Audio((currentStep as any).voiceOverUrl);
+                          audio.play();
+                        }}
+                      >
+                        <Headphones className="h-3 w-3" /> Play Audio
+                      </Button>
+                    )}
+                  </div>
                   <Textarea
                     value={currentStep.voiceOverText || ""}
                     onChange={(e) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { voiceOverText: e.target.value } })}
@@ -1256,9 +1317,24 @@ function HotspotPropertiesPanel({
         </div>
 
         <div>
-          <Label htmlFor="hotspot-voiceover" className="flex items-center gap-1">
-            <Volume2 className="h-3 w-3" /> Voice-Over Text
-          </Label>
+          <div className="flex items-center justify-between mb-1">
+            <Label htmlFor="hotspot-voiceover" className="flex items-center gap-1">
+              <Volume2 className="h-3 w-3" /> Voice-Over Text
+            </Label>
+            {(hotspot as any).voiceOverUrl && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-xs gap-1"
+                onClick={() => {
+                  const audio = new Audio((hotspot as any).voiceOverUrl);
+                  audio.play();
+                }}
+              >
+                <Headphones className="h-3 w-3" /> Play
+              </Button>
+            )}
+          </div>
           <Textarea
             id="hotspot-voiceover"
             value={hotspot.voiceOverText || ""}

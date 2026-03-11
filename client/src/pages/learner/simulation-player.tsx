@@ -62,25 +62,54 @@ export default function SimulationPlayer() {
   // Voice-over state
   const [voiceOverMuted, setVoiceOverMuted] = useState(false);
   const synthRef = useRef(window.speechSynthesis);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const speak = useCallback((text: string | null | undefined) => {
-    if (!text || voiceOverMuted) return;
-    // Cancel any ongoing speech before starting new
+  const speak = useCallback((text: string | null | undefined, audioUrl?: string | null) => {
+    if (voiceOverMuted) return;
+    // Cancel any ongoing speech/audio
+    synthRef.current.cancel();
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+
+    // Prefer pre-generated audio file over browser TTS
+    if (audioUrl) {
+      const audio = new Audio(audioUrl);
+      audio.playbackRate = (simulation?.voiceOverSpeed || 100) / 100;
+      audioRef.current = audio;
+      audio.play().catch(() => {
+        // Fallback to browser TTS if audio fails
+        if (text) speakBrowserTTS(text);
+      });
+      return;
+    }
+
+    if (text) speakBrowserTTS(text);
+  }, [voiceOverMuted, simulation?.voiceOverSpeed]);
+
+  const speakBrowserTTS = useCallback((text: string) => {
     synthRef.current.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = (simulation?.voiceOverSpeed || 100) / 100;
     utterance.pitch = 1;
     utterance.volume = 1;
     synthRef.current.speak(utterance);
-  }, [voiceOverMuted, simulation?.voiceOverSpeed]);
+  }, [simulation?.voiceOverSpeed]);
 
   // Cancel speech on unmount or mute
   useEffect(() => {
-    return () => { synthRef.current.cancel(); };
+    return () => {
+      synthRef.current.cancel();
+      if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+    };
   }, []);
 
   useEffect(() => {
-    if (voiceOverMuted) synthRef.current.cancel();
+    if (voiceOverMuted) {
+      synthRef.current.cancel();
+      if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+    }
   }, [voiceOverMuted]);
 
   const startMutation = useMutation({
@@ -115,7 +144,7 @@ export default function SimulationPlayer() {
           const step = simulation.steps[currentStepIndex];
           const hotspot = step?.hotspots.find(h => h.hotspotId === variables.hotspotId);
           if (hotspot?.voiceOverText) {
-            speak(hotspot.voiceOverText);
+            speak(hotspot.voiceOverText, (hotspot as any).voiceOverUrl);
           }
         }
         setFeedback({ type: "correct", message: "Correct! Moving to the next step." });
@@ -170,7 +199,7 @@ export default function SimulationPlayer() {
     const step = simulation.steps[currentStepIndex];
     if (!step) return;
     const text = step.voiceOverText || step.instructions || step.title;
-    speak(text);
+    speak(text, (step as any).voiceOverUrl);
   }, [currentStepIndex, simulation?.enableVoiceOver, voiceOverMuted, speak]);
 
   const moveToNextStep = useCallback(() => {
