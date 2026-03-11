@@ -278,10 +278,10 @@ export default function CMSProductView() {
                       </p>
                     )}
                     <div className="flex flex-wrap items-center gap-4 text-sm mt-3">
-                      {product.estimatedDurationMins && (
+                      {stats.totalDurationMins > 0 && (
                         <span className="flex items-center gap-1.5 text-muted-foreground">
                           <Clock className="h-4 w-4" />
-                          {formatDuration(product.estimatedDurationMins)}
+                          {formatDuration(stats.totalDurationMins)}
                         </span>
                       )}
                       <span className="flex items-center gap-1.5 text-muted-foreground">
