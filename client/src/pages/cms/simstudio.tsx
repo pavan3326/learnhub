@@ -1000,8 +1000,8 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
       {/* Top toolbar */}
       <div className="flex items-center justify-between mb-3 flex-shrink-0">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={onBack}>
-            <ArrowLeft className="h-4 w-4 mr-1" /> Back
+          <Button variant="ghost" size="sm" onClick={() => { if (previewMode) { setPreviewMode(false); } else { onBack(); } }}>
+            <ArrowLeft className="h-4 w-4 mr-1" /> {previewMode ? "Exit Preview" : "Back"}
           </Button>
           <div>
             <div className="flex items-center gap-2">
