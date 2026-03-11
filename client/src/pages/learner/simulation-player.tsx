@@ -171,7 +171,7 @@ export default function SimulationPlayer() {
     if (!step) return;
     const text = step.voiceOverText || step.instructions || step.title;
     speak(text);
-  }, [currentStepIndex, simulation?.enableVoiceOver, voiceOverMuted]);
+  }, [currentStepIndex, simulation?.enableVoiceOver, voiceOverMuted, speak]);
 
   const moveToNextStep = useCallback(() => {
     if (!simulation) return;

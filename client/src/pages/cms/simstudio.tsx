@@ -77,11 +77,7 @@ function AIGenerateDialog({ open, onClose, onGenerated }: {
 
   const loadSlidesMutation = useMutation({
     mutationFn: async (packageId: string) => {
-      const res = await fetch(`/api/scorm-packages/${encodeURIComponent(packageId)}/slides`, {
-        headers: { "x-user-id": localStorage.getItem("userId") || "" },
-      });
-      if (!res.ok) throw new Error("Failed to load slides");
-      return res.json() as Promise<{ images: string[]; title: string; description: string }>;
+      return await apiRequest("GET", `/api/scorm-packages/${encodeURIComponent(packageId)}/slides`) as { images: string[]; title: string; description: string };
     },
     onSuccess: (data) => {
       setAvailableImages(data.images);
@@ -220,7 +216,7 @@ function AIGenerateDialog({ open, onClose, onGenerated }: {
             {availableImages.map((img) => {
               const isSelected = selectedImages.has(img);
               const pkg = scormPackages.find(p => p.packageId === selectedPackageId);
-              const imageUrl = pkg ? `/api/scorm-content/${pkg.extractedPath}/${img}` : "";
+              const imageUrl = pkg ? `/api/scorm-content/${pkg.packageId}/${img}` : "";
               return (
                 <div
                   key={img}

@@ -322,8 +322,8 @@ Create a simulation using these images as step screenshots. Map each selected im
     // Build the screenshot URL from SCORM extracted path
     let screenshotUrl: string | undefined;
     if (stepData.imageFile) {
-      // Serve via the SCORM content route
-      screenshotUrl = `/api/scorm-content/${pkg.extractedPath}/${stepData.imageFile}`;
+      // Serve via the SCORM content route (use packageId, not extractedPath)
+      screenshotUrl = `/api/scorm-content/${pkg.packageId}/${stepData.imageFile}`;
     }
     
     const step = await storage.createSimulationStep({
