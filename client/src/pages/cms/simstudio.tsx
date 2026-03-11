@@ -59,6 +59,8 @@ import {
   Maximize2,
   Minimize2,
   RotateCcw,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import type { Simulation, SimulationStep, SimulationHotspot, CMSLearningUnit, SimulationUnitLink } from "@shared/schema";
 
@@ -591,6 +593,9 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
   const canvasRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
 
+  // Canvas zoom
+  const [canvasZoom, setCanvasZoom] = useState(100);
+
   // Preview state
   const [previewStepIndex, setPreviewStepIndex] = useState(0);
   const [previewFeedback, setPreviewFeedback] = useState<{ type: "correct" | "incorrect" | null; message: string }>({ type: null, message: "" });
@@ -938,6 +943,39 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
     }
   }, [simulation, previewStepIndex, previewFeedback.type]);
 
+  // ─── Keyboard navigation ──────────────────────────────────────────────
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (previewMode || !simulation) return;
+      // Don't intercept when typing in inputs
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        setSelectedStepIndex(prev => Math.max(0, prev - 1));
+        setSelectedHotspot(null);
+      } else if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+        e.preventDefault();
+        setSelectedStepIndex(prev => Math.min((simulation?.steps?.length || 1) - 1, prev + 1));
+        setSelectedHotspot(null);
+      } else if (e.key === "Delete" && selectedHotspot) {
+        setConfirmDeleteHotspot(selectedHotspot);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [simulation, previewMode, selectedHotspot]);
+
+  // ─── Save status tracking ─────────────────────────────────────────────
+
+  const isSaving = updateSimMutation.isPending || updateStepMutation.isPending || 
+    updateHotspotMutation.isPending || createHotspotMutation.isPending || 
+    deleteHotspotMutation.isPending || createStepMutation.isPending || 
+    deleteStepMutation.isPending || reorderStepsMutation.isPending ||
+    duplicateStepMutation.isPending;
+
   // ─── Loading & guard ──────────────────────────────────────────────────
 
   if (isLoading || !simulation) {
@@ -962,7 +1000,14 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
             <ArrowLeft className="h-4 w-4 mr-1" /> Back
           </Button>
           <div>
-            <h1 className="text-xl font-bold leading-tight">{simulation.title}</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-bold leading-tight">{simulation.title}</h1>
+              {isSaving ? (
+                <Badge variant="outline" className="text-[10px] h-5 gap-1 animate-pulse"><Loader2 className="h-2.5 w-2.5 animate-spin" /> Saving...</Badge>
+              ) : (
+                <Badge variant="outline" className="text-[10px] h-5 gap-1 text-green-600 border-green-200"><CheckCircle className="h-2.5 w-2.5" /> Saved</Badge>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground">{simulation.steps.length} steps &middot; {simulation.status || "draft"}</p>
           </div>
         </div>
@@ -1210,15 +1255,32 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
                 )}
 
                 {/* Canvas */}
-                <Card className="flex-1 overflow-hidden">
+                <Card className="flex-1 overflow-hidden relative">
+                  {/* Zoom controls */}
+                  <div className="absolute top-2 left-2 z-20 flex items-center gap-1 bg-background/90 border rounded-md p-0.5 shadow-sm">
+                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setCanvasZoom(z => Math.max(50, z - 25))} disabled={canvasZoom <= 50}>
+                      <ZoomOut className="h-3 w-3" />
+                    </Button>
+                    <span className="text-[10px] font-medium w-8 text-center">{canvasZoom}%</span>
+                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setCanvasZoom(z => Math.min(200, z + 25))} disabled={canvasZoom >= 200}>
+                      <ZoomIn className="h-3 w-3" />
+                    </Button>
+                    {canvasZoom !== 100 && (
+                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setCanvasZoom(100)}>
+                        <RotateCcw className="h-3 w-3" />
+                      </Button>
+                    )}
+                  </div>
                   <div
                     ref={canvasRef}
-                    className={`relative w-full h-full bg-muted/30 ${hotspotMode === "add" ? "cursor-crosshair" : ""}`}
+                    className={`relative w-full h-full bg-muted/30 ${hotspotMode === "add" ? "cursor-crosshair" : ""} ${canvasZoom !== 100 ? "overflow-auto" : ""}`}
                     onClick={handleCanvasClick}
                     onMouseMove={(draggingHotspot || resizingHotspot) ? handleCanvasMouseMove : undefined}
                     onMouseUp={(draggingHotspot || resizingHotspot) ? handleCanvasMouseUp : undefined}
                     onMouseLeave={(draggingHotspot || resizingHotspot) ? handleCanvasMouseUp : undefined}
+                    style={canvasZoom !== 100 ? { overflow: "auto" } : undefined}
                   >
+                    <div style={canvasZoom !== 100 ? { transform: `scale(${canvasZoom / 100})`, transformOrigin: "top left", width: `${10000 / canvasZoom}%`, height: `${10000 / canvasZoom}%` } : undefined}>
                     {currentStep.screenshotUrl ? (
                       <>
                         <img
@@ -1319,6 +1381,7 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
                         <Badge className="pointer-events-none shadow-lg">Click anywhere to place a hotspot</Badge>
                       </div>
                     )}
+                    </div>{/* end zoom wrapper */}
                   </div>
                 </Card>
 
