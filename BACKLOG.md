@@ -64,3 +64,16 @@
 
 - [ ] **Configurable logo upload (SVG/PNG)**
   Add logo URL field + MediaPicker upload to Admin Settings → Branding tab. Store as `site_logo_url` platform setting (schema already has the column). Replace hardcoded `GraduationCap` icon in sidebar and landing page with conditional `<img>` tag that falls back to the icon when no logo is uploaded. Support SVG and PNG.
+
+## Certificate Template System — Phase D/E/F (Deferred)
+
+Phases A–C are implemented (template registry, gallery picker, config editor, AI refine, server PDF engine, learner download). The following social/verification features are deferred:
+
+- [ ] **Phase D: Public Verification Page + QR Code**
+  Build `/verify/:certNumber` public route (no auth required). Displays certificate status (valid/expired/revoked), holder name, title, issue date, and SHA-256 hash match. Generate a QR code on each certificate PDF that links to this verification URL. Use `qrcode` npm package or inline SVG.
+
+- [ ] **Phase E: Revocation UI + Manual Issuance**
+  Admin console page to revoke issued certificates with a reason (stored in `revokedAt` + `revokedReason`). Revoked certificates show a "Revoked" badge on the learner portal and fail public verification. Add manual issuance UI for admins to grant certifications to specific learners without rule triggers.
+
+- [ ] **Phase F: LinkedIn Sharing + Email PDF Attachment**
+  Add "Share to LinkedIn" button on learner certificate cards — opens LinkedIn's certification share URL with pre-filled fields. Add "Email Certificate" button that sends the PDF as an email attachment via the existing notification/email system. Requires integration with platform email SMTP settings.

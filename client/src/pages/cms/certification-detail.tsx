@@ -1,6 +1,6 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
-import { useState } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,9 +8,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -26,10 +28,26 @@ import {
   BookOpen,
   GraduationCap,
   FileImage,
+  Palette,
+  Type,
+  Eye,
+  Sparkles,
+  Loader2,
+  Check,
+  PenLine,
+  LayoutTemplate,
+  Download,
 } from "lucide-react";
 import { StatusWorkflow } from "@/components/cms/status-workflow";
-import { MediaPicker } from "@/components/cms/media-picker";
 import { VersionHistoryPanel } from "@/components/cms/version-history-panel";
+import {
+  CERTIFICATE_TEMPLATES,
+  getTemplate,
+  getDefaultTemplate,
+  renderPreviewHTML,
+  type CertificateTemplateConfig,
+  type CertificateTemplate,
+} from "@/lib/certificate-templates";
 
 interface CMSCertification {
   certId: string;
@@ -38,6 +56,8 @@ interface CMSCertification {
   description: string | null;
   validityDays: number | null;
   certificateTemplateAssetId: string | null;
+  templateId: string | null;
+  templateConfig: CertificateTemplateConfig | null;
   status: string;
   versionNo: number;
   createdAt: string;
@@ -64,6 +84,7 @@ export default function CMSCertificationDetail() {
   const { toast } = useToast();
   const [isAddRuleOpen, setIsAddRuleOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isTemplateStudioOpen, setIsTemplateStudioOpen] = useState(false);
 
   const updateCertMutation = useMutation({
     mutationFn: async (data: Record<string, any>) => {
@@ -78,8 +99,8 @@ export default function CMSCertificationDetail() {
     },
   });
 
-  const handleTemplateChange = (value: { url: string; assetId?: string }) => {
-    updateCertMutation.mutate({ certificateTemplateAssetId: value.assetId || null });
+  const handleTemplateChange = (templateId: string, config: CertificateTemplateConfig) => {
+    updateCertMutation.mutate({ templateId, templateConfig: config });
   };
   const [newRuleType, setNewRuleType] = useState<string>("");
   const [newRuleEntityId, setNewRuleEntityId] = useState("");
@@ -324,23 +345,42 @@ export default function CMSCertificationDetail() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileImage className="h-5 w-5" />
-            Certificate Template
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <LayoutTemplate className="h-5 w-5" />
+              Certificate Template
+            </CardTitle>
+            <Button onClick={() => setIsTemplateStudioOpen(true)} className="gap-2">
+              <Palette className="h-4 w-4" />
+              {cert.templateId ? "Edit Template" : "Choose Template"}
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
-          <MediaPicker
-            value={cert.certificateTemplateAssetId || undefined}
-            onChange={handleTemplateChange}
-            accept={["image"]}
-            placeholder="Upload certificate template image"
-          />
-          {cert.certificateTemplateAssetId && (
-            <p className="text-xs text-muted-foreground mt-2">Template asset linked: {cert.certificateTemplateAssetId.slice(0, 8)}...</p>
+          {cert.templateId ? (
+            <TemplatePreviewCard
+              templateId={cert.templateId}
+              config={cert.templateConfig || getTemplate(cert.templateId)?.defaultConfig || getDefaultTemplate().defaultConfig}
+            />
+          ) : (
+            <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg">
+              <LayoutTemplate className="h-12 w-12 mx-auto mb-3 opacity-30" />
+              <p className="font-medium">No template selected</p>
+              <p className="text-sm">Choose a premium template to customize your certification's look</p>
+            </div>
           )}
         </CardContent>
       </Card>
+
+      {/* Template Studio Dialog */}
+      <TemplateStudioDialog
+        open={isTemplateStudioOpen}
+        onOpenChange={setIsTemplateStudioOpen}
+        currentTemplateId={cert.templateId}
+        currentConfig={cert.templateConfig}
+        onSave={handleTemplateChange}
+        isSaving={updateCertMutation.isPending}
+      />
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
@@ -496,5 +536,542 @@ export default function CMSCertificationDetail() {
       </Dialog>
       </div>
     </div>
+  );
+}
+
+// ─── Template Preview Card (shown on main page) ───────────────────────────
+
+function TemplatePreviewCard({ templateId, config }: { templateId: string; config: CertificateTemplateConfig }) {
+  const template = getTemplate(templateId);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  const previewHTML = useMemo(() => renderPreviewHTML(templateId, config), [templateId, config]);
+
+  useEffect(() => {
+    if (iframeRef.current) {
+      const doc = iframeRef.current.contentDocument;
+      if (doc) {
+        doc.open();
+        doc.write(previewHTML);
+        doc.close();
+      }
+    }
+  }, [previewHTML]);
+
+  if (!template) return null;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-3">
+        <Badge variant="secondary">{template.name}</Badge>
+        <span className="text-xs text-muted-foreground">{template.category}</span>
+      </div>
+      <div className="border rounded-lg overflow-hidden bg-muted/30">
+        <iframe
+          ref={iframeRef}
+          className="w-full border-0 pointer-events-none"
+          style={{ height: "260px", transform: "scale(0.85)", transformOrigin: "top center" }}
+          title="Certificate preview"
+          sandbox="allow-same-origin"
+        />
+      </div>
+      <div className="flex items-center gap-4 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1">
+          <span className="w-3 h-3 rounded-full border" style={{ backgroundColor: config.primaryColor }} />
+          Primary
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="w-3 h-3 rounded-full border" style={{ backgroundColor: config.accentColor }} />
+          Accent
+        </span>
+        <span>{config.fontFamily.split(",")[0].replace(/'/g, "")}</span>
+        {config.signatoryName && <span>Signed by: {config.signatoryName}</span>}
+      </div>
+    </div>
+  );
+}
+
+// ─── Template Studio Dialog (gallery + config editor + preview) ────────────
+
+function TemplateStudioDialog({
+  open,
+  onOpenChange,
+  currentTemplateId,
+  currentConfig,
+  onSave,
+  isSaving,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  currentTemplateId: string | null;
+  currentConfig: CertificateTemplateConfig | null;
+  onSave: (templateId: string, config: CertificateTemplateConfig) => void;
+  isSaving: boolean;
+}) {
+  const { toast } = useToast();
+  const [selectedId, setSelectedId] = useState<string>(currentTemplateId || "");
+  const [config, setConfig] = useState<CertificateTemplateConfig | null>(null);
+  const [activeTab, setActiveTab] = useState<string>(currentTemplateId ? "customize" : "gallery");
+  const [aiPrompt, setAiPrompt] = useState("");
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  // Initialize config when opening or selecting a new template
+  useEffect(() => {
+    if (open) {
+      if (currentTemplateId && currentConfig) {
+        setSelectedId(currentTemplateId);
+        setConfig({ ...currentConfig });
+        setActiveTab("customize");
+      } else {
+        setSelectedId("");
+        setConfig(null);
+        setActiveTab("gallery");
+      }
+    }
+  }, [open, currentTemplateId, currentConfig]);
+
+  const handleSelectTemplate = useCallback((templateId: string) => {
+    const template = getTemplate(templateId);
+    if (!template) return;
+    setSelectedId(templateId);
+    // Preserve org-level config if switching templates
+    setConfig((prev) => ({
+      ...template.defaultConfig,
+      ...(prev && {
+        organizationName: prev.organizationName,
+        organizationLogoUrl: prev.organizationLogoUrl,
+        signatoryName: prev.signatoryName,
+        signatoryTitle: prev.signatoryTitle,
+        signatorySignatureUrl: prev.signatorySignatureUrl,
+        secondSignatoryName: prev.secondSignatoryName,
+        secondSignatoryTitle: prev.secondSignatoryTitle,
+        secondSignatorySignatureUrl: prev.secondSignatorySignatureUrl,
+        showQrCode: prev.showQrCode,
+        showExpiry: prev.showExpiry,
+        showVerifyUrl: prev.showVerifyUrl,
+      }),
+    }));
+    setActiveTab("customize");
+  }, []);
+
+  const updateConfig = useCallback((patch: Partial<CertificateTemplateConfig>) => {
+    setConfig((prev) => prev ? { ...prev, ...patch } : null);
+  }, []);
+
+  // Live preview rendering
+  const previewHTML = useMemo(() => {
+    if (!selectedId || !config) return "";
+    return renderPreviewHTML(selectedId, config);
+  }, [selectedId, config]);
+
+  useEffect(() => {
+    if (iframeRef.current && previewHTML) {
+      const doc = iframeRef.current.contentDocument;
+      if (doc) {
+        doc.open();
+        doc.write(previewHTML);
+        doc.close();
+      }
+    }
+  }, [previewHTML]);
+
+  const handleSave = () => {
+    if (!selectedId || !config) return;
+    onSave(selectedId, config);
+    toast({ title: "Template saved", description: "Certificate template has been updated." });
+    onOpenChange(false);
+  };
+
+  // AI Refine mutation
+  const aiRefineMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/cms/ai/refine-certificate-template", {
+        currentTemplateId: selectedId,
+        currentConfig: config,
+        instruction: aiPrompt,
+      }) as { updatedConfig: Partial<CertificateTemplateConfig> };
+    },
+    onSuccess: (data: { updatedConfig: Partial<CertificateTemplateConfig> }) => {
+      updateConfig(data.updatedConfig);
+      setAiPrompt("");
+      toast({ title: "Template refined", description: "AI has applied your styling changes." });
+    },
+    onError: (error: Error) => {
+      toast({ title: "AI refinement failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-6xl max-h-[92vh] overflow-hidden flex flex-col p-0">
+        <DialogHeader className="px-6 pt-6 pb-0">
+          <DialogTitle className="flex items-center gap-2">
+            <LayoutTemplate className="h-5 w-5 text-primary" />
+            Certificate Template Studio
+          </DialogTitle>
+        </DialogHeader>
+
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
+          <div className="px-6">
+            <TabsList className="grid w-full grid-cols-3 mt-3">
+              <TabsTrigger value="gallery" className="gap-1.5">
+                <LayoutTemplate className="h-3.5 w-3.5" /> Gallery
+              </TabsTrigger>
+              <TabsTrigger value="customize" className="gap-1.5" disabled={!selectedId}>
+                <Palette className="h-3.5 w-3.5" /> Customize
+              </TabsTrigger>
+              <TabsTrigger value="preview" className="gap-1.5" disabled={!selectedId}>
+                <Eye className="h-3.5 w-3.5" /> Preview
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          {/* Gallery tab */}
+          <TabsContent value="gallery" className="flex-1 overflow-auto px-6 pb-6 mt-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {CERTIFICATE_TEMPLATES.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => handleSelectTemplate(t.id)}
+                  className={`text-left rounded-xl border-2 overflow-hidden transition-all hover:shadow-lg hover:scale-[1.02] ${
+                    selectedId === t.id ? "border-primary ring-2 ring-primary/20" : "border-transparent hover:border-border"
+                  }`}
+                >
+                  {/* Color preview swatch */}
+                  <div
+                    className="h-28 relative flex items-center justify-center"
+                    style={{ background: t.previewColors.bg }}
+                  >
+                    {/* Simulated cert layout */}
+                    <div className="text-center px-3">
+                      <div className="text-[7px] tracking-[2px] mb-1 opacity-60" style={{ color: t.previewColors.text }}>
+                        CERTIFICATE
+                      </div>
+                      <div className="w-8 h-[1px] mx-auto mb-1" style={{ backgroundColor: t.previewColors.accent }} />
+                      <div className="text-[9px] font-bold" style={{ color: t.previewColors.text }}>
+                        Sample Name
+                      </div>
+                      <div className="text-[6px] mt-0.5" style={{ color: t.previewColors.accent }}>
+                        "Certification Title"
+                      </div>
+                    </div>
+                    {selectedId === t.id && (
+                      <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-primary flex items-center justify-center">
+                        <Check className="h-3 w-3 text-primary-foreground" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-3 bg-background">
+                    <p className="font-semibold text-sm">{t.name}</p>
+                    <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{t.description}</p>
+                    <Badge variant="outline" className="mt-2 text-[10px]">{t.category}</Badge>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </TabsContent>
+
+          {/* Customize tab — config editor + live mini preview */}
+          <TabsContent value="customize" className="flex-1 overflow-auto px-6 pb-6 mt-4">
+            {selectedId && config && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Left: config controls */}
+                <div className="space-y-6">
+                  {/* Colors */}
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold flex items-center gap-2">
+                      <Palette className="h-4 w-4" /> Colors & Style
+                    </h3>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Primary Color</Label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            value={config.primaryColor}
+                            onChange={(e) => updateConfig({ primaryColor: e.target.value })}
+                            className="w-8 h-8 rounded border cursor-pointer"
+                          />
+                          <Input
+                            value={config.primaryColor}
+                            onChange={(e) => updateConfig({ primaryColor: e.target.value })}
+                            className="h-8 text-xs font-mono"
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Accent Color</Label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            value={config.accentColor}
+                            onChange={(e) => updateConfig({ accentColor: e.target.value })}
+                            className="w-8 h-8 rounded border cursor-pointer"
+                          />
+                          <Input
+                            value={config.accentColor}
+                            onChange={(e) => updateConfig({ accentColor: e.target.value })}
+                            className="h-8 text-xs font-mono"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Border Style</Label>
+                      <Select value={config.borderStyle} onValueChange={(v: CertificateTemplateConfig["borderStyle"]) => updateConfig({ borderStyle: v })}>
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ornamental">Ornamental (double rule + corners)</SelectItem>
+                          <SelectItem value="thin-rule">Thin Rule (subtle line)</SelectItem>
+                          <SelectItem value="gradient">Gradient Strip (left accent)</SelectItem>
+                          <SelectItem value="none">No Border</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  {/* Typography */}
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold flex items-center gap-2">
+                      <Type className="h-4 w-4" /> Typography
+                    </h3>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Font Family</Label>
+                      <Select
+                        value={config.fontFamily}
+                        onValueChange={(v) => updateConfig({ fontFamily: v })}
+                      >
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {[
+                            { value: "'Playfair Display', serif", label: "Playfair Display (Elegant Serif)" },
+                            { value: "'Cormorant Garamond', serif", label: "Cormorant Garamond (Classic Serif)" },
+                            { value: "'Libre Baskerville', serif", label: "Libre Baskerville (Refined Serif)" },
+                            { value: "'DM Serif Display', serif", label: "DM Serif Display (Bold Serif)" },
+                            { value: "'Inter', sans-serif", label: "Inter (Clean Sans)" },
+                            { value: "'Plus Jakarta Sans', sans-serif", label: "Plus Jakarta Sans (Modern Sans)" },
+                            { value: "'Montserrat', sans-serif", label: "Montserrat (Strong Sans)" },
+                            { value: "'Space Grotesk', sans-serif", label: "Space Grotesk (Tech Sans)" },
+                            { value: "'DM Sans', sans-serif", label: "DM Sans (Versatile Sans)" },
+                          ].map((f) => (
+                            <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Header Text</Label>
+                      <Input
+                        value={config.customHeaderText}
+                        onChange={(e) => updateConfig({ customHeaderText: e.target.value })}
+                        className="h-8 text-xs"
+                        placeholder="CERTIFICATE OF COMPLETION"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Organization */}
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold flex items-center gap-2">
+                      <Award className="h-4 w-4" /> Organization
+                    </h3>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Organization Name</Label>
+                      <Input
+                        value={config.organizationName}
+                        onChange={(e) => updateConfig({ organizationName: e.target.value })}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Logo URL</Label>
+                      <Input
+                        value={config.organizationLogoUrl}
+                        onChange={(e) => updateConfig({ organizationLogoUrl: e.target.value })}
+                        className="h-8 text-xs"
+                        placeholder="https://..."
+                      />
+                    </div>
+                  </div>
+
+                  {/* Signatories */}
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold flex items-center gap-2">
+                      <PenLine className="h-4 w-4" /> Signatories
+                    </h3>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Signatory 1 Name</Label>
+                        <Input
+                          value={config.signatoryName}
+                          onChange={(e) => updateConfig({ signatoryName: e.target.value })}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Signatory 1 Title</Label>
+                        <Input
+                          value={config.signatoryTitle}
+                          onChange={(e) => updateConfig({ signatoryTitle: e.target.value })}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Signatory 1 Signature URL</Label>
+                      <Input
+                        value={config.signatorySignatureUrl}
+                        onChange={(e) => updateConfig({ signatorySignatureUrl: e.target.value })}
+                        className="h-8 text-xs"
+                        placeholder="https://... (optional)"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Signatory 2 Name</Label>
+                        <Input
+                          value={config.secondSignatoryName}
+                          onChange={(e) => updateConfig({ secondSignatoryName: e.target.value })}
+                          className="h-8 text-xs"
+                          placeholder="Optional"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Signatory 2 Title</Label>
+                        <Input
+                          value={config.secondSignatoryTitle}
+                          onChange={(e) => updateConfig({ secondSignatoryTitle: e.target.value })}
+                          className="h-8 text-xs"
+                          placeholder="Optional"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Toggles */}
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold">Display Options</h3>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Switch checked={config.showQrCode} onCheckedChange={(v) => updateConfig({ showQrCode: v })} id="show-qr" />
+                        <Label htmlFor="show-qr" className="text-xs">Show QR verification code</Label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Switch checked={config.showExpiry} onCheckedChange={(v) => updateConfig({ showExpiry: v })} id="show-expiry" />
+                        <Label htmlFor="show-expiry" className="text-xs">Show expiry date</Label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Switch checked={config.showVerifyUrl} onCheckedChange={(v) => updateConfig({ showVerifyUrl: v })} id="show-verify" />
+                        <Label htmlFor="show-verify" className="text-xs">Show verification URL</Label>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* AI Refine */}
+                  <div className="space-y-3 p-4 bg-primary/5 rounded-lg border border-primary/10">
+                    <h3 className="text-sm font-semibold flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-primary" /> AI Refine
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Describe how you'd like to tweak the design and AI will adjust the template config.
+                    </p>
+                    <Textarea
+                      value={aiPrompt}
+                      onChange={(e) => setAiPrompt(e.target.value)}
+                      placeholder='e.g., "Make it more luxurious with gold tones" or "Use a modern sans-serif font with darker colors"'
+                      rows={2}
+                      className="resize-none text-xs"
+                    />
+                    <Button
+                      size="sm"
+                      className="w-full gap-1.5"
+                      onClick={() => aiRefineMutation.mutate()}
+                      disabled={aiPrompt.trim().length < 5 || aiRefineMutation.isPending}
+                    >
+                      {aiRefineMutation.isPending
+                        ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Refining...</>
+                        : <><Sparkles className="h-3.5 w-3.5" /> Apply AI Refinement</>
+                      }
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Right: live preview */}
+                <div className="space-y-3">
+                  <h3 className="text-sm font-semibold flex items-center gap-2">
+                    <Eye className="h-4 w-4" /> Live Preview
+                  </h3>
+                  <div className="border rounded-lg overflow-hidden bg-muted/30 sticky top-0">
+                    <iframe
+                      ref={iframeRef}
+                      className="w-full border-0"
+                      style={{ height: "400px", transform: "scale(0.75)", transformOrigin: "top left", width: "133.33%" }}
+                      title="Certificate live preview"
+                      sandbox="allow-same-origin"
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground text-center">
+                    Changes are reflected live. Save when you're happy with the design.
+                  </p>
+                </div>
+              </div>
+            )}
+          </TabsContent>
+
+          {/* Full preview tab */}
+          <TabsContent value="preview" className="flex-1 overflow-auto px-6 pb-6 mt-4">
+            {selectedId && config && (
+              <div className="flex flex-col items-center gap-4">
+                <div className="border rounded-lg overflow-hidden shadow-lg w-full max-w-4xl">
+                  <iframe
+                    srcDoc={previewHTML}
+                    className="w-full border-0"
+                    style={{ height: "560px" }}
+                    title="Certificate full preview"
+                    sandbox="allow-same-origin"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Full-size preview with sample data. Actual certificates will use real learner information.
+                </p>
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
+
+        {/* Bottom action bar */}
+        <div className="flex items-center justify-between px-6 py-4 border-t bg-muted/30">
+          <div className="text-sm text-muted-foreground">
+            {selectedId ? (
+              <span className="flex items-center gap-2">
+                <Check className="h-4 w-4 text-green-600" />
+                Template: <strong>{getTemplate(selectedId)?.name}</strong>
+              </span>
+            ) : (
+              "Select a template from the gallery"
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSave}
+              disabled={!selectedId || !config || isSaving}
+              className="gap-1.5"
+            >
+              {isSaving
+                ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving...</>
+                : <><Check className="h-4 w-4" /> Save Template</>
+              }
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

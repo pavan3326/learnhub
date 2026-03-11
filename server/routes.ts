@@ -5386,6 +5386,71 @@ export async function registerRoutes(
     }
   });
 
+  // AI Certificate Template Refinement
+  app.post("/api/cms/ai/refine-certificate-template", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const { currentTemplateId, currentConfig, instruction } = req.body;
+      if (!instruction || !currentConfig) {
+        return res.status(400).json({ error: "Instruction and current config are required" });
+      }
+
+      const openaiApiKey = process.env.OPENAI_API_KEY;
+      if (!openaiApiKey) {
+        return res.status(500).json({ error: "OpenAI API key not configured" });
+      }
+
+      const configKnobs = `Available config properties you can update:
+- primaryColor (hex color, e.g. "#1e293b")
+- accentColor (hex color, e.g. "#d4a853")
+- fontFamily (one of: "'Playfair Display', serif", "'Cormorant Garamond', serif", "'Libre Baskerville', serif", "'DM Serif Display', serif", "'Inter', sans-serif", "'Plus Jakarta Sans', sans-serif", "'Montserrat', sans-serif", "'Space Grotesk', sans-serif", "'DM Sans', sans-serif")
+- borderStyle (one of: "ornamental", "thin-rule", "gradient", "none")
+- customHeaderText (string, e.g. "CERTIFICATE OF ACHIEVEMENT")
+- showQrCode (boolean)
+- showExpiry (boolean)
+- showVerifyUrl (boolean)`;
+
+      const response = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${openaiApiKey}` },
+        body: JSON.stringify({
+          model: "gpt-4o-mini",
+          messages: [
+            {
+              role: "system",
+              content: `You are a certificate template design assistant. Given a user's styling instruction, return ONLY a JSON object with the config properties that should change. Do not include properties that should stay the same.\n\n${configKnobs}\n\nCurrent template: ${currentTemplateId}\nCurrent config: ${JSON.stringify(currentConfig)}\n\nReturn ONLY valid JSON, no markdown, no explanation.`,
+            },
+            { role: "user", content: instruction },
+          ],
+          temperature: 0.3,
+          max_tokens: 300,
+        }),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        return res.status(500).json({ error: `OpenAI error: ${errText}` });
+      }
+
+      const result = await response.json() as { choices: Array<{ message: { content: string } }> };
+      const content = result.choices?.[0]?.message?.content?.trim();
+      if (!content) {
+        return res.status(500).json({ error: "Empty AI response" });
+      }
+
+      // Parse the JSON — strip markdown code fences if present
+      const jsonStr = content.replace(/^```json?\s*/i, "").replace(/\s*```$/i, "");
+      const updatedConfig = JSON.parse(jsonStr);
+
+      res.json({ updatedConfig });
+    } catch (error: any) {
+      console.error("AI certificate template refine error:", error);
+      res.status(500).json({ error: error.message || "Failed to refine template" });
+    }
+  });
+
   // =============================================
   // CMS - Audit Trail
   // =============================================
@@ -9459,6 +9524,153 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Get certificate download error:", error);
       res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Server-side certificate PDF generation
+  app.get("/api/certifications/:issuedId/pdf", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { issuedId } = req.params;
+
+      // Get the issued certification
+      const issued = await db.select().from(issuedCertifications)
+        .where(eq(issuedCertifications.issuedId, issuedId))
+        .limit(1);
+      if (issued.length === 0) {
+        return res.status(404).json({ error: "Issued certification not found" });
+      }
+      const ic = issued[0];
+
+      // Verify the requesting user owns this certification
+      if (ic.userId !== userId) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+
+      // Get the certification definition (for template info)
+      const cert = await storage.getCMSCertification(ic.certId);
+      if (!cert) {
+        return res.status(404).json({ error: "Certification definition not found" });
+      }
+
+      // Get user info
+      const userRecord = await storage.getUser(userId);
+      const learnerName = userRecord?.name || "Learner";
+
+      // Build template config
+      const { generateCertificatePDF } = await import("./certificate-pdf");
+      const templateId = (cert as any).templateId || "minimal-clean";
+      const templateConfig = (cert as any).templateConfig || {};
+      
+      // Merge with defaults
+      const defaultConfig = {
+        primaryColor: "#111827",
+        accentColor: "#6b7280",
+        fontFamily: "'Inter', sans-serif",
+        organizationName: "LearnHub Academy",
+        organizationLogoUrl: "",
+        signatoryName: "",
+        signatoryTitle: "",
+        signatorySignatureUrl: "",
+        secondSignatoryName: "",
+        secondSignatoryTitle: "",
+        secondSignatorySignatureUrl: "",
+        showQrCode: true,
+        showExpiry: true,
+        showVerifyUrl: true,
+        borderStyle: "thin-rule" as const,
+        customHeaderText: "CERTIFICATE OF COMPLETION",
+      };
+      const finalConfig = { ...defaultConfig, ...templateConfig };
+
+      const issuedDate = ic.issuedAt
+        ? new Date(ic.issuedAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+        : new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+
+      const expiresDate = ic.expiresAt
+        ? new Date(ic.expiresAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+        : null;
+
+      const { buffer, hash } = await generateCertificatePDF(templateId, finalConfig, {
+        learnerName,
+        certificationTitle: cert.title,
+        certificateNumber: ic.certificateNumber || "N/A",
+        issuedDate,
+        expiresDate,
+        organizationName: finalConfig.organizationName,
+      });
+
+      // Update the issued certification with the PDF hash
+      await db.update(issuedCertifications)
+        .set({ pdfHash: hash })
+        .where(eq(issuedCertifications.issuedId, issuedId));
+
+      // Send PDF
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="certificate-${ic.certificateNumber || issuedId}.pdf"`);
+      res.setHeader("Content-Length", buffer.length);
+      res.setHeader("X-PDF-Hash", hash);
+      res.send(buffer);
+    } catch (error) {
+      console.error("Certificate PDF generation error:", error);
+      res.status(500).json({ error: "Failed to generate certificate PDF" });
+    }
+  });
+
+  // CMS preview certificate PDF (sample data)
+  app.post("/api/cms/certifications/:id/preview-pdf", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin', 'author']);
+      if (!authResult) return;
+
+      const cert = await storage.getCMSCertification(req.params.id);
+      if (!cert) {
+        return res.status(404).json({ error: "Certification not found" });
+      }
+
+      const { generateCertificatePDF } = await import("./certificate-pdf");
+      const templateId = (cert as any).templateId || "minimal-clean";
+      const templateConfig = (cert as any).templateConfig || {};
+
+      const defaultConfig = {
+        primaryColor: "#111827",
+        accentColor: "#6b7280",
+        fontFamily: "'Inter', sans-serif",
+        organizationName: "LearnHub Academy",
+        organizationLogoUrl: "",
+        signatoryName: "",
+        signatoryTitle: "",
+        signatorySignatureUrl: "",
+        secondSignatoryName: "",
+        secondSignatoryTitle: "",
+        secondSignatorySignatureUrl: "",
+        showQrCode: true,
+        showExpiry: true,
+        showVerifyUrl: true,
+        borderStyle: "thin-rule" as const,
+        customHeaderText: "CERTIFICATE OF COMPLETION",
+      };
+      const finalConfig = { ...defaultConfig, ...templateConfig };
+
+      const { buffer } = await generateCertificatePDF(templateId, finalConfig, {
+        learnerName: "Priya Sharma",
+        certificationTitle: cert.title,
+        certificateNumber: "CERT-PREVIEW-2026",
+        issuedDate: "March 11, 2026",
+        expiresDate: cert.validityDays ? "March 11, 2027" : null,
+        organizationName: finalConfig.organizationName,
+      });
+
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `inline; filename="preview-${cert.certKey}.pdf"`);
+      res.setHeader("Content-Length", buffer.length);
+      res.send(buffer);
+    } catch (error) {
+      console.error("Certificate preview PDF error:", error);
+      res.status(500).json({ error: "Failed to generate preview PDF" });
     }
   });
 

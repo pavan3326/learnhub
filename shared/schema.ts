@@ -716,6 +716,8 @@ export const cmsCertifications = learnhubSchema.table("cms_certifications", {
   description: text("description"),
   validityDays: integer("validity_days"),
   certificateTemplateAssetId: uuid("certificate_template_asset_id").references(() => cmsAssets.assetId),
+  templateId: varchar("template_id", { length: 50 }),
+  templateConfig: jsonb("template_config"),
   status: text("status").$type<CMSStatus>().default("draft"),
   publishedAt: timestamp("published_at", { withTimezone: true }),
   versionNo: integer("version_no").default(1),
@@ -1222,6 +1224,9 @@ export const issuedCertifications = learnhubSchema.table("issued_certifications"
   triggerEntityId: uuid("trigger_entity_id"), // assessmentId or pathId that triggered issuance
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   revokedReason: text("revoked_reason"),
+  pdfUrl: text("pdf_url"),
+  pngThumbUrl: text("png_thumb_url"),
+  pdfHash: varchar("pdf_hash", { length: 64 }),
 });
 
 export const insertIssuedCertificationSchema = createInsertSchema(issuedCertifications).omit({ issuedId: true });
