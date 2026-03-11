@@ -100,8 +100,8 @@ function AIGenerateDialog({ open, onClose, onGenerated }: {
       setResolvedPackageId(data.packageId);
       setStep("select-images");
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to load SCORM slides. The package may need processing.", variant: "destructive" });
+    onError: (error: any) => {
+      toast({ title: "Error", description: error?.message || "Failed to load SCORM slides. The package may need processing.", variant: "destructive" });
     },
   });
 

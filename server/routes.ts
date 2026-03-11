@@ -9771,16 +9771,22 @@ export async function registerRoutes(
             return res.status(400).json({ error: "Unsupported asset storage type" });
           }
 
-          const result = await extractScormPackage(zipBuffer, assetId);
+          const { extractedPath, manifest } = await extractScormPackage(zipBuffer);
+          const scormData = {
+            title: manifest.title,
+            description: manifest.description,
+            scormVersion: manifest.scormVersion,
+            launchUrl: manifest.launchUrl,
+            extractedPath,
+            manifestData: manifest as any,
+            status: "ready" as const,
+            processedBy: userId,
+          };
           if (existing) {
-            await storage.updateScormPackage(existing.packageId, {
-              ...result, status: "ready", processedBy: userId, errorMessage: null,
-            });
+            await storage.updateScormPackage(existing.packageId, { ...scormData, errorMessage: null });
             packageId = existing.packageId;
           } else {
-            const pkg = await storage.createScormPackage({
-              assetId, ...result, status: "ready", processedBy: userId,
-            });
+            const pkg = await storage.createScormPackage({ assetId, ...scormData });
             packageId = pkg.packageId;
           }
         }
