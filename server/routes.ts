@@ -9819,8 +9819,10 @@ export async function registerRoutes(
       const result = await generateSimulationFromScorm(packageId, selectedImages, userId);
       res.status(201).json(result);
     } catch (error: any) {
-      console.error("Generate simulation from SCORM error:", error);
-      res.status(500).json({ error: error.message || "Failed to generate simulation" });
+      console.error("Generate simulation from SCORM error:", error?.message || error);
+      const msg = error?.message || "Failed to generate simulation";
+      const status = msg.includes("GEMINI_API_KEY") ? 503 : msg.includes("not found") ? 404 : 500;
+      res.status(status).json({ error: msg });
     }
   });
 

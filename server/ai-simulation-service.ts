@@ -315,52 +315,57 @@ Create a simulation using these images as step screenshots. Map each selected im
     createdBy: userId,
   });
   
-  // Create steps and hotspots
-  for (let i = 0; i < generated.steps.length; i++) {
-    const stepData = generated.steps[i];
-    
-    // Build the screenshot URL from SCORM extracted path
-    let screenshotUrl: string | undefined;
-    if (stepData.imageFile) {
-      // Serve via the SCORM content route (use packageId, not extractedPath)
-      screenshotUrl = `/api/scorm-content/${pkg.packageId}/${stepData.imageFile}`;
-    }
-    
-    const step = await storage.createSimulationStep({
-      simulationId: simulation.simulationId,
-      orderIndex: i,
-      title: stepData.title || `Step ${i + 1}`,
-      instructions: stepData.instructions || "",
-      screenshotUrl,
-      voiceOverText: stepData.voiceOverText || "",
-      hintText: stepData.hintText || "",
-      successMessage: stepData.successMessage || "Correct!",
-      failureMessage: stepData.failureMessage || "Try again",
-      pointsValue: 10,
-    });
-    
-    // Create hotspots for this step
-    if (stepData.hotspots && Array.isArray(stepData.hotspots)) {
-      for (let j = 0; j < stepData.hotspots.length; j++) {
-        const h = stepData.hotspots[j];
-        await storage.createHotspot({
-          stepId: step.stepId,
-          hotspotType: h.hotspotType || "click",
-          label: h.label || "",
-          xPercent: Math.max(0, Math.min(100, h.xPercent || 50)),
-          yPercent: Math.max(0, Math.min(100, h.yPercent || 50)),
-          widthPercent: Math.max(5, Math.min(50, h.widthPercent || 12)),
-          heightPercent: Math.max(3, Math.min(50, h.heightPercent || 8)),
-          isCorrect: h.isCorrect ?? true,
-          isRequired: h.isRequired ?? true,
-          expectedValue: h.expectedValue || null,
-          feedbackCorrect: h.feedbackCorrect || "Correct!",
-          feedbackIncorrect: h.feedbackIncorrect || "Try again",
-          voiceOverText: h.voiceOverText || "",
-          orderIndex: j,
-        });
+  try {
+    // Create steps and hotspots
+    for (let i = 0; i < generated.steps.length; i++) {
+      const stepData = generated.steps[i];
+      
+      // Build the screenshot URL from SCORM extracted path
+      let screenshotUrl: string | undefined;
+      if (stepData.imageFile) {
+        screenshotUrl = `/api/scorm-content/${pkg.packageId}/${stepData.imageFile}`;
+      }
+      
+      const step = await storage.createSimulationStep({
+        simulationId: simulation.simulationId,
+        orderIndex: i,
+        title: stepData.title || `Step ${i + 1}`,
+        instructions: stepData.instructions || "",
+        screenshotUrl,
+        voiceOverText: stepData.voiceOverText || "",
+        hintText: stepData.hintText || "",
+        successMessage: stepData.successMessage || "Correct!",
+        failureMessage: stepData.failureMessage || "Try again",
+        pointsValue: 10,
+      });
+      
+      // Create hotspots for this step
+      if (stepData.hotspots && Array.isArray(stepData.hotspots)) {
+        for (let j = 0; j < stepData.hotspots.length; j++) {
+          const h = stepData.hotspots[j];
+          await storage.createHotspot({
+            stepId: step.stepId,
+            hotspotType: h.hotspotType || "click",
+            label: h.label || "",
+            xPercent: Math.round(Math.max(0, Math.min(100, h.xPercent || 50))),
+            yPercent: Math.round(Math.max(0, Math.min(100, h.yPercent || 50))),
+            widthPercent: Math.round(Math.max(5, Math.min(50, h.widthPercent || 12))),
+            heightPercent: Math.round(Math.max(3, Math.min(50, h.heightPercent || 8))),
+            isCorrect: h.isCorrect ?? true,
+            isRequired: h.isRequired ?? true,
+            expectedValue: h.expectedValue || null,
+            feedbackCorrect: h.feedbackCorrect || "Correct!",
+            feedbackIncorrect: h.feedbackIncorrect || "Try again",
+            voiceOverText: h.voiceOverText || "",
+            orderIndex: j,
+          });
+        }
       }
     }
+  } catch (dbError: any) {
+    // Clean up the partially-created simulation so orphan records don't accumulate
+    try { await storage.deleteSimulation(simulation.simulationId); } catch {}
+    throw new Error(`Failed to save generated simulation: ${dbError.message}`);
   }
   
   return { simulationId: simulation.simulationId };

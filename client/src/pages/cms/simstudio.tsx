@@ -117,8 +117,15 @@ function AIGenerateDialog({ open, onClose, onGenerated }: {
       onGenerated(data.simulationId);
       handleReset();
     },
-    onError: () => {
-      toast({ title: "Error", description: "AI generation failed. Please try again.", variant: "destructive" });
+    onError: (error: any) => {
+      const msg = error?.message || "AI generation failed. Please try again.";
+      // Extract JSON error from "500: {"error":"..."}" format
+      let description = msg;
+      try {
+        const jsonMatch = msg.match(/\d+:\s*(\{.*\})/);
+        if (jsonMatch) description = JSON.parse(jsonMatch[1]).error || msg;
+      } catch {}
+      toast({ title: "Error", description, variant: "destructive" });
       setStep("select-images");
     },
   });
