@@ -9,7 +9,7 @@ export const learnhubSchema = pgSchema("learnhub");
 export type UserRole = "learner" | "instructor" | "admin";
 export type ProgressStatus = "not_started" | "in_progress" | "completed" | "overdue";
 export type EnrollmentStatus = "not_started" | "in_progress" | "completed" | "overdue" | "suspended";
-export type NotificationType = "enrollment" | "deadline" | "completion" | "announcement" | "reminder" | "achievement";
+export type NotificationType = "enrollment" | "deadline" | "completion" | "announcement" | "reminder" | "achievement" | "new_content";
 export type CertificateStatus = "pending" | "issued" | "revoked";
 export type EnrollmentMode = "self_paced" | "instructor_led" | "cohort_based";
 

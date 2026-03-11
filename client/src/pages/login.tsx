@@ -101,8 +101,8 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       await login(data.username, data.password);
-    } catch (err) {
-      setError("Invalid credentials. Please try again.");
+    } catch (err: any) {
+      setError(err.message || "Something went wrong. Please try again later.");
     } finally {
       setIsLoading(false);
     }

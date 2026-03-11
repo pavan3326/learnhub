@@ -173,7 +173,7 @@ async function awardXP(userId: string, action: keyof typeof XP_POINTS, storage: 
  */
 async function createNotificationWithEmail(opts: {
   userId: string;
-  type: "enrollment" | "deadline" | "completion" | "announcement" | "reminder" | "achievement";
+  type: "enrollment" | "deadline" | "completion" | "announcement" | "reminder" | "achievement" | "new_content";
   title: string;
   message: string;
   link?: string;
@@ -394,18 +394,23 @@ export async function registerRoutes(
       const { username, password } = req.body;
       
       if (!username || !password) {
-        return res.status(400).json({ error: "Username and password required" });
+        return res.status(400).json({ error: "Please enter both username and password." });
       }
 
       const user = await storage.getUserByUsername(username);
       
       if (!user) {
-        return res.status(401).json({ error: "Invalid credentials" });
+        return res.status(401).json({ error: "Invalid username or password. Please check your credentials and try again." });
+      }
+
+      // Check if user account is deactivated
+      if (user.isActive === false) {
+        return res.status(403).json({ error: "Your account has been deactivated. Please contact your administrator." });
       }
 
       const isValidPassword = await bcrypt.compare(password, user.passwordHash);
       if (!isValidPassword) {
-        return res.status(401).json({ error: "Invalid credentials" });
+        return res.status(401).json({ error: "Invalid username or password. Please check your credentials and try again." });
       }
 
       await storage.updateUser(user.id, { lastLoginAt: new Date() });
@@ -2501,6 +2506,31 @@ export async function registerRoutes(
       await storage.updateCMSEntityStatus("product", id, newStatus, authResult.userId, notes);
       const updatedProduct = await storage.getCMSProduct(id);
       logAudit({ req, userId: authResult.userId, action: "change_status", entityType: "product", entityId: id, entityName: product.title, details: { from: currentStatus, to: newStatus, notes } });
+
+      // Notify all learners when a product is newly published
+      if (newStatus === "published" && currentStatus !== "published") {
+        (async () => {
+          try {
+            const allUsers = await storage.getUsers();
+            const learners = allUsers.filter((u: any) => u.isActive !== false);
+            for (const learner of learners) {
+              await createNotificationWithEmail({
+                userId: learner.id,
+                type: "new_content",
+                title: `New: "${product.title}" is now available`,
+                message: product.shortDescription
+                  ? `A new product academy "${product.title}" has been published. ${product.shortDescription}`
+                  : `A new product academy "${product.title}" has been published on LearnHub. Check it out in the catalog!`,
+                link: `/catalog`,
+                metadata: { productId: id, entityType: "product" },
+              });
+            }
+          } catch (err) {
+            console.error("New content notification error:", err);
+          }
+        })();
+      }
+
       res.json(updatedProduct);
     } catch (error) {
       console.error("Update product status error:", error);
@@ -4118,9 +4148,37 @@ export async function registerRoutes(
       const authResult = await requireSystemRole(req, res, ['admin', 'author']);
       if (!authResult) return;
       
+      const pathBefore = await storage.getCMSLearningPath(id);
+      const previousStatus = pathBefore?.status;
+
       await storage.updateCMSEntityStatus("path", id, status, authResult.userId, notes);
       const path = await storage.getCMSLearningPath(id);
       logAudit({ req, userId: authResult.userId, action: "change_status", entityType: "path", entityId: id, entityName: path?.title, details: { status, notes } });
+
+      // Notify learners when a learning path is newly published
+      if (status === "published" && previousStatus !== "published" && pathBefore) {
+        (async () => {
+          try {
+            const allUsers = await storage.getUsers();
+            const learners = allUsers.filter((u: any) => u.isActive !== false);
+            for (const learner of learners) {
+              await createNotificationWithEmail({
+                userId: learner.id,
+                type: "new_content",
+                title: `New Learning Path: "${pathBefore.title}"`,
+                message: pathBefore.description
+                  ? `A new learning path "${pathBefore.title}" is now available. ${pathBefore.description}`
+                  : `A new learning path "${pathBefore.title}" has been published on LearnHub. Start your journey!`,
+                link: `/paths`,
+                metadata: { pathId: id, entityType: "path" },
+              });
+            }
+          } catch (err) {
+            console.error("New content notification error:", err);
+          }
+        })();
+      }
+
       res.json(path);
     } catch (error) {
       console.error("Update path status error:", error);
@@ -6652,6 +6710,61 @@ export async function registerRoutes(
       res.json(await enrichWithThumbnails(products));
     } catch (error) {
       console.error("Published CMS products error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // New Arrivals — recently published products and learning paths (last 30 days)
+  app.get("/api/learner/new-arrivals", async (req, res) => {
+    try {
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+      // Recently published products
+      const products = await storage.getPublishedCMSProducts();
+      const recentProducts = products
+        .filter((p: any) => p.publishedAt && new Date(p.publishedAt) >= thirtyDaysAgo)
+        .slice(0, 6);
+      const enrichedProducts = await enrichWithThumbnails(recentProducts);
+
+      // Recently published learning paths
+      const allPaths = await db.select().from(cmsLearningPaths)
+        .where(eq(cmsLearningPaths.status, "published"))
+        .orderBy(desc(cmsLearningPaths.publishedAt));
+      const recentPaths = allPaths
+        .filter((p: any) => p.publishedAt && new Date(p.publishedAt) >= thirtyDaysAgo)
+        .slice(0, 4);
+
+      // Merge into a single timeline sorted by publishedAt
+      const arrivals = [
+        ...enrichedProducts.map((p: any) => ({
+          id: p.productId,
+          type: "product" as const,
+          title: p.title,
+          description: p.shortDescription,
+          thumbnailUrl: p.thumbnailUrl,
+          difficulty: p.difficulty,
+          estimatedDurationMins: p.estimatedDurationMins,
+          publishedAt: p.publishedAt,
+          link: `/catalog`,
+        })),
+        ...recentPaths.map((p: any) => ({
+          id: p.pathId,
+          type: "path" as const,
+          title: p.title,
+          description: p.description,
+          thumbnailUrl: null,
+          difficulty: p.difficulty,
+          estimatedDurationMins: p.estimatedDurationMins,
+          publishedAt: p.publishedAt,
+          link: `/paths`,
+        })),
+      ].sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
+       .slice(0, 8);
+
+      res.json(arrivals);
+    } catch (error) {
+      console.error("New arrivals error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

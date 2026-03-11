@@ -18,6 +18,7 @@ import {
   AlertTriangle,
   BellRing,
   Inbox,
+  Sparkles,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -34,6 +35,7 @@ const typeConfig: Record<string, { icon: React.ComponentType<{ className?: strin
   announcement: { icon: Megaphone, bg: "bg-amber-100 dark:bg-amber-900/30", fg: "text-amber-600 dark:text-amber-400", label: "Announcement" },
   reminder: { icon: AlarmClock, bg: "bg-orange-100 dark:bg-orange-900/30", fg: "text-orange-600 dark:text-orange-400", label: "Reminder" },
   deadline: { icon: AlertTriangle, bg: "bg-red-100 dark:bg-red-900/30", fg: "text-red-600 dark:text-red-400", label: "Deadline" },
+  new_content: { icon: Sparkles, bg: "bg-teal-100 dark:bg-teal-900/30", fg: "text-teal-600 dark:text-teal-400", label: "New Content" },
 };
 
 const defaultConfig = { icon: BellRing, bg: "bg-gray-100 dark:bg-gray-800", fg: "text-gray-600 dark:text-gray-400", label: "Notification" };

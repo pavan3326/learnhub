@@ -29,6 +29,7 @@ const typeIcons: Record<string, string> = {
   announcement: "📢",
   reminder: "⏰",
   deadline: "⚠️",
+  new_content: "✨",
 };
 
 export function TopBar({ title, showSearch = true }: TopBarProps) {

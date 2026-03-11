@@ -21,6 +21,7 @@ import { WhatsNextWidget } from "@/components/whats-next-widget";
 import { WeeklyGoalsWidget } from "@/components/weekly-goals-widget";
 import { LearningPathMap } from "@/components/learning-path-map";
 import { AssessmentTrendWidget } from "@/components/assessment-trend-widget";
+import { NewArrivalsWidget } from "@/components/new-arrivals-widget";
 import { Badge } from "@/components/ui/badge";
 import type { CMSProductWithProgress } from "@shared/schema";
 import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play, Sparkles, Star } from "lucide-react";
@@ -158,6 +159,11 @@ export default function LearnerDashboard() {
         {/* Smart What's Next — context-aware nudges */}
         <FadeIn>
           <WhatsNextWidget />
+        </FadeIn>
+
+        {/* New Arrivals — recently published content */}
+        <FadeIn>
+          <NewArrivalsWidget />
         </FadeIn>
 
         <section>
