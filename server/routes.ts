@@ -11623,6 +11623,29 @@ export async function registerRoutes(
 
       const results: any = { unitId: null, blockIds: [], scormPackageIds: [], assessmentId: null, badgeId: null, topicIds: [], skillIds: [], importIds: [] };
 
+      // Fetch full Studio exports early — we need them for context preservation + assessment questions
+      sendProgress(0, "Fetching Studio exports", "Retrieving full project data...");
+      const studioExports: any[] = [];
+      for (const pid of studioProjectIds) {
+        const exp = await studioFetch(`/api/v1/projects/${encodeURIComponent(pid)}/export`);
+        studioExports.push(exp);
+      }
+
+      // Extract rich context for persistence
+      const studioContext = {
+        learningObjectives: studioExports.flatMap((e: any) => e.context?.learningObjectives || []),
+        slideTopics: studioExports.flatMap((e: any) => e.context?.slideTopics || []),
+        narrationText: studioExports.map((e: any) => e.context?.narrationText || "").filter(Boolean).join("\n\n"),
+        keyTerms: studioExports.flatMap((e: any) => e.context?.keyTerms || []),
+        thumbnail: studioExports[0]?.thumbnail || null,
+        assessmentDescription: studioExports.find((e: any) => e.assessment?.description)?.assessment?.description || null,
+        suggestedTaxonomy: studioExports[0]?.suggestedTaxonomy || null,
+        suggestedBadge: studioExports[0]?.suggestedBadge || null,
+        studioCreatedAt: studioExports[0]?.createdAt || null,
+        studioUpdatedAt: studioExports[0]?.updatedAt || null,
+        studioPublishedAt: studioExports[0]?.publishedAt || null,
+      };
+
       // 1) Create or find Learning Unit
       sendProgress(1, "Creating Learning Unit", `"${finalTitle}"`);
       let unitId: string;
@@ -11657,6 +11680,27 @@ export async function registerRoutes(
         } as any);
       }
       results.unitId = unitId;
+
+      // Persist rich context as structured data on the unit
+      const unitResources: Record<string, any> = {};
+      if (studioContext.learningObjectives.length > 0) {
+        unitResources.learningObjectives = studioContext.learningObjectives;
+      }
+      if (studioContext.keyTerms.length > 0) {
+        unitResources.keyTerms = studioContext.keyTerms;
+      }
+      if (studioContext.narrationText) {
+        unitResources.narrationText = studioContext.narrationText;
+      }
+      if (studioContext.slideTopics.length > 0) {
+        unitResources.slideTopics = studioContext.slideTopics;
+      }
+      if (studioContext.thumbnail) {
+        unitResources.studioThumbnailUrl = studioContext.thumbnail;
+      }
+      if (Object.keys(unitResources).length > 0) {
+        await storage.updateCMSLearningUnit(unitId, { resources: unitResources });
+      }
 
       // 2) Create blocks — intro + SCORM blocks
       sendProgress(2, "Creating content blocks", `${(preview.blocks || []).length} block(s)`);
@@ -11747,10 +11791,9 @@ export async function registerRoutes(
           "short-answer": "short_answer",
         };
 
-        // Fetch full questions from studio exports
+        // Use already-fetched studio exports for questions
         const fullQuestions: any[] = [];
-        for (const pid of studioProjectIds) {
-          const exp = await studioFetch(`/api/v1/projects/${encodeURIComponent(pid)}/export`);
+        for (const exp of studioExports) {
           if (exp.assessment?.questions) fullQuestions.push(...exp.assessment.questions);
         }
 
@@ -11760,6 +11803,7 @@ export async function registerRoutes(
         const assessment = await storage.createCMSAssessment({
           title: preview.assessment.title || `${finalTitle} Assessment`,
           assessmentKey,
+          description: studioContext.assessmentDescription || null,
           assessmentType: "quiz",
           passScorePercent: preview.assessment.passingScore || 80,
           timeLimitMins: preview.assessment.timeLimit || null,
@@ -11946,6 +11990,7 @@ export async function registerRoutes(
             blocksCreated: results.blockIds.length,
             topicsCreated: results.topicIds.length,
             skillsCreated: results.skillIds.length,
+            studioContext,
           },
           importedBy: authResult.userId,
           lastSyncedAt: new Date(),
@@ -12004,6 +12049,131 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Studio imports list error:", error);
       res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Backfill existing imports — re-fetches exports from Studio and persists missing context
+  app.post("/api/cms/studio/imports/backfill", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ["admin"]);
+      if (!authResult) return;
+
+      if (!STUDIO_API_URL || !STUDIO_API_KEY) {
+        return res.status(400).json({ error: "Studio API not configured (STUDIO_API_URL / STUDIO_API_KEY)" });
+      }
+
+      const imports = await storage.getStudioImports();
+      const completedImports = imports.filter(i => i.importStatus === "completed");
+
+      if (completedImports.length === 0) {
+        return res.json({ message: "No completed imports to backfill", backfilled: 0 });
+      }
+
+      const results: Array<{ importId: string; studioProjectId: string; status: string; detail?: string }> = [];
+
+      for (const imp of completedImports) {
+        const existingMeta = (imp.importMetadata as Record<string, any>) || {};
+        // Skip if already backfilled (has studioContext)
+        if (existingMeta.studioContext) {
+          results.push({ importId: imp.importId, studioProjectId: imp.studioProjectId, status: "skipped", detail: "Already has studioContext" });
+          continue;
+        }
+
+        try {
+          // Re-fetch full export from Studio
+          const exp = await studioFetch(`/api/v1/projects/${encodeURIComponent(imp.studioProjectId)}/export`);
+
+          // Build studioContext
+          const studioContext: Record<string, any> = {
+            learningObjectives: exp.context?.learningObjectives || [],
+            slideTopics: exp.context?.slideTopics || [],
+            narrationText: exp.context?.narrationText || "",
+            keyTerms: exp.context?.keyTerms || [],
+            thumbnail: exp.thumbnail || null,
+            assessmentDescription: exp.assessment?.description || null,
+            suggestedTaxonomy: exp.suggestedTaxonomy || null,
+            suggestedBadge: exp.suggestedBadge || null,
+            studioCreatedAt: exp.createdAt || null,
+            studioUpdatedAt: exp.updatedAt || null,
+            studioPublishedAt: exp.publishedAt || null,
+          };
+
+          // Update importMetadata with studioContext
+          await storage.updateStudioImport(imp.importId, {
+            importMetadata: { ...existingMeta, studioContext },
+            lastSyncedAt: new Date(),
+          });
+
+          // Backfill unit resources if the unit exists
+          if (imp.unitId) {
+            const unit = await storage.getCMSLearningUnit(imp.unitId);
+            if (unit) {
+              const currentResources = (unit.resources as Record<string, any>) || {};
+              const updatedResources = { ...currentResources };
+              if (studioContext.learningObjectives.length > 0 && !currentResources.learningObjectives) {
+                updatedResources.learningObjectives = studioContext.learningObjectives;
+              }
+              if (studioContext.keyTerms.length > 0 && !currentResources.keyTerms) {
+                updatedResources.keyTerms = studioContext.keyTerms;
+              }
+              if (studioContext.narrationText && !currentResources.narrationText) {
+                updatedResources.narrationText = studioContext.narrationText;
+              }
+              if (studioContext.slideTopics.length > 0 && !currentResources.slideTopics) {
+                updatedResources.slideTopics = studioContext.slideTopics;
+              }
+              if (studioContext.thumbnail && !currentResources.studioThumbnailUrl) {
+                updatedResources.studioThumbnailUrl = studioContext.thumbnail;
+              }
+              await storage.updateCMSLearningUnit(imp.unitId, { resources: updatedResources });
+            }
+          }
+
+          // Backfill assessment description if missing
+          if (imp.assessmentId && studioContext.assessmentDescription) {
+            const assessment = await storage.getCMSAssessment(imp.assessmentId);
+            if (assessment && !assessment.description) {
+              await storage.updateCMSAssessment(imp.assessmentId, {
+                description: studioContext.assessmentDescription,
+              });
+            }
+          }
+
+          results.push({ importId: imp.importId, studioProjectId: imp.studioProjectId, status: "backfilled" });
+        } catch (err: any) {
+          results.push({
+            importId: imp.importId,
+            studioProjectId: imp.studioProjectId,
+            status: "error",
+            detail: err.message || "Failed to fetch from Studio",
+          });
+        }
+      }
+
+      const backfilled = results.filter(r => r.status === "backfilled").length;
+      const skipped = results.filter(r => r.status === "skipped").length;
+      const errors = results.filter(r => r.status === "error").length;
+
+      logAudit({
+        req,
+        userId: authResult.userId,
+        action: "studio_backfill",
+        entityType: "studio_import",
+        entityId: "bulk",
+        entityName: "Studio context backfill",
+        details: { backfilled, skipped, errors },
+      });
+
+      res.json({
+        message: `Backfill complete: ${backfilled} updated, ${skipped} skipped, ${errors} errors`,
+        backfilled,
+        skipped,
+        errors,
+        results,
+      });
+    } catch (error: any) {
+      console.error("Studio backfill error:", error);
+      res.status(500).json({ error: error.message || "Backfill failed" });
     }
   });
 
