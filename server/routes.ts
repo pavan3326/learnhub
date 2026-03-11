@@ -5199,7 +5199,23 @@ export async function registerRoutes(
       }
 
       const { db } = await import("./db");
+      const { eq, or, ilike } = await import("drizzle-orm");
       const { cmsLearningPaths, cmsLearningPathUnits, cmsBadges, cmsBadgeRules, cmsCertifications, cmsCertificationRules, cmsAssessments, cmsQuestions, cmsQuestionOptions, cmsAssessmentQuestions, cmsPathAssessments } = await import("@shared/schema");
+
+      // Check for duplicate path by pathKey or exact title match
+      const existing = await db.select({ pathId: cmsLearningPaths.pathId, title: cmsLearningPaths.title, pathKey: cmsLearningPaths.pathKey })
+        .from(cmsLearningPaths)
+        .where(or(
+          eq(cmsLearningPaths.pathKey, suggestion.pathKey),
+          ilike(cmsLearningPaths.title, suggestion.title)
+        ));
+
+      if (existing.length > 0) {
+        return res.status(409).json({
+          error: `A learning path with this title or key already exists: "${existing[0].title}"`,
+          existingPathId: existing[0].pathId,
+        });
+      }
 
       // Create the learning path
       const [newPath] = await db.insert(cmsLearningPaths).values({

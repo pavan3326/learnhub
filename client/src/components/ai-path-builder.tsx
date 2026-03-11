@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
   Sparkles,
@@ -87,6 +88,15 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
   const [selectedClusterIndex, setSelectedClusterIndex] = useState<number | null>(null);
   const [acceptedClusterPaths, setAcceptedClusterPaths] = useState<Set<number>>(new Set());
   const [acceptingClusterIndex, setAcceptingClusterIndex] = useState<number | null>(null);
+  const [selectedExtendPathId, setSelectedExtendPathId] = useState("");
+
+  // Fetch existing paths for Extend tab dropdown
+  const { data: existingPaths } = useQuery<Array<{ pathId: string; title: string; status: string }>>({ 
+    queryKey: ["/api/cms/paths"],
+    enabled: open,
+  });
+
+  const effectiveExtendPathId = existingPathId || selectedExtendPathId;
 
   // Mode 1: Goal-driven generation
   const goalMutation = useMutation({
@@ -124,7 +134,7 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
   const extendMutation = useMutation({
     mutationFn: async () => {
       return await apiRequest("POST", "/api/cms/ai/extend-path", {
-        pathId: existingPathId,
+        pathId: effectiveExtendPathId,
       }) as PathSuggestion;
     },
     onSuccess: (data: PathSuggestion) => {
@@ -179,6 +189,7 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
     setClusterResult(null);
     setSelectedClusterIndex(null);
     setAcceptedClusterPaths(new Set());
+    setSelectedExtendPathId("");
     setGoal("");
     setMaxDuration("");
     setMaxUnits("");
@@ -216,7 +227,7 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
               <TabsList className="grid w-full grid-cols-3">
                 <TabsTrigger value="goal" className="gap-1"><Target className="h-3.5 w-3.5" /> Goal-Driven</TabsTrigger>
                 <TabsTrigger value="cluster" className="gap-1"><Layers className="h-3.5 w-3.5" /> Auto-Cluster</TabsTrigger>
-                <TabsTrigger value="extend" disabled={!existingPathId} className="gap-1"><Expand className="h-3.5 w-3.5" /> Extend Path</TabsTrigger>
+                <TabsTrigger value="extend" className="gap-1"><Expand className="h-3.5 w-3.5" /> Extend Path</TabsTrigger>
               </TabsList>
 
               <TabsContent value="goal" className="space-y-4 mt-4">
@@ -308,12 +319,29 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
 
               <TabsContent value="extend" className="space-y-4 mt-4">
                 <Card className="p-4">
-                  <p className="text-sm text-muted-foreground">AI will analyze the current path's topic and skill coverage, identify gaps, and suggest additional units from your published catalog to make it more complete.</p>
+                  <p className="text-sm text-muted-foreground">AI will analyze the selected path's topic and skill coverage, identify gaps, and suggest additional units from your published catalog to make it more complete.</p>
                 </Card>
+                {!existingPathId && (
+                  <div className="space-y-2">
+                    <Label>Select a learning path to extend</Label>
+                    <Select value={selectedExtendPathId} onValueChange={setSelectedExtendPathId}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Choose an existing learning path..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(existingPaths ?? ([] as Array<{ pathId: string; title: string }>)).map((p) => (
+                          <SelectItem key={p.pathId} value={p.pathId}>
+                            {p.title}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 <Button
                   className="w-full"
                   onClick={() => extendMutation.mutate()}
-                  disabled={!existingPathId || isLoading}
+                  disabled={!effectiveExtendPathId || isLoading}
                 >
                   {extendMutation.isPending ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Analyzing path...</> : <><Expand className="h-4 w-4 mr-2" /> Suggest Extensions</>}
                 </Button>
