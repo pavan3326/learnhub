@@ -49,7 +49,7 @@ import {
   Wand2,
   Loader2,
 } from "lucide-react";
-import type { Simulation, SimulationStep, SimulationHotspot, CMSLearningUnit, SimulationUnitLink, ScormPackage } from "@shared/schema";
+import type { Simulation, SimulationStep, SimulationHotspot, CMSLearningUnit, SimulationUnitLink } from "@shared/schema";
 
 type SimulationWithSteps = Simulation & {
   steps: (SimulationStep & { hotspots: SimulationHotspot[] })[];
@@ -57,6 +57,18 @@ type SimulationWithSteps = Simulation & {
 };
 
 // ─── AI Generate from SCORM Dialog ──────────────────────────────────────────
+
+interface ScormPackageOrAsset {
+  packageId: string;
+  assetId?: string;
+  title?: string | null;
+  description?: string | null;
+  scormVersion?: string | null;
+  totalSlides?: number | null;
+  status?: string;
+  createdAt?: string | null;
+  _isAsset?: boolean;
+}
 
 function AIGenerateDialog({ open, onClose, onGenerated }: { 
   open: boolean; 
@@ -66,34 +78,37 @@ function AIGenerateDialog({ open, onClose, onGenerated }: {
   const { toast } = useToast();
   const [step, setStep] = useState<"select-package" | "select-images" | "generating">("select-package");
   const [selectedPackageId, setSelectedPackageId] = useState<string | null>(null);
+  const [resolvedPackageId, setResolvedPackageId] = useState<string | null>(null);
   const [availableImages, setAvailableImages] = useState<string[]>([]);
   const [selectedImages, setSelectedImages] = useState<Set<string>>(new Set());
   const [packageTitle, setPackageTitle] = useState("");
 
-  const { data: scormPackages = [] } = useQuery<ScormPackage[]>({
+  const { data: scormPackages = [] } = useQuery<ScormPackageOrAsset[]>({
     queryKey: ["/api/scorm-packages"],
     enabled: open,
   });
 
   const loadSlidesMutation = useMutation({
     mutationFn: async (packageId: string) => {
-      return await apiRequest("GET", `/api/scorm-packages/${encodeURIComponent(packageId)}/slides`) as { images: string[]; title: string; description: string };
+      return await apiRequest("GET", `/api/scorm-packages/${encodeURIComponent(packageId)}/slides`) as { images: string[]; title: string; description: string; packageId: string };
     },
     onSuccess: (data) => {
       setAvailableImages(data.images);
       setPackageTitle(data.title);
-      setSelectedImages(new Set(data.images)); // select all by default
+      setSelectedImages(new Set(data.images));
+      // Use the resolved packageId from server (handles asset: prefix → real package)
+      setResolvedPackageId(data.packageId);
       setStep("select-images");
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to load SCORM slides", variant: "destructive" });
+      toast({ title: "Error", description: "Failed to load SCORM slides. The package may need processing.", variant: "destructive" });
     },
   });
 
   const generateMutation = useMutation({
     mutationFn: async () => {
       return await apiRequest("POST", "/api/simulations/generate-from-scorm", {
-        packageId: selectedPackageId,
+        packageId: resolvedPackageId || selectedPackageId,
         selectedImages: Array.from(selectedImages),
       }) as { simulationId: string };
     },
@@ -130,6 +145,7 @@ function AIGenerateDialog({ open, onClose, onGenerated }: {
   const handleReset = () => {
     setStep("select-package");
     setSelectedPackageId(null);
+    setResolvedPackageId(null);
     setAvailableImages([]);
     setSelectedImages(new Set());
     setPackageTitle("");
@@ -147,13 +163,13 @@ function AIGenerateDialog({ open, onClose, onGenerated }: {
       {step === "select-package" && (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Select a processed SCORM package. The AI will analyze its content and generate an interactive simulation with hotspots, instructions, and voice-over narration.
+            Select a SCORM package from the list below. Both processed packages and unprocessed SCORM files from the Media Library are shown. The AI will analyze its content and generate an interactive simulation.
           </p>
 
           {scormPackages.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              <p>No processed SCORM packages found.</p>
-              <p className="text-xs mt-1">Upload and process a SCORM ZIP in the Asset Library first.</p>
+              <p>No SCORM packages found.</p>
+              <p className="text-xs mt-1">Upload a SCORM ZIP in the Asset Library first.</p>
             </div>
           ) : (
             <div className="space-y-2 max-h-[400px] overflow-auto">
@@ -163,14 +179,23 @@ function AIGenerateDialog({ open, onClose, onGenerated }: {
                   className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 cursor-pointer transition-colors"
                   onClick={() => handleSelectPackage(pkg.packageId)}
                 >
-                  <div>
-                    <p className="font-medium">{pkg.title || "Untitled Package"}</p>
-                    <p className="text-xs text-muted-foreground">
-                      SCORM {pkg.scormVersion} {pkg.totalSlides ? `• ${pkg.totalSlides} slides` : ""}
-                    </p>
+                  <div className="flex items-center gap-2">
+                    <div>
+                      <p className="font-medium">{pkg.title || "Untitled Package"}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {pkg._isAsset ? "Media Library" : `SCORM ${pkg.scormVersion || ""}`}
+                        {pkg.totalSlides ? ` • ${pkg.totalSlides} slides` : ""}
+                      </p>
+                    </div>
+                    {(pkg as any)._isAsset && (
+                      <Badge variant="outline" className="text-[10px] h-5">Unprocessed</Badge>
+                    )}
                   </div>
                   {loadSlidesMutation.isPending && selectedPackageId === pkg.packageId ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      {(pkg as any)._isAsset ? "Processing..." : ""}
+                    </div>
                   ) : (
                     <ArrowRight className="h-4 w-4 text-muted-foreground" />
                   )}
@@ -215,8 +240,8 @@ function AIGenerateDialog({ open, onClose, onGenerated }: {
           <div className="grid grid-cols-3 gap-3 max-h-[350px] overflow-auto">
             {availableImages.map((img) => {
               const isSelected = selectedImages.has(img);
-              const pkg = scormPackages.find(p => p.packageId === selectedPackageId);
-              const imageUrl = pkg ? `/api/scorm-content/${pkg.packageId}/${img}` : "";
+              const pkg = scormPackages.find(p => p.packageId === selectedPackageId || p.packageId === resolvedPackageId);
+              const imageUrl = resolvedPackageId ? `/api/scorm-content/${resolvedPackageId}/${img}` : (pkg ? `/api/scorm-content/${pkg.packageId}/${img}` : "");
               return (
                 <div
                   key={img}

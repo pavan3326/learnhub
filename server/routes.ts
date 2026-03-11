@@ -14,7 +14,7 @@ import { validateStatusChange, getUserCapabilities, getAvailableTransitions, get
 import { logAudit, logActivity, getActorName } from "./audit";
 import { computeUnitDuration, computeModuleDuration, computeProductDuration } from "./duration-engine";
 import { emailService } from "./email-service";
-import { notifications, emailNotifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users, cmsUnitBlocks, activityEvents, cmsProductEnrollments, userSessions, cmsAssessments, cmsQuestions, cmsUnitAssessments, cmsLearningUnits, assessmentAttempts, cmsUnitProgress, learnerProfiles, diagnosticResults, cmsAssessmentQuestions, cmsUnitSkills, cmsProductTopics, cmsStudioImports, cmsQuestionnaires, cmsQuestionnaireSteps, cmsQuestionnaireQuestions, cmsQuestionnaireOptions, questionnaireResponses, scormPackages, cmsProductPaths } from "@shared/schema";
+import { notifications, emailNotifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users, cmsUnitBlocks, activityEvents, cmsProductEnrollments, userSessions, cmsAssessments, cmsQuestions, cmsUnitAssessments, cmsLearningUnits, assessmentAttempts, cmsUnitProgress, learnerProfiles, diagnosticResults, cmsAssessmentQuestions, cmsUnitSkills, cmsProductTopics, cmsStudioImports, cmsQuestionnaires, cmsQuestionnaireSteps, cmsQuestionnaireQuestions, cmsQuestionnaireOptions, questionnaireResponses, scormPackages, cmsProductPaths, cmsAssets } from "@shared/schema";
 import type { CMSStatus } from "@shared/schema";
 import { count } from "drizzle-orm";
 
@@ -9682,7 +9682,7 @@ export async function registerRoutes(
 
   // --- AI SCORM-to-Simulation Generation ---
 
-  // List all ready SCORM packages (for AI simulation generation picker)
+  // List all ready SCORM packages + unprocessed SCORM assets from media library
   app.get("/api/scorm-packages", async (req, res) => {
     try {
       const userId = req.headers["x-user-id"] as string;
@@ -9692,17 +9692,41 @@ export async function registerRoutes(
         return res.status(403).json({ error: "Not authorized" });
       }
 
+      // Get processed SCORM packages
       const packages = await db.select().from(scormPackages)
         .where(eq(scormPackages.status, "ready"))
         .orderBy(desc(scormPackages.createdAt));
-      res.json(packages);
+
+      // Get SCORM assets from media library that haven't been processed yet
+      const processedAssetIds = packages.map(p => p.assetId).filter(Boolean);
+      const scormAssetsQuery = db.select().from(cmsAssets)
+        .where(eq(cmsAssets.category, "scorm"))
+        .orderBy(desc(cmsAssets.createdAt));
+      const scormAssets = await scormAssetsQuery;
+
+      // Filter out assets that already have a processed package
+      const unprocessedAssets = scormAssets.filter(
+        a => !processedAssetIds.includes(a.assetId)
+      ).map(a => ({
+        packageId: `asset:${a.assetId}`,
+        assetId: a.assetId,
+        title: a.name || a.originalFilename || "Untitled SCORM",
+        description: null,
+        scormVersion: null,
+        totalSlides: null,
+        status: "unprocessed" as const,
+        createdAt: a.createdAt,
+        _isAsset: true,
+      }));
+
+      res.json([...packages, ...unprocessedAssets]);
     } catch (error) {
       console.error("List SCORM packages error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
 
-  // Get available slides/images from a SCORM package
+  // Get available slides/images from a SCORM package (auto-processes if given an assetId)
   app.get("/api/scorm-packages/:packageId/slides", async (req, res) => {
     try {
       const userId = req.headers["x-user-id"] as string;
@@ -9712,9 +9736,59 @@ export async function registerRoutes(
         return res.status(403).json({ error: "Not authorized" });
       }
 
-      const { packageId } = req.params;
+      let { packageId } = req.params;
+
+      // If packageId starts with "asset:", it's an unprocessed media library asset
+      if (packageId.startsWith("asset:")) {
+        const assetId = packageId.slice(6);
+        // Check if already processed
+        let existing = await storage.getScormPackageByAssetId(assetId);
+        if (existing && existing.status === "ready") {
+          packageId = existing.packageId;
+        } else {
+          // Auto-process the SCORM asset
+          const asset = await storage.getCMSAsset(assetId);
+          if (!asset) return res.status(404).json({ error: "Asset not found" });
+
+          let zipBuffer: Buffer;
+          const assetUrl = asset.url;
+          if (assetUrl.startsWith("/objects/")) {
+            const internalUrl = `http://127.0.0.1:${process.env.PORT || 5000}${assetUrl}`;
+            const response = await fetch(internalUrl);
+            if (!response.ok) return res.status(502).json({ error: "Failed to read SCORM package" });
+            zipBuffer = Buffer.from(await response.arrayBuffer());
+          } else if (assetUrl.startsWith("/storage/") || assetUrl.startsWith("./storage/")) {
+            const localPath = assetUrl.startsWith("/storage/")
+              ? path.join("./storage", assetUrl.slice("/storage/".length))
+              : assetUrl;
+            if (!fs.existsSync(localPath)) return res.status(404).json({ error: "Asset file not found on disk" });
+            zipBuffer = fs.readFileSync(localPath);
+          } else if (assetUrl.startsWith("http")) {
+            const response = await fetch(assetUrl);
+            if (!response.ok) return res.status(502).json({ error: "Failed to download SCORM package" });
+            zipBuffer = Buffer.from(await response.arrayBuffer());
+          } else {
+            return res.status(400).json({ error: "Unsupported asset storage type" });
+          }
+
+          const result = await extractScormPackage(zipBuffer, assetId);
+          if (existing) {
+            await storage.updateScormPackage(existing.packageId, {
+              ...result, status: "ready", processedBy: userId, errorMessage: null,
+            });
+            packageId = existing.packageId;
+          } else {
+            const pkg = await storage.createScormPackage({
+              assetId, ...result, status: "ready", processedBy: userId,
+            });
+            packageId = pkg.packageId;
+          }
+        }
+      }
+
       const slides = await getScormSlides(packageId);
-      res.json(slides);
+      // Include the resolved packageId so the client can use it for generation
+      res.json({ ...slides, packageId });
     } catch (error: any) {
       console.error("Get SCORM slides error:", error);
       res.status(500).json({ error: error.message || "Internal server error" });
