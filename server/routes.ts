@@ -11014,13 +11014,12 @@ export async function registerRoutes(
     try {
       const userId = await requireAuth(req, res);
       if (!userId) return;
-      const { eq: eq2, and: and2 } = await import("drizzle-orm");
 
       // Find published onboarding questionnaire
       const [qnr] = await db.select().from(cmsQuestionnaires)
-        .where(and2(
-          eq2(cmsQuestionnaires.questionnaireType, "onboarding"),
-          eq2(cmsQuestionnaires.status, "published")
+        .where(and(
+          eq(cmsQuestionnaires.questionnaireType, "onboarding"),
+          eq(cmsQuestionnaires.status, "published")
         ))
         .orderBy(cmsQuestionnaires.publishedAt)
         .limit(1);
@@ -11029,25 +11028,25 @@ export async function registerRoutes(
 
       // Check if user already completed it
       const [existing] = await db.select().from(questionnaireResponses)
-        .where(and2(
-          eq2(questionnaireResponses.questionnaireId, qnr.questionnaireId),
-          eq2(questionnaireResponses.userId, userId)
+        .where(and(
+          eq(questionnaireResponses.questionnaireId, qnr.questionnaireId),
+          eq(questionnaireResponses.userId, userId)
         ));
 
       if (existing?.completedAt) return res.json(null); // Already completed
 
       // Fetch full structure
       const steps = await db.select().from(cmsQuestionnaireSteps)
-        .where(eq2(cmsQuestionnaireSteps.questionnaireId, qnr.questionnaireId))
+        .where(eq(cmsQuestionnaireSteps.questionnaireId, qnr.questionnaireId))
         .orderBy(cmsQuestionnaireSteps.orderIndex);
 
       const stepsWithQuestions = await Promise.all(steps.map(async (step) => {
         const questions = await db.select().from(cmsQuestionnaireQuestions)
-          .where(eq2(cmsQuestionnaireQuestions.stepId, step.stepId))
+          .where(eq(cmsQuestionnaireQuestions.stepId, step.stepId))
           .orderBy(cmsQuestionnaireQuestions.orderIndex);
         const questionsWithOptions = await Promise.all(questions.map(async (q) => {
           const options = await db.select().from(cmsQuestionnaireOptions)
-            .where(eq2(cmsQuestionnaireOptions.questionId, q.questionId))
+            .where(eq(cmsQuestionnaireOptions.questionId, q.questionId))
             .orderBy(cmsQuestionnaireOptions.orderIndex);
           return { ...q, options };
         }));
@@ -11067,13 +11066,12 @@ export async function registerRoutes(
       const userId = await requireAuth(req, res);
       if (!userId) return;
       const { productId } = req.params;
-      const { eq: eq2, and: and2 } = await import("drizzle-orm");
 
       const [qnr] = await db.select().from(cmsQuestionnaires)
-        .where(and2(
-          eq2(cmsQuestionnaires.questionnaireType, "enrollment"),
-          eq2(cmsQuestionnaires.productId, productId),
-          eq2(cmsQuestionnaires.status, "published")
+        .where(and(
+          eq(cmsQuestionnaires.questionnaireType, "enrollment"),
+          eq(cmsQuestionnaires.productId, productId),
+          eq(cmsQuestionnaires.status, "published")
         ))
         .orderBy(cmsQuestionnaires.publishedAt)
         .limit(1);
@@ -11081,25 +11079,25 @@ export async function registerRoutes(
       if (!qnr) return res.json(null);
 
       const [existing] = await db.select().from(questionnaireResponses)
-        .where(and2(
-          eq2(questionnaireResponses.questionnaireId, qnr.questionnaireId),
-          eq2(questionnaireResponses.userId, userId),
-          eq2(questionnaireResponses.productId, productId)
+        .where(and(
+          eq(questionnaireResponses.questionnaireId, qnr.questionnaireId),
+          eq(questionnaireResponses.userId, userId),
+          eq(questionnaireResponses.productId, productId)
         ));
 
       if (existing?.completedAt) return res.json(null);
 
       const steps = await db.select().from(cmsQuestionnaireSteps)
-        .where(eq2(cmsQuestionnaireSteps.questionnaireId, qnr.questionnaireId))
+        .where(eq(cmsQuestionnaireSteps.questionnaireId, qnr.questionnaireId))
         .orderBy(cmsQuestionnaireSteps.orderIndex);
 
       const stepsWithQuestions = await Promise.all(steps.map(async (step) => {
         const questions = await db.select().from(cmsQuestionnaireQuestions)
-          .where(eq2(cmsQuestionnaireQuestions.stepId, step.stepId))
+          .where(eq(cmsQuestionnaireQuestions.stepId, step.stepId))
           .orderBy(cmsQuestionnaireQuestions.orderIndex);
         const questionsWithOptions = await Promise.all(questions.map(async (q) => {
           const options = await db.select().from(cmsQuestionnaireOptions)
-            .where(eq2(cmsQuestionnaireOptions.questionId, q.questionId))
+            .where(eq(cmsQuestionnaireOptions.questionId, q.questionId))
             .orderBy(cmsQuestionnaireOptions.orderIndex);
           return { ...q, options };
         }));
@@ -11120,19 +11118,18 @@ export async function registerRoutes(
       if (!userId) return;
       const { id } = req.params;
       const { answers, productId } = req.body;
-      const { eq: eq2, and: and2 } = await import("drizzle-orm");
 
-      const [qnr] = await db.select().from(cmsQuestionnaires).where(eq2(cmsQuestionnaires.questionnaireId, id));
+      const [qnr] = await db.select().from(cmsQuestionnaires).where(eq(cmsQuestionnaires.questionnaireId, id));
       if (!qnr) return res.status(404).json({ error: "Questionnaire not found" });
 
       // Upsert response
       const conditions = [
-        eq2(questionnaireResponses.questionnaireId, id),
-        eq2(questionnaireResponses.userId, userId),
+        eq(questionnaireResponses.questionnaireId, id),
+        eq(questionnaireResponses.userId, userId),
       ];
-      if (productId) conditions.push(eq2(questionnaireResponses.productId, productId));
+      if (productId) conditions.push(eq(questionnaireResponses.productId, productId));
 
-      const [existing] = await db.select().from(questionnaireResponses).where(and2(...conditions));
+      const [existing] = await db.select().from(questionnaireResponses).where(and(...conditions));
 
       let response;
       if (existing) {
@@ -11140,7 +11137,7 @@ export async function registerRoutes(
           answers,
           completedAt: new Date(),
           updatedAt: new Date(),
-        }).where(eq2(questionnaireResponses.responseId, existing.responseId)).returning();
+        }).where(eq(questionnaireResponses.responseId, existing.responseId)).returning();
       } else {
         [response] = await db.insert(questionnaireResponses).values({
           questionnaireId: id,

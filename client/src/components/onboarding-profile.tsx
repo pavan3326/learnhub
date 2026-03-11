@@ -116,12 +116,12 @@ export function OnboardingProfile({ onComplete }: { onComplete?: () => void }) {
   const [dynamicAnswers, setDynamicAnswers] = useState<Record<string, any>>({});
 
   // Fetch CMS-configured questionnaire
-  const { data: dynamicQ, isLoading: loadingQ } = useQuery<DynamicQuestionnaire | null>({
+  const { data: dynamicQ, isLoading: loadingQ, isError: questErr } = useQuery<DynamicQuestionnaire | null>({
     queryKey: ["/api/questionnaire/onboarding"],
-    retry: false,
+    retry: 1,
   });
 
-  const useDynamic = !!dynamicQ?.steps?.length;
+  const useDynamic = !questErr && !!dynamicQ?.steps?.length;
 
   const mutation = useMutation({
     mutationFn: (data: ProfileData) => apiRequest("POST", "/api/learner/profile", data),
