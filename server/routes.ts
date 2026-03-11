@@ -11033,7 +11033,18 @@ export async function registerRoutes(
           eq(questionnaireResponses.userId, userId)
         ));
 
-      if (existing?.completedAt) return res.json(null); // Already completed
+      if (existing?.completedAt) {
+        // Auto-heal: ensure learner profile has completedAt so the dialog won't reappear
+        try {
+          const profile = await storage.getLearnerProfile(userId);
+          if (!profile?.completedAt) {
+            await storage.upsertLearnerProfile(userId, { completedAt: existing.completedAt });
+          }
+        } catch (e) {
+          console.error("Auto-heal learner profile error:", e);
+        }
+        return res.json(null); // Already completed
+      }
 
       // Fetch full structure
       const steps = await db.select().from(cmsQuestionnaireSteps)
@@ -11150,14 +11161,18 @@ export async function registerRoutes(
 
       // Also update the legacy learner_profiles if this is an onboarding questionnaire
       if (qnr.questionnaireType === "onboarding") {
-        const profileData: any = { completedAt: new Date() };
-        // Map answers back to profile fields for backward compatibility
-        for (const [, value] of Object.entries(answers as Record<string, any>)) {
-          if (typeof value === "object" && value !== null && value._profileField) {
-            profileData[value._profileField] = value.value;
+        try {
+          const profileData: any = { completedAt: new Date() };
+          // Map answers back to profile fields for backward compatibility
+          for (const [, value] of Object.entries(answers as Record<string, any>)) {
+            if (typeof value === "object" && value !== null && value._profileField) {
+              profileData[value._profileField] = value.value;
+            }
           }
+          await storage.upsertLearnerProfile(userId, profileData);
+        } catch (profileErr) {
+          console.error("Failed to upsert learner profile after questionnaire:", profileErr);
         }
-        await storage.upsertLearnerProfile(userId, profileData);
       }
 
       logActivity(userId, "complete_questionnaire", "questionnaire", id, qnr.title);

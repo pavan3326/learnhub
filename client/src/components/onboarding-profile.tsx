@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -196,8 +196,18 @@ export function OnboardingProfile({ onComplete }: { onComplete?: () => void }) {
 
   const isPending = mutation.isPending || dynamicMutation.isPending;
 
+  // If the CMS questionnaire returned null (already completed or doesn't exist)
+  // and there was no error, auto-dismiss instead of showing fallback
+  const alreadyCompleted = !loadingQ && !questErr && dynamicQ === null;
+  useEffect(() => {
+    if (alreadyCompleted) {
+      setOpen(false);
+      onComplete?.();
+    }
+  }, [alreadyCompleted]);
+
   // Don't show dialog while loading CMS questionnaire
-  if (loadingQ) return null;
+  if (loadingQ || alreadyCompleted) return null;
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) handleDismiss(); }}>
