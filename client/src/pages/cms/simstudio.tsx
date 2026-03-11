@@ -1066,9 +1066,9 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
           {previewStep ? (
             <div className="flex-1 flex flex-col min-h-0 p-4">
               <p className="text-sm text-muted-foreground mb-3">{previewStep.instructions || previewStep.title}</p>
-              <div className="flex-1 relative rounded-lg overflow-hidden bg-muted/50 cursor-pointer" onClick={handlePreviewClick}>
+              <div className="flex-1 relative rounded-lg overflow-auto bg-muted/50 cursor-pointer" onClick={handlePreviewClick}>
                 {previewStep.screenshotUrl ? (
-                  <img src={previewStep.screenshotUrl} alt="Step" className="w-full h-full object-contain" draggable={false} />
+                  <img src={previewStep.screenshotUrl} alt="Step" className="w-full block" draggable={false} />
                 ) : (
                   <div className="flex items-center justify-center h-full text-muted-foreground">No image for this step</div>
                 )}
@@ -1255,9 +1255,9 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
                 )}
 
                 {/* Canvas */}
-                <Card className="flex-1 overflow-hidden relative">
+                <Card className="flex-1 relative">
                   {/* Zoom controls */}
-                  <div className="absolute top-2 left-2 z-20 flex items-center gap-1 bg-background/90 border rounded-md p-0.5 shadow-sm">
+                  <div className="absolute top-2 left-2 z-30 flex items-center gap-1 bg-background/90 border rounded-md p-0.5 shadow-sm">
                     <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setCanvasZoom(z => Math.max(50, z - 25))} disabled={canvasZoom <= 50}>
                       <ZoomOut className="h-3 w-3" />
                     </Button>
@@ -1271,23 +1271,23 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
                       </Button>
                     )}
                   </div>
+                  <div className="w-full h-full overflow-auto">
                   <div
                     ref={canvasRef}
-                    className={`relative w-full h-full bg-muted/30 ${hotspotMode === "add" ? "cursor-crosshair" : ""} ${canvasZoom !== 100 ? "overflow-auto" : ""}`}
+                    className={`relative w-full bg-muted/30 ${hotspotMode === "add" ? "cursor-crosshair" : ""}`}
                     onClick={handleCanvasClick}
                     onMouseMove={(draggingHotspot || resizingHotspot) ? handleCanvasMouseMove : undefined}
                     onMouseUp={(draggingHotspot || resizingHotspot) ? handleCanvasMouseUp : undefined}
                     onMouseLeave={(draggingHotspot || resizingHotspot) ? handleCanvasMouseUp : undefined}
-                    style={canvasZoom !== 100 ? { overflow: "auto" } : undefined}
                   >
-                    <div style={canvasZoom !== 100 ? { transform: `scale(${canvasZoom / 100})`, transformOrigin: "top left", width: `${10000 / canvasZoom}%`, height: `${10000 / canvasZoom}%` } : undefined}>
+                    <div className="relative" style={canvasZoom !== 100 ? { transform: `scale(${canvasZoom / 100})`, transformOrigin: "top left", width: `${10000 / canvasZoom}%` } : undefined}>
                     {currentStep.screenshotUrl ? (
                       <>
                         <img
                           ref={imgRef}
                           src={currentStep.screenshotUrl}
                           alt="Step screenshot"
-                          className="w-full h-full object-contain"
+                          className="w-full block"
                           draggable={false}
                         />
                         <div className="absolute top-2 right-2 z-10">
@@ -1383,6 +1383,7 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
                     )}
                     </div>{/* end zoom wrapper */}
                   </div>
+                  </div>{/* end scroll wrapper */}
                 </Card>
 
                 {/* Step footer with nav */}

@@ -522,11 +522,11 @@ export default function SimulationPlayer() {
           )}
         </CardHeader>
 
-        <CardContent className="flex-1 p-0 relative overflow-hidden">
+        <CardContent className="flex-1 p-0 relative overflow-auto">
           {currentStep?.screenshotUrl ? (
             <div 
               ref={canvasRef}
-              className="relative w-full h-full cursor-pointer"
+              className="relative w-full cursor-pointer"
               onClick={handleCanvasClick}
               onMouseMove={handleDragMove}
               onMouseUp={handleDragEnd}
@@ -538,7 +538,7 @@ export default function SimulationPlayer() {
               <img
                 src={currentStep.screenshotUrl}
                 alt="Simulation step"
-                className="w-full h-full object-contain"
+                className="w-full block"
                 draggable={false}
               />
               
