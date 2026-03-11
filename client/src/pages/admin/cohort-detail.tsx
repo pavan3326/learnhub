@@ -28,7 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { CohortWithStats, User, ProgressStatus } from "@shared/schema";
-import { Users, BookOpen, TrendingUp, Plus, UserPlus, Settings } from "lucide-react";
+import { Users, BookOpen, TrendingUp, Plus, UserPlus, Settings, UserCircle } from "lucide-react";
 import { useState } from "react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -225,7 +225,7 @@ export default function AdminCohortDetail() {
                       ) : (
                         availableUsers.map((user) => (
                           <SelectItem key={user.id} value={user.id}>
-                            {user.name} ({user.email})
+                            <span className="flex items-center gap-2"><UserCircle className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{user.name} ({user.email})</span>
                           </SelectItem>
                         ))
                       )}

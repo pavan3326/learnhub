@@ -41,6 +41,7 @@ import {
   Users,
   Trash2,
   AlertCircle,
+  UsersRound,
 } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -201,7 +202,7 @@ export default function Announcements() {
                     <SelectContent>
                       {cohorts?.map((cohort) => (
                         <SelectItem key={cohort.id} value={cohort.id}>
-                          {cohort.name}
+                          <span className="flex items-center gap-2"><UsersRound className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{cohort.name}</span>
                         </SelectItem>
                       ))}
                     </SelectContent>

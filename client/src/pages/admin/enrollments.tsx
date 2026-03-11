@@ -25,7 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Enrollment, User, Course } from "@shared/schema";
-import { Plus, Users, BookOpen, TrendingUp, AlertTriangle } from "lucide-react";
+import { Plus, Users, BookOpen, TrendingUp, AlertTriangle, GraduationCap, UserCircle } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { useState } from "react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -252,7 +252,7 @@ export default function AdminEnrollments() {
                     <SelectContent>
                       {learners.map((user) => (
                         <SelectItem key={user.id} value={user.id}>
-                          {user.name} ({user.email})
+                          <span className="flex items-center gap-2"><UserCircle className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{user.name} ({user.email})</span>
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -267,7 +267,7 @@ export default function AdminEnrollments() {
                     <SelectContent>
                       {courses?.map((course) => (
                         <SelectItem key={course.id} value={course.id}>
-                          {course.title}
+                          <span className="flex items-center gap-2"><GraduationCap className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{course.title}</span>
                         </SelectItem>
                       ))}
                     </SelectContent>

@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { User, ContentRole, CMSProduct } from "@shared/schema";
-import { Plus, FileEdit, X, Crown, CheckCircle, Send, Pencil, Eye, MessageSquare, Edit } from "lucide-react";
+import { Plus, FileEdit, X, Crown, CheckCircle, Send, Pencil, Eye, MessageSquare, Edit, Package, UserCircle } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -250,7 +250,7 @@ export default function ContentRolesPage() {
                 <SelectItem value="all">All Products</SelectItem>
                 {products?.map((product) => (
                   <SelectItem key={product.productId} value={product.productId}>
-                    {product.title}
+                    <span className="flex items-center gap-2"><Package className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{product.title}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -317,7 +317,7 @@ export default function ContentRolesPage() {
                       <SelectContent>
                         {users?.map((user) => (
                           <SelectItem key={user.id} value={user.id}>
-                            {user.name || user.username} ({user.email})
+                            <span className="flex items-center gap-2"><UserCircle className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{user.name || user.username} ({user.email})</span>
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -341,7 +341,7 @@ export default function ContentRolesPage() {
                       <SelectContent>
                         {products?.map((product) => (
                           <SelectItem key={product.productId} value={product.productId}>
-                            {product.title}
+                            <span className="flex items-center gap-2"><Package className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{product.title}</span>
                           </SelectItem>
                         ))}
                       </SelectContent>

@@ -482,7 +482,7 @@ export default function CMSModuleDetail() {
               <SelectContent>
                 {availableUnits?.map((unit) => (
                   <SelectItem key={unit.unitId} value={unit.unitId}>
-                    {unit.title} ({unit.unitKey})
+                    <span className="flex items-center gap-2"><FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{unit.title} ({unit.unitKey})</span>
                   </SelectItem>
                 ))}
               </SelectContent>

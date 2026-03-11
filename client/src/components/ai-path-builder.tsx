@@ -32,6 +32,7 @@ import {
   ArrowRight,
   ArrowLeft,
   BookOpen,
+  Route,
   Tags,
   Hash,
   BarChart3,
@@ -329,9 +330,9 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
                         <SelectValue placeholder="Choose an existing learning path..." />
                       </SelectTrigger>
                       <SelectContent>
-                        {(existingPaths ?? ([] as Array<{ pathId: string; title: string }>)).map((p) => (
+                        {(existingPaths ?? ([] as Array<{ pathId: string; title: string; status?: string }>)).map((p) => (
                           <SelectItem key={p.pathId} value={p.pathId}>
-                            {p.title}
+                            <span className="flex items-center gap-2"><Route className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{p.title}</span>
                           </SelectItem>
                         ))}
                       </SelectContent>

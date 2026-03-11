@@ -258,7 +258,7 @@ export default function BusinessUnitsPage() {
                 <SelectItem value="all">All Organizations</SelectItem>
                 {organizations?.map((org) => (
                   <SelectItem key={org.orgId} value={org.orgId}>
-                    {org.name}
+                    <span className="flex items-center gap-2"><Building2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{org.name}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -320,7 +320,7 @@ export default function BusinessUnitsPage() {
                       <SelectContent>
                         {organizations?.map((org) => (
                           <SelectItem key={org.orgId} value={org.orgId}>
-                            {org.name}
+                            <span className="flex items-center gap-2"><Building2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{org.name}</span>
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -420,7 +420,7 @@ export default function BusinessUnitsPage() {
                       <SelectContent>
                         {organizations?.map((org) => (
                           <SelectItem key={org.orgId} value={org.orgId}>
-                            {org.name}
+                            <span className="flex items-center gap-2"><Building2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{org.name}</span>
                           </SelectItem>
                         ))}
                       </SelectContent>

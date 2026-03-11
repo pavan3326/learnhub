@@ -36,6 +36,7 @@ import {
   AlertCircle,
   ChevronDown,
   GripVertical,
+  Monitor,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -1158,7 +1159,7 @@ export default function CMSUnitDetail() {
               <SelectContent>
                 {availableSkills.map((skill) => (
                   <SelectItem key={skill.skillId} value={skill.skillId}>
-                    {skill.name}
+                    <span className="flex items-center gap-2"><Zap className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{skill.name}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1197,7 +1198,7 @@ export default function CMSUnitDetail() {
               <SelectContent>
                 {availableTopics.map((topic) => (
                   <SelectItem key={topic.topicId} value={topic.topicId}>
-                    {topic.name}
+                    <span className="flex items-center gap-2"><Layers className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{topic.name}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1236,7 +1237,7 @@ export default function CMSUnitDetail() {
               <SelectContent>
                 {availableFaqs.map((faq) => (
                   <SelectItem key={faq.faqId} value={faq.faqId}>
-                    {faq.question}
+                    <span className="flex items-center gap-2"><HelpCircle className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{faq.question}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1275,7 +1276,7 @@ export default function CMSUnitDetail() {
               <SelectContent>
                 {availableSimulations.map((sim) => (
                   <SelectItem key={sim.simulationId} value={sim.simulationId}>
-                    {sim.title} ({sim.simulationType})
+                    <span className="flex items-center gap-2"><Monitor className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{sim.title} ({sim.simulationType})</span>
                   </SelectItem>
                 ))}
               </SelectContent>

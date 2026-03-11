@@ -400,7 +400,7 @@ export default function StudioImport() {
                         ?.filter((p: CMSProduct) => p.status === "published" || p.status === "draft")
                         .map((p: CMSProduct) => (
                           <SelectItem key={p.productId} value={p.productId}>
-                            {p.title}
+                            <span className="flex items-center gap-2"><Package className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{p.title}<span className={`h-1.5 w-1.5 rounded-full shrink-0 ${p.status === "published" ? "bg-green-500" : "bg-amber-500"}`} /></span>
                           </SelectItem>
                         ))}
                     </SelectContent>
@@ -420,7 +420,7 @@ export default function StudioImport() {
                     <SelectContent>
                       {modules?.map((m: CMSModule) => (
                         <SelectItem key={m.moduleId} value={m.moduleId}>
-                          {m.title}
+                          <span className="flex items-center gap-2"><BookOpen className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{m.title}</span>
                         </SelectItem>
                       ))}
                     </SelectContent>

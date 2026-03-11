@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, BadgeCheck, MoreHorizontal, Edit, Trash2, Upload, Sparkles, Loader2, BarChart3, Search, Filter } from "lucide-react";
+import { Plus, BadgeCheck, MoreHorizontal, Edit, Trash2, Upload, Sparkles, Loader2, BarChart3, Search, Filter, Package, Route } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -595,7 +595,7 @@ export default function CMSBadges() {
                       </SelectTrigger>
                       <SelectContent>
                         {allProducts.map((p: any) => (
-                          <SelectItem key={p.productId} value={p.productId}>{p.title}</SelectItem>
+                          <SelectItem key={p.productId} value={p.productId}><span className="flex items-center gap-2"><Package className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{p.title}</span></SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -610,7 +610,7 @@ export default function CMSBadges() {
                       </SelectTrigger>
                       <SelectContent>
                         {allPaths.map((p: any) => (
-                          <SelectItem key={p.pathId} value={p.pathId}>{p.title}</SelectItem>
+                          <SelectItem key={p.pathId} value={p.pathId}><span className="flex items-center gap-2"><Route className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{p.title}</span></SelectItem>
                         ))}
                       </SelectContent>
                     </Select>

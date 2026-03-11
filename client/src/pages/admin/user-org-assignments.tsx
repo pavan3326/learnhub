@@ -38,7 +38,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import type { Organization, BusinessUnit, User } from "@shared/schema";
-import { Plus, MoreHorizontal, Users, Pencil, Trash2, Building2, Layers, Star, Briefcase } from "lucide-react";
+import { Plus, MoreHorizontal, Users, Pencil, Trash2, Building2, Layers, Star, Briefcase, Package, UserCircle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -337,7 +337,7 @@ export default function UserOrgAssignmentsPage() {
                 <SelectItem value="all">All Organizations</SelectItem>
                 {organizations?.map((org) => (
                   <SelectItem key={org.orgId} value={org.orgId}>
-                    {org.name}
+                    <span className="flex items-center gap-2"><Building2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{org.name}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -350,7 +350,7 @@ export default function UserOrgAssignmentsPage() {
                 <SelectItem value="all">All Users</SelectItem>
                 {users?.map((user) => (
                   <SelectItem key={user.id} value={user.id}>
-                    {user.name || user.username}
+                    <span className="flex items-center gap-2"><UserCircle className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{user.name || user.username}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -411,7 +411,7 @@ export default function UserOrgAssignmentsPage() {
                       <SelectContent>
                         {users?.map((user) => (
                           <SelectItem key={user.id} value={user.id}>
-                            {user.name ? `${user.name} (${user.email})` : `${user.username} (${user.email})`}
+                            <span className="flex items-center gap-2"><UserCircle className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{user.name ? `${user.name} (${user.email})` : `${user.username} (${user.email})`}</span>
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -436,7 +436,7 @@ export default function UserOrgAssignmentsPage() {
                       <SelectContent>
                         {organizations?.map((org) => (
                           <SelectItem key={org.orgId} value={org.orgId}>
-                            {org.name}
+                            <span className="flex items-center gap-2"><Building2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{org.name}</span>
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -461,7 +461,7 @@ export default function UserOrgAssignmentsPage() {
                       <SelectContent>
                         {filteredCreateBUs?.map((bu) => (
                           <SelectItem key={bu.buId} value={bu.buId}>
-                            {bu.name}
+                            <span className="flex items-center gap-2"><Layers className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{bu.name}</span>
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -489,7 +489,7 @@ export default function UserOrgAssignmentsPage() {
                       <SelectContent>
                         {cmsProducts?.map((product) => (
                           <SelectItem key={product.productId} value={product.productId}>
-                            {product.title}
+                            <span className="flex items-center gap-2"><Package className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{product.title}</span>
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -613,7 +613,7 @@ export default function UserOrgAssignmentsPage() {
                       <SelectContent>
                         {organizations?.map((org) => (
                           <SelectItem key={org.orgId} value={org.orgId}>
-                            {org.name}
+                            <span className="flex items-center gap-2"><Building2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{org.name}</span>
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -638,7 +638,7 @@ export default function UserOrgAssignmentsPage() {
                       <SelectContent>
                         {filteredEditBUs?.map((bu) => (
                           <SelectItem key={bu.buId} value={bu.buId}>
-                            {bu.name}
+                            <span className="flex items-center gap-2"><Layers className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{bu.name}</span>
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -663,7 +663,7 @@ export default function UserOrgAssignmentsPage() {
                       <SelectContent>
                         {cmsProducts?.map((product) => (
                           <SelectItem key={product.productId} value={product.productId}>
-                            {product.title}
+                            <span className="flex items-center gap-2"><Package className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{product.title}</span>
                           </SelectItem>
                         ))}
                       </SelectContent>

@@ -368,7 +368,7 @@ function LinkToUnitDialog({ simulation, onClose }: { simulation: Simulation; onC
                 <SelectItem value="none" disabled>No available units</SelectItem>
               ) : (
                 availableUnits.map((unit: CMSLearningUnit) => (
-                  <SelectItem key={unit.unitId} value={unit.unitId}>{unit.title}</SelectItem>
+                  <SelectItem key={unit.unitId} value={unit.unitId}><span className="flex items-center gap-2"><FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{unit.title}</span></SelectItem>
                 ))
               )}
             </SelectContent>

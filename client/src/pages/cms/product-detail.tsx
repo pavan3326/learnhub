@@ -45,6 +45,8 @@ import {
   ShieldCheck,
   HelpCircle,
   Sparkles,
+  BookOpen,
+  FileText,
 } from "lucide-react";
 import { StatusWorkflow, StatusBadge } from "@/components/cms/status-workflow";
 import { CommentsPanel } from "@/components/cms/comments-panel";
@@ -1193,7 +1195,7 @@ export default function CMSProductDetail() {
               <SelectContent>
                 {availableModules?.map((module) => (
                   <SelectItem key={module.moduleId} value={module.moduleId}>
-                    {module.title} ({module.moduleKey})
+                    <span className="flex items-center gap-2"><BookOpen className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{module.title} ({module.moduleKey})</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1236,7 +1238,7 @@ export default function CMSProductDetail() {
               <SelectContent>
                 {availableTopics.map((topic) => (
                   <SelectItem key={topic.topicId} value={topic.topicId}>
-                    {topic.name}
+                    <span className="flex items-center gap-2"><Tag className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{topic.name}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1278,7 +1280,7 @@ export default function CMSProductDetail() {
               <SelectContent>
                 {availablePersonas.map((persona) => (
                   <SelectItem key={persona.personaId} value={persona.personaId}>
-                    {persona.name}
+                    <span className="flex items-center gap-2"><Users className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{persona.name}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1320,7 +1322,7 @@ export default function CMSProductDetail() {
               <SelectContent>
                 {availablePaths?.map((path) => (
                   <SelectItem key={path.pathId} value={path.pathId}>
-                    {path.title} ({path.pathKey})
+                    <span className="flex items-center gap-2"><Route className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{path.title} ({path.pathKey})</span>
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { User, SystemRole } from "@shared/schema";
-import { Plus, Shield, X, Users, ShieldCheck, GraduationCap, Pencil, BookOpen } from "lucide-react";
+import { Plus, Shield, X, Users, ShieldCheck, GraduationCap, Pencil, BookOpen, UserCircle } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -289,7 +289,7 @@ export default function UserRolesPage() {
                       <SelectContent>
                         {users?.map((user) => (
                           <SelectItem key={user.id} value={user.id}>
-                            {user.name || user.username} ({user.email})
+                            <span className="flex items-center gap-2"><UserCircle className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{user.name || user.username} ({user.email})</span>
                           </SelectItem>
                         ))}
                       </SelectContent>

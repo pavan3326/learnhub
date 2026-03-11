@@ -515,7 +515,7 @@ export default function CMSPathDetail() {
               <SelectContent>
                 {availableUnits?.map((unit) => (
                   <SelectItem key={unit.unitId} value={unit.unitId}>
-                    {unit.title} ({unit.unitKey})
+                    <span className="flex items-center gap-2"><FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{unit.title} ({unit.unitKey})</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -552,7 +552,7 @@ export default function CMSPathDetail() {
               <SelectContent>
                 {availableAssessments.map((assessment) => (
                   <SelectItem key={assessment.assessmentId} value={assessment.assessmentId}>
-                    {assessment.title} ({assessment.assessmentKey})
+                    <span className="flex items-center gap-2"><ClipboardCheck className="h-3.5 w-3.5 text-muted-foreground shrink-0" />{assessment.title} ({assessment.assessmentKey})</span>
                   </SelectItem>
                 ))}
               </SelectContent>
