@@ -51,6 +51,7 @@ import {
   Loader2,
   Headphones,
   ExternalLink,
+  Lightbulb,
 } from "lucide-react";
 import type { Simulation, SimulationStep, SimulationHotspot, CMSLearningUnit, SimulationUnitLink } from "@shared/schema";
 
@@ -862,8 +863,8 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
           <Button
             variant="outline"
             onClick={() => window.open(`/learn/simulations/${simulationId}`, '_blank')}
-            disabled={simulation.status !== "published"}
-            title={simulation.status !== "published" ? "Publish the simulation first to preview" : "Preview as learner"}
+            disabled={simulation.steps.length === 0}
+            title={simulation.steps.length === 0 ? "Add at least one step to preview" : "Preview as learner"}
           >
             <ExternalLink className="h-4 w-4 mr-2" />
             Preview
@@ -979,6 +980,21 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
                     className="text-sm"
                     rows={2}
                     data-testid="input-step-voiceover"
+                  />
+                </div>
+              )}
+
+              {simulation.showHints && (
+                <div className="mb-3">
+                  <Label className="text-xs text-muted-foreground flex items-center gap-1 mb-1">
+                    <Lightbulb className="h-3 w-3" /> Hint Text (shown after wrong attempts)
+                  </Label>
+                  <Textarea
+                    value={currentStep.hintText || ""}
+                    onChange={(e) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { hintText: e.target.value } })}
+                    placeholder="Hint: Look for the blue Submit button at the bottom of the form."
+                    className="text-sm"
+                    rows={2}
                   />
                 </div>
               )}

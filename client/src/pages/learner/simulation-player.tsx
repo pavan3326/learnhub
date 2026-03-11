@@ -139,28 +139,30 @@ export default function SimulationPlayer() {
     },
     onSuccess: (_, variables) => {
       if (variables.isCorrect) {
+        // Get hotspot-specific feedback if available
+        const step = simulation?.steps[currentStepIndex];
+        const hotspot = variables.hotspotId ? step?.hotspots.find(h => h.hotspotId === variables.hotspotId) : null;
+        const correctMsg = hotspot?.feedbackCorrect || step?.successMessage || "Correct! Moving to the next step.";
+
         // Voice-over: narrate hotspot-specific text on correct action
-        if (simulation?.enableVoiceOver && variables.hotspotId) {
-          const step = simulation.steps[currentStepIndex];
-          const hotspot = step?.hotspots.find(h => h.hotspotId === variables.hotspotId);
-          if (hotspot?.voiceOverText) {
-            speak(hotspot.voiceOverText, (hotspot as any).voiceOverUrl);
-          }
+        if (simulation?.enableVoiceOver && hotspot?.voiceOverText) {
+          speak(hotspot.voiceOverText, (hotspot as any).voiceOverUrl);
         }
-        setFeedback({ type: "correct", message: "Correct! Moving to the next step." });
+        setFeedback({ type: "correct", message: correctMsg });
         setTimeout(() => {
           moveToNextStep();
         }, 1500);
       } else {
         setAttemptsOnStep(prev => prev + 1);
+        const step = simulation?.steps[currentStepIndex];
+        const hotspot = variables.hotspotId ? step?.hotspots.find(h => h.hotspotId === variables.hotspotId) : null;
+        const incorrectMsg = hotspot?.feedbackIncorrect || step?.failureMessage || "Not quite right. Try again!";
+
         // Voice-over: speak hint on wrong attempt
-        if (simulation?.enableVoiceOver) {
-          const step = simulation.steps[currentStepIndex];
-          if (step?.hintText && attemptsOnStep >= 1) {
-            speak(step.hintText);
-          }
+        if (simulation?.enableVoiceOver && step?.hintText && attemptsOnStep >= 1) {
+          speak(step.hintText);
         }
-        setFeedback({ type: "incorrect", message: "Not quite right. Try again!" });
+        setFeedback({ type: "incorrect", message: incorrectMsg });
       }
     },
   });
@@ -451,6 +453,18 @@ export default function SimulationPlayer() {
   }
 
   const currentStep = simulation.steps[currentStepIndex];
+  if (!currentStep) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center">
+          <p className="text-muted-foreground">No steps available in this simulation.</p>
+          <Button variant="outline" className="mt-4" onClick={() => navigate("/catalog")}>
+            <ArrowLeft className="h-4 w-4 mr-2" /> Back to Catalog
+          </Button>
+        </div>
+      </div>
+    );
+  }
   const progress = ((currentStepIndex + 1) / simulation.steps.length) * 100;
   const hasTypeInput = currentStep?.hotspots.some(h => h.hotspotType === "type");
 
@@ -464,14 +478,30 @@ export default function SimulationPlayer() {
           </Button>
           <div className="flex items-center gap-2">
             {simulation.enableVoiceOver && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setVoiceOverMuted(prev => !prev)}
-                title={voiceOverMuted ? "Unmute voice-over" : "Mute voice-over"}
-              >
-                {voiceOverMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-              </Button>
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const step = simulation.steps[currentStepIndex];
+                    if (step) {
+                      const text = step.voiceOverText || step.instructions || step.title;
+                      speak(text, (step as any).voiceOverUrl);
+                    }
+                  }}
+                  title="Replay audio"
+                >
+                  <Volume2 className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setVoiceOverMuted(prev => !prev)}
+                  title={voiceOverMuted ? "Unmute voice-over" : "Mute voice-over"}
+                >
+                  {voiceOverMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4 text-green-600" />}
+                </Button>
+              </>
             )}
             <Clock className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm text-muted-foreground">
