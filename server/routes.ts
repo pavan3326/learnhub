@@ -12018,7 +12018,14 @@ export async function registerRoutes(
       if (!userId) return res.status(401).json({ error: "Authentication required" });
 
       const nudges: Array<{ type: string; icon: string; title: string; description: string; link?: string; priority: number }> = [];
-      const enrollments = await storage.getUserProductsWithProgress(userId);
+
+      let enrollments: Awaited<ReturnType<typeof storage.getUserProductsWithProgress>> = [];
+      try {
+        enrollments = await storage.getUserProductsWithProgress(userId);
+      } catch (err) {
+        console.error("whats-next: failed to fetch enrollments", err);
+      }
+
       const now = new Date();
 
       // 1. Overdue items — highest priority
@@ -12127,12 +12134,35 @@ export async function registerRoutes(
         });
       }
 
+      // If no specific nudges were generated but user has enrollments, add a generic one
+      if (nudges.length === 0 && enrollments.length > 0) {
+        const first = enrollments[0];
+        nudges.push({
+          type: "start",
+          icon: "Play",
+          title: `Continue: ${first.title}`,
+          description: first.progress && first.progress > 0
+            ? `You're at ${first.progress}% — keep going!`
+            : "You have enrolled products waiting. Dive in!",
+          link: `/learn/product/${first.productId}`,
+          priority: 40,
+        });
+      }
+
       // Sort by priority and return top 4
       nudges.sort((a, b) => b.priority - a.priority);
       res.json(nudges.slice(0, 4));
     } catch (error) {
       console.error("What's next error:", error);
-      res.json([]);
+      // Return a helpful fallback nudge instead of empty array
+      res.json([{
+        type: "start",
+        icon: "Sparkles",
+        title: "Explore your learning",
+        description: "Check your enrolled products and start learning!",
+        link: "/my-learning",
+        priority: 10,
+      }]);
     }
   });
 

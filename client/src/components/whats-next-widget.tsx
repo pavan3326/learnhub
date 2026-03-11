@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AlertTriangle, Clock, Target, RefreshCw, Zap, Play, ArrowRight, Lightbulb } from "lucide-react";
+import { AlertTriangle, Clock, Target, RefreshCw, Zap, Play, ArrowRight, Lightbulb, Sparkles } from "lucide-react";
 
 const iconMap: Record<string, React.ElementType> = {
   AlertTriangle,
@@ -12,6 +12,7 @@ const iconMap: Record<string, React.ElementType> = {
   RefreshCw,
   Zap,
   Play,
+  Sparkles,
 };
 
 const colorMap: Record<string, string> = {
