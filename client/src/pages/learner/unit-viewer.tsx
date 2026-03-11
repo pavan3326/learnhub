@@ -1020,6 +1020,7 @@ export default function LearnerUnitViewer() {
 
   const searchParams = new URLSearchParams(searchString);
   const productId = searchParams.get("productId");
+  const pathId = searchParams.get("pathId");
 
   const { data: unit, isLoading, error } = useQuery<CMSUnit>({
     queryKey: [`/api/learner/cms-units/${unitId}`],
@@ -1029,6 +1030,17 @@ export default function LearnerUnitViewer() {
   const { data: product } = useQuery<CMSProductWithFullContent>({
     queryKey: ["/api/learner/cms-products", productId],
     enabled: !!productId,
+  });
+
+  // Fetch path data when navigating from a learning path
+  const { data: pathData } = useQuery<{ pathId: string; title: string; units: Array<{ unitId: string; title: string; orderIndex: number }> }>({
+    queryKey: ["/api/learner/cms-paths", pathId],
+    queryFn: async () => {
+      const res = await fetch(`/api/learner/cms-paths/${pathId}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: !!pathId && !productId,
   });
 
   const { data: enrollments } = useQuery<CMSProductWithProgress[]>({
@@ -1054,6 +1066,12 @@ export default function LearnerUnitViewer() {
   const isUnitCompleted = currentUnitProgress?.status === "completed";
 
   const allUnits = useMemo(() => {
+    // If we have path data, use path units for navigation
+    if (pathData?.units && !productId) {
+      return [...pathData.units]
+        .sort((a, b) => a.orderIndex - b.orderIndex)
+        .map(u => ({ unitId: u.unitId, title: u.title, moduleTitle: pathData.title }));
+    }
     if (!product?.modules) return [];
     const units: { unitId: string; title: string; moduleTitle: string }[] = [];
     for (const mod of product.modules) {
@@ -1064,7 +1082,7 @@ export default function LearnerUnitViewer() {
       }
     }
     return units;
-  }, [product]);
+  }, [product, pathData, productId]);
 
   const currentUnitIndex = allUnits.findIndex(u => u.unitId === unitId);
   const prevUnit = currentUnitIndex > 0 ? allUnits[currentUnitIndex - 1] : null;
@@ -1204,9 +1222,13 @@ export default function LearnerUnitViewer() {
   }, []);
 
   const handleNavigateUnit = (targetUnitId: string) => {
-    const p = productId ? `?productId=${productId}` : "";
+    const p = productId ? `?productId=${productId}` : pathId ? `?pathId=${pathId}` : "";
     navigate(`/learn/units/${targetUnitId}${p}`);
   };
+
+  // Back destination: path detail, product detail, or my-learning
+  const backUrl = pathId ? `/path/${pathId}` : productId ? `/learn/product/${productId}` : "/my-learning";
+  const backLabel = pathId && pathData ? pathData.title : productId ? "Back" : "My Learning";
 
   const handleManualComplete = () => {
     // Mark all steps complete
@@ -1271,7 +1293,7 @@ export default function LearnerUnitViewer() {
             {/* Sidebar header */}
             <div className="p-4 border-b">
               <div className="flex items-center gap-2 mb-3">
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(productId ? `/learn/product/${productId}` : "/my-learning")}>
+                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(backUrl)}>
                   <ArrowLeft className="h-4 w-4" />
                 </Button>
                 <div className="flex-1 min-w-0">
@@ -1417,7 +1439,7 @@ export default function LearnerUnitViewer() {
                   </Button>
                 )}
                 {isSingleStep && (
-                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(productId ? `/learn/product/${productId}` : "/my-learning")}>
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(backUrl)}>
                     <ArrowLeft className="h-4 w-4" />
                   </Button>
                 )}
@@ -1584,9 +1606,9 @@ export default function LearnerUnitViewer() {
                             Next Unit<ChevronRight className="h-4 w-4 ml-2" />
                           </Button>
                         ) : (
-                          <Button onClick={() => navigate(productId ? `/learn/product/${productId}` : "/my-learning")}
+                          <Button onClick={() => navigate(backUrl)}
                             data-testid="button-finish-course">
-                            <CheckCircle className="h-4 w-4 mr-2" />Finish Course
+                            <CheckCircle className="h-4 w-4 mr-2" />{pathId ? "Finish Path" : "Finish Course"}
                           </Button>
                         )
                       ) : (
@@ -1614,9 +1636,9 @@ export default function LearnerUnitViewer() {
                       {nextUnit.title}<ChevronRight className="h-4 w-4 ml-2" />
                     </Button>
                   ) : (
-                    <Button onClick={() => navigate(productId ? `/learn/product/${productId}` : "/my-learning")}
+                    <Button onClick={() => navigate(backUrl)}
                       data-testid="button-finish-course">
-                      <CheckCircle className="h-4 w-4 mr-2" />Finish Course
+                      <CheckCircle className="h-4 w-4 mr-2" />{pathId ? "Finish Path" : "Finish Course"}
                     </Button>
                   )}
                 </div>

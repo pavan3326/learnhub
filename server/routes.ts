@@ -6821,7 +6821,18 @@ export async function registerRoutes(
   app.get("/api/learner/cms-paths", async (req, res) => {
     try {
       const paths = await storage.getPublishedCMSPaths();
-      res.json(paths);
+      // Enrich with unit counts
+      const { db } = await import("./db");
+      const { eq, sql } = await import("drizzle-orm");
+      const { cmsLearningPathUnits } = await import("@shared/schema");
+      
+      const enriched = await Promise.all(paths.map(async (p) => {
+        const [countResult] = await db.select({ count: sql<number>`count(*)::int` })
+          .from(cmsLearningPathUnits)
+          .where(eq(cmsLearningPathUnits.pathId, p.pathId));
+        return { ...p, unitCount: countResult?.count || 0 };
+      }));
+      res.json(enriched);
     } catch (error) {
       console.error("Published CMS paths error:", error);
       res.status(500).json({ error: "Internal server error" });
