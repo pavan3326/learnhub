@@ -45,6 +45,8 @@ import {
   Repeat,
   Puzzle,
   CloudDownload,
+  ClipboardList,
+  FileText,
 } from "lucide-react";
 
 // ─── Content Hierarchy Node ─────────────────────────────────────────────────
@@ -272,7 +274,7 @@ export default function CMSAbout() {
             </p>
             <div className="flex flex-wrap gap-6 mt-6">
               {[
-                { label: "Content Entities", value: "10 Types" },
+                { label: "Content Entities", value: "13 Types" },
                 { label: "Content Roles", value: "7 Levels" },
                 { label: "Block Editors", value: "8 Formats" },
                 { label: "Workflow States", value: "4 Stages" },
@@ -390,6 +392,8 @@ export default function CMSAbout() {
                     { icon: Tags, label: "Taxonomy", desc: "Topics, skills & personas", href: "/cms/taxonomy", color: "bg-teal-500" },
                     { icon: HelpCircle, label: "Knowledge Base", desc: "FAQs, glossary & features", href: "/cms/knowledge", color: "bg-cyan-500" },
                     { icon: CloudDownload, label: "Studio Import", desc: "Import content from Video Studio", href: "/cms/studio-import", color: "bg-orange-500" },
+                    { icon: ClipboardList, label: "Questionnaires", desc: "Build onboarding & enrollment forms", href: "/cms/questionnaires", color: "bg-lime-600" },
+                    { icon: FileText, label: "Audit Trail", desc: "CMS content change history", href: "/cms/audit-trail", color: "bg-slate-500" },
                   ].map((item) => (
                     <a
                       key={item.label}
@@ -684,6 +688,20 @@ export default function CMSAbout() {
                     description="Pull SCORM packages, assessments, and learning context from LMS Video Studio. AI generates taxonomy and badges automatically. 3-step wizard: select target, choose projects, preview & confirm."
                     tags={["SCORM", "AI Taxonomy", "Auto-Badge", "Bulk Import"]}
                     gradient="bg-gradient-to-r from-orange-500 to-orange-600"
+                  />
+                  <FeatureCard
+                    icon={ClipboardList}
+                    title="Questionnaire Builder"
+                    description="Design multi-step onboarding and enrollment questionnaires with configurable question types: single select, multi select, sliders, number inputs. Preview and publish directly from the builder."
+                    tags={["Multi-step", "Onboarding", "Enrollment", "Builder"]}
+                    gradient="bg-gradient-to-r from-lime-500 to-lime-600"
+                  />
+                  <FeatureCard
+                    icon={HelpCircle}
+                    title="Knowledge Base"
+                    description="Manage FAQs, glossary terms, and feature descriptions that can be linked to products and learning units. Provides contextual help and reference material for learners."
+                    tags={["FAQs", "Glossary", "Features", "Linking"]}
+                    gradient="bg-gradient-to-r from-cyan-600 to-cyan-700"
                   />
                 </div>
               </div>

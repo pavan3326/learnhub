@@ -20,6 +20,10 @@ import {
   ArrowRight,
   Package,
   Layers,
+  Bell,
+  MessageSquare,
+  Activity,
+  Settings,
 } from "lucide-react";
 
 interface SystemHealth {
@@ -126,7 +130,7 @@ export default function AdminDashboard() {
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-lg font-semibold">Quick Actions</h2>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Button
                 variant="outline"
                 className="h-auto py-4 flex flex-col items-center gap-2"
@@ -162,6 +166,42 @@ export default function AdminDashboard() {
               >
                 <BookOpen className="h-5 w-5 text-primary" />
                 <span>View Reports</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-auto py-4 flex flex-col items-center gap-2"
+                onClick={() => navigate("/admin/notifications")}
+                data-testid="button-notifications"
+              >
+                <Bell className="h-5 w-5 text-primary" />
+                <span>Notifications</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-auto py-4 flex flex-col items-center gap-2"
+                onClick={() => navigate("/admin/feedback")}
+                data-testid="button-feedback"
+              >
+                <MessageSquare className="h-5 w-5 text-primary" />
+                <span>Feedback</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-auto py-4 flex flex-col items-center gap-2"
+                onClick={() => navigate("/admin/learner-activity")}
+                data-testid="button-learner-activity"
+              >
+                <Activity className="h-5 w-5 text-primary" />
+                <span>Learner Activity</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-auto py-4 flex flex-col items-center gap-2"
+                onClick={() => navigate("/admin/settings")}
+                data-testid="button-settings"
+              >
+                <Settings className="h-5 w-5 text-primary" />
+                <span>Settings</span>
               </Button>
             </div>
           </Card>

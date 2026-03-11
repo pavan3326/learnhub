@@ -35,7 +35,9 @@ export type CMSMenuKey =
   | "analytics"
   | "auditTrail"
   | "studioImport"
-  | "questionnaires";
+  | "questionnaires"
+  | "settings"
+  | "knowledge";
 
 export type InstructorMenuKey =
   | "dashboard"
@@ -95,7 +97,8 @@ const SUPER_ADMIN_ENTITLEMENTS: RoleEntitlements = {
     cms: [
       "dashboard", "products", "modules", "units", "paths",
       "assessments", "certifications", "badges", "media",
-      "simulations", "taxonomy", "analytics", "auditTrail", "studioImport", "questionnaires"
+      "simulations", "taxonomy", "analytics", "auditTrail", "studioImport", "questionnaires",
+      "settings", "knowledge"
     ],
     instructor: ["dashboard", "cohorts", "progress", "grading", "announcements", "insights", "settings"],
     learner: ["dashboard", "myLearning", "catalog", "paths", "forums", "search", "saved", "history", "certificates", "settings", "help"]
@@ -123,7 +126,8 @@ const BU_ADMIN_ENTITLEMENTS: RoleEntitlements = {
     cms: [
       "dashboard", "products", "modules", "units", "paths",
       "assessments", "certifications", "badges", "media",
-      "simulations", "analytics", "studioImport", "questionnaires"
+      "simulations", "analytics", "studioImport", "questionnaires",
+      "settings", "knowledge"
     ],
     instructor: [],
     learner: ["dashboard", "myLearning", "catalog", "paths", "forums", "search", "saved", "history", "certificates", "settings", "help"]
@@ -146,7 +150,8 @@ const AUTHOR_ENTITLEMENTS: RoleEntitlements = {
     admin: [],
     cms: [
       "dashboard", "products", "modules", "units", "paths",
-      "assessments", "media", "simulations", "studioImport", "questionnaires"
+      "assessments", "media", "simulations", "studioImport", "questionnaires",
+      "settings"
     ],
     instructor: [],
     learner: ["dashboard", "myLearning", "catalog", "paths", "forums", "search", "saved", "history", "certificates", "settings", "help"]

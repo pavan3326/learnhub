@@ -254,7 +254,7 @@ export default function AdminGuide() {
             </p>
             <div className="flex flex-wrap gap-6 mt-6">
               {[
-                { label: "Admin Pages", value: "13 Sections" },
+                { label: "Admin Pages", value: "16 Sections" },
                 { label: "System Roles", value: "4 Types" },
                 { label: "Content Roles", value: "7 Levels" },
                 { label: "Data Exports", value: "3 Reports" },
@@ -372,6 +372,10 @@ export default function AdminGuide() {
                     { icon: GraduationCap, label: "Enrollments", desc: "User-to-course assignments", href: "/admin/enrollments", color: "bg-teal-500" },
                     { icon: BarChart3, label: "Reports", desc: "Analytics, charts & exports", href: "/admin/reports", color: "bg-cyan-500" },
                     { icon: FileText, label: "Audit Logs", desc: "Activity tracking & compliance", href: "/admin/audit", color: "bg-sky-500" },
+                    { icon: TrendingUp, label: "Learner Activity", desc: "Track learner engagement events", href: "/admin/learner-activity", color: "bg-lime-600" },
+                    { icon: MessageSquare, label: "Feedback", desc: "NPS, unit feedback & surveys", href: "/admin/feedback", color: "bg-orange-500" },
+                    { icon: Bell, label: "Notifications", desc: "Templates, broadcast & history", href: "/admin/notifications", color: "bg-purple-600" },
+                    { icon: Settings, label: "Settings", desc: "Session & security policies", href: "/admin/settings", color: "bg-gray-600" },
                   ].map((item) => (
                     <a
                       key={item.label}
@@ -644,6 +648,20 @@ export default function AdminGuide() {
                     description="Dual-tab audit system: Audit Trail tracks all entity mutations (create, update, delete, link, unlink) scoped to admin entities; Access Log shows login/logout events. Filter by date, entity type, severity. CSV export up to 1000 entries."
                     tags={["Dual Tabs", "Entity Scoped", "Link Tracking", "CSV Export"]}
                     gradient="bg-gradient-to-r from-sky-500 to-sky-600"
+                  />
+                  <FeatureCard
+                    icon={TrendingUp}
+                    title="Learner Activity"
+                    description="Track real-time learner engagement events across the platform. View page visits, content interactions, assessment attempts, and session activity. Filter by user, event type, and date range."
+                    tags={["Events", "Engagement", "Filters", "Real-time"]}
+                    gradient="bg-gradient-to-r from-lime-500 to-lime-600"
+                  />
+                  <FeatureCard
+                    icon={MessageSquare}
+                    title="Feedback & Surveys"
+                    description="View aggregated NPS scores, unit-level learner feedback, and course survey responses. Track satisfaction trends and identify content that needs improvement."
+                    tags={["NPS", "Unit Feedback", "Surveys", "Trends"]}
+                    gradient="bg-gradient-to-r from-orange-500 to-orange-600"
                   />
                 </div>
 
@@ -946,8 +964,8 @@ export default function AdminGuide() {
                         },
                         {
                           icon: Zap,
-                          title: "4 Quick Actions",
-                          desc: "One-click buttons: Add User, Create Cohort, Manage Products (→ CMS), View Reports.",
+                          title: "8 Quick Actions",
+                          desc: "One-click buttons: Add User, Create Cohort, Manage Products, View Reports, Notifications, Feedback, Learner Activity, Settings.",
                         },
                         {
                           icon: CheckCircle2,

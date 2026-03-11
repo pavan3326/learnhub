@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Package, Layers, FileCode, Route, ClipboardCheck, FileCheck, Clock, AlertCircle } from "lucide-react";
+import { Package, Layers, FileCode, Route, ClipboardCheck, FileCheck, Clock, AlertCircle, BadgeCheck, CloudDownload, ClipboardList, Target, ImageIcon, Tags, HelpCircle } from "lucide-react";
 import type { CMSDashboardStats } from "@shared/schema";
 
 export default function CMSDashboard() {
@@ -135,6 +135,33 @@ export default function CMSDashboard() {
                 </div>
               </div>
             </a>
+            <a href="/cms/paths" className="block p-3 rounded-md hover-elevate border" data-testid="link-create-path">
+              <div className="flex items-center gap-3">
+                <Route className="h-5 w-5" />
+                <div>
+                  <div className="font-medium">Learning Paths</div>
+                  <div className="text-sm text-muted-foreground">Create guided learning sequences</div>
+                </div>
+              </div>
+            </a>
+            <a href="/cms/assessments" className="block p-3 rounded-md hover-elevate border" data-testid="link-assessments">
+              <div className="flex items-center gap-3">
+                <ClipboardCheck className="h-5 w-5" />
+                <div>
+                  <div className="font-medium">Assessments</div>
+                  <div className="text-sm text-muted-foreground">Create quizzes and exams</div>
+                </div>
+              </div>
+            </a>
+            <a href="/cms/studio-import" className="block p-3 rounded-md hover-elevate border" data-testid="link-studio-import">
+              <div className="flex items-center gap-3">
+                <CloudDownload className="h-5 w-5" />
+                <div>
+                  <div className="font-medium">Studio Import</div>
+                  <div className="text-sm text-muted-foreground">Import from LMS Video Studio</div>
+                </div>
+              </div>
+            </a>
           </CardContent>
         </Card>
 
@@ -159,9 +186,13 @@ export default function CMSDashboard() {
                     <FileCode className="h-4 w-4 mt-0.5 text-primary" />
                     <span><strong>Units</strong> contain content blocks</span>
                   </li>
+                  <li className="flex items-start gap-2">
+                    <Route className="h-4 w-4 mt-0.5 text-primary" />
+                    <span><strong>Paths</strong> guide learners through units</span>
+                  </li>
                 </ul>
                 <p className="mt-3 text-xs text-muted-foreground">
-                  Modules and Units can be reused across multiple products and modules respectively.
+                  Supported by Badges, Certifications, Taxonomy, SimStudio, Questionnaires, and Knowledge Base.
                 </p>
               </div>
             </div>
