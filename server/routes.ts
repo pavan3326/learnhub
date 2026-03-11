@@ -2643,6 +2643,8 @@ export async function registerRoutes(
       const { moduleId, orderIndex } = req.body;
       const link = await storage.addModuleToProduct({ productId, moduleId, orderIndex: orderIndex || 0 });
       logAudit({ req, userId: authResult.userId, action: "link_module", entityType: "product", entityId: productId, details: { moduleId } });
+      // Cascade: recompute product duration after linking a module
+      cascadeModuleToProducts(moduleId).catch(() => {});
       res.status(201).json(link);
     } catch (error) {
       console.error("Add module to product error:", error);
@@ -2659,6 +2661,8 @@ export async function registerRoutes(
       
       await storage.removeModuleFromProduct(productId, moduleId);
       logAudit({ req, userId: authResult.userId, action: "unlink_module", entityType: "product", entityId: productId, details: { moduleId } });
+      // Cascade: recompute product duration after unlinking a module
+      cascadeModuleToProducts(moduleId).catch(() => {});
       res.json({ message: "Module removed from product" });
     } catch (error) {
       console.error("Remove module from product error:", error);
@@ -2885,6 +2889,8 @@ export async function registerRoutes(
       const { unitId, orderIndex } = req.body;
       const link = await storage.addUnitToModule({ moduleId, unitId, orderIndex: orderIndex || 0 });
       logAudit({ req, userId: authResult.userId, action: "link_unit", entityType: "module", entityId: moduleId, details: { unitId } });
+      // Cascade: recompute module & product durations after linking a unit
+      recomputeUnitAndCascade(unitId).catch(() => {});
       res.status(201).json(link);
     } catch (error) {
       console.error("Add unit to module error:", error);
@@ -2901,6 +2907,8 @@ export async function registerRoutes(
       const { moduleId, unitId } = req.params;
       await storage.removeUnitFromModule(moduleId, unitId);
       logAudit({ req, userId: authResult.userId, action: "unlink_unit", entityType: "module", entityId: moduleId, details: { unitId } });
+      // Cascade: recompute module & product durations after unlinking a unit
+      cascadeModuleToProducts(moduleId).catch(() => {});
       res.json({ message: "Unit removed from module" });
     } catch (error) {
       console.error("Remove unit from module error:", error);
