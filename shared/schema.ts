@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, pgSchema, text, varchar, integer, boolean, timestamp, uuid, date, jsonb, bigint, serial } from "drizzle-orm/pg-core";
+import { pgTable, pgSchema, text, varchar, integer, boolean, timestamp, uuid, date, jsonb, bigint, serial, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -1641,10 +1641,10 @@ export const simulationHotspots = learnhubSchema.table("simulation_hotspots", {
   hotspotType: text("hotspot_type").$type<HotspotType>().default("click"),
   label: varchar("label", { length: 255 }), // Internal label for admin
   // Position as percentage of image (0-100) for responsive scaling
-  xPercent: integer("x_percent").notNull(), // Left position %
-  yPercent: integer("y_percent").notNull(), // Top position %
-  widthPercent: integer("width_percent").notNull().default(10), // Width %
-  heightPercent: integer("height_percent").notNull().default(5), // Height %
+  xPercent: real("x_percent").notNull(), // Left position %
+  yPercent: real("y_percent").notNull(), // Top position %
+  widthPercent: real("width_percent").notNull().default(10), // Width %
+  heightPercent: real("height_percent").notNull().default(5), // Height %
   isCorrect: boolean("is_correct").default(true), // Is this the correct action?
   isRequired: boolean("is_required").default(true), // Must interact to proceed
   expectedValue: text("expected_value"), // For type/select hotspots

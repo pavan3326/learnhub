@@ -796,8 +796,8 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
     createHotspotMutation.mutate({
       stepId: currentStep.stepId,
       data: {
-        xPercent: Math.round(pos.x),
-        yPercent: Math.round(pos.y),
+        xPercent: Math.round(pos.x * 10) / 10,
+        yPercent: Math.round(pos.y * 10) / 10,
         widthPercent: 12,
         heightPercent: 8,
         hotspotType: "click",
@@ -874,8 +874,8 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
       updateHotspotMutation.mutate({
         hotspotId: draggingHotspot,
         data: {
-          xPercent: Math.round(Math.max(0, Math.min(100, dragStart.origX + dx))),
-          yPercent: Math.round(Math.max(0, Math.min(100, dragStart.origY + dy))),
+          xPercent: Math.round(Math.max(0, Math.min(100, dragStart.origX + dx)) * 10) / 10,
+          yPercent: Math.round(Math.max(0, Math.min(100, dragStart.origY + dy)) * 10) / 10,
         },
       });
     } else if (resizingHotspot) {
@@ -889,7 +889,7 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
 
       updateHotspotMutation.mutate({
         hotspotId: resizingHotspot.id,
-        data: { widthPercent: Math.round(newW), heightPercent: Math.round(newH) },
+        data: { widthPercent: Math.round(newW * 10) / 10, heightPercent: Math.round(newH * 10) / 10 },
       });
     }
 
@@ -1629,19 +1629,19 @@ function HotspotPropertiesPanel({
             <div className="grid grid-cols-2 gap-2 mt-1">
               <div>
                 <Label className="text-[10px] text-muted-foreground">X %</Label>
-                <Input type="number" min={0} max={100} value={hotspot.xPercent} onChange={(e) => onUpdate({ xPercent: parseInt(e.target.value) || 0 })} className="h-7 text-xs" />
+                <Input type="number" step="0.1" min={0} max={100} value={hotspot.xPercent} onChange={(e) => onUpdate({ xPercent: parseFloat(e.target.value) || 0 })} className="h-7 text-xs" />
               </div>
               <div>
                 <Label className="text-[10px] text-muted-foreground">Y %</Label>
-                <Input type="number" min={0} max={100} value={hotspot.yPercent} onChange={(e) => onUpdate({ yPercent: parseInt(e.target.value) || 0 })} className="h-7 text-xs" />
+                <Input type="number" step="0.1" min={0} max={100} value={hotspot.yPercent} onChange={(e) => onUpdate({ yPercent: parseFloat(e.target.value) || 0 })} className="h-7 text-xs" />
               </div>
               <div>
                 <Label className="text-[10px] text-muted-foreground">Width %</Label>
-                <Input type="number" min={2} max={50} value={hotspot.widthPercent || 10} onChange={(e) => onUpdate({ widthPercent: parseInt(e.target.value) || 10 })} className="h-7 text-xs" />
+                <Input type="number" step="0.1" min={2} max={50} value={hotspot.widthPercent || 10} onChange={(e) => onUpdate({ widthPercent: parseFloat(e.target.value) || 10 })} className="h-7 text-xs" />
               </div>
               <div>
                 <Label className="text-[10px] text-muted-foreground">Height %</Label>
-                <Input type="number" min={2} max={50} value={hotspot.heightPercent || 8} onChange={(e) => onUpdate({ heightPercent: parseInt(e.target.value) || 8 })} className="h-7 text-xs" />
+                <Input type="number" step="0.1" min={2} max={50} value={hotspot.heightPercent || 8} onChange={(e) => onUpdate({ heightPercent: parseFloat(e.target.value) || 8 })} className="h-7 text-xs" />
               </div>
             </div>
           </div>
