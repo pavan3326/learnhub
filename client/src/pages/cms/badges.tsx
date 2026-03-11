@@ -44,7 +44,7 @@ export default function CMSBadges() {
   });
 
   // Derive linked-to type from rules
-  const getBadgeLinkedTo = (badge: any): string | null => {
+  const getBadgeLinkedTo = (badge: CMSBadge & { rules?: { ruleType: string; ruleParams: any }[] }): string | null => {
     const rules = badge.rules || [];
     if (rules.some((r: any) => r.ruleType === "path_complete")) return "Learning Path";
     if (rules.some((r: any) => r.ruleType === "product_complete")) return "Product";
@@ -53,15 +53,15 @@ export default function CMSBadges() {
     return null;
   };
 
-  const filteredBadges = badges?.filter((badge) => {
+  const filteredBadges = badges?.filter((badge: CMSBadge & { rules?: { ruleType: string; ruleParams: any }[] }) => {
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       if (!badge.title.toLowerCase().includes(q) && !badge.badgeKey.toLowerCase().includes(q)) return false;
     }
-    if (filterCategory !== "all" && (badge as any).category !== filterCategory) return false;
-    if (filterTier !== "all" && (badge as any).tier !== filterTier) return false;
+    if (filterCategory !== "all" && badge.category !== filterCategory) return false;
+    if (filterTier !== "all" && badge.tier !== filterTier) return false;
     if (filterStatus !== "all" && badge.status !== filterStatus) return false;
-    if (filterSource !== "all" && (badge as any).source !== filterSource) return false;
+    if (filterSource !== "all" && badge.source !== filterSource) return false;
     if (filterLinkedTo !== "all") {
       const linkedTo = getBadgeLinkedTo(badge);
       if (filterLinkedTo === "path" && linkedTo !== "Learning Path") return false;
@@ -399,9 +399,9 @@ export default function CMSBadges() {
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredBadges?.map((badge) => {
+          {filteredBadges?.map((badge: CMSBadge & { rules?: { ruleType: string; ruleParams: any }[] }) => {
             const linkedTo = getBadgeLinkedTo(badge);
-            const badgeSource = (badge as any).source;
+            const badgeSource = badge.source;
             return (
             <Link key={badge.badgeId} href={`/cms/badges/${badge.badgeId}`}>
               <Card className="hover-elevate cursor-pointer h-full group transition-shadow" data-testid={`card-badge-${badge.badgeId}`}>
@@ -410,11 +410,11 @@ export default function CMSBadges() {
                     <div className="flex-shrink-0 pt-0.5">
                       <BadgeCard
                         title={badge.title}
-                        tier={(badge as any).tier}
-                        category={(badge as any).category}
-                        shape={(badge as any).shape}
-                        colors={(badge as any).colors}
-                        points={(badge as any).points}
+                        tier={badge.tier}
+                        category={badge.category}
+                        shape={badge.shape}
+                        colors={badge.colors}
+                        points={badge.points}
                         size="sm"
                         showLabel={false}
                       />
@@ -423,18 +423,18 @@ export default function CMSBadges() {
                       <CardTitle className="text-sm font-semibold truncate">{badge.title}</CardTitle>
                       <CardDescription className="text-[11px] font-mono break-all leading-snug mt-0.5">{badge.badgeKey}</CardDescription>
                       <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                        {(badge as any).tier && (
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${tierColors[(badge as any).tier] || "bg-muted text-muted-foreground"}`}>
-                            {(badge as any).tier}
+                        {badge.tier && (
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${tierColors[badge.tier] || "bg-muted text-muted-foreground"}`}>
+                            {badge.tier}
                           </span>
                         )}
-                        {(badge as any).category && (
+                        {badge.category && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground font-medium">
-                            {(badge as any).category.replace(/_/g, " ")}
+                            {badge.category.replace(/_/g, " ")}
                           </span>
                         )}
-                        {(badge as any).points > 0 && (
-                          <span className="text-[10px] text-muted-foreground font-medium">{(badge as any).points} XP</span>
+                        {badge.points && badge.points > 0 && (
+                          <span className="text-[10px] text-muted-foreground font-medium">{badge.points} XP</span>
                         )}
                       </div>
                       <div className="flex flex-wrap items-center gap-1 mt-1">

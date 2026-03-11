@@ -67,7 +67,7 @@ export function NewArrivalsWidget() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {arrivals.slice(0, 4).map((item) => (
+        {arrivals.slice(0, 4).map((item: NewArrival) => (
           <Card
             key={`${item.type}-${item.id}`}
             className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group"
