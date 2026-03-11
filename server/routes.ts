@@ -6,6 +6,7 @@ import path from "path";
 import { storage } from "./storage";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { extractScormPackage, getScormContentPath, getScormFileMimeType } from "./scorm-processor";
+import { getScormSlides, generateSimulationFromScorm } from "./ai-simulation-service";
 import * as fs from "fs";
 import { db, pool } from "./db";
 import { sql, eq, and, desc, asc, inArray, gte, like } from "drizzle-orm";
@@ -13,7 +14,7 @@ import { validateStatusChange, getUserCapabilities, getAvailableTransitions, get
 import { logAudit, logActivity, getActorName } from "./audit";
 import { computeUnitDuration, computeModuleDuration, computeProductDuration } from "./duration-engine";
 import { emailService } from "./email-service";
-import { notifications, emailNotifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users, cmsUnitBlocks, activityEvents, cmsProductEnrollments, userSessions, cmsAssessments, cmsQuestions, cmsUnitAssessments, cmsLearningUnits, assessmentAttempts, cmsUnitProgress, learnerProfiles, diagnosticResults, cmsAssessmentQuestions, cmsUnitSkills, cmsProductTopics, cmsStudioImports, cmsQuestionnaires, cmsQuestionnaireSteps, cmsQuestionnaireQuestions, cmsQuestionnaireOptions, questionnaireResponses } from "@shared/schema";
+import { notifications, emailNotifications, cmsModuleUnits, cmsProductModules, cmsProducts, cmsLearningPaths, cmsCertifications, cmsBadges, issuedBadges, issuedCertifications, users, cmsUnitBlocks, activityEvents, cmsProductEnrollments, userSessions, cmsAssessments, cmsQuestions, cmsUnitAssessments, cmsLearningUnits, assessmentAttempts, cmsUnitProgress, learnerProfiles, diagnosticResults, cmsAssessmentQuestions, cmsUnitSkills, cmsProductTopics, cmsStudioImports, cmsQuestionnaires, cmsQuestionnaireSteps, cmsQuestionnaireQuestions, cmsQuestionnaireOptions, questionnaireResponses, scormPackages } from "@shared/schema";
 import type { CMSStatus } from "@shared/schema";
 import { count } from "drizzle-orm";
 
@@ -9661,6 +9662,70 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Delete hotspot error:", error);
       res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // --- AI SCORM-to-Simulation Generation ---
+
+  // List all ready SCORM packages (for AI simulation generation picker)
+  app.get("/api/scorm-packages", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+
+      const packages = await db.select().from(scormPackages)
+        .where(eq(scormPackages.status, "ready"))
+        .orderBy(desc(scormPackages.createdAt));
+      res.json(packages);
+    } catch (error) {
+      console.error("List SCORM packages error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get available slides/images from a SCORM package
+  app.get("/api/scorm-packages/:packageId/slides", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+
+      const { packageId } = req.params;
+      const slides = await getScormSlides(packageId);
+      res.json(slides);
+    } catch (error: any) {
+      console.error("Get SCORM slides error:", error);
+      res.status(500).json({ error: error.message || "Internal server error" });
+    }
+  });
+
+  // Generate simulation from SCORM package using AI
+  app.post("/api/simulations/generate-from-scorm", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const user = await storage.getUser(userId);
+      if (!user || (user.role !== "admin" && user.role !== "instructor")) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+
+      const { packageId, selectedImages } = req.body;
+      if (!packageId || !selectedImages || !Array.isArray(selectedImages) || selectedImages.length === 0) {
+        return res.status(400).json({ error: "packageId and selectedImages are required" });
+      }
+
+      const result = await generateSimulationFromScorm(packageId, selectedImages, userId);
+      res.status(201).json(result);
+    } catch (error: any) {
+      console.error("Generate simulation from SCORM error:", error);
+      res.status(500).json({ error: error.message || "Failed to generate simulation" });
     }
   });
 

@@ -1589,6 +1589,8 @@ export const simulations = learnhubSchema.table("simulations", {
   showHints: boolean("show_hints").default(true),
   showFeedback: boolean("show_feedback").default(true),
   shuffleSteps: boolean("shuffle_steps").default(false),
+  enableVoiceOver: boolean("enable_voice_over").default(false), // Enable TTS voice-over narration
+  voiceOverSpeed: integer("voice_over_speed").default(100), // Speech rate percentage (50-200)
   pointsReward: integer("points_reward").default(50), // Gamification points on completion
   createdBy: uuid("created_by").references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
@@ -1617,6 +1619,7 @@ export const simulationSteps = learnhubSchema.table("simulation_steps", {
   pointsValue: integer("points_value").default(10), // Points for this step
   isBranching: boolean("is_branching").default(false), // Has multiple paths
   nextStepId: uuid("next_step_id"), // Default next step (self-ref, can't use references here)
+  voiceOverText: text("voice_over_text"), // TTS narration text for this step
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
@@ -1644,6 +1647,7 @@ export const simulationHotspots = learnhubSchema.table("simulation_hotspots", {
   nextStepId: uuid("next_step_id"), // For branching - which step to go to
   dropTargetId: uuid("drop_target_id"), // For drag hotspots: the hotspot ID to drop onto
   orderIndex: integer("order_index").default(0), // For multi-hotspot steps
+  voiceOverText: text("voice_over_text"), // TTS narration when interacting with this hotspot
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 

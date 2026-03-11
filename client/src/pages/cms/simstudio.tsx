@@ -44,14 +44,239 @@ import {
   BookOpen,
   ClipboardCheck,
   GripHorizontal,
-  Square
+  Square,
+  Volume2,
+  Wand2,
+  Loader2,
 } from "lucide-react";
-import type { Simulation, SimulationStep, SimulationHotspot, CMSLearningUnit, SimulationUnitLink } from "@shared/schema";
+import type { Simulation, SimulationStep, SimulationHotspot, CMSLearningUnit, SimulationUnitLink, ScormPackage } from "@shared/schema";
 
 type SimulationWithSteps = Simulation & {
   steps: (SimulationStep & { hotspots: SimulationHotspot[] })[];
   totalSteps: number;
 };
+
+// ─── AI Generate from SCORM Dialog ──────────────────────────────────────────
+
+function AIGenerateDialog({ open, onClose, onGenerated }: { 
+  open: boolean; 
+  onClose: () => void;
+  onGenerated: (simulationId: string) => void;
+}) {
+  const { toast } = useToast();
+  const [step, setStep] = useState<"select-package" | "select-images" | "generating">("select-package");
+  const [selectedPackageId, setSelectedPackageId] = useState<string | null>(null);
+  const [availableImages, setAvailableImages] = useState<string[]>([]);
+  const [selectedImages, setSelectedImages] = useState<Set<string>>(new Set());
+  const [packageTitle, setPackageTitle] = useState("");
+
+  const { data: scormPackages = [] } = useQuery<ScormPackage[]>({
+    queryKey: ["/api/scorm-packages"],
+    enabled: open,
+  });
+
+  const loadSlidesMutation = useMutation({
+    mutationFn: async (packageId: string) => {
+      const res = await fetch(`/api/scorm-packages/${encodeURIComponent(packageId)}/slides`, {
+        headers: { "x-user-id": localStorage.getItem("userId") || "" },
+      });
+      if (!res.ok) throw new Error("Failed to load slides");
+      return res.json() as Promise<{ images: string[]; title: string; description: string }>;
+    },
+    onSuccess: (data) => {
+      setAvailableImages(data.images);
+      setPackageTitle(data.title);
+      setSelectedImages(new Set(data.images)); // select all by default
+      setStep("select-images");
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to load SCORM slides", variant: "destructive" });
+    },
+  });
+
+  const generateMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/simulations/generate-from-scorm", {
+        packageId: selectedPackageId,
+        selectedImages: Array.from(selectedImages),
+      }) as { simulationId: string };
+    },
+    onSuccess: (data) => {
+      toast({ title: "Success!", description: "AI simulation generated. Opening editor..." });
+      onGenerated(data.simulationId);
+      handleReset();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "AI generation failed. Please try again.", variant: "destructive" });
+      setStep("select-images");
+    },
+  });
+
+  const handleSelectPackage = (packageId: string) => {
+    setSelectedPackageId(packageId);
+    loadSlidesMutation.mutate(packageId);
+  };
+
+  const toggleImage = (img: string) => {
+    setSelectedImages(prev => {
+      const next = new Set(prev);
+      if (next.has(img)) next.delete(img);
+      else next.add(img);
+      return next;
+    });
+  };
+
+  const handleGenerate = () => {
+    setStep("generating");
+    generateMutation.mutate();
+  };
+
+  const handleReset = () => {
+    setStep("select-package");
+    setSelectedPackageId(null);
+    setAvailableImages([]);
+    setSelectedImages(new Set());
+    setPackageTitle("");
+  };
+
+  return (
+    <DialogContent className="max-w-2xl max-h-[80vh] overflow-auto">
+      <DialogHeader>
+        <DialogTitle className="flex items-center gap-2">
+          <Wand2 className="h-5 w-5 text-purple-500" />
+          AI Generate Simulation from SCORM
+        </DialogTitle>
+      </DialogHeader>
+
+      {step === "select-package" && (
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Select a processed SCORM package. The AI will analyze its content and generate an interactive simulation with hotspots, instructions, and voice-over narration.
+          </p>
+
+          {scormPackages.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <p>No processed SCORM packages found.</p>
+              <p className="text-xs mt-1">Upload and process a SCORM ZIP in the Asset Library first.</p>
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-[400px] overflow-auto">
+              {scormPackages.map((pkg) => (
+                <div
+                  key={pkg.packageId}
+                  className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 cursor-pointer transition-colors"
+                  onClick={() => handleSelectPackage(pkg.packageId)}
+                >
+                  <div>
+                    <p className="font-medium">{pkg.title || "Untitled Package"}</p>
+                    <p className="text-xs text-muted-foreground">
+                      SCORM {pkg.scormVersion} {pkg.totalSlides ? `• ${pkg.totalSlides} slides` : ""}
+                    </p>
+                  </div>
+                  {loadSlidesMutation.isPending && selectedPackageId === pkg.packageId ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {step === "select-images" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-medium">{packageTitle}</p>
+              <p className="text-sm text-muted-foreground">
+                Select which slides to include as simulation steps ({selectedImages.size} of {availableImages.length} selected)
+              </p>
+            </div>
+            <Button variant="ghost" size="sm" onClick={handleReset}>
+              <ArrowLeft className="h-4 w-4 mr-1" /> Back
+            </Button>
+          </div>
+
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedImages(new Set(availableImages))}
+            >
+              Select All
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedImages(new Set())}
+            >
+              Deselect All
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 max-h-[350px] overflow-auto">
+            {availableImages.map((img) => {
+              const isSelected = selectedImages.has(img);
+              const pkg = scormPackages.find(p => p.packageId === selectedPackageId);
+              const imageUrl = pkg ? `/api/scorm-content/${pkg.extractedPath}/${img}` : "";
+              return (
+                <div
+                  key={img}
+                  className={`relative border-2 rounded-lg overflow-hidden cursor-pointer transition-all ${
+                    isSelected ? "border-primary ring-2 ring-primary/20" : "border-muted hover:border-muted-foreground/30"
+                  }`}
+                  onClick={() => toggleImage(img)}
+                >
+                  <img
+                    src={imageUrl}
+                    alt={img}
+                    className="w-full h-24 object-cover"
+                    loading="lazy"
+                  />
+                  <div className="absolute top-1 right-1">
+                    {isSelected && (
+                      <div className="bg-primary text-primary-foreground rounded-full p-0.5">
+                        <CheckCircle className="h-3 w-3" />
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground p-1 truncate">{img.split("/").pop()}</p>
+                </div>
+              );
+            })}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={onClose}>Cancel</Button>
+            <Button
+              onClick={handleGenerate}
+              disabled={selectedImages.size === 0}
+              className="bg-purple-600 hover:bg-purple-700"
+            >
+              <Wand2 className="h-4 w-4 mr-2" />
+              Generate Simulation ({selectedImages.size} slides)
+            </Button>
+          </DialogFooter>
+        </div>
+      )}
+
+      {step === "generating" && (
+        <div className="text-center py-12 space-y-4">
+          <Loader2 className="h-12 w-12 animate-spin mx-auto text-purple-500" />
+          <div>
+            <p className="font-medium text-lg">AI is generating your simulation...</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              Analyzing SCORM content, placing hotspots, creating voice-over scripts.
+              <br />This may take 15-30 seconds.
+            </p>
+          </div>
+        </div>
+      )}
+    </DialogContent>
+  );
+}
 
 function LinkToUnitDialog({ simulation, onClose }: { simulation: Simulation; onClose: () => void }) {
   const { toast } = useToast();
@@ -202,6 +427,7 @@ export default function SimStudioPage() {
   const [selectedSimulation, setSelectedSimulation] = useState<string | null>(null);
   const [linkingSimulation, setLinkingSimulation] = useState<Simulation | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [isAIGenerating, setIsAIGenerating] = useState(false);
   const [newSimTitle, setNewSimTitle] = useState("");
   const [newSimDescription, setNewSimDescription] = useState("");
 
@@ -251,7 +477,16 @@ export default function SimStudioPage() {
           <h1 className="text-3xl font-bold">SimStudio</h1>
           <p className="text-muted-foreground">Create interactive click-through training simulations</p>
         </div>
-        <Dialog open={isCreating} onOpenChange={setIsCreating}>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setIsAIGenerating(true)}
+            className="border-purple-300 text-purple-700 hover:bg-purple-50"
+          >
+            <Wand2 className="h-4 w-4 mr-2" />
+            AI Generate from SCORM
+          </Button>
+          <Dialog open={isCreating} onOpenChange={setIsCreating}>
           <DialogTrigger asChild>
             <Button data-testid="button-create-simulation">
               <Plus className="h-4 w-4 mr-2" />
@@ -296,6 +531,7 @@ export default function SimStudioPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {isLoading ? (
@@ -389,6 +625,21 @@ export default function SimStudioPage() {
           <LinkToUnitDialog 
             simulation={linkingSimulation} 
             onClose={() => setLinkingSimulation(null)} 
+          />
+        )}
+      </Dialog>
+
+      {/* AI Generate from SCORM Dialog */}
+      <Dialog open={isAIGenerating} onOpenChange={setIsAIGenerating}>
+        {isAIGenerating && (
+          <AIGenerateDialog
+            open={isAIGenerating}
+            onClose={() => setIsAIGenerating(false)}
+            onGenerated={(simulationId) => {
+              setIsAIGenerating(false);
+              queryClient.invalidateQueries({ queryKey: ["/api/simulations"] });
+              setSelectedSimulation(simulationId);
+            }}
           />
         )}
       </Dialog>
@@ -626,6 +877,22 @@ function SimulationEditor({ simulationId, onBack }: { simulationId: string; onBa
                 className="mb-3"
                 data-testid="input-step-instruction"
               />
+
+              {simulation.enableVoiceOver && (
+                <div className="mb-3">
+                  <Label className="text-xs text-muted-foreground flex items-center gap-1 mb-1">
+                    <Volume2 className="h-3 w-3" /> Voice-Over Script
+                  </Label>
+                  <Textarea
+                    value={currentStep.voiceOverText || ""}
+                    onChange={(e) => updateStepMutation.mutate({ stepId: currentStep.stepId, data: { voiceOverText: e.target.value } })}
+                    placeholder="Voice narration for this step (e.g., 'Now click the Submit button to proceed. We'll fill up the rest of the form automatically.')"
+                    className="text-sm"
+                    rows={2}
+                    data-testid="input-step-voiceover"
+                  />
+                </div>
+              )}
 
               <Card className="flex-1 overflow-hidden">
                 <div 
@@ -960,6 +1227,20 @@ function HotspotPropertiesPanel({
           />
         </div>
 
+        <div>
+          <Label htmlFor="hotspot-voiceover" className="flex items-center gap-1">
+            <Volume2 className="h-3 w-3" /> Voice-Over Text
+          </Label>
+          <Textarea
+            id="hotspot-voiceover"
+            value={hotspot.voiceOverText || ""}
+            onChange={(e) => onUpdate({ voiceOverText: e.target.value })}
+            placeholder="Narration when this action is performed (e.g., 'Great! We'll fill up the rest of the form.')"
+            className="text-sm"
+            rows={2}
+          />
+        </div>
+
         <Button variant="destructive" className="w-full" onClick={onDelete} data-testid="button-delete-hotspot">
           <Trash2 className="h-4 w-4 mr-2" />
           Delete Hotspot
@@ -984,6 +1265,8 @@ function SimulationSettingsForm({
   const [maxAttempts, setMaxAttempts] = useState(simulation.maxAttempts || 0);
   const [showHints, setShowHints] = useState(simulation.showHints ?? true);
   const [showFeedback, setShowFeedback] = useState(simulation.showFeedback ?? true);
+  const [enableVoiceOver, setEnableVoiceOver] = useState(simulation.enableVoiceOver ?? false);
+  const [voiceOverSpeed, setVoiceOverSpeed] = useState(simulation.voiceOverSpeed || 100);
 
   return (
     <div className="space-y-4">
@@ -1028,9 +1311,39 @@ function SimulationSettingsForm({
         <Switch id="settings-feedback" checked={showFeedback} onCheckedChange={setShowFeedback} />
       </div>
 
+      <Separator />
+
+      <div className="flex items-center justify-between">
+        <Label htmlFor="settings-voiceover" className="flex items-center gap-2">
+          <Volume2 className="h-4 w-4" /> Enable Voice-Over
+        </Label>
+        <Switch id="settings-voiceover" checked={enableVoiceOver} onCheckedChange={setEnableVoiceOver} />
+      </div>
+
+      {enableVoiceOver && (
+        <div>
+          <Label htmlFor="settings-speed">Voice Speed ({voiceOverSpeed}%)</Label>
+          <Input
+            id="settings-speed"
+            type="range"
+            min={50}
+            max={200}
+            step={10}
+            value={voiceOverSpeed}
+            onChange={(e) => setVoiceOverSpeed(parseInt(e.target.value))}
+            className="w-full"
+          />
+          <div className="flex justify-between text-xs text-muted-foreground mt-1">
+            <span>Slow</span>
+            <span>Normal</span>
+            <span>Fast</span>
+          </div>
+        </div>
+      )}
+
       <DialogFooter>
         <Button
-          onClick={() => onSave({ title, description, category, passingScore, pointsReward, maxAttempts, showHints, showFeedback })}
+          onClick={() => onSave({ title, description, category, passingScore, pointsReward, maxAttempts, showHints, showFeedback, enableVoiceOver, voiceOverSpeed })}
           data-testid="button-save-simulation-settings"
         >
           Save Settings

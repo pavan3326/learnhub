@@ -23,6 +23,8 @@ import {
   Clock,
   Lightbulb,
   GripHorizontal,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import type { Simulation, SimulationStep, SimulationHotspot, SimulationAttempt } from "@shared/schema";
 
@@ -57,6 +59,30 @@ export default function SimulationPlayer() {
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
 
+  // Voice-over state
+  const [voiceOverMuted, setVoiceOverMuted] = useState(false);
+  const synthRef = useRef(window.speechSynthesis);
+
+  const speak = useCallback((text: string | null | undefined) => {
+    if (!text || voiceOverMuted) return;
+    // Cancel any ongoing speech before starting new
+    synthRef.current.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = (simulation?.voiceOverSpeed || 100) / 100;
+    utterance.pitch = 1;
+    utterance.volume = 1;
+    synthRef.current.speak(utterance);
+  }, [voiceOverMuted, simulation?.voiceOverSpeed]);
+
+  // Cancel speech on unmount or mute
+  useEffect(() => {
+    return () => { synthRef.current.cancel(); };
+  }, []);
+
+  useEffect(() => {
+    if (voiceOverMuted) synthRef.current.cancel();
+  }, [voiceOverMuted]);
+
   const startMutation = useMutation({
     mutationFn: async () => {
       return await apiRequest("POST", `/api/simulations/${id}/start`) as AttemptData;
@@ -84,12 +110,27 @@ export default function SimulationPlayer() {
     },
     onSuccess: (_, variables) => {
       if (variables.isCorrect) {
+        // Voice-over: narrate hotspot-specific text on correct action
+        if (simulation?.enableVoiceOver && variables.hotspotId) {
+          const step = simulation.steps[currentStepIndex];
+          const hotspot = step?.hotspots.find(h => h.hotspotId === variables.hotspotId);
+          if (hotspot?.voiceOverText) {
+            speak(hotspot.voiceOverText);
+          }
+        }
         setFeedback({ type: "correct", message: "Correct! Moving to the next step." });
         setTimeout(() => {
           moveToNextStep();
         }, 1500);
       } else {
         setAttemptsOnStep(prev => prev + 1);
+        // Voice-over: speak hint on wrong attempt
+        if (simulation?.enableVoiceOver) {
+          const step = simulation.steps[currentStepIndex];
+          if (step?.hintText && attemptsOnStep >= 1) {
+            speak(step.hintText);
+          }
+        }
         setFeedback({ type: "incorrect", message: "Not quite right. Try again!" });
       }
     },
@@ -122,6 +163,15 @@ export default function SimulationPlayer() {
       startMutation.mutate();
     }
   }, [id]);
+
+  // Auto-narrate step when entering a new step
+  useEffect(() => {
+    if (!simulation?.enableVoiceOver || voiceOverMuted) return;
+    const step = simulation.steps[currentStepIndex];
+    if (!step) return;
+    const text = step.voiceOverText || step.instructions || step.title;
+    speak(text);
+  }, [currentStepIndex, simulation?.enableVoiceOver, voiceOverMuted]);
 
   const moveToNextStep = useCallback(() => {
     if (!simulation) return;
@@ -384,6 +434,16 @@ export default function SimulationPlayer() {
             Exit
           </Button>
           <div className="flex items-center gap-2">
+            {simulation.enableVoiceOver && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setVoiceOverMuted(prev => !prev)}
+                title={voiceOverMuted ? "Unmute voice-over" : "Mute voice-over"}
+              >
+                {voiceOverMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              </Button>
+            )}
             <Clock className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm text-muted-foreground">
               Step {currentStepIndex + 1} of {simulation.steps.length}
