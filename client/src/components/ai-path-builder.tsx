@@ -309,11 +309,11 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
                   {scopeExpanded && (
                     <div className="px-3 pb-3 space-y-2 border-t">
                       <p className="text-xs text-muted-foreground pt-2">Narrow the content catalog AI draws from. Leave all unchecked to use the full catalog.</p>
-                      {(allProducts ?? []).filter(p => p.status === "published").length === 0 ? (
+                      {(allProducts ?? []).filter((p: { status: string }) => p.status === "published").length === 0 ? (
                         <p className="text-xs text-muted-foreground italic">No published products found.</p>
                       ) : (
                         <div className="grid gap-1.5 max-h-40 overflow-auto">
-                          {(allProducts ?? []).filter(p => p.status === "published").map(product => (
+                          {(allProducts ?? []).filter((p: { status: string }) => p.status === "published").map((product: { productId: string; title: string; status: string }) => (
                             <label key={product.productId} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-muted/50 rounded px-2 py-1">
                               <Checkbox
                                 checked={selectedProductIds.has(product.productId)}
@@ -392,11 +392,11 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
                   {scopeExpanded && (
                     <div className="px-3 pb-3 space-y-2 border-t">
                       <p className="text-xs text-muted-foreground pt-2">Select products to narrow content scope. Leave all unchecked to use the full catalog.</p>
-                      {(allProducts ?? []).filter(p => p.status === "published").length === 0 ? (
+                      {(allProducts ?? []).filter((p: { status: string }) => p.status === "published").length === 0 ? (
                         <p className="text-xs text-muted-foreground italic">No published products found.</p>
                       ) : (
                         <div className="grid gap-1.5 max-h-40 overflow-auto">
-                          {(allProducts ?? []).filter(p => p.status === "published").map(product => (
+                          {(allProducts ?? []).filter((p: { status: string }) => p.status === "published").map((product: { productId: string; title: string; status: string }) => (
                             <label key={product.productId} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-muted/50 rounded px-2 py-1">
                               <Checkbox
                                 checked={selectedProductIds.has(product.productId)}
