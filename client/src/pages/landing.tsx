@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { motion, useInView } from "framer-motion";
+import { LearnHubLogo } from "@/components/learnhub-logo";
 import {
   GraduationCap,
   BookOpen,
@@ -272,7 +273,7 @@ export default function LandingPage() {
           {/* Logo */}
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center">
-              <GraduationCap className="h-5 w-5 text-white" />
+              <LearnHubLogo className="h-5 w-5" variant="white" />
             </div>
             <div className="leading-tight">
               <span className="font-bold text-lg tracking-tight">LearnHub</span>
@@ -1415,7 +1416,7 @@ export default function LandingPage() {
             <div className="md:col-span-2">
               <div className="flex items-center gap-2.5 mb-3">
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center">
-                  <GraduationCap className="h-4 w-4 text-white" />
+                  <LearnHubLogo className="h-4 w-4" variant="white" />
                 </div>
                 <span className="font-bold text-lg">LearnHub</span>
               </div>

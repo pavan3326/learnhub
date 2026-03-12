@@ -23,6 +23,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { LearnHubLogo } from "@/components/learnhub-logo";
 import {
   LayoutDashboard,
   BookOpen,
@@ -218,7 +219,7 @@ export function AppSidebar() {
       <SidebarHeader className="border-b border-sidebar-border px-4 py-4">
         <div className="flex items-center gap-3">
           <div className="h-9 w-9 rounded-lg bg-primary flex items-center justify-center">
-            <GraduationCap className="h-5 w-5 text-primary-foreground" />
+            <LearnHubLogo className="h-5 w-5 text-primary-foreground" />
           </div>
           <div className="flex flex-col">
             <span className="font-semibold text-sidebar-foreground">LearnHub</span>

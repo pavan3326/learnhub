@@ -13,6 +13,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { LearnHubLogo } from "@/components/learnhub-logo";
 import {
   GraduationCap,
   AlertCircle,
@@ -142,7 +143,7 @@ export default function LoginPage() {
         >
           <div className="flex items-center gap-3 mb-2">
             <div className="h-11 w-11 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center border border-white/20">
-              <GraduationCap className="h-6 w-6" />
+              <LearnHubLogo className="h-6 w-6" variant="white" />
             </div>
             <span className="text-xl font-bold tracking-tight">LearnHub</span>
           </div>
@@ -236,7 +237,7 @@ export default function LoginPage() {
       <div className="lg:hidden bg-gradient-to-r from-blue-700 via-indigo-700 to-violet-800 text-white px-6 py-8">
         <div className="flex items-center gap-3 mb-2">
           <div className="h-10 w-10 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center border border-white/20">
-            <GraduationCap className="h-5 w-5" />
+            <LearnHubLogo className="h-5 w-5" variant="white" />
           </div>
           <span className="text-lg font-bold tracking-tight">LearnHub</span>
         </div>
