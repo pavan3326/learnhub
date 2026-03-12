@@ -8,15 +8,25 @@ interface LearnHubLogoProps extends SVGProps<SVGSVGElement> {
   className?: string;
 }
 
-/* Hexagonal satellite positions — center (32,32), radius 19 */
-const SAT = [
-  [32, 13],     // top
-  [48.5, 22.5], // top-right
-  [48.5, 41.5], // bottom-right
-  [32, 51],     // bottom
-  [15.5, 41.5], // bottom-left
-  [15.5, 22.5], // top-left
-] as const;
+/*
+ * Organic hub-and-nodes logo — inspired by molecular / network-graph style.
+ * Center (32,32). Nodes at organic (slightly asymmetric) positions with varying radii.
+ */
+const NODES: { x: number; y: number; r: number }[] = [
+  { x: 31, y: 9,  r: 5   },   // 12 o'clock – large
+  { x: 49, y: 14, r: 3.5 },   // 1:30 – medium
+  { x: 53, y: 33, r: 4.5 },   // 3 o'clock – medium-large
+  { x: 47, y: 50, r: 3   },   // 5 o'clock – small
+  { x: 30, y: 55, r: 5   },   // 6:30 – large
+  { x: 13, y: 48, r: 3.5 },   // 8 o'clock – medium
+  { x: 10, y: 29, r: 4.5 },   // 9:30 – medium-large
+  { x: 16, y: 12, r: 3   },   // 11 o'clock – small
+];
+
+/* Cross-connections between select adjacent pairs (not all — keeps it organic) */
+const EDGES: [number, number][] = [
+  [0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [7, 0],
+];
 
 export function LearnHubLogo({
   variant = "currentColor",
@@ -26,8 +36,6 @@ export function LearnHubLogo({
   const gid = "lh-g";
   const mainFill =
     variant === "color" ? `url(#${gid})` : variant === "white" ? "#fff" : "currentColor";
-  const cutout =
-    variant === "color" ? "#fff" : variant === "white" ? "#1e293b" : "var(--background,#fff)";
 
   return (
     <svg
@@ -47,25 +55,25 @@ export function LearnHubLogo({
         </defs>
       )}
 
-      {/* Hexagonal ring — thick bold connections */}
-      {SAT.map(([x, y], i) => {
-        const [nx, ny] = SAT[(i + 1) % 6];
-        return <line key={`r${i}`} x1={x} y1={y} x2={nx} y2={ny} stroke={mainFill} strokeWidth="3.5" strokeLinecap="round" />;
-      })}
+      {/* Cross-connections between adjacent nodes */}
+      {EDGES.map(([a, b]) => (
+        <line key={`e${a}${b}`} x1={NODES[a].x} y1={NODES[a].y} x2={NODES[b].x} y2={NODES[b].y}
+          stroke={mainFill} strokeWidth="2" strokeLinecap="round" />
+      ))}
 
       {/* Spokes — center to each satellite */}
-      {SAT.map(([x, y], i) => (
-        <line key={`s${i}`} x1={32} y1={32} x2={x} y2={y} stroke={mainFill} strokeWidth="3.5" strokeLinecap="round" />
+      {NODES.map((n, i) => (
+        <line key={`s${i}`} x1={32} y1={32} x2={n.x} y2={n.y}
+          stroke={mainFill} strokeWidth="2" strokeLinecap="round" />
       ))}
 
-      {/* Satellite nodes — bold filled circles */}
-      {SAT.map(([x, y], i) => (
-        <circle key={`n${i}`} cx={x} cy={y} r="6.5" fill={mainFill} />
+      {/* Satellite nodes — varying sizes */}
+      {NODES.map((n, i) => (
+        <circle key={`n${i}`} cx={n.x} cy={n.y} r={n.r} fill={mainFill} />
       ))}
 
-      {/* Central hub — large prominent donut */}
-      <circle cx="32" cy="32" r="11" fill={mainFill} />
-      <circle cx="32" cy="32" r="5" fill={cutout} />
+      {/* Central hub — solid circle */}
+      <circle cx="32" cy="32" r="9" fill={mainFill} />
     </svg>
   );
 }
