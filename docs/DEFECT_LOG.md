@@ -46,7 +46,7 @@
 | # | Observation | Severity | Root Cause | Status | Fix Details |
 |---|------------|----------|------------|--------|-------------|
 | LR-001 | No way to edit onboarding profile after initial completion | Medium | `showOnboarding` condition: `!learnerProfile?.completedAt && !profileDismissed`. Once `completedAt` is set, dialog never appears again. No re-edit path existed. | ✅ FIXED | Updated `OnboardingProfile` component to accept `isEditing`, `externalOpen`, and `onOpenChange` props. Added "Edit Learning Preferences" ghost button to dashboard when profile is already completed. Files: `client/src/components/onboarding-profile.tsx`, `client/src/pages/learner/dashboard.tsx` |
-| LR-002 | Notification bell badge positioned incorrectly | Low | Examined code: Button has `relative` class, Badge uses `absolute -top-1 -right-1 h-5 min-w-5`. CSS is correct for top-right corner positioning. | 🔍 MONITORING | Code is correct. Could not reproduce. May be browser-zoom or screen-resolution specific. Monitoring for additional reports. |
+| LR-002 | Notification bell badge positioned incorrectly | Low | Badge used ShadCN `Badge` component (adds extra padding), `h-5 min-w-5` (too large), `border-2` (too thick), and `-top-1 -right-1` (overshoots the icon). With 2-digit counts like "11", the badge appeared oversized and misaligned. | ✅ FIXED | Replaced `Badge` with plain `span`, reduced size to `h-4 min-w-4`, thinned border to `border`, tightened positioning to `-top-0.5 -right-0.5`, added `leading-none`. File: `client/src/components/top-bar.tsx` |
 | LR-003 | Assessment page can't scroll to "Next" button with long answer options | High | Assessment container used `p-6 max-w-4xl mx-auto space-y-6` without any overflow scrolling class | ✅ FIXED | Added `overflow-y-auto` to the assessment page container div. File: `client/src/pages/learner/assessment-take.tsx` |
 | LR-004 | No confirmation dialog before submitting assessment | High | Submit button directly called `submitMutation.mutate()` with no guard. Only a warning banner showed unanswered count but did not block submission. | ✅ FIXED | Wrapped submit button with `AlertDialog` component. Shows unanswered question count if any. Two actions: "Review Answers" (cancel) and "Submit Now" (confirm). File: `client/src/pages/learner/assessment-take.tsx` |
 | LR-005 | Learning path subscription fails silently | Medium | Full investigation: Client sends `POST /api/learner/path-subscriptions` with `{ pathId }`. Server extracts `userId` from session-injected `x-user-id` header. Storage calls `db.insert(learningPathSubscriptions)`. Schema, migration, endpoint, and client code all verified correct. | 🔍 MONITORING | **Code is correct end-to-end.** Possible causes: (1) `pathId` doesn't exist in `cms_learning_paths` table (FK constraint failure), (2) test data paths not seeded, (3) network/session timeout. Need server logs from production to identify exact runtime error. |
@@ -60,9 +60,9 @@
 | Metric | Count |
 |--------|-------|
 | Total Observations | 18 |
-| ✅ Fixed / Resolved | 11 |
+| ✅ Fixed / Resolved | 12 |
 | ⚠️ By Design | 4 |
-| 🔍 Monitoring | 3 |
+| 🔍 Monitoring | 2 |
 | 📋 Backlog | 0 |
 | 🔲 Open | 0 |
 
