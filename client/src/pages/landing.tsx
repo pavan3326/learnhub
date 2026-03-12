@@ -274,6 +274,16 @@ export default function LandingPage() {
 
           {/* Right actions */}
           <div className="flex items-center gap-2">
+            {/* Live active users pulse */}
+            <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-muted/60 text-xs text-muted-foreground">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
+              </span>
+              <span><strong className="text-foreground">{stats.activeNow}</strong> online</span>
+              <span className="text-border">|</span>
+              <span><strong className="text-foreground">{stats.activeLastMonth.toLocaleString()}</strong> this month</span>
+            </div>
             <Button variant="ghost" size="sm" onClick={() => navigate("/login")} className="hidden sm:inline-flex">
               Sign In
             </Button>
@@ -363,25 +373,6 @@ export default function LandingPage() {
                 Start Learning <ArrowRight className="h-4 w-4" />
               </Button>
             </motion.div>
-
-            {/* Live activity banner */}
-            {stats.activeNow > 0 && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.5, delay: 0.35 }}
-                className="mt-10 flex items-center justify-center gap-2 text-sm text-muted-foreground"
-              >
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500" />
-                </span>
-                <span><strong className="text-foreground">{stats.activeNow}</strong> {stats.activeNow === 1 ? 'learner' : 'learners'} active right now</span>
-                {stats.activeLastMonth > 0 && (
-                  <span className="hidden sm:inline">· <strong className="text-foreground">{stats.activeLastMonth.toLocaleString()}</strong> active this month</span>
-                )}
-              </motion.div>
-            )}
 
             {/* Stats strip */}
             <motion.div
