@@ -241,7 +241,7 @@ export default function BusinessUnitsPage() {
     <div className="flex flex-col h-full">
       <TopBar title="Business Units" subtitle="Manage organizational divisions" />
 
-      <div className="flex-1 overflow-auto p-6">
+      <div className="flex-1 overflow-auto p-4 md:p-6">
         <div className="flex justify-between items-center mb-6 gap-4 flex-wrap">
           <div>
             <h2 className="text-lg font-semibold">All Business Units</h2>
@@ -249,9 +249,9 @@ export default function BusinessUnitsPage() {
               {businessUnits?.length || 0} business unit(s)
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             <Select value={filterOrgId} onValueChange={setFilterOrgId}>
-              <SelectTrigger className="w-[200px]" data-testid="select-filter-org">
+              <SelectTrigger className="w-full sm:w-[200px]" data-testid="select-filter-org">
                 <SelectValue placeholder="Filter by organization" />
               </SelectTrigger>
               <SelectContent>

@@ -98,7 +98,7 @@ export default function InstructorCohorts() {
     <div className="flex flex-col h-full">
       <TopBar title="My Cohorts" />
 
-      <main className="flex-1 overflow-auto p-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6">
         {!isLoading && (!cohorts || cohorts.length === 0) ? (
           <EmptyState
             title="No cohorts assigned"

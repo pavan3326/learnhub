@@ -147,7 +147,7 @@ export default function RolesPermissions() {
     <div className="flex flex-col h-full">
       <TopBar title="Roles & Permissions" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <div className="flex items-center justify-between gap-4">
           <p className="text-muted-foreground">
             Manage user roles and their associated permissions

@@ -208,7 +208,7 @@ export default function OrganizationsPage() {
     <div className="flex flex-col h-full">
       <TopBar title="Organizations" subtitle="Manage organizational structure" />
 
-      <div className="flex-1 overflow-auto p-6">
+      <div className="flex-1 overflow-auto p-4 md:p-6">
         <div className="flex justify-between items-center mb-6">
           <div>
             <h2 className="text-lg font-semibold">All Organizations</h2>

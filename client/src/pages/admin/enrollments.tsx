@@ -180,7 +180,7 @@ export default function AdminEnrollments() {
     <div className="flex flex-col h-full">
       <TopBar title="Enrollment Management" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           <Card className="p-6">
             <div className="flex items-center gap-4">

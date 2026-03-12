@@ -107,8 +107,8 @@ export default function SimulationAnalyticsPage() {
   };
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 p-4 md:p-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Button variant="ghost" onClick={() => navigate("/instructor/insights")}>
             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -199,8 +199,8 @@ export default function SimulationAnalyticsPage() {
         </TabsList>
 
         <TabsContent value="heatmap" className="space-y-4">
-          <div className="flex gap-4">
-            <Card className="w-64">
+          <div className="flex flex-col lg:flex-row gap-4">
+            <Card className="w-full lg:w-64">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm">Steps</CardTitle>
               </CardHeader>

@@ -396,7 +396,7 @@ export default function CMSSettings() {
 
   return (
     <div className="flex flex-col h-full" data-testid="cms-settings">
-      <div className="flex-1 overflow-auto p-6">
+      <div className="flex-1 overflow-auto p-4 md:p-6">
         <div className="mb-6">
           <h1 className="text-2xl font-semibold" data-testid="text-page-title">CMS Settings</h1>
           <p className="text-muted-foreground">Manage your profile and CMS preferences</p>
@@ -1121,7 +1121,7 @@ export default function CMSSettings() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Default Time Limit (mins)</Label>
                 <Select value={defaultTimeLimit} onValueChange={setDefaultTimeLimit}>

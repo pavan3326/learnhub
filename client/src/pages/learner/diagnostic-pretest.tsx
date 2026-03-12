@@ -124,7 +124,7 @@ export default function DiagnosticPreTest() {
     return (
       <div className="flex flex-col h-full">
         <TopBar title="Diagnostic Results" />
-        <main className="flex-1 overflow-auto p-6">
+        <main className="flex-1 overflow-auto p-4 md:p-6">
           <div className="max-w-2xl mx-auto space-y-6">
             <Card className="p-6 text-center">
               <div className="relative w-24 h-24 mx-auto mb-4">
@@ -199,7 +199,7 @@ export default function DiagnosticPreTest() {
   return (
     <div className="flex flex-col h-full">
       <TopBar title="Diagnostic Pre-Test" />
-      <main className="flex-1 overflow-auto p-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6">
         <div className="max-w-2xl mx-auto space-y-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">

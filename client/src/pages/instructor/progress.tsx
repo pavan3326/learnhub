@@ -247,7 +247,7 @@ export default function LearnerProgressPage() {
     <div className="flex flex-col h-full">
       <TopBar title="Learner Progress" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         {isLoading ? (
           <div className="space-y-6">
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">

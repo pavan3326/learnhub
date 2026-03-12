@@ -114,7 +114,7 @@ export default function LearningHistory() {
     <div className="flex flex-col h-full">
       <TopBar title="Learning History" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <PageTransition>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {isLoading ? (

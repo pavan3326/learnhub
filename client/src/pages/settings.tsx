@@ -187,7 +187,7 @@ export default function Settings() {
     <div className="flex flex-col h-full">
       <TopBar title="Settings" />
 
-      <main className="flex-1 overflow-auto p-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6">
         <div className="max-w-2xl mx-auto space-y-6">
           <Card className="p-6">
             <div className="flex items-center gap-2 mb-6">

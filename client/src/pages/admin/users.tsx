@@ -282,7 +282,7 @@ export default function UserManagement() {
     <div className="flex flex-col h-full">
       <TopBar title="User Management" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <p className="text-muted-foreground">Manage users, roles, and permissions</p>
           <div className="flex items-center gap-2">

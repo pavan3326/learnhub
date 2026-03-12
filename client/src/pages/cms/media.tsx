@@ -423,7 +423,7 @@ export default function CMSMedia() {
 
   return (
     <div className="flex flex-col h-full" data-testid="cms-media-library">
-      <div className="flex-1 overflow-auto p-6 space-y-6">
+      <div className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <h1 className="text-2xl font-semibold" data-testid="text-page-title">Media Library</h1>
@@ -487,7 +487,7 @@ export default function CMSMedia() {
           />
         </div>
         <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-          <SelectTrigger className="w-[180px]" data-testid="select-category">
+          <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-category">
             <SelectValue placeholder="Category" />
           </SelectTrigger>
           <SelectContent>
@@ -692,7 +692,7 @@ export default function CMSMedia() {
               })}
             </div>
           ) : (
-            <div className="border rounded-lg overflow-hidden">
+            <div className="border rounded-lg overflow-x-auto">
               <table className="w-full">
                 <thead className="bg-muted/50">
                   <tr>

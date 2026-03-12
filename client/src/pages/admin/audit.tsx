@@ -390,7 +390,7 @@ export default function AuditLogPage() {
     <div className="flex flex-col h-full">
       <TopBar title="Audit Log" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <Tabs value={activeTab} onValueChange={handleTabChange}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <TabsList>
@@ -427,7 +427,7 @@ export default function AuditLogPage() {
                 />
               </div>
               <Select value={dateRange} onValueChange={(v) => { setDateRange(v); setPage(0); }}>
-                <SelectTrigger className="w-[180px]" data-testid="select-date-range">
+                <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-date-range">
                   <Calendar className="h-4 w-4 mr-2" />
                   <SelectValue placeholder="Date range" />
                 </SelectTrigger>
@@ -441,7 +441,7 @@ export default function AuditLogPage() {
               {activeTab === "audit" && (
                 <>
                   <Select value={entityType} onValueChange={(v) => { setEntityType(v); setPage(0); }}>
-                    <SelectTrigger className="w-[180px]" data-testid="select-entity-type">
+                    <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-entity-type">
                       <FileText className="h-4 w-4 mr-2" />
                       <SelectValue placeholder="Entity Type" />
                     </SelectTrigger>
@@ -455,7 +455,7 @@ export default function AuditLogPage() {
                     </SelectContent>
                   </Select>
                   <Select value={severity} onValueChange={(v) => { setSeverity(v); setPage(0); }}>
-                    <SelectTrigger className="w-[150px]" data-testid="select-severity">
+                    <SelectTrigger className="w-full sm:w-[150px]" data-testid="select-severity">
                       <AlertTriangle className="h-4 w-4 mr-2" />
                       <SelectValue placeholder="Severity" />
                     </SelectTrigger>

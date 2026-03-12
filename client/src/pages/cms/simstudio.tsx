@@ -240,7 +240,7 @@ function AIGenerateDialog({ open, onClose, onGenerated }: {
             <Button variant="outline" size="sm" onClick={() => setSelectedImages(new Set(availableImages))}>Select All</Button>
             <Button variant="outline" size="sm" onClick={() => setSelectedImages(new Set())}>Deselect All</Button>
           </div>
-          <div className="grid grid-cols-3 gap-3 max-h-[350px] overflow-auto">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[350px] overflow-auto">
             {availableImages.map((img) => {
               const isSelected = selectedImages.has(img);
               const imageUrl = resolvedPackageId ? `/api/scorm-content/${resolvedPackageId}/${img}` : "";

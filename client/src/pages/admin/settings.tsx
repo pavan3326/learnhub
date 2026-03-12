@@ -149,14 +149,14 @@ export default function AdminSettings() {
     <div className="flex flex-col h-full">
       <TopBar title="Platform Settings" />
 
-      <div className="flex-1 overflow-auto p-6 space-y-6 max-w-3xl">
+      <div className="flex-1 overflow-auto p-4 md:p-6 space-y-6 max-w-3xl">
         {isLoading ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           </div>
         ) : (
           <Tabs defaultValue="sessions" className="space-y-6">
-            <TabsList>
+            <TabsList className="flex flex-wrap h-auto">
               <TabsTrigger value="sessions">Sessions</TabsTrigger>
               <TabsTrigger value="branding">Branding</TabsTrigger>
               <TabsTrigger value="password">Password Policy</TabsTrigger>

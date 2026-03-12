@@ -70,7 +70,7 @@ export default function CourseOverview() {
     return (
       <div className="flex flex-col h-full">
         <TopBar title="Course Overview" />
-        <main className="flex-1 overflow-auto p-6 space-y-6 stagger-in">
+        <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6 stagger-in">
           <div className="h-8 w-64 skeleton-shimmer rounded-md" />
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-6">
@@ -101,7 +101,7 @@ export default function CourseOverview() {
     <div className="flex flex-col h-full">
       <TopBar title="" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <Breadcrumbs
           items={[
             { label: "My Learning", href: "/my-learning" },

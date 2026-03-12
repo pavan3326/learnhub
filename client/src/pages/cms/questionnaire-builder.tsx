@@ -279,7 +279,7 @@ export default function CMSQuestionnaireBuilder() {
 
   if (isLoading) {
     return (
-      <div className="flex-1 overflow-auto p-6 space-y-4">
+      <div className="flex-1 overflow-auto p-4 md:p-6 space-y-4">
         <Skeleton className="h-10 w-64" />
         <Skeleton className="h-64" />
         <Skeleton className="h-64" />
@@ -298,7 +298,7 @@ export default function CMSQuestionnaireBuilder() {
   const hasContent = steps.some((s) => s.title && s.questions.some((q) => q.questionText));
 
   return (
-    <div className="flex-1 overflow-auto p-6">
+    <div className="flex-1 overflow-auto p-4 md:p-6">
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">

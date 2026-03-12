@@ -119,7 +119,7 @@ export default function LearnerPaths() {
     <div className="flex flex-col h-full">
       <TopBar title="Learning Paths" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <PageTransition>
         <div className="max-w-7xl mx-auto">
           {/* ── KPI Summary Strip ── */}

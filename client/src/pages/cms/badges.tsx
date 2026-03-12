@@ -253,13 +253,13 @@ export default function CMSBadges() {
 
   return (
     <div className="flex flex-col h-full" data-testid="cms-badges">
-      <div className="flex-1 overflow-auto p-6 space-y-6">
+      <div className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold" data-testid="text-page-title">Badges</h1>
           <p className="text-muted-foreground">Manage achievement badges</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
         <input
             ref={fileInputRef}
             type="file"

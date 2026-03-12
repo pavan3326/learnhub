@@ -194,7 +194,7 @@ export default function CMSProductView() {
     return (
       <div className="flex flex-col h-full">
         <TopBar title="Loading..." />
-        <main className="flex-1 overflow-auto p-6 stagger-in">
+        <main className="flex-1 overflow-auto p-4 md:p-6 stagger-in">
           <div className="h-48 w-full mb-6 skeleton-shimmer rounded-xl" />
           <div className="flex gap-6">
             <div className="flex-1 space-y-4">
@@ -215,7 +215,7 @@ export default function CMSProductView() {
     return (
       <div className="flex flex-col h-full">
         <TopBar title="Product Not Found" />
-        <main className="flex-1 overflow-auto p-6">
+        <main className="flex-1 overflow-auto p-4 md:p-6">
           <div className="flex flex-col items-center justify-center py-16">
             <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mb-4">
               <BookOpen className="h-10 w-10 text-muted-foreground" />

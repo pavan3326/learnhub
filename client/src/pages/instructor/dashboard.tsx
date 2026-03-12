@@ -64,7 +64,7 @@ export default function InstructorDashboard() {
     <div className="flex flex-col h-full">
       <TopBar title="Instructor Dashboard" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-8">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {statsLoading ? (
             Array.from({ length: 4 }).map((_, i) => (

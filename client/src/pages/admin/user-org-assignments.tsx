@@ -326,7 +326,7 @@ export default function UserOrgAssignmentsPage() {
     <div className="flex flex-col h-full">
       <TopBar title="User Organization Assignments" />
       
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-4">
             <Select value={filterOrgId} onValueChange={setFilterOrgId}>

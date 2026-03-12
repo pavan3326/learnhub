@@ -126,7 +126,7 @@ export default function CMSProducts() {
 
   return (
     <div className="flex flex-col h-full" data-testid="cms-products">
-      <div className="flex-1 overflow-auto p-6 space-y-6">
+      <div className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
       {authorableProducts && authorableProducts.length > 0 && !user?.consoleAccess?.adminConsole && (
         <Alert className="border-blue-200 dark:border-blue-800">
           <Building2 className="h-4 w-4" />

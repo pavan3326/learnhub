@@ -599,8 +599,8 @@ export default function CMSProductDetail() {
 
   return (
     <div className="flex flex-col h-full" data-testid="cms-product-detail">
-      <div className="flex-1 overflow-auto p-6 space-y-6">
-      <div className="flex items-center gap-4">
+      <div className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
+      <div className="flex items-center flex-wrap gap-4">
         <Link href="/cms/products">
           <Button variant="ghost" size="icon" data-testid="button-back">
             <ArrowLeft className="h-4 w-4" />

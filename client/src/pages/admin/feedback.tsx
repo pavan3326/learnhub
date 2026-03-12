@@ -106,7 +106,7 @@ export default function FeedbackAnalytics() {
     <div className="flex flex-col h-full">
       <TopBar title="Feedback & Analytics" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         {/* KPI Row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <KPICard
@@ -304,7 +304,7 @@ export default function FeedbackAnalytics() {
                             {formatDistanceToNow(new Date(survey.createdAt), { addSuffix: true })}
                           </span>
                         </div>
-                        <div className="flex items-center gap-4 text-xs">
+                        <div className="flex items-center gap-4 text-xs flex-wrap">
                           <span>Overall: <StarRating rating={survey.overallRating} size="sm" /></span>
                           <span>Relevance: <StarRating rating={survey.relevanceRating} size="sm" /></span>
                           <span>Difficulty: {difficultyLabels[survey.difficultyRating] || survey.difficultyRating}</span>

@@ -198,7 +198,7 @@ export default function CohortDetail() {
     return (
       <div className="flex flex-col h-full">
         <TopBar title="" />
-        <main className="flex-1 overflow-auto p-6 space-y-6">
+        <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
           <Skeleton className="h-8 w-64" />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {Array.from({ length: 3 }).map((_, i) => (
@@ -241,7 +241,7 @@ export default function CohortDetail() {
     <div className="flex flex-col h-full">
       <TopBar title="" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <Breadcrumbs
           items={[
             { label: "My Cohorts", href: "/instructor/cohorts" },

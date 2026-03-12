@@ -200,7 +200,7 @@ export default function Catalog() {
     <div className="flex flex-col h-full">
       <TopBar title="Product Catalog" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <PageTransition>
         <div className="flex flex-col md:flex-row gap-4">
           <div className="relative flex-1">

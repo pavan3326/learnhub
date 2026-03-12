@@ -209,7 +209,7 @@ export default function ContentRolesPage() {
     <div className="flex flex-col h-full">
       <TopBar title="Content Roles" subtitle="Manage product content authoring permissions" />
 
-      <div className="flex-1 overflow-auto p-6">
+      <div className="flex-1 overflow-auto p-4 md:p-6">
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-6">
           {roleCounts.map((role) => {
             const Icon = role.icon;
@@ -243,7 +243,7 @@ export default function ContentRolesPage() {
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             <Select value={filterProduct} onValueChange={setFilterProduct}>
-              <SelectTrigger className="w-[200px]" data-testid="select-filter-product">
+              <SelectTrigger className="w-full sm:w-[200px]" data-testid="select-filter-product">
                 <SelectValue placeholder="Filter by product" />
               </SelectTrigger>
               <SelectContent>
@@ -256,7 +256,7 @@ export default function ContentRolesPage() {
               </SelectContent>
             </Select>
             <Select value={filterRole} onValueChange={setFilterRole}>
-              <SelectTrigger className="w-[150px]" data-testid="select-filter-content-role">
+              <SelectTrigger className="w-full sm:w-[150px]" data-testid="select-filter-content-role">
                 <SelectValue placeholder="Filter by role" />
               </SelectTrigger>
               <SelectContent>

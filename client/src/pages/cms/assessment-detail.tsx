@@ -269,7 +269,7 @@ function CreateQuestionDialog({
             />
           </div>
           
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Question Type</Label>
               <Select value={questionType} onValueChange={(v) => { setQuestionType(v); }}>
@@ -538,8 +538,8 @@ export default function CMSAssessmentDetail() {
 
   return (
     <div className="flex flex-col h-full" data-testid="cms-assessment-detail">
-      <div className="flex-1 overflow-auto p-6 space-y-6">
-      <div className="flex items-center gap-4">
+      <div className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
+      <div className="flex items-center flex-wrap gap-4">
         <Link href="/cms/assessments">
           <Button variant="ghost" size="icon" data-testid="button-back">
             <ArrowLeft className="h-4 w-4" />
@@ -715,7 +715,7 @@ export default function CMSAssessmentDetail() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="edit-timeLimit">Time Limit (mins)</Label>
                 <Input

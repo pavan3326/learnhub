@@ -96,7 +96,7 @@ export default function LearnerHelp() {
     <div className="flex flex-col h-full">
       <TopBar title="Help Center" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <div className="max-w-4xl mx-auto">
           <div className="text-center mb-8">
             <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">

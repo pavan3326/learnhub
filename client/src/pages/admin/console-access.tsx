@@ -67,7 +67,7 @@ export default function ConsoleAccessPage() {
     <div className="flex flex-col h-full">
       <TopBar title="Console Access Matrix" subtitle="View which users have access to which consoles" />
 
-      <div className="flex-1 overflow-auto p-6">
+      <div className="flex-1 overflow-auto p-4 md:p-6">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
           <Card data-testid="card-stat-total-users">
             <CardHeader className="pb-2">
@@ -139,7 +139,7 @@ export default function ConsoleAccessPage() {
                   placeholder="Search users..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-9 w-[250px]"
+                  className="pl-9 w-full sm:w-[250px]"
                   data-testid="input-search-users"
                 />
               </div>
@@ -149,7 +149,7 @@ export default function ConsoleAccessPage() {
             {isLoading ? (
               <div className="text-center py-8 text-muted-foreground">Loading access matrix...</div>
             ) : (
-              <div className="border rounded-lg overflow-hidden">
+              <div className="border rounded-lg overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>

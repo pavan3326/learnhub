@@ -96,7 +96,7 @@ export default function SavedItems() {
     <div className="flex flex-col h-full">
       <TopBar title="Saved Items" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <PageTransition>
         <div className="flex items-center gap-3 mb-6">
           <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">

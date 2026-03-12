@@ -198,7 +198,7 @@ export default function UserRolesPage() {
     <div className="flex flex-col h-full">
       <TopBar title="System Roles" subtitle="Manage user console access permissions" />
 
-      <div className="flex-1 overflow-auto p-6">
+      <div className="flex-1 overflow-auto p-4 md:p-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           {roleCounts.map((role) => {
             const Icon = role.icon;

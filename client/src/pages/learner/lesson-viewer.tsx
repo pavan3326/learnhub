@@ -83,11 +83,11 @@ export default function LessonViewer() {
   if (lessonLoading) {
     return (
       <div className="flex h-screen bg-background">
-        <div className="w-80 border-r p-4 space-y-4 stagger-in">
+        <div className="hidden md:block w-80 border-r p-4 space-y-4 stagger-in">
           <div className="h-8 w-full skeleton-shimmer rounded-md" />
           <div className="h-64 w-full skeleton-shimmer rounded-lg" />
         </div>
-        <div className="flex-1 p-8 stagger-in">
+        <div className="flex-1 p-4 md:p-8 stagger-in">
           <div className="h-8 w-1/2 mb-4 skeleton-shimmer rounded-md" />
           <div className="h-96 w-full skeleton-shimmer rounded-lg" />
         </div>
@@ -108,8 +108,10 @@ export default function LessonViewer() {
   return (
     <div className="flex h-screen bg-background overflow-hidden">
       {sidebarOpen && (
-        <aside className="w-80 border-r flex flex-col bg-sidebar">
-          <div className="p-4 border-b border-sidebar-border">
+        <>
+          <div className="fixed inset-0 bg-black/40 z-30 md:hidden" onClick={() => setSidebarOpen(false)} />
+          <aside className="fixed inset-y-0 left-0 z-40 w-[280px] md:static md:w-80 border-r flex flex-col bg-sidebar">
+            <div className="p-4 border-b border-sidebar-border">
             <div className="flex items-center justify-between mb-4">
               <Button
                 variant="ghost"
@@ -191,6 +193,7 @@ export default function LessonViewer() {
             </div>
           </ScrollArea>
         </aside>
+        </>
       )}
 
       <div className="flex-1 flex flex-col overflow-hidden">

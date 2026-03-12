@@ -253,7 +253,7 @@ export default function InstructorGrading() {
     <div className="flex flex-col h-full">
       <TopBar title="Grading" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="text-muted-foreground">
             Review and grade assessment submissions from your cohorts

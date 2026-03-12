@@ -87,13 +87,10 @@ export default function InstructorInsights() {
     <div className="flex flex-col h-full">
       <TopBar title="Insights & Analytics" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
-        <div className="flex items-center justify-between gap-4">
-          <p className="text-muted-foreground">
-            Track learner performance and course analytics
-          </p>
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
           <Select value={timeRange} onValueChange={setTimeRange}>
-            <SelectTrigger className="w-40" data-testid="select-time-range">
+            <SelectTrigger className="w-full sm:w-40" data-testid="select-time-range">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

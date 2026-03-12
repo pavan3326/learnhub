@@ -321,7 +321,7 @@ export default function CMSAuditTrail() {
     <div className="flex flex-col h-full">
       <TopBar title="Audit Trail" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-muted-foreground">
@@ -347,7 +347,7 @@ export default function CMSAuditTrail() {
               />
             </div>
             <Select value={dateRange} onValueChange={(v) => { setDateRange(v); setPage(0); }}>
-              <SelectTrigger className="w-[180px]">
+              <SelectTrigger className="w-full sm:w-[180px]">
                 <Calendar className="h-4 w-4 mr-2" />
                 <SelectValue placeholder="Date range" />
               </SelectTrigger>
@@ -359,7 +359,7 @@ export default function CMSAuditTrail() {
               </SelectContent>
             </Select>
             <Select value={entityType} onValueChange={(v) => { setEntityType(v); setPage(0); }}>
-              <SelectTrigger className="w-[180px]">
+              <SelectTrigger className="w-full sm:w-[180px]">
                 <FileText className="h-4 w-4 mr-2" />
                 <SelectValue placeholder="Entity Type" />
               </SelectTrigger>

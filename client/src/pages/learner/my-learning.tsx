@@ -197,7 +197,7 @@ export default function MyLearning() {
     <div className="flex flex-col h-full">
       <TopBar title="My Learning" />
 
-      <main className="flex-1 overflow-auto p-6 space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <PageTransition>
         {/* Section toggle: Courses vs Paths */}
         <div className="flex items-center gap-2 mb-2">
