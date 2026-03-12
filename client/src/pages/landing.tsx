@@ -447,7 +447,11 @@ export default function LandingPage() {
       <Section id="why" className="py-20 sm:py-28">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-3xl mx-auto mb-14">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Why LearnHub</h2>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold tracking-wide uppercase mb-4">
+              <Sparkles className="h-3.5 w-3.5" />
+              The Platform
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground via-foreground to-primary bg-clip-text text-transparent">Why LearnHub</h2>
             <p className="mt-4 text-muted-foreground text-lg leading-relaxed">
               As IntellectAI platforms evolve, teams require deep domain knowledge across products,
               architecture, and industry solutions. LearnHub provides a unified platform to build
@@ -502,7 +506,11 @@ export default function LandingPage() {
       <Section id="academies" className="py-20 sm:py-28 bg-accent/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-3xl mx-auto mb-14">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Product Academies</h2>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold tracking-wide uppercase mb-4">
+              <GraduationCap className="h-3.5 w-3.5" />
+              Structured Learning
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground via-foreground to-primary bg-clip-text text-transparent">Product Academies</h2>
             <p className="mt-4 text-muted-foreground text-lg leading-relaxed">
               Each IntellectAI product has its own dedicated academy — a full learning ecosystem
               with modules, units, FAQs, glossary, features, and role-based personas so content
@@ -558,7 +566,11 @@ export default function LandingPage() {
       <Section id="content" className="py-20 sm:py-28">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-3xl mx-auto mb-14">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Multi-Format Learning Content</h2>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold tracking-wide uppercase mb-4">
+              <Layers className="h-3.5 w-3.5" />
+              Content Variety
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground via-foreground to-primary bg-clip-text text-transparent">Multi-Format Learning Content</h2>
             <p className="mt-4 text-muted-foreground text-lg leading-relaxed">
               LearnHub supports a wide range of content formats within each Learning Unit,
               enabling rich, engaging learning experiences.
@@ -590,7 +602,11 @@ export default function LandingPage() {
       <Section id="certifications" className="py-20 sm:py-28 bg-accent/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-3xl mx-auto mb-14">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Assessments, Certifications & Badges</h2>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold tracking-wide uppercase mb-4">
+              <Award className="h-3.5 w-3.5" />
+              Credentials
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground via-foreground to-primary bg-clip-text text-transparent">Assessments, Certifications & Badges</h2>
             <p className="mt-4 text-muted-foreground text-lg leading-relaxed">
               A complete assessment and credentialing system — from question banks to timed exams
               to digital certifications and achievement badges.
@@ -650,7 +666,11 @@ export default function LandingPage() {
       <Section id="consoles" className="py-20 sm:py-28">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-3xl mx-auto mb-14">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Four Purpose-Built Consoles</h2>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold tracking-wide uppercase mb-4">
+              <Shield className="h-3.5 w-3.5" />
+              Role-Based Access
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground via-foreground to-primary bg-clip-text text-transparent">Four Purpose-Built Consoles</h2>
             <p className="mt-4 text-muted-foreground text-lg leading-relaxed">
               LearnHub is organized into four dedicated consoles, each designed for a specific role
               with granular entitlement-based access control.
@@ -691,7 +711,11 @@ export default function LandingPage() {
       <Section id="capabilities" className="py-20 sm:py-28 bg-accent/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-3xl mx-auto mb-14">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Enterprise Platform Capabilities</h2>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold tracking-wide uppercase mb-4">
+              <Zap className="h-3.5 w-3.5" />
+              Built & Operational
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground via-foreground to-primary bg-clip-text text-transparent">Enterprise Platform Capabilities</h2>
             <p className="mt-4 text-muted-foreground text-lg leading-relaxed">
               Every capability listed here is built, deployed, and operational.
             </p>
@@ -720,7 +744,11 @@ export default function LandingPage() {
       <Section id="notifications" className="py-20 sm:py-28">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-3xl mx-auto mb-14">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Notifications & Nudges</h2>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold tracking-wide uppercase mb-4">
+              <BellRing className="h-3.5 w-3.5" />
+              Smart Engagement
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground via-foreground to-primary bg-clip-text text-transparent">Notifications & Nudges</h2>
             <p className="mt-4 text-muted-foreground text-lg leading-relaxed">
               An end-to-end notification engine that keeps every user informed across all four consoles —
               from automated learning nudges to admin broadcasts and email delivery.
@@ -907,7 +935,11 @@ export default function LandingPage() {
       <Section id="architecture" className="py-20 sm:py-28">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-3xl mx-auto mb-14">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Platform Architecture</h2>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold tracking-wide uppercase mb-4">
+              <Server className="h-3.5 w-3.5" />
+              Technical Deep Dive
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground via-foreground to-primary bg-clip-text text-transparent">Platform Architecture</h2>
             <p className="mt-4 text-muted-foreground text-lg leading-relaxed">
               Enterprise-grade layered architecture with full audit compliance, role-based security, and horizontal scalability.
             </p>
@@ -1310,7 +1342,11 @@ export default function LandingPage() {
       <Section id="roles" className="py-20 sm:py-28">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-3xl mx-auto mb-14">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Designed for IntellectAI Teams</h2>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold tracking-wide uppercase mb-4">
+              <Users className="h-3.5 w-3.5" />
+              Target Audience
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground via-foreground to-primary bg-clip-text text-transparent">Designed for IntellectAI Teams</h2>
             <p className="mt-4 text-muted-foreground text-lg leading-relaxed">
               LearnHub supports capability development across multiple roles within the IntellectAI ecosystem.
             </p>

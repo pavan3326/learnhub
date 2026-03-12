@@ -29,7 +29,7 @@
 | LP-003 | Nav links disappear on browser resize / breakpoint transition | Low | Mobile nav shows at `lg:hidden`, desktop at `hidden lg:flex` — standard responsive behavior but transition is abrupt | ⚠️ BY DESIGN | Standard Tailwind responsive breakpoint at `lg` (1024px). Both navs exist; one toggles visibility. No overlap or gap — just an instant swap. |
 | LP-004 | Hero CTA buttons appear to be different sizes ("Get Started" vs "Watch Demo") | Low | Both buttons use `Button size="lg"` with identical `px-6 text-base` padding | ⚠️ BY DESIGN | Visual difference is due to the Play icon being slightly wider than ArrowRight. Actual button dimensions are identical. |
 | LP-005 | Clicking "Home" when already at top gives no visual feedback | Low | `scrollIntoView({ behavior: "smooth" })` is a no-op when already at target | 🔍 MONITORING | Minimal UX impact — no scroll = nothing to show. Could add a subtle pulse but deprioritised. |
-| LP-006 | Product Academies / Paths / Certifications sections look plain | Low | Section headers lack visual emphasis compared to hero | 📋 BACKLOG | Enhancement: add gradient text or decorative icons to section headers. Not a defect. |
+| LP-006 | Product Academies / Paths / Certifications sections look plain | Low | Section headers had bare `h2 + p` with no decorative elements compared to the hero section | ✅ FIXED | Added to all 9 section headers: (1) decorative badge chip with icon + label above heading, (2) gradient text on h2 (`bg-gradient-to-r from-foreground via-foreground to-primary bg-clip-text text-transparent`). Each chip uses a contextual icon and label (e.g. GraduationCap + "Structured Learning", Award + "Credentials"). File: `client/src/pages/landing.tsx` |
 | LP-007 | Content format cards look plain — small icons, no hover feedback | Medium | Icons were `w-10 h-10` / `h-5 w-5`; no elevation on hover | ✅ FIXED | Enlarged icons to `w-12 h-12` / `h-6 w-6`. Added `hover:shadow-lg hover:-translate-y-1` elevation and `group-hover:scale-110` icon animation. File: `client/src/pages/landing.tsx` |
 | LP-008 | Architecture tab persists when scrolling away and back to section | Medium | `archView` state was never reset on re-entry | ✅ FIXED | Added `IntersectionObserver` that resets `archView` to `"functional"` when architecture section re-enters viewport. File: `client/src/pages/landing.tsx` |
 | LP-009 | "IntellectAI" / Company field in footer doesn't redirect anywhere | Low | Branding text element — not intended as a navigation link | ⚠️ BY DESIGN | "IntellectAI" is the platform brand name displayed in the navbar and footer. Not a hyperlink by design. |
@@ -60,10 +60,10 @@
 | Metric | Count |
 |--------|-------|
 | Total Observations | 18 |
-| ✅ Fixed / Resolved | 10 |
+| ✅ Fixed / Resolved | 11 |
 | ⚠️ By Design | 4 |
 | 🔍 Monitoring | 3 |
-| 📋 Backlog | 1 |
+| 📋 Backlog | 0 |
 | 🔲 Open | 0 |
 
 ---
