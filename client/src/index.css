@@ -524,6 +524,44 @@
   outline-offset: 2px;
 }
 
+/* Normalize browser autofill styling */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px hsl(var(--background)) inset !important;
+  -webkit-text-fill-color: hsl(var(--foreground)) !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Respect user motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .skeleton-shimmer {
+    animation: none;
+  }
+
+  .flame-active,
+  .score-glow,
+  .xp-float,
+  .ripple-delete {
+    animation: none;
+  }
+
+  .stagger-in > * {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+}
+
 /* Safe area padding for mobile devices with notches */
 @supports (padding: max(0px)) {
   .safe-area-inset {

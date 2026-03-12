@@ -46,15 +46,49 @@ export function TopBar({ title, showSearch = true }: TopBarProps) {
 
   const markAllRead = useMutation({
     mutationFn: () => apiRequest("PATCH", "/api/notifications/mark-all-read"),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["/api/notifications"] });
+      const prev = queryClient.getQueriesData({ queryKey: ["/api/notifications"] });
+      queryClient.setQueriesData({ queryKey: ["/api/notifications"] }, (old: any) => {
+        if (!old) return old;
+        return {
+          ...old,
+          unreadCount: 0,
+          notifications: old.notifications?.map((n: any) => ({ ...n, isRead: true })) || [],
+        };
+      });
+      return { prev };
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+    onError: (_err: unknown, _vars: unknown, context: any) => {
+      context?.prev?.forEach(([key, val]: [any, any]) => queryClient.setQueryData(key, val));
     },
   });
 
   const markOneRead = useMutation({
     mutationFn: (id: string) => apiRequest("PATCH", `/api/notifications/${id}/read`),
+    onMutate: async (id: string) => {
+      await queryClient.cancelQueries({ queryKey: ["/api/notifications"] });
+      const prev = queryClient.getQueriesData({ queryKey: ["/api/notifications"] });
+      queryClient.setQueriesData({ queryKey: ["/api/notifications"] }, (old: any) => {
+        if (!old) return old;
+        return {
+          ...old,
+          unreadCount: Math.max(0, (old.unreadCount || 0) - 1),
+          notifications: old.notifications?.map((n: any) =>
+            n.id === id ? { ...n, isRead: true } : n
+          ) || [],
+        };
+      });
+      return { prev };
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+    onError: (_err: unknown, _vars: unknown, context: any) => {
+      context?.prev?.forEach(([key, val]: [any, any]) => queryClient.setQueryData(key, val));
     },
   });
 

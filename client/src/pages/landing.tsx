@@ -227,6 +227,7 @@ export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [stats, setStats] = useState({ productAcademies: 0, learningPaths: 0, certifications: 0, badgesEarned: 0, activeLearners: 0, activeNow: 0, activeLastMonth: 0, unitsCompleted: 0 });
   const [archView, setArchView] = useState<"functional" | "technical" | "deployment">("functional");
+  const [activeSection, setActiveSection] = useState("hero");
 
   useEffect(() => {
     fetch("/api/public/stats")
@@ -234,6 +235,28 @@ export default function LandingPage() {
       .then(data => { if (data) setStats(data); })
       .catch(() => {});
   }, []);
+
+  // Track active section for nav highlighting
+  useEffect(() => {
+    const sectionIds = navLinks.map(l => l.href.replace("#", ""));
+    const observers: IntersectionObserver[] = [];
+    sectionIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const obs = new IntersectionObserver(
+        ([entry]) => { if (entry.isIntersecting) setActiveSection(id); },
+        { rootMargin: "-40% 0px -50% 0px", threshold: 0 }
+      );
+      obs.observe(el);
+      observers.push(obs);
+    });
+    return () => observers.forEach(obs => obs.disconnect());
+  }, []);
+
+  // Reset architecture tab when scrolling back to that section
+  useEffect(() => {
+    if (activeSection === "architecture") setArchView("functional");
+  }, [activeSection]);
 
   const scrollTo = (id: string) => {
     setMobileMenuOpen(false);
@@ -261,15 +284,23 @@ export default function LandingPage() {
 
           {/* Desktop Navigation */}
           <nav className="hidden lg:flex items-center gap-1">
-            {navLinks.map((link) => (
-              <button
-                key={link.label}
-                onClick={() => scrollTo(link.href.replace("#", ""))}
-                className="px-3 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-accent/50"
-              >
-                {link.label}
-              </button>
-            ))}
+            {navLinks.map((link) => {
+              const sectionId = link.href.replace("#", "");
+              const isActive = activeSection === sectionId;
+              return (
+                <button
+                  key={link.label}
+                  onClick={() => scrollTo(sectionId)}
+                  className={`px-3 py-2 text-sm font-medium transition-colors rounded-md ${
+                    isActive
+                      ? "text-primary bg-primary/10"
+                      : "text-foreground/70 hover:text-foreground hover:bg-accent/50"
+                  }`}
+                >
+                  {link.label}
+                </button>
+              );
+            })}
           </nav>
 
           {/* Right actions */}
@@ -309,15 +340,23 @@ export default function LandingPage() {
             className="lg:hidden border-t border-border/50 bg-background/95 backdrop-blur-xl"
           >
             <div className="px-4 py-3 space-y-1">
-              {navLinks.map((link) => (
-                <button
-                  key={link.label}
-                  onClick={() => scrollTo(link.href.replace("#", ""))}
-                  className="block w-full text-left px-3 py-2.5 text-sm text-muted-foreground hover:text-foreground rounded-md hover:bg-accent/50"
-                >
-                  {link.label}
-                </button>
-              ))}
+              {navLinks.map((link) => {
+                const sectionId = link.href.replace("#", "");
+                const isActive = activeSection === sectionId;
+                return (
+                  <button
+                    key={link.label}
+                    onClick={() => scrollTo(sectionId)}
+                    className={`block w-full text-left px-3 py-2.5 text-sm rounded-md ${
+                      isActive
+                        ? "text-primary bg-primary/10 font-medium"
+                        : "text-foreground/70 hover:text-foreground hover:bg-accent/50"
+                    }`}
+                  >
+                    {link.label}
+                  </button>
+                );
+              })}
               <Button variant="outline" className="w-full mt-2" onClick={() => navigate("/login")}>
                 Sign In
               </Button>
@@ -534,10 +573,10 @@ export default function LandingPage() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.08 }}
-                className="p-6 rounded-2xl border border-border/60 bg-card hover:shadow-md transition-all group hover:border-primary/20"
+                className="p-6 rounded-2xl border border-border/60 bg-card hover:shadow-lg hover:-translate-y-1 transition-all duration-200 group hover:border-primary/30"
               >
-                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-3 group-hover:bg-primary/15 transition-colors">
-                  <format.icon className="h-5 w-5 text-primary" />
+                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-4 group-hover:bg-primary/15 group-hover:scale-110 transition-all">
+                  <format.icon className="h-6 w-6 text-primary" />
                 </div>
                 <h3 className="font-semibold mb-1.5">{format.title}</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">{format.desc}</p>

@@ -96,8 +96,18 @@ interface DynamicQuestionnaire {
   existingAnswers?: Record<string, any>;
 }
 
-export function OnboardingProfile({ onComplete }: { onComplete?: () => void }) {
-  const [open, setOpen] = useState(true);
+export function OnboardingProfile({ onComplete, isEditing, externalOpen, onOpenChange }: { 
+  onComplete?: () => void;
+  isEditing?: boolean;
+  externalOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const [internalOpen, setInternalOpen] = useState(true);
+  const open = externalOpen !== undefined ? externalOpen : internalOpen;
+  const setOpen = (v: boolean) => {
+    setInternalOpen(v);
+    onOpenChange?.(v);
+  };
   const [step, setStep] = useState(0);
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -200,14 +210,14 @@ export function OnboardingProfile({ onComplete }: { onComplete?: () => void }) {
   // and there was no error, auto-dismiss instead of showing fallback
   const alreadyCompleted = !loadingQ && !questErr && dynamicQ === null;
   useEffect(() => {
-    if (alreadyCompleted) {
+    if (alreadyCompleted && !isEditing) {
       setOpen(false);
       onComplete?.();
     }
   }, [alreadyCompleted]);
 
   // Don't show dialog while loading CMS questionnaire
-  if (loadingQ || alreadyCompleted) return null;
+  if (loadingQ || (alreadyCompleted && !isEditing)) return null;
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) handleDismiss(); }}>

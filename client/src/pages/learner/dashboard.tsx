@@ -24,7 +24,7 @@ import { AssessmentTrendWidget } from "@/components/assessment-trend-widget";
 import { NewArrivalsWidget } from "@/components/new-arrivals-widget";
 import { Badge } from "@/components/ui/badge";
 import type { CMSProductWithProgress } from "@shared/schema";
-import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play, Sparkles, Star } from "lucide-react";
+import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play, Sparkles, Star, Pencil } from "lucide-react";
 import { PageTransition, StaggerContainer, StaggerItem, FadeIn } from "@/components/motion";
 import { ProductThumbnail } from "@/components/product-thumbnail";
 import { formatDuration } from "@/lib/utils";
@@ -40,6 +40,7 @@ interface DashboardStats {
 export default function LearnerDashboard() {
   const [, navigate] = useLocation();
   const [profileDismissed, setProfileDismissed] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
 
   const { data: enrolledProducts, isLoading: productsLoading } = useQuery<CMSProductWithProgress[]>({
     queryKey: ["/api/learner/product-enrollments"],
@@ -89,6 +90,29 @@ export default function LearnerDashboard() {
 
         {showOnboarding && (
           <OnboardingProfile onComplete={() => setProfileDismissed(true)} />
+        )}
+        {!showOnboarding && learnerProfile?.completedAt && (
+          <>
+            {editingProfile && (
+              <OnboardingProfile
+                isEditing
+                externalOpen={editingProfile}
+                onOpenChange={setEditingProfile}
+                onComplete={() => setEditingProfile(false)}
+              />
+            )}
+            <div className="flex justify-end">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setEditingProfile(true)}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <Pencil className="h-3.5 w-3.5 mr-1.5" />
+                Edit Learning Preferences
+              </Button>
+            </div>
+          </>
         )}
         {lastAccessedProduct && (
           <FadeIn>

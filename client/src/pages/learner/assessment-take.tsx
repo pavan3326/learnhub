@@ -17,6 +17,17 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
 import { BadgeCelebrationModal } from "@/components/badge-celebration";
 import { LoadingWithTips, SteppedLoader } from "@/components/ui/animated-components";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { 
   ArrowLeft, 
   ArrowRight, 
@@ -287,8 +298,10 @@ export default function AssessmentTake() {
   const progress = questions.length > 0 ? (answeredCount / questions.length) * 100 : 0;
   const isTimeWarning = timeLeft !== null && timeLeft < 60;
 
+  const unansweredCount = questions.length - answeredCount;
+
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6">
+    <div className="p-6 max-w-4xl mx-auto space-y-6 overflow-y-auto">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold" data-testid="text-assessment-title">{assessment.title}</h1>
@@ -531,14 +544,33 @@ export default function AssessmentTake() {
               <ArrowRight className="h-4 w-4 ml-2" />
             </Button>
           ) : (
-            <Button
-              onClick={() => submitMutation.mutate()}
-              disabled={submitMutation.isPending}
-              data-testid="button-submit-assessment"
-            >
-              <Send className="h-4 w-4 mr-2" />
-              {submitMutation.isPending ? "Submitting..." : "Submit Assessment"}
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  disabled={submitMutation.isPending}
+                  data-testid="button-submit-assessment"
+                >
+                  <Send className="h-4 w-4 mr-2" />
+                  {submitMutation.isPending ? "Submitting..." : "Submit Assessment"}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Submit Assessment?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {unansweredCount > 0
+                      ? `You have ${unansweredCount} unanswered question${unansweredCount !== 1 ? "s" : ""}. Once submitted, you cannot change your answers.`
+                      : "Once submitted, you cannot change your answers. Are you sure you want to submit?"}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Review Answers</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => submitMutation.mutate()}>
+                    Submit Now
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
         </div>
       </div>

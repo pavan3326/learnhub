@@ -1,4 +1,4 @@
-import { Switch, Route, Redirect } from "wouter";
+import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -10,7 +10,8 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { CommandPalette } from "@/components/command-palette";
-import { lazy, Suspense } from "react";
+import { KeyboardShortcutsDialog } from "@/components/keyboard-shortcuts-dialog";
+import { lazy, Suspense, useEffect, useRef } from "react";
 
 // Eagerly loaded (critical path)
 import LoginPage from "@/pages/login";
@@ -143,6 +144,17 @@ function ProtectedRoute({
 
 function AuthenticatedRouter() {
   const { user, hasConsoleAccess } = useAuth();
+
+  // Scroll to top on route change
+  const [location] = useLocation();
+  const prevLocation = useRef(location);
+  useEffect(() => {
+    if (location !== prevLocation.current) {
+      prevLocation.current = location;
+      const main = document.getElementById("main-content");
+      if (main) main.scrollTo(0, 0);
+    }
+  }, [location]);
 
   if (!user) {
     return <Redirect to="/landing" />;
@@ -277,6 +289,7 @@ function AuthenticatedRouter() {
         </div>
         <MobileBottomNav />
         <CommandPalette />
+        <KeyboardShortcutsDialog />
       </div>
     </SidebarProvider>
   );

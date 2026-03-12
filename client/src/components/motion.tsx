@@ -1,4 +1,4 @@
-import { motion, type Variants } from "framer-motion";
+import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { type ReactNode } from "react";
 
 // Stagger container — wraps any list of children so they animate in sequence
@@ -37,10 +37,11 @@ export function StaggerContainer({
   children: ReactNode;
   className?: string;
 }) {
+  const prefersReduced = useReducedMotion();
   return (
     <motion.div
       variants={containerVariants}
-      initial="hidden"
+      initial={prefersReduced ? "visible" : "hidden"}
       animate="visible"
       className={className}
     >
@@ -74,11 +75,12 @@ export function FadeIn({
   className?: string;
   delay?: number;
 }) {
+  const prefersReduced = useReducedMotion();
   return (
     <motion.div
-      initial={{ opacity: 0 }}
+      initial={prefersReduced ? { opacity: 1 } : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.4, delay }}
+      transition={{ duration: prefersReduced ? 0 : 0.4, delay: prefersReduced ? 0 : delay }}
       className={className}
     >
       {children}
@@ -117,11 +119,12 @@ export function PageTransition({
   children: ReactNode;
   className?: string;
 }) {
+  const prefersReduced = useReducedMotion();
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={prefersReduced ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: "easeOut" }}
+      transition={prefersReduced ? { duration: 0 } : { duration: 0.3, ease: "easeOut" }}
       className={className}
     >
       {children}
@@ -139,10 +142,11 @@ export function HoverScale({
   className?: string;
   scale?: number;
 }) {
+  const prefersReduced = useReducedMotion();
   return (
     <motion.div
-      whileHover={{ scale, y: -2 }}
-      whileTap={{ scale: 0.98 }}
+      whileHover={prefersReduced ? {} : { scale, y: -2 }}
+      whileTap={prefersReduced ? {} : { scale: 0.98 }}
       transition={{ type: "spring", stiffness: 400, damping: 17 }}
       className={className}
     >
