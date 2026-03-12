@@ -8,14 +8,14 @@ interface LearnHubLogoProps extends SVGProps<SVGSVGElement> {
   className?: string;
 }
 
-/* Hexagonal satellite positions — center (32,32), radius 20 */
+/* Hexagonal satellite positions — center (32,32), radius 19 */
 const SAT = [
-  [32, 12],     // top
-  [49.3, 22],   // top-right
-  [49.3, 42],   // bottom-right
-  [32, 52],     // bottom
-  [14.7, 42],   // bottom-left
-  [14.7, 22],   // top-left
+  [32, 13],     // top
+  [48.5, 22.5], // top-right
+  [48.5, 41.5], // bottom-right
+  [32, 51],     // bottom
+  [15.5, 41.5], // bottom-left
+  [15.5, 22.5], // top-left
 ] as const;
 
 export function LearnHubLogo({
@@ -24,9 +24,8 @@ export function LearnHubLogo({
   ...props
 }: LearnHubLogoProps) {
   const gid = "lh-g";
-  const stroke =
+  const mainFill =
     variant === "color" ? `url(#${gid})` : variant === "white" ? "#fff" : "currentColor";
-  const fill = stroke;
   const cutout =
     variant === "color" ? "#fff" : variant === "white" ? "#1e293b" : "var(--background,#fff)";
 
@@ -48,25 +47,25 @@ export function LearnHubLogo({
         </defs>
       )}
 
-      {/* Hexagonal ring */}
+      {/* Hexagonal ring — thick bold connections */}
       {SAT.map(([x, y], i) => {
         const [nx, ny] = SAT[(i + 1) % 6];
-        return <line key={`r${i}`} x1={x} y1={y} x2={nx} y2={ny} stroke={stroke} strokeWidth="2.5" strokeLinecap="round" />;
+        return <line key={`r${i}`} x1={x} y1={y} x2={nx} y2={ny} stroke={mainFill} strokeWidth="3.5" strokeLinecap="round" />;
       })}
 
-      {/* Spokes — center to satellites */}
+      {/* Spokes — center to each satellite */}
       {SAT.map(([x, y], i) => (
-        <line key={`s${i}`} x1={32} y1={32} x2={x} y2={y} stroke={stroke} strokeWidth="2.5" strokeLinecap="round" />
+        <line key={`s${i}`} x1={32} y1={32} x2={x} y2={y} stroke={mainFill} strokeWidth="3.5" strokeLinecap="round" />
       ))}
 
-      {/* Satellite nodes */}
+      {/* Satellite nodes — bold filled circles */}
       {SAT.map(([x, y], i) => (
-        <circle key={`n${i}`} cx={x} cy={y} r="5" fill={fill} />
+        <circle key={`n${i}`} cx={x} cy={y} r="6.5" fill={mainFill} />
       ))}
 
-      {/* Central hub — donut */}
-      <circle cx="32" cy="32" r="9" fill={fill} />
-      <circle cx="32" cy="32" r="4" fill={cutout} />
+      {/* Central hub — large prominent donut */}
+      <circle cx="32" cy="32" r="11" fill={mainFill} />
+      <circle cx="32" cy="32" r="5" fill={cutout} />
     </svg>
   );
 }
