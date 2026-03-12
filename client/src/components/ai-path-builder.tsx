@@ -39,7 +39,12 @@ import {
   Eye,
   Medal,
   ClipboardCheck,
+  Filter,
+  ChevronDown,
+  ChevronUp,
+  Package,
 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useLocation } from "wouter";
 
 interface PathUnit {
@@ -90,6 +95,14 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
   const [acceptedClusterPaths, setAcceptedClusterPaths] = useState<Set<number>>(new Set());
   const [acceptingClusterIndex, setAcceptingClusterIndex] = useState<number | null>(null);
   const [selectedExtendPathId, setSelectedExtendPathId] = useState("");
+  const [scopeExpanded, setScopeExpanded] = useState(false);
+  const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
+
+  // Fetch products for scope picker
+  const { data: allProducts } = useQuery<Array<{ productId: string; title: string; status: string }>>({
+    queryKey: ["/api/cms/products"],
+    enabled: open,
+  });
 
   // Fetch existing paths for Extend tab dropdown
   const { data: existingPaths } = useQuery<Array<{ pathId: string; title: string; status: string }>>({ 
@@ -102,10 +115,12 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
   // Mode 1: Goal-driven generation
   const goalMutation = useMutation({
     mutationFn: async () => {
+      const productIds = selectedProductIds.size > 0 ? Array.from(selectedProductIds) : undefined;
       return await apiRequest("POST", "/api/cms/ai/generate-path", {
         goal,
         maxDurationMins: maxDuration ? parseInt(maxDuration) : undefined,
         maxUnits: maxUnits ? parseInt(maxUnits) : undefined,
+        productIds,
       }) as PathSuggestion;
     },
     onSuccess: (data: PathSuggestion) => {
@@ -120,7 +135,10 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
   // Mode 2: Content clustering
   const clusterMutation = useMutation({
     mutationFn: async () => {
-      return await apiRequest("POST", "/api/cms/ai/cluster-paths", {}) as ClusterResult;
+      const productIds = selectedProductIds.size > 0 ? Array.from(selectedProductIds) : undefined;
+      return await apiRequest("POST", "/api/cms/ai/cluster-paths", {
+        productIds,
+      }) as ClusterResult;
     },
     onSuccess: (data: ClusterResult) => {
       setClusterResult(data);
@@ -194,6 +212,8 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
     setGoal("");
     setMaxDuration("");
     setMaxUnits("");
+    setSelectedProductIds(new Set());
+    setScopeExpanded(false);
   };
 
   const isLoading = goalMutation.isPending || clusterMutation.isPending || extendMutation.isPending;
@@ -266,6 +286,61 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
                     />
                   </div>
                 </div>
+
+                {/* Content Scope Picker */}
+                <div className="border rounded-lg">
+                  <button
+                    type="button"
+                    className="flex items-center justify-between w-full p-3 text-sm font-medium hover:bg-muted/50 transition-colors"
+                    onClick={() => setScopeExpanded(!scopeExpanded)}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Filter className="h-4 w-4 text-muted-foreground" />
+                      Content Scope
+                      {selectedProductIds.size > 0 && (
+                        <Badge variant="secondary" className="text-xs">{selectedProductIds.size} product{selectedProductIds.size > 1 ? "s" : ""} selected</Badge>
+                      )}
+                      {selectedProductIds.size === 0 && (
+                        <span className="text-muted-foreground font-normal">All content</span>
+                      )}
+                    </span>
+                    {scopeExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </button>
+                  {scopeExpanded && (
+                    <div className="px-3 pb-3 space-y-2 border-t">
+                      <p className="text-xs text-muted-foreground pt-2">Narrow the content catalog AI draws from. Leave all unchecked to use the full catalog.</p>
+                      {(allProducts ?? []).filter(p => p.status === "published").length === 0 ? (
+                        <p className="text-xs text-muted-foreground italic">No published products found.</p>
+                      ) : (
+                        <div className="grid gap-1.5 max-h-40 overflow-auto">
+                          {(allProducts ?? []).filter(p => p.status === "published").map(product => (
+                            <label key={product.productId} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-muted/50 rounded px-2 py-1">
+                              <Checkbox
+                                checked={selectedProductIds.has(product.productId)}
+                                onCheckedChange={(checked) => {
+                                  setSelectedProductIds(prev => {
+                                    const next = new Set(prev);
+                                    if (checked) next.add(product.productId);
+                                    else next.delete(product.productId);
+                                    return next;
+                                  });
+                                }}
+                              />
+                              <Package className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              {product.title}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                      {selectedProductIds.size > 0 && (
+                        <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => setSelectedProductIds(new Set())}>
+                          Clear selection
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex items-center gap-2">
                   <Switch checked={generateBadge} onCheckedChange={setGenerateBadge} id="badge" />
                   <Label htmlFor="badge" className="flex items-center gap-1">
@@ -292,8 +367,63 @@ export function AIPathBuilder({ open, onOpenChange, existingPathId }: Props) {
 
               <TabsContent value="cluster" className="space-y-4 mt-4">
                 <Card className="p-4">
-                  <p className="text-sm text-muted-foreground">AI will analyze all your published content and identify natural learning path clusters based on topic overlap, skill progression, and difficulty levels.</p>
+                  <p className="text-sm text-muted-foreground">AI will analyze your published content and identify natural learning path clusters based on topic overlap, skill progression, and difficulty levels.</p>
                 </Card>
+
+                {/* Content Scope Picker */}
+                <div className="border rounded-lg">
+                  <button
+                    type="button"
+                    className="flex items-center justify-between w-full p-3 text-sm font-medium hover:bg-muted/50 transition-colors"
+                    onClick={() => setScopeExpanded(!scopeExpanded)}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Filter className="h-4 w-4 text-muted-foreground" />
+                      Content Scope
+                      {selectedProductIds.size > 0 && (
+                        <Badge variant="secondary" className="text-xs">{selectedProductIds.size} product{selectedProductIds.size > 1 ? "s" : ""} selected</Badge>
+                      )}
+                      {selectedProductIds.size === 0 && (
+                        <span className="text-muted-foreground font-normal">All content</span>
+                      )}
+                    </span>
+                    {scopeExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </button>
+                  {scopeExpanded && (
+                    <div className="px-3 pb-3 space-y-2 border-t">
+                      <p className="text-xs text-muted-foreground pt-2">Select products to narrow content scope. Leave all unchecked to use the full catalog.</p>
+                      {(allProducts ?? []).filter(p => p.status === "published").length === 0 ? (
+                        <p className="text-xs text-muted-foreground italic">No published products found.</p>
+                      ) : (
+                        <div className="grid gap-1.5 max-h-40 overflow-auto">
+                          {(allProducts ?? []).filter(p => p.status === "published").map(product => (
+                            <label key={product.productId} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-muted/50 rounded px-2 py-1">
+                              <Checkbox
+                                checked={selectedProductIds.has(product.productId)}
+                                onCheckedChange={(checked) => {
+                                  setSelectedProductIds(prev => {
+                                    const next = new Set(prev);
+                                    if (checked) next.add(product.productId);
+                                    else next.delete(product.productId);
+                                    return next;
+                                  });
+                                }}
+                              />
+                              <Package className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              {product.title}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                      {selectedProductIds.size > 0 && (
+                        <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => setSelectedProductIds(new Set())}>
+                          Clear selection
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex items-center gap-2">
                   <Switch checked={generateBadge} onCheckedChange={setGenerateBadge} id="badge-cluster" />
                   <Label htmlFor="badge-cluster" className="flex items-center gap-1">

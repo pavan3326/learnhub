@@ -149,7 +149,7 @@ export default function CMSModules() {
             <Card key={module.moduleId} className="hover-elevate" data-testid={`card-module-${module.moduleId}`}>
               <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
                 <div className="flex-1 min-w-0">
-                  <CardTitle className="text-lg truncate">{module.title}</CardTitle>
+                  <CardTitle className="text-lg break-words">{module.title}</CardTitle>
                   <CardDescription className="text-sm">{module.moduleKey}</CardDescription>
                 </div>
                 <DropdownMenu>

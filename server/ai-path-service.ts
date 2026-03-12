@@ -294,11 +294,33 @@ export async function generatePathFromGoal(
     maxDurationMins?: number;
     difficultyRange?: string;
     maxUnits?: number;
+    productIds?: string[];
+    unitIds?: string[];
   }
 ): Promise<PathSuggestion> {
   const catalog = await gatherContentCatalog();
 
-  const catalogText = buildCatalogText(catalog);
+  // Filter catalog if content scope is specified
+  let scopedUnits = catalog.units;
+  if (options?.productIds?.length || options?.unitIds?.length) {
+    const selectedUnitIds = new Set<string>();
+    if (options.unitIds) options.unitIds.forEach(id => selectedUnitIds.add(id));
+    if (options.productIds) {
+      for (const product of catalog.products) {
+        if (options.productIds.includes(product.productId)) {
+          for (const mod of product.modules) {
+            mod.unitIds.forEach(id => selectedUnitIds.add(id));
+          }
+        }
+      }
+    }
+    if (selectedUnitIds.size > 0) {
+      scopedUnits = catalog.units.filter(u => selectedUnitIds.has(u.unitId));
+    }
+  }
+
+  const scopedCatalog = { units: scopedUnits, products: catalog.products };
+  const catalogText = buildCatalogText(scopedCatalog);
   const userPrompt = `LEARNING GOAL:
 ${goal}
 
@@ -318,7 +340,7 @@ Select and sequence the most relevant units from the catalog to create a learnin
   });
 
   const parsed = parseJsonObject(result);
-  return validatePathSuggestion(parsed, catalog.units);
+  return validatePathSuggestion(parsed, scopedUnits);
 }
 
 // ─── Mode 2: Content-First Clustering ──────────────────────────────────────

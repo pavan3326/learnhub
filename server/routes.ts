@@ -368,12 +368,18 @@ export async function registerRoutes(
   // ─── Public Landing Page Stats (no auth required) ───
   app.get("/api/public/stats", async (req, res) => {
     try {
-      const [[productsResult], [pathsResult], [certsResult], [badgesResult], [learnersResult]] = await Promise.all([
+      const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000);
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 1000);
+
+      const [[productsResult], [pathsResult], [certsResult], [badgesResult], [learnersResult], [activeNow], [recentActive], [unitsCompleted]] = await Promise.all([
         db.select({ value: count() }).from(cmsProducts),
         db.select({ value: count() }).from(cmsLearningPaths),
         db.select({ value: count() }).from(cmsCertifications),
         db.select({ value: count() }).from(issuedBadges),
         db.select({ value: count() }).from(users),
+        db.select({ value: count() }).from(userSessions).where(gte(userSessions.createdAt, fifteenMinAgo)),
+        db.select({ value: count() }).from(users).where(gte(users.lastLoginAt, thirtyDaysAgo)),
+        db.select({ value: count() }).from(cmsUnitProgress).where(eq(cmsUnitProgress.status, "completed")),
       ]);
       res.json({
         productAcademies: productsResult?.value ?? 0,
@@ -381,6 +387,9 @@ export async function registerRoutes(
         certifications: certsResult?.value ?? 0,
         badgesEarned: badgesResult?.value ?? 0,
         activeLearners: learnersResult?.value ?? 0,
+        activeNow: activeNow?.value ?? 0,
+        activeLastMonth: recentActive?.value ?? 0,
+        unitsCompleted: unitsCompleted?.value ?? 0,
       });
     } catch (error) {
       console.error("Public stats error:", error);
@@ -5062,13 +5071,13 @@ export async function registerRoutes(
       const authResult = await requireSystemRole(req, res, ['admin', 'author']);
       if (!authResult) return;
 
-      const { goal, maxDurationMins, difficultyRange, maxUnits } = req.body;
+      const { goal, maxDurationMins, difficultyRange, maxUnits, productIds, unitIds } = req.body;
       if (!goal || typeof goal !== "string" || goal.trim().length < 10) {
         return res.status(400).json({ error: "goal must be a string with at least 10 characters" });
       }
 
       const { generatePathFromGoal } = await import("./ai-path-service");
-      const suggestion = await generatePathFromGoal(goal.trim(), { maxDurationMins, difficultyRange, maxUnits });
+      const suggestion = await generatePathFromGoal(goal.trim(), { maxDurationMins, difficultyRange, maxUnits, productIds, unitIds });
       res.json(suggestion);
     } catch (error: any) {
       console.error("AI path generation error:", error);

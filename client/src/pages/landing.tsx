@@ -225,7 +225,7 @@ const roles = [
 export default function LandingPage() {
   const [, navigate] = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [stats, setStats] = useState({ productAcademies: 0, learningPaths: 0, certifications: 0, badgesEarned: 0, activeLearners: 0 });
+  const [stats, setStats] = useState({ productAcademies: 0, learningPaths: 0, certifications: 0, badgesEarned: 0, activeLearners: 0, activeNow: 0, activeLastMonth: 0, unitsCompleted: 0 });
   const [archView, setArchView] = useState<"functional" | "technical" | "deployment">("functional");
 
   useEffect(() => {
@@ -364,19 +364,39 @@ export default function LandingPage() {
               </Button>
             </motion.div>
 
+            {/* Live activity banner */}
+            {stats.activeNow > 0 && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.5, delay: 0.35 }}
+                className="mt-10 flex items-center justify-center gap-2 text-sm text-muted-foreground"
+              >
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500" />
+                </span>
+                <span><strong className="text-foreground">{stats.activeNow}</strong> {stats.activeNow === 1 ? 'learner' : 'learners'} active right now</span>
+                {stats.activeLastMonth > 0 && (
+                  <span className="hidden sm:inline">· <strong className="text-foreground">{stats.activeLastMonth.toLocaleString()}</strong> active this month</span>
+                )}
+              </motion.div>
+            )}
+
             {/* Stats strip */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.4 }}
-              className="mt-14 grid grid-cols-2 sm:grid-cols-5 gap-4 sm:gap-6 max-w-4xl mx-auto"
+              className="mt-8 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4 sm:gap-6 max-w-5xl mx-auto"
             >
               {[
                 { label: "Product Academies", value: stats.productAcademies },
                 { label: "Learning Paths", value: stats.learningPaths },
+                { label: "Units Completed", value: stats.unitsCompleted },
                 { label: "Certifications", value: stats.certifications },
                 { label: "Badges Earned", value: stats.badgesEarned },
-                { label: "Active Learners", value: stats.activeLearners },
+                { label: "Registered Learners", value: stats.activeLearners },
               ].map((stat) => (
                 <div key={stat.label} className="text-center">
                   <div className="text-2xl sm:text-3xl font-bold text-foreground">
