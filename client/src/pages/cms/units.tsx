@@ -192,7 +192,7 @@ export default function CMSUnits() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <TypeIcon className="h-4 w-4 text-muted-foreground" />
-                      <CardTitle className="text-lg truncate">{unit.title}</CardTitle>
+                      <CardTitle className="text-lg break-words">{unit.title}</CardTitle>
                     </div>
                     <CardDescription className="text-sm">{unit.contentKey}</CardDescription>
                   </div>

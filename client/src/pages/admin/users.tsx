@@ -232,13 +232,13 @@ export default function UserManagement() {
       ),
     },
     {
-      key: "lastLogin",
+      key: "lastLoginAt",
       header: "Last Login",
       sortable: true,
       render: (user: User) =>
-        user.lastLogin ? (
+        user.lastLoginAt ? (
           <span className="text-sm text-muted-foreground">
-            {formatDistanceToNow(new Date(user.lastLogin), { addSuffix: true })}
+            {formatDistanceToNow(new Date(user.lastLoginAt), { addSuffix: true })}
           </span>
         ) : (
           <span className="text-sm text-muted-foreground">Never</span>
