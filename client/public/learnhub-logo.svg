@@ -9,8 +9,10 @@
     <!-- Cross-connections between adjacent nodes -->
     <line x1="31" y1="9" x2="49" y2="14"/>
     <line x1="49" y1="14" x2="53" y2="33"/>
+    <line x1="53" y1="33" x2="47" y2="50"/>
     <line x1="47" y1="50" x2="30" y2="55"/>
     <line x1="30" y1="55" x2="13" y2="48"/>
+    <line x1="13" y1="48" x2="10" y2="29"/>
     <line x1="10" y1="29" x2="16" y2="12"/>
     <line x1="16" y1="12" x2="31" y2="9"/>
     <!-- Spokes from center -->
