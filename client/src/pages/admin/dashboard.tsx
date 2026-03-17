@@ -24,12 +24,22 @@ import {
   MessageSquare,
   Activity,
   Settings,
+  Database,
+  HardDrive,
+  Mail,
+  Brain,
+  KeyRound,
 } from "lucide-react";
 
+type HealthStatus = "healthy" | "degraded" | "down";
+
 interface SystemHealth {
-  cms: "healthy" | "degraded" | "down";
-  email: "healthy" | "degraded" | "down";
-  database: "healthy" | "degraded" | "down";
+  database: HealthStatus;
+  fileStorage: HealthStatus;
+  email: HealthStatus;
+  ai: HealthStatus;
+  sessionStore: HealthStatus;
+  storageProvider: string;
 }
 
 export default function AdminDashboard() {
@@ -219,23 +229,29 @@ export default function AdminDashboard() {
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
-            <div className="space-y-4">
+            <div className="space-y-3">
               {[
-                { name: "CMS Console", key: "cms" as const },
-                { name: "Email Service", key: "email" as const },
-                { name: "Database", key: "database" as const },
+                { name: "PostgreSQL", key: "database" as const, icon: Database },
+                { name: `File Storage (${health?.storageProvider || "local"})`, key: "fileStorage" as const, icon: HardDrive },
+                { name: "Email Service", key: "email" as const, icon: Mail },
+                { name: "AI Services (OpenAI)", key: "ai" as const, icon: Brain },
+                { name: "Session Store", key: "sessionStore" as const, icon: KeyRound },
               ].map((service) => {
                 const status = health?.[service.key] || "healthy";
-                const Icon = healthIcons[status];
+                const StatusIcon = healthIcons[status];
+                const ServiceIcon = service.icon;
                 return (
                   <div
                     key={service.key}
                     className="flex items-center justify-between p-3 rounded-lg bg-muted/50"
                     data-testid={`health-${service.key}`}
                   >
-                    <span className="font-medium">{service.name}</span>
+                    <div className="flex items-center gap-2">
+                      <ServiceIcon className="h-4 w-4 text-muted-foreground" />
+                      <span className="font-medium text-sm">{service.name}</span>
+                    </div>
                     <Badge className={healthColors[status]}>
-                      <Icon className="h-3.5 w-3.5 mr-1" />
+                      <StatusIcon className="h-3.5 w-3.5 mr-1" />
                       {status.charAt(0).toUpperCase() + status.slice(1)}
                     </Badge>
                   </div>

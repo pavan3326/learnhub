@@ -2,200 +2,150 @@ import { TopBar } from "@/components/top-bar";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import {
   CheckCircle2,
   XCircle,
   AlertTriangle,
-  Settings,
-  ExternalLink,
   RefreshCw,
   Database,
   Mail,
-  Cloud,
-  Lock,
-  Webhook,
+  HardDrive,
+  Brain,
+  KeyRound,
 } from "lucide-react";
-import { useState } from "react";
-import { useToast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
 
-interface Integration {
+type HealthStatus = "healthy" | "degraded" | "down";
+
+interface SystemHealth {
+  database: HealthStatus;
+  fileStorage: HealthStatus;
+  email: HealthStatus;
+  ai: HealthStatus;
+  sessionStore: HealthStatus;
+  storageProvider: string;
+}
+
+interface ServiceInfo {
   id: string;
   name: string;
   description: string;
   icon: typeof Database;
   category: string;
-  status: "connected" | "disconnected" | "error";
-  enabled: boolean;
-  lastSync?: string;
-  configRequired?: boolean;
+  healthKey: keyof Omit<SystemHealth, "storageProvider">;
+  details: (health: SystemHealth | undefined) => string;
 }
 
-const integrations: Integration[] = [
+const services: ServiceInfo[] = [
   {
     id: "postgres",
     name: "PostgreSQL Database",
-    description: "Primary data storage for users, courses, and progress",
+    description: "Primary data store — users, courses, enrollments, content, and analytics",
     icon: Database,
-    category: "Data",
-    status: "connected",
-    enabled: true,
-    lastSync: "Active",
+    category: "Core Infrastructure",
+    healthKey: "database",
+    details: () => "Drizzle ORM · Connection pool (max 50) · Schema: learnhub",
   },
   {
-    id: "strapi",
-    name: "Strapi CMS",
-    description: "Content management system for course content",
-    icon: Cloud,
-    category: "Content",
-    status: "connected",
-    enabled: true,
-    lastSync: "2 minutes ago",
+    id: "session-store",
+    name: "Session Store",
+    description: "Server-side session management backed by PostgreSQL (connect-pg-simple)",
+    icon: KeyRound,
+    category: "Core Infrastructure",
+    healthKey: "sessionStore",
+    details: () => "12h max session · 30min idle timeout · Concurrent session control",
+  },
+  {
+    id: "file-storage",
+    name: "File Storage",
+    description: "Media library, SCORM packages, avatars, and TTS audio files",
+    icon: HardDrive,
+    category: "Storage",
+    healthKey: "fileStorage",
+    details: (h) => {
+      const provider = h?.storageProvider || "local";
+      const labels: Record<string, string> = {
+        local: "Local filesystem (./storage)",
+        gcs: "Google Cloud Storage",
+        s3: "Amazon S3",
+        replit: "Replit Object Storage",
+      };
+      return `Provider: ${labels[provider] || provider}`;
+    },
   },
   {
     id: "email",
-    name: "Email Service (SMTP)",
-    description: "Send notifications and reminders to users",
+    name: "Email Service",
+    description: "Transactional email for notifications, reminders, and enrollment confirmations",
     icon: Mail,
     category: "Communication",
-    status: "connected",
-    enabled: true,
-    lastSync: "Active",
+    healthKey: "email",
+    details: () => "Providers: SendGrid · Resend (fallback)",
   },
   {
-    id: "sso",
-    name: "Single Sign-On (SAML)",
-    description: "Enterprise authentication with your identity provider",
-    icon: Lock,
-    category: "Authentication",
-    status: "disconnected",
-    enabled: false,
-    configRequired: true,
-  },
-  {
-    id: "webhook",
-    name: "Webhooks",
-    description: "Send events to external systems",
-    icon: Webhook,
-    category: "Automation",
-    status: "disconnected",
-    enabled: false,
-    configRequired: true,
+    id: "ai",
+    name: "AI Services (OpenAI)",
+    description: "Content generation, taxonomy tagging, badge creation, tips, TTS voice-over",
+    icon: Brain,
+    category: "AI & Intelligence",
+    healthKey: "ai",
+    details: () => "GPT-4o-mini · TTS (Nova voice) · JSON structured output",
   },
 ];
 
+const statusConfig = {
+  healthy: {
+    color: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300",
+    icon: CheckCircle2,
+    label: "Healthy",
+  },
+  degraded: {
+    color: "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300",
+    icon: AlertTriangle,
+    label: "Degraded",
+  },
+  down: {
+    color: "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300",
+    icon: XCircle,
+    label: "Down",
+  },
+};
+
 export default function Integrations() {
-  const { toast } = useToast();
-  const [integrationList, setIntegrationList] = useState(integrations);
-  const [selectedIntegration, setSelectedIntegration] = useState<Integration | null>(null);
-  const [isConfigOpen, setIsConfigOpen] = useState(false);
+  const { data: health, isLoading, refetch, dataUpdatedAt } = useQuery<SystemHealth>({
+    queryKey: ["/api/admin/health"],
+    refetchInterval: 30_000,
+  });
 
-  const handleToggleIntegration = (integrationId: string) => {
-    const integration = integrationList.find((i) => i.id === integrationId);
-    if (integration?.configRequired && !integration.enabled) {
-      setSelectedIntegration(integration);
-      setIsConfigOpen(true);
-      return;
-    }
+  const healthyCt = health
+    ? Object.entries(health).filter(([k, v]) => k !== "storageProvider" && v === "healthy").length
+    : 0;
+  const degradedCt = health
+    ? Object.entries(health).filter(([k, v]) => k !== "storageProvider" && v === "degraded").length
+    : 0;
+  const downCt = health
+    ? Object.entries(health).filter(([k, v]) => k !== "storageProvider" && v === "down").length
+    : 0;
 
-    setIntegrationList(
-      integrationList.map((i) =>
-        i.id === integrationId
-          ? {
-              ...i,
-              enabled: !i.enabled,
-              status: !i.enabled ? "connected" : "disconnected",
-            }
-          : i
-      )
-    );
-
-    toast({
-      title: integration?.enabled ? "Integration disabled" : "Integration enabled",
-      description: `${integration?.name} has been ${
-        integration?.enabled ? "disabled" : "enabled"
-      }.`,
-    });
-  };
-
-  const handleSync = (integrationId: string) => {
-    toast({
-      title: "Syncing...",
-      description: "Synchronization in progress.",
-    });
-
-    setTimeout(() => {
-      setIntegrationList(
-        integrationList.map((i) =>
-          i.id === integrationId ? { ...i, lastSync: "Just now" } : i
-        )
-      );
-      toast({
-        title: "Sync complete",
-        description: "Integration has been synchronized.",
-      });
-    }, 2000);
-  };
-
-  const handleConfigure = () => {
-    if (selectedIntegration) {
-      setIntegrationList(
-        integrationList.map((i) =>
-          i.id === selectedIntegration.id
-            ? { ...i, enabled: true, status: "connected", lastSync: "Just now" }
-            : i
-        )
-      );
-      toast({
-        title: "Integration configured",
-        description: `${selectedIntegration.name} has been configured and enabled.`,
-      });
-    }
-    setIsConfigOpen(false);
-    setSelectedIntegration(null);
-  };
-
-  const statusConfig = {
-    connected: {
-      color: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300",
-      icon: CheckCircle2,
-      label: "Connected",
-    },
-    disconnected: {
-      color: "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400",
-      icon: XCircle,
-      label: "Disconnected",
-    },
-    error: {
-      color: "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300",
-      icon: AlertTriangle,
-      label: "Error",
-    },
-  };
-
-  const categories = Array.from(new Set(integrationList.map((i) => i.category)));
+  const categories = Array.from(new Set(services.map((s) => s.category)));
 
   return (
     <div className="flex flex-col h-full">
-      <TopBar title="Integrations" />
+      <TopBar title="System Services" />
 
       <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="text-muted-foreground">
-            Connect external services and manage integrations
+            Real-time health status of all LearnHub infrastructure services
           </p>
-          <Button variant="outline" className="gap-2">
-            <Settings className="h-4 w-4" />
-            API Settings
+          <Button
+            variant="outline"
+            className="gap-2"
+            onClick={() => refetch()}
+            disabled={isLoading}
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Refresh
           </Button>
         </div>
 
@@ -206,36 +156,30 @@ export default function Integrations() {
                 <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400" />
               </div>
               <div>
-                <p className="text-2xl font-bold">
-                  {integrationList.filter((i) => i.status === "connected").length}
-                </p>
-                <p className="text-sm text-muted-foreground">Active Integrations</p>
+                <p className="text-2xl font-bold">{healthyCt}</p>
+                <p className="text-sm text-muted-foreground">Healthy</p>
               </div>
             </div>
           </Card>
           <Card className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-gray-100 dark:bg-gray-800">
-                <XCircle className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+              <div className="p-2 rounded-lg bg-amber-100 dark:bg-amber-900/30">
+                <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
               </div>
               <div>
-                <p className="text-2xl font-bold">
-                  {integrationList.filter((i) => i.status === "disconnected").length}
-                </p>
-                <p className="text-sm text-muted-foreground">Available to Connect</p>
+                <p className="text-2xl font-bold">{degradedCt}</p>
+                <p className="text-sm text-muted-foreground">Degraded</p>
               </div>
             </div>
           </Card>
           <Card className="p-4">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg bg-red-100 dark:bg-red-900/30">
-                <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
+                <XCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
               </div>
               <div>
-                <p className="text-2xl font-bold">
-                  {integrationList.filter((i) => i.status === "error").length}
-                </p>
-                <p className="text-sm text-muted-foreground">Needs Attention</p>
+                <p className="text-2xl font-bold">{downCt}</p>
+                <p className="text-sm text-muted-foreground">Down</p>
               </div>
             </div>
           </Card>
@@ -247,64 +191,36 @@ export default function Integrations() {
               {category}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {integrationList
-                .filter((i) => i.category === category)
-                .map((integration) => {
-                  const Icon = integration.icon;
-                  const StatusIcon = statusConfig[integration.status].icon;
+              {services
+                .filter((s) => s.category === category)
+                .map((service) => {
+                  const status = health?.[service.healthKey] || "healthy";
+                  const StatusIcon = statusConfig[status].icon;
+                  const ServiceIcon = service.icon;
                   return (
                     <Card
-                      key={integration.id}
+                      key={service.id}
                       className="p-5"
-                      data-testid={`integration-${integration.id}`}
+                      data-testid={`service-${service.id}`}
                     >
                       <div className="flex items-start gap-4">
                         <div className="p-2 rounded-lg bg-primary/10 shrink-0">
-                          <Icon className="h-6 w-6 text-primary" />
+                          <ServiceIcon className="h-6 w-6 text-primary" />
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2 mb-1">
-                            <h4 className="font-semibold">{integration.name}</h4>
-                            <Switch
-                              checked={integration.enabled}
-                              onCheckedChange={() =>
-                                handleToggleIntegration(integration.id)
-                              }
-                              data-testid={`switch-${integration.id}`}
-                            />
-                          </div>
-                          <p className="text-sm text-muted-foreground mb-3">
-                            {integration.description}
-                          </p>
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <Badge className={statusConfig[integration.status].color}>
+                            <h4 className="font-semibold">{service.name}</h4>
+                            <Badge className={statusConfig[status].color}>
                               <StatusIcon className="h-3 w-3 mr-1" />
-                              {statusConfig[integration.status].label}
+                              {statusConfig[status].label}
                             </Badge>
-                            {integration.enabled && integration.lastSync && (
-                              <span className="text-xs text-muted-foreground">
-                                Last sync: {integration.lastSync}
-                              </span>
-                            )}
                           </div>
-                          {integration.enabled && (
-                            <div className="flex gap-2 mt-4">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="gap-1"
-                                onClick={() => handleSync(integration.id)}
-                                data-testid={`button-sync-${integration.id}`}
-                              >
-                                <RefreshCw className="h-3 w-3" />
-                                Sync
-                              </Button>
-                              <Button variant="ghost" size="sm" className="gap-1">
-                                <ExternalLink className="h-3 w-3" />
-                                Configure
-                              </Button>
-                            </div>
-                          )}
+                          <p className="text-sm text-muted-foreground mb-2">
+                            {service.description}
+                          </p>
+                          <p className="text-xs text-muted-foreground/70">
+                            {service.details(health)}
+                          </p>
                         </div>
                       </div>
                     </Card>
@@ -314,64 +230,11 @@ export default function Integrations() {
           </div>
         ))}
 
-        <Dialog open={isConfigOpen} onOpenChange={setIsConfigOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Configure {selectedIntegration?.name}</DialogTitle>
-              <DialogDescription>
-                Enter the required configuration to enable this integration.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4">
-              {selectedIntegration?.id === "sso" && (
-                <>
-                  <div>
-                    <label className="text-sm font-medium mb-2 block">
-                      Identity Provider URL
-                    </label>
-                    <Input placeholder="https://your-idp.com/saml" />
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium mb-2 block">
-                      Entity ID
-                    </label>
-                    <Input placeholder="urn:learnhub:sp" />
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium mb-2 block">
-                      Certificate
-                    </label>
-                    <Input placeholder="Paste your X.509 certificate" />
-                  </div>
-                </>
-              )}
-              {selectedIntegration?.id === "webhook" && (
-                <>
-                  <div>
-                    <label className="text-sm font-medium mb-2 block">
-                      Webhook URL
-                    </label>
-                    <Input placeholder="https://your-app.com/webhook" />
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium mb-2 block">
-                      Secret Key
-                    </label>
-                    <Input type="password" placeholder="Enter secret key" />
-                  </div>
-                </>
-              )}
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsConfigOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleConfigure} data-testid="button-save-config">
-                Save & Enable
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        {dataUpdatedAt > 0 && (
+          <p className="text-xs text-muted-foreground text-center">
+            Last checked: {new Date(dataUpdatedAt).toLocaleTimeString()} · Auto-refreshes every 30s
+          </p>
+        )}
       </main>
     </div>
   );

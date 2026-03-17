@@ -26,17 +26,43 @@ export function registerAdminRoutes(app: Express) {
 
 
   app.get("/api/admin/health", async (req, res) => {
-    const check = async (fn: () => Promise<void>): Promise<"healthy" | "down"> => {
+    type Status = "healthy" | "degraded" | "down";
+    const check = async (fn: () => Promise<void>): Promise<Status> => {
       try { await fn(); return "healthy"; } catch { return "down"; }
     };
 
-    const [database, cms, email] = await Promise.all([
+    const storageProvider = process.env.STORAGE_PROVIDER || "replit";
+
+    const [database, fileStorage, email, ai, sessionStore] = await Promise.all([
+      // PostgreSQL connectivity
       check(() => db.execute(sql`SELECT 1`).then(() => {})),
-      check(() => storage.getCMSProducts().then(() => {})),
-      Promise.resolve(emailService.isConfigured ? "healthy" as const : "degraded" as const),
+      // File storage — verify the provider directory or bucket is reachable
+      check(async () => {
+        if (storageProvider === "local") {
+          const fs = await import("fs");
+          const dir = process.env.LOCAL_STORAGE_PATH || "./storage";
+          if (!fs.existsSync(dir)) throw new Error("Storage directory missing");
+        } else {
+          // GCS/S3/Replit — try listing products (uses object storage indirectly)
+          await storage.getCMSAssets(undefined, undefined, true);
+        }
+      }),
+      // Email service — configured = healthy, unconfigured = degraded
+      Promise.resolve<Status>(emailService.isConfigured ? "healthy" : "degraded"),
+      // OpenAI API — check if key is set
+      Promise.resolve<Status>(process.env.OPENAI_API_KEY ? "healthy" : "degraded"),
+      // Session store — query the session table
+      check(() => db.execute(sql`SELECT count(*) FROM "session"`).then(() => {})),
     ]);
 
-    res.json({ database, cms, email });
+    res.json({
+      database,
+      fileStorage,
+      email,
+      ai,
+      sessionStore,
+      storageProvider,
+    });
   });
 
 
