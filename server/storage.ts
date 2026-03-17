@@ -525,7 +525,7 @@ export interface IStorage {
     toDate?: Date;
     limit?: number;
     offset?: number;
-  }): Promise<{ events: ActivityEvent[]; total: number }>;
+  }): Promise<{ events: ActivityEvent[]; total: number; categoryCounts: { learning: number; assessment: number; content: number; auth: number } }>;
   getUserActivitySummary(userId: string, fromDate?: Date, toDate?: Date): Promise<{
     totalEvents: number;
     eventsByType: Record<string, number>;
@@ -933,8 +933,13 @@ export class DatabaseStorage implements IStorage {
     // Use SQL aggregation instead of loading all rows into memory
     const [userStats] = await db.select({
       total: count(),
-      active: sql<number>`count(*) filter (where ${users.isActive} = true)`,
     }).from(users);
+
+    // Count distinct users who have activity events in the last 30 days
+    const [activeResult] = await db.select({
+      active: sql<number>`count(distinct ${activityEvents.userId})`,
+    }).from(activityEvents)
+      .where(sql`${activityEvents.createdAt} >= now() - interval '30 days'`);
 
     const [enrollmentStats] = await db.select({
       total: count(),
@@ -947,7 +952,7 @@ export class DatabaseStorage implements IStorage {
 
     return {
       totalUsers: Number(userStats.total),
-      activeUsers: Number(userStats.active),
+      activeUsers: Number(activeResult.active),
       totalEnrollments,
       completionRate: totalEnrollments > 0 ? Math.round((completedEnrollments / totalEnrollments) * 100) : 0,
       overdueCount: Number(enrollmentStats.overdue),
@@ -3293,7 +3298,24 @@ export class DatabaseStorage implements IStorage {
       .limit(filters.limit || 50)
       .offset(filters.offset || 0);
 
-    return { events: rows, total: Number(countResult.count) };
+    // Aggregate category counts across the full filtered dataset
+    const [catCounts] = await db.select({
+      learning: sql<number>`count(*) filter (where ${activityEvents.eventType} in ('enroll_course','enroll_product','complete_product','update_enrollment','complete_unit','update_unit_progress','subscribe_path','unsubscribe_path'))`,
+      assessment: sql<number>`count(*) filter (where ${activityEvents.eventType} in ('start_assessment','save_assessment','submit_assessment'))`,
+      content: sql<number>`count(*) filter (where ${activityEvents.eventType} in ('video_progress','create_bookmark','delete_bookmark','document_progress','create_document_note','delete_document_note','scorm_initialize','scorm_commit','scorm_finish'))`,
+      auth: sql<number>`count(*) filter (where ${activityEvents.eventType} in ('login','logout'))`,
+    }).from(activityEvents).where(whereClause);
+
+    return {
+      events: rows,
+      total: Number(countResult.count),
+      categoryCounts: {
+        learning: Number(catCounts.learning),
+        assessment: Number(catCounts.assessment),
+        content: Number(catCounts.content),
+        auth: Number(catCounts.auth),
+      },
+    };
   }
 
   async getUserActivitySummary(userId: string, fromDate?: Date, toDate?: Date): Promise<{

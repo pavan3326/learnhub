@@ -157,7 +157,7 @@ export default function LearnerActivityPage() {
     return params.toString();
   };
 
-  const { data, isLoading } = useQuery<{ events: ActivityEvent[]; total: number }>({
+  const { data, isLoading } = useQuery<{ events: ActivityEvent[]; total: number; categoryCounts?: { learning: number; assessment: number; content: number; auth: number } }>({
     queryKey: ["/api/admin/activity-events", dateRange, eventCategory, entityType, page],
     queryFn: async () => {
       const response = await fetch(`/api/admin/activity-events?${buildQueryParams()}`);
@@ -429,14 +429,14 @@ export default function LearnerActivityPage() {
           </div>
         </Card>
 
-        {/* Summary Stats (current page) */}
+        {/* Summary Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           {[
             { label: "Total Events", value: total, icon: Activity, color: "text-blue-600" },
-            { label: "Learning", value: events.filter(e => getEventCategory(e.eventType) === "learning").length, icon: BookOpen, color: "text-green-600" },
-            { label: "Assessments", value: events.filter(e => getEventCategory(e.eventType) === "assessment").length, icon: ClipboardCheck, color: "text-purple-600" },
-            { label: "Content", value: events.filter(e => getEventCategory(e.eventType) === "content").length, icon: Video, color: "text-cyan-600" },
-            { label: "Auth", value: events.filter(e => getEventCategory(e.eventType) === "auth").length, icon: Shield, color: "text-amber-600" },
+            { label: "Learning", value: data?.categoryCounts?.learning ?? 0, icon: BookOpen, color: "text-green-600" },
+            { label: "Assessments", value: data?.categoryCounts?.assessment ?? 0, icon: ClipboardCheck, color: "text-purple-600" },
+            { label: "Content", value: data?.categoryCounts?.content ?? 0, icon: Video, color: "text-cyan-600" },
+            { label: "Auth", value: data?.categoryCounts?.auth ?? 0, icon: Shield, color: "text-amber-600" },
           ].map((stat) => (
             <Card key={stat.label} className="p-3 flex items-center gap-3">
               <stat.icon className={`h-5 w-5 ${stat.color}`} />

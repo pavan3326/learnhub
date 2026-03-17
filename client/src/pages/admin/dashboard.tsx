@@ -130,7 +130,7 @@ export default function AdminDashboard() {
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-lg font-semibold">Quick Actions</h2>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 gap-3">
               <Button
                 variant="outline"
                 className="h-auto py-4 flex flex-col items-center gap-2"
