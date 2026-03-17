@@ -21,6 +21,7 @@ function getIntensity(count: number, max: number): string {
 export function ActivityHeatmap() {
   const { data: heatmapData } = useQuery<HeatmapDay[]>({
     queryKey: ["/api/learner/activity-heatmap?days=365"],
+    staleTime: 5 * 60 * 1000,
   });
 
   const { grid, stats, maxCount } = useMemo(() => {
@@ -88,11 +89,11 @@ export function ActivityHeatmap() {
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   return (
-    <Card className="p-4 col-span-full" data-testid="activity-heatmap">
+    <Card className="p-4 col-span-full" data-testid="activity-heatmap" role="region" aria-label={`Activity heatmap: ${stats.currentStreak} day streak, ${stats.totalActiveDays} active days`}>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <Calendar className="h-4 w-4 text-muted-foreground" />
-          <h3 className="font-semibold text-sm">Activity</h3>
+          <h3 className="font-semibold text-sm" id="heatmap-heading">Activity</h3>
         </div>
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
           <span className="flex items-center gap-1">
@@ -104,7 +105,7 @@ export function ActivityHeatmap() {
       </div>
 
       <TooltipProvider delayDuration={100}>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" role="img" aria-labelledby="heatmap-heading" aria-describedby="heatmap-legend">
           <div className="flex gap-[3px] min-w-[700px]">
             {weeks.map((week, wi) => (
               <div key={wi} className="flex flex-col gap-[3px]">
@@ -112,8 +113,11 @@ export function ActivityHeatmap() {
                   <Tooltip key={day.date}>
                     <TooltipTrigger asChild>
                       <div
-                        className={`w-[11px] h-[11px] rounded-[2px] ${getIntensity(day.count, maxCount)} transition-colors`}
+                        className={`w-[11px] h-[11px] rounded-[2px] ${getIntensity(day.count, maxCount)} transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 outline-none`}
                         data-testid={`heatmap-day-${day.date}`}
+                        tabIndex={0}
+                        role="gridcell"
+                        aria-label={`${day.count} activities on ${new Date(day.date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}
                       />
                     </TooltipTrigger>
                     <TooltipContent side="top" className="text-xs">
@@ -129,7 +133,7 @@ export function ActivityHeatmap() {
       </TooltipProvider>
 
       <div className="flex items-center justify-between mt-2">
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+        <div className="flex items-center gap-1 text-xs text-muted-foreground" id="heatmap-legend">
           <span>Less</span>
           <div className="w-[11px] h-[11px] rounded-[2px] bg-muted" />
           <div className="w-[11px] h-[11px] rounded-[2px] bg-emerald-200 dark:bg-emerald-900" />

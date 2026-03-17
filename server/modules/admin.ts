@@ -720,6 +720,9 @@ export function registerAdminRoutes(app: Express) {
 
   // Get activity events with filtering
   app.get("/api/admin/activity-events", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+
     try {
       const { userId, eventType, entityType, fromDate, toDate, limit, offset } = req.query;
       
@@ -729,7 +732,7 @@ export function registerAdminRoutes(app: Express) {
         entityType: entityType as string | undefined,
         fromDate: fromDate ? new Date(fromDate as string) : undefined,
         toDate: toDate ? new Date(toDate as string) : undefined,
-        limit: limit ? parseInt(limit as string) : 50,
+        limit: limit ? Math.min(parseInt(limit as string) || 50, 1000) : 50,
         offset: offset ? parseInt(offset as string) : 0,
       };
       
@@ -744,6 +747,9 @@ export function registerAdminRoutes(app: Express) {
 
   // Get user activity summary
   app.get("/api/admin/users/:userId/activity-summary", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+
     try {
       const { userId } = req.params;
       const { fromDate, toDate } = req.query;
@@ -764,8 +770,19 @@ export function registerAdminRoutes(app: Express) {
 
   // Create activity event (for tracking learner actions)
   app.post("/api/admin/activity-events", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+
     try {
-      const event = await storage.createActivityEvent(req.body);
+      const { userId, eventType, entityType, entityId, entityName, metadata, sessionId } = req.body;
+      if (!userId || !eventType) {
+        return res.status(400).json({ error: "userId and eventType are required" });
+      }
+      const event = await storage.createActivityEvent({
+        userId, eventType, entityType: entityType || null,
+        entityId: entityId || null, entityName: entityName || null,
+        metadata: metadata ?? null, sessionId: sessionId || null,
+      });
       res.status(201).json(event);
     } catch (error) {
       console.error("Create activity event error:", error);
@@ -1376,6 +1393,17 @@ export function registerAdminRoutes(app: Express) {
       res.json(results);
     } catch (error) {
       console.error("Search error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Search suggestions — popular categories and tags
+  app.get("/api/search/suggestions", async (req, res) => {
+    try {
+      const suggestions = await storage.getSearchSuggestions();
+      res.json(suggestions);
+    } catch (error) {
+      console.error("Search suggestions error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

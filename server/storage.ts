@@ -306,6 +306,11 @@ import {
   platformNps,
   type PlatformNps,
   type InsertPlatformNps,
+  cmsTips,
+  type CMSTip,
+  type InsertCmsTip,
+  tipInteractions,
+  type TipInteraction,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -509,6 +514,32 @@ export interface IStorage {
 
   // Activity Heatmap
   getActivityHeatmap(userId: string, days: number): Promise<Array<{ date: string; count: number }>>;
+
+  // Activity Events
+  createActivityEvent(event: InsertActivityEvent): Promise<ActivityEvent>;
+  getActivityEvents(filters?: {
+    userId?: string;
+    eventType?: string;
+    entityType?: string;
+    fromDate?: Date;
+    toDate?: Date;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ events: ActivityEvent[]; total: number }>;
+  getUserActivitySummary(userId: string, fromDate?: Date, toDate?: Date): Promise<{
+    totalEvents: number;
+    eventsByType: Record<string, number>;
+    recentEvents: ActivityEvent[];
+  }>;
+
+  // Tips
+  getTips(filters?: { status?: string }): Promise<CMSTip[]>;
+  getTipById(tipId: string): Promise<CMSTip | undefined>;
+  createTip(tip: InsertCmsTip): Promise<CMSTip>;
+  updateTip(tipId: string, data: Partial<InsertCmsTip>): Promise<CMSTip | undefined>;
+  deleteTip(tipId: string): Promise<void>;
+  getDailyTipsForUser(userId: string, limit?: number): Promise<CMSTip[]>;
+  recordTipInteraction(userId: string, tipId: string, action: string): Promise<TipInteraction>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3243,13 +3274,26 @@ export class DatabaseStorage implements IStorage {
       .from(activityEvents)
       .where(whereClause);
     
-    const events = await db.select().from(activityEvents)
+    const rows = await db.select({
+      eventId: activityEvents.eventId,
+      userId: activityEvents.userId,
+      eventType: activityEvents.eventType,
+      entityType: activityEvents.entityType,
+      entityId: activityEvents.entityId,
+      entityName: activityEvents.entityName,
+      metadata: activityEvents.metadata,
+      sessionId: activityEvents.sessionId,
+      createdAt: activityEvents.createdAt,
+      userName: users.name,
+    })
+      .from(activityEvents)
+      .leftJoin(users, eq(activityEvents.userId, users.id))
       .where(whereClause)
       .orderBy(desc(activityEvents.createdAt))
       .limit(filters.limit || 50)
       .offset(filters.offset || 0);
 
-    return { events, total: Number(countResult.count) };
+    return { events: rows, total: Number(countResult.count) };
   }
 
   async getUserActivitySummary(userId: string, fromDate?: Date, toDate?: Date): Promise<{
@@ -3574,20 +3618,23 @@ export class DatabaseStorage implements IStorage {
     assessments: CMSAssessment[];
   }> {
     const searchPattern = `%${query.toLowerCase()}%`;
-    
+
+    // Search courses — title + tags
     const matchedCourses = await db.select().from(courses)
-      .where(sql`lower(${courses.title}) like ${searchPattern}`)
+      .where(sql`lower(${courses.title}) like ${searchPattern} OR EXISTS (SELECT 1 FROM unnest(${courses.tags}) AS t WHERE lower(t) LIKE ${searchPattern})`)
       .limit(10);
 
+    // Search products — title + description + tags
     const matchedProducts = await db.select().from(cmsProducts)
       .where(and(
         eq(cmsProducts.status, "published"),
-        sql`lower(${cmsProducts.title}) like ${searchPattern} or lower(coalesce(${cmsProducts.shortDescription}, '')) like ${searchPattern}`
+        sql`lower(${cmsProducts.title}) like ${searchPattern} or lower(coalesce(${cmsProducts.shortDescription}, '')) like ${searchPattern} OR EXISTS (SELECT 1 FROM unnest(${cmsProducts.tags}) AS t WHERE lower(t) LIKE ${searchPattern})`
       ))
       .limit(10);
 
+    // Search units — title + summary + tags (jsonb)
     const matchedUnits = await db.select().from(cmsLearningUnits)
-      .where(sql`lower(${cmsLearningUnits.title}) like ${searchPattern} or lower(coalesce(${cmsLearningUnits.summary}, '')) like ${searchPattern}`)
+      .where(sql`lower(${cmsLearningUnits.title}) like ${searchPattern} or lower(coalesce(${cmsLearningUnits.summary}, '')) like ${searchPattern} OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(${cmsLearningUnits.tags}, '[]'::jsonb)) AS t WHERE lower(t) LIKE ${searchPattern})`)
       .limit(10);
 
     const matchedPaths = await db.select().from(cmsLearningPaths)
@@ -3611,6 +3658,39 @@ export class DatabaseStorage implements IStorage {
       paths: matchedPaths,
       assessments: matchedAssessments,
     };
+  }
+
+  async getSearchSuggestions(): Promise<{
+    categories: string[];
+    tags: string[];
+    popularTopics: string[];
+  }> {
+    // Get distinct categories from courses
+    const catRows = await db.selectDistinct({ category: courses.category })
+      .from(courses)
+      .where(sql`${courses.category} IS NOT NULL AND ${courses.category} != ''`)
+      .limit(20);
+    const categories = catRows.map((r) => r.category).filter(Boolean) as string[];
+
+    // Get popular tags from published products
+    const tagRows = await db.execute(
+      sql`SELECT DISTINCT t AS tag FROM ${cmsProducts}, unnest(${cmsProducts.tags}) AS t WHERE ${cmsProducts.status} = 'published' LIMIT 30`
+    );
+    const tags = (tagRows.rows || []).map((r: any) => r.tag).filter(Boolean) as string[];
+
+    // Static popular topics relevant to BFSI / LMS domain
+    const popularTopics = [
+      "Mutual Funds",
+      "Insurance Regulations",
+      "Compliance Training",
+      "Wealth Management",
+      "Investment Basics",
+      "API Development",
+      "Leadership",
+      "Risk Management",
+    ];
+
+    return { categories, tags, popularTopics };
   }
 
   // =============================================
@@ -5355,6 +5435,80 @@ export class DatabaseStorage implements IStorage {
       userName: sql<string>`(SELECT name FROM learnhub.users WHERE id = ${courseCompletionSurveys.userId})`,
     }).from(courseCompletionSurveys).orderBy(desc(courseCompletionSurveys.createdAt));
     return rows as any;
+  }
+
+  // ─── Tips ───────────────────────────────────────────────────
+
+  async getTips(filters: { status?: string } = {}): Promise<CMSTip[]> {
+    const conditions = [];
+    if (filters.status) conditions.push(eq(cmsTips.status, filters.status as any));
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    return db.select().from(cmsTips).where(whereClause).orderBy(desc(cmsTips.createdAt));
+  }
+
+  async getTipById(tipId: string): Promise<CMSTip | undefined> {
+    const [tip] = await db.select().from(cmsTips).where(eq(cmsTips.tipId, tipId));
+    return tip;
+  }
+
+  async createTip(tip: InsertCmsTip): Promise<CMSTip> {
+    const [created] = await db.insert(cmsTips).values(tip).returning();
+    return created;
+  }
+
+  async updateTip(tipId: string, data: Partial<InsertCmsTip>): Promise<CMSTip | undefined> {
+    const [updated] = await db.update(cmsTips).set({ ...data, updatedAt: new Date() }).where(eq(cmsTips.tipId, tipId)).returning();
+    return updated;
+  }
+
+  async deleteTip(tipId: string): Promise<void> {
+    await db.delete(tipInteractions).where(eq(tipInteractions.tipId, tipId));
+    await db.delete(cmsTips).where(eq(cmsTips.tipId, tipId));
+  }
+
+  async getDailyTipsForUser(userId: string, limit: number = 3): Promise<CMSTip[]> {
+    // Smart rotation: prioritize tips the user has NEVER seen, then least-recently seen.
+    // Exclude tips dismissed today. Category diversity is achieved via the ordering.
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const tips = await db.select({ tip: cmsTips })
+      .from(cmsTips)
+      .where(
+        and(
+          eq(cmsTips.status, 'published' as any),
+          // Not dismissed today
+          sql`${cmsTips.tipId} NOT IN (
+            SELECT tip_id FROM learnhub.tip_interactions
+            WHERE user_id = ${userId}
+            AND action = 'dismissed'
+            AND created_at >= ${today}
+          )`
+        )
+      )
+      .orderBy(
+        // 1. Never-seen tips first (no interaction at all)
+        sql`CASE WHEN ${cmsTips.tipId} NOT IN (
+          SELECT DISTINCT tip_id FROM learnhub.tip_interactions
+          WHERE user_id = ${userId}
+        ) THEN 0 ELSE 1 END`,
+        // 2. Among seen tips, oldest last-seen first (least recently seen)
+        sql`COALESCE((
+          SELECT MAX(created_at) FROM learnhub.tip_interactions
+          WHERE user_id = ${userId} AND tip_id = ${cmsTips.tipId}
+        ), '1970-01-01'::timestamptz)`,
+        // 3. Spread across categories
+        sql`${cmsTips.category} NULLS LAST`,
+        // 4. Small random jitter within same bucket
+        sql`RANDOM()`
+      )
+      .limit(limit);
+    return tips.map(r => r.tip);
+  }
+
+  async recordTipInteraction(userId: string, tipId: string, action: string): Promise<TipInteraction> {
+    const [interaction] = await db.insert(tipInteractions).values({ userId, tipId, action }).returning();
+    return interaction;
   }
 }
 

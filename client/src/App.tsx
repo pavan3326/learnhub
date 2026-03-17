@@ -98,6 +98,7 @@ const CMSBadgeAnalytics = lazy(() => import("@/pages/cms/badge-analytics"));
 const CMSAuditTrail = lazy(() => import("@/pages/cms/audit-trail"));
 const CMSTaxonomy = lazy(() => import("@/pages/cms/taxonomy"));
 const CMSKnowledge = lazy(() => import("@/pages/cms/knowledge"));
+const CMSTips = lazy(() => import("@/pages/cms/tips"));
 const CMSWorkflow = lazy(() => import("@/pages/cms/workflow"));
 const CMSSettings = lazy(() => import("@/pages/cms/settings"));
 const CMSMedia = lazy(() => import("@/pages/cms/media"));
@@ -276,6 +277,7 @@ function AuthenticatedRouter() {
             <Route path="/cms/questionnaires/:id" component={CMSQuestionnaireBuilder} />
             <Route path="/cms/questionnaires" component={CMSQuestionnaires} />
             <Route path="/cms/knowledge" component={CMSKnowledge} />
+            <Route path="/cms/tips" component={CMSTips} />
             <Route path="/cms/workflow" component={CMSWorkflow} />
             <Route path="/cms/settings" component={CMSSettings} />
             <Route path="/cms/about" component={CMSAbout} />

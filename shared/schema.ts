@@ -2344,6 +2344,35 @@ export const insertPlatformNpsSchema = createInsertSchema(platformNps).omit({ np
 export type InsertPlatformNps = z.infer<typeof insertPlatformNpsSchema>;
 export type PlatformNps = typeof platformNps.$inferSelect;
 
+// 40) Tips — universal micro-learning tips authored by CMS
+export const cmsTips = learnhubSchema.table("cms_tips", {
+  tipId: uuid("tip_id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: uuid("tenant_id").references(() => cmsTenants.tenantId),
+  title: varchar("title", { length: 300 }).notNull(),
+  content: text("content").notNull(),
+  category: varchar("category", { length: 100 }),
+  tags: jsonb("tags").default([]),
+  status: text("status").$type<CMSStatus>().default("draft"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const insertCmsTipSchema = createInsertSchema(cmsTips).omit({ tipId: true });
+export type InsertCmsTip = z.infer<typeof insertCmsTipSchema>;
+export type CMSTip = typeof cmsTips.$inferSelect;
+
+// 41) Tip Interactions — track which tips a learner has seen/dismissed
+export const tipInteractions = learnhubSchema.table("tip_interactions", {
+  interactionId: uuid("interaction_id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  tipId: uuid("tip_id").notNull().references(() => cmsTips.tipId),
+  action: varchar("action", { length: 50 }).notNull(), // 'seen', 'dismissed', 'bookmarked'
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export type TipInteraction = typeof tipInteractions.$inferSelect;
+
 // Extended types for user access context
 export interface UserAccessContext {
   userId: string;

@@ -19,8 +19,10 @@ import {
   Target,
   RotateCcw,
   Info,
-  HelpCircle
+  HelpCircle,
+  Lightbulb
 } from "lucide-react";
+import type { CMSTip } from "@shared/schema";
 
 interface QuestionOption {
   optionId: string;
@@ -317,6 +319,8 @@ export default function AssessmentResults() {
       </Card>
       </FadeIn>
 
+      <PostAssessmentTip />
+
       <FadeIn delay={0.3}>
       <Card>
         <CardHeader>
@@ -541,5 +545,39 @@ export default function AssessmentResults() {
     </PageTransition>
     </div>
     </div>
+  );
+}
+
+/** "Did you know?" tip card shown after assessment results */
+function PostAssessmentTip() {
+  const { data: tips } = useQuery<CMSTip[]>({
+    queryKey: ["/api/learner/daily-tips"],
+    staleTime: 60_000,
+  });
+
+  if (!tips || tips.length === 0) return null;
+  // Pick a random tip (stable per render via index 0)
+  const tip = tips[0];
+
+  return (
+    <FadeIn delay={0.22}>
+      <Card className="border-blue-200/60 dark:border-blue-800/60 bg-gradient-to-r from-blue-50/60 to-background dark:from-blue-950/20">
+        <CardContent className="py-4 px-5">
+          <div className="flex items-start gap-3">
+            <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/50 shrink-0 mt-0.5">
+              <Lightbulb className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-blue-600 dark:text-blue-400 mb-1">Did you know?</p>
+              <p className="text-sm font-semibold">{tip.title}</p>
+              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{tip.content}</p>
+              {tip.category && (
+                <Badge variant="outline" className="text-[9px] mt-2">{tip.category}</Badge>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </FadeIn>
   );
 }

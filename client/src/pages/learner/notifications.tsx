@@ -193,10 +193,10 @@ export default function Notifications() {
           </div>
         ) : notificationList.length === 0 ? (
           <EmptyState
-            title={filter === "unread" ? "No unread notifications" : "No notifications yet"}
+            title={filter === "unread" ? "All caught up!" : "No notifications yet"}
             description={filter === "unread"
-              ? "You've read all your notifications."
-              : "Notifications about enrollments, completions, and announcements will appear here."}
+              ? "You've read all your notifications. Great job staying on top of things!"
+              : "Notifications about enrollments, deadlines, completions, and announcements will appear here as you learn."}
             variant="default"
           />
         ) : (

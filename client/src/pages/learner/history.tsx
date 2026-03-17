@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { CMSProductWithProgress } from "@shared/schema";
 import { format } from "date-fns";
-import { CheckCircle2, Clock, BookOpen, ArrowRight } from "lucide-react";
+import { CheckCircle2, Clock, BookOpen, ArrowRight, GraduationCap, Route } from "lucide-react";
 import { PageTransition } from "@/components/motion";
 
 interface HistoryItem extends CMSProductWithProgress {
@@ -162,11 +162,13 @@ export default function LearningHistory() {
 
         {!isLoading && (!history || history.length === 0) ? (
           <EmptyState
-            title="No learning history"
-            description="Your accessed and completed products will appear here as you learn."
-            actionLabel="Browse Catalog"
-            onAction={() => navigate("/catalog")}
+            title="No learning history yet"
+            description="Once you start learning, your activity and progress will be tracked here."
             variant="courses"
+            suggestions={[
+              { icon: GraduationCap, label: "Browse Catalog", description: "Find your first course", onClick: () => navigate("/catalog") },
+              { icon: Route, label: "Learning Paths", description: "Start a guided journey", onClick: () => navigate("/paths") },
+            ]}
           />
         ) : (
           <DataTable

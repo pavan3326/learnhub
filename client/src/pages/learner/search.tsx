@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Search as SearchIcon, BookOpen, Package, FileText, Loader2, Route, ClipboardCheck, Clock, X, Sparkles } from "lucide-react";
+import { Search as SearchIcon, BookOpen, Package, FileText, Loader2, Route, ClipboardCheck, Clock, X, Sparkles, Tag, TrendingUp, Lightbulb } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { TopBar } from "@/components/top-bar";
 
@@ -15,16 +15,20 @@ interface SearchResults {
     title: string;
     description: string | null;
     category: string | null;
+    tags?: string[] | null;
   }>;
   products: Array<{
     productId: string;
     title: string;
     shortDescription: string | null;
+    tags?: string[] | null;
   }>;
   units: Array<{
     unitId: string;
     title: string;
     summary: string | null;
+    unitType?: string;
+    tags?: any;
   }>;
   paths: Array<{
     pathId: string;
@@ -36,6 +40,12 @@ interface SearchResults {
     title: string;
     description: string | null;
   }>;
+}
+
+interface SearchSuggestions {
+  categories: string[];
+  tags: string[];
+  popularTopics: string[];
 }
 
 export default function Search() {
@@ -80,6 +90,12 @@ export default function Search() {
     enabled: debouncedQuery.length >= 2,
   });
 
+  // Fetch suggestions for empty-state topics
+  const { data: suggestions } = useQuery<SearchSuggestions>({
+    queryKey: ["/api/search/suggestions"],
+    staleTime: 5 * 60 * 1000,
+  });
+
   const totalResults = results 
     ? results.courses.length + results.products.length + results.units.length + (results.paths?.length || 0) + (results.assessments?.length || 0)
     : 0;
@@ -113,6 +129,8 @@ export default function Search() {
           className="pl-10 pr-10"
           data-testid="input-search"
           autoFocus
+          aria-label="Search courses, products, and content"
+          role="searchbox"
         />
         {searchQuery && (
           <Button
@@ -135,7 +153,7 @@ export default function Search() {
       )}
 
       {debouncedQuery && (
-        <div className="text-sm text-muted-foreground">
+        <div className="text-sm text-muted-foreground" role="status" aria-live="polite">
           {isLoading ? (
             "Searching..."
           ) : (
@@ -170,8 +188,27 @@ export default function Search() {
           <TabsContent value="all" className="space-y-4 mt-4">
             {totalResults === 0 ? (
               <Card>
-                <CardContent className="py-8 text-center text-muted-foreground">
-                  No results found. Try a different search term.
+                <CardContent className="py-10 text-center space-y-4">
+                  <SearchIcon className="h-10 w-10 text-muted-foreground/40 mx-auto" />
+                  <div>
+                    <p className="font-medium">No results for &ldquo;{debouncedQuery}&rdquo;</p>
+                    <p className="text-sm text-muted-foreground mt-1">Try different keywords, check spelling, or browse by topic below.</p>
+                  </div>
+                  {suggestions?.popularTopics && suggestions.popularTopics.length > 0 && (
+                    <div className="flex flex-wrap justify-center gap-2 pt-2">
+                      {suggestions.popularTopics.map((topic) => (
+                        <Badge
+                          key={topic}
+                          variant="outline"
+                          className="cursor-pointer hover:bg-accent transition-colors"
+                          onClick={() => setSearchQuery(topic)}
+                        >
+                          <Lightbulb className="h-3 w-3 mr-1" />
+                          {topic}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             ) : (
@@ -195,6 +232,15 @@ export default function Search() {
                             {course.description && (
                               <CardDescription className="line-clamp-2">{highlightMatch(course.description)}</CardDescription>
                             )}
+                            {course.tags && course.tags.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {course.tags.slice(0, 4).map((tag) => (
+                                  <Badge key={tag} variant="outline" className="text-[10px] py-0 h-5">
+                                    <Tag className="h-2.5 w-2.5 mr-0.5" />{tag}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
                           </CardHeader>
                         </Card>
                       </Link>
@@ -216,6 +262,15 @@ export default function Search() {
                             {product.shortDescription && (
                               <CardDescription className="line-clamp-2">{highlightMatch(product.shortDescription)}</CardDescription>
                             )}
+                            {product.tags && product.tags.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {product.tags.slice(0, 4).map((tag: string) => (
+                                  <Badge key={tag} variant="outline" className="text-[10px] py-0 h-5">
+                                    <Tag className="h-2.5 w-2.5 mr-0.5" />{tag}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
                           </CardHeader>
                         </Card>
                       </Link>
@@ -233,7 +288,12 @@ export default function Search() {
                       <Link key={unit.unitId} href={`/learn/units/${unit.unitId}`} data-testid={`link-unit-${unit.unitId}`}>
                         <Card className="hover-elevate cursor-pointer" data-testid={`card-unit-${unit.unitId}`}>
                           <CardHeader className="py-3">
-                            <CardTitle className="text-base" data-testid={`text-unit-title-${unit.unitId}`}>{highlightMatch(unit.title)}</CardTitle>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <CardTitle className="text-base" data-testid={`text-unit-title-${unit.unitId}`}>{highlightMatch(unit.title)}</CardTitle>
+                              {unit.unitType && (
+                                <Badge variant="secondary" className="capitalize text-[10px]">{unit.unitType}</Badge>
+                              )}
+                            </div>
                             {unit.summary && (
                               <CardDescription className="line-clamp-2">{highlightMatch(unit.summary)}</CardDescription>
                             )}
@@ -337,14 +397,19 @@ export default function Search() {
               <p className="text-muted-foreground text-center py-8">No units found</p>
             ) : (
               results.units.map((unit) => (
-                <Card key={unit.unitId} className="hover-elevate" data-testid={`tab-card-unit-${unit.unitId}`}>
-                  <CardHeader className="py-3">
-                    <CardTitle className="text-base">{unit.title}</CardTitle>
-                    {unit.summary && (
-                      <CardDescription className="line-clamp-2">{unit.summary}</CardDescription>
-                    )}
-                  </CardHeader>
-                </Card>
+                <Link key={unit.unitId} href={`/learn/units/${unit.unitId}`}>
+                  <Card className="hover-elevate cursor-pointer" data-testid={`tab-card-unit-${unit.unitId}`}>
+                    <CardHeader className="py-3">
+                      <div className="flex items-center gap-2">
+                        <CardTitle className="text-base">{unit.title}</CardTitle>
+                        {unit.unitType && <Badge variant="secondary" className="capitalize text-[10px]">{unit.unitType}</Badge>}
+                      </div>
+                      {unit.summary && (
+                        <CardDescription className="line-clamp-2">{unit.summary}</CardDescription>
+                      )}
+                    </CardHeader>
+                  </Card>
+                </Link>
               ))
             )}
           </TabsContent>
@@ -416,6 +481,85 @@ export default function Search() {
                     >
                       <SearchIcon className="h-3 w-3 mr-1" />
                       {term}
+                    </Badge>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Popular Topics */}
+          {suggestions?.popularTopics && suggestions.popularTopics.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4" />
+                  Popular Topics
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <div className="flex flex-wrap gap-2">
+                  {suggestions.popularTopics.map((topic) => (
+                    <Badge
+                      key={topic}
+                      variant="outline"
+                      className="cursor-pointer hover:bg-accent transition-colors py-1 px-3"
+                      onClick={() => setSearchQuery(topic)}
+                    >
+                      {topic}
+                    </Badge>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Browse by Tag */}
+          {suggestions?.tags && suggestions.tags.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Tag className="h-4 w-4" />
+                  Browse by Tag
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <div className="flex flex-wrap gap-2">
+                  {suggestions.tags.slice(0, 15).map((tag) => (
+                    <Badge
+                      key={tag}
+                      variant="secondary"
+                      className="cursor-pointer hover:bg-primary/10 transition-colors"
+                      onClick={() => setSearchQuery(tag)}
+                    >
+                      <Tag className="h-3 w-3 mr-1" />
+                      {tag}
+                    </Badge>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Browse by Category */}
+          {suggestions?.categories && suggestions.categories.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <BookOpen className="h-4 w-4" />
+                  Browse by Category
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <div className="flex flex-wrap gap-2">
+                  {suggestions.categories.map((cat) => (
+                    <Badge
+                      key={cat}
+                      variant="secondary"
+                      className="cursor-pointer hover:bg-primary/10 transition-colors"
+                      onClick={() => setSearchQuery(cat)}
+                    >
+                      {cat}
                     </Badge>
                   ))}
                 </div>

@@ -121,10 +121,12 @@ export default function SavedItems() {
         ) : totalSaved === 0 ? (
           <EmptyState
             title="No saved items yet"
-            description="Browse the catalog and click the heart icon to save items for later."
-            actionLabel="Browse Catalog"
-            onAction={() => navigate("/catalog")}
+            description="Found something interesting? Tap the heart icon on any course or path to save it for later."
             variant="default"
+            suggestions={[
+              { icon: GraduationCap, label: "Browse Catalog", description: "Discover courses to save", onClick: () => navigate("/catalog") },
+              { icon: Route, label: "Learning Paths", description: "Explore structured paths", onClick: () => navigate("/paths") },
+            ]}
           />
         ) : (
           <div className="space-y-8">

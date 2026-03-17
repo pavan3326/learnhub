@@ -272,9 +272,11 @@ export default function MyLearning() {
             <EmptyState
               variant="courses"
               title={activeTab === "all" ? "No enrolled products" : `No ${activeTab.replace('_', ' ')} products`}
-              description={activeTab === "all" ? "Browse the catalog to find products to enroll in." : "No products match this filter."}
-              actionLabel={activeTab === "all" ? "Browse Catalog" : undefined}
-              onAction={activeTab === "all" ? () => navigate("/catalog") : undefined}
+              description={activeTab === "all" ? "Your enrolled courses will show up here. Start by exploring the catalog!" : "No products match this filter. Try a different tab."}
+              suggestions={activeTab === "all" ? [
+                { icon: GraduationCap, label: "Browse Catalog", description: "Find courses to enroll in", onClick: () => navigate("/catalog") },
+                { icon: Route, label: "Learning Paths", description: "Follow a structured path", onClick: () => navigate("/paths") },
+              ] : undefined}
             />
           ) : (
           <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -342,9 +344,11 @@ export default function MyLearning() {
           <EmptyState
             variant="courses"
             title={activeTab === "all" ? "No learning paths started" : `No ${activeTab.replace('_', ' ')} paths`}
-            description={activeTab === "all" ? "Start a learning path from the Paths catalog." : "No paths match this filter."}
-            actionLabel={activeTab === "all" ? "Browse Paths" : undefined}
-            onAction={activeTab === "all" ? () => navigate("/paths") : undefined}
+            description={activeTab === "all" ? "Learning paths guide you through a structured series of courses." : "No paths match this filter. Try a different tab."}
+            suggestions={activeTab === "all" ? [
+              { icon: Route, label: "Browse Paths", description: "Explore all learning paths", onClick: () => navigate("/paths") },
+              { icon: GraduationCap, label: "Browse Catalog", description: "Or start with individual courses", onClick: () => navigate("/catalog") },
+            ] : undefined}
           />
         ) : (
           <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

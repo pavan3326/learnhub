@@ -1,8 +1,25 @@
+import { Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Route, CheckCircle2, Circle, Loader2 } from "lucide-react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  Route,
+  CheckCircle2,
+  Circle,
+  Loader2,
+  Lock,
+  Trophy,
+  Flag,
+  ChevronRight,
+} from "lucide-react";
 
 interface PathProduct {
   productId: string;
@@ -23,81 +40,188 @@ interface LearningPath {
   products: PathProduct[];
 }
 
-function MilestoneNode({ product, isLast }: { product: PathProduct; isLast: boolean }) {
+/* ── Single roadmap node (horizontal) ───────────────────── */
+function RoadmapNode({
+  product,
+  index,
+  isFirst,
+  isLast,
+}: {
+  product: PathProduct;
+  index: number;
+  isFirst: boolean;
+  isLast: boolean;
+}) {
   const [, navigate] = useLocation();
-  const isCompleted = product.status === "completed";
-  const isInProgress = product.status === "in_progress";
+  const done = product.status === "completed";
+  const active = product.status === "in_progress";
+  const locked = product.status === "not_enrolled";
 
   return (
-    <div className="flex items-start gap-3">
-      {/* Connector Line + Node */}
-      <div className="flex flex-col items-center">
-        <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 border-2 transition-colors ${
-          isCompleted
-            ? "bg-emerald-500 border-emerald-500 text-white"
-            : isInProgress
-              ? "bg-primary/10 border-primary text-primary"
-              : "bg-muted border-muted-foreground/30 text-muted-foreground/50"
-        }`}>
-          {isCompleted ? (
-            <CheckCircle2 className="h-4 w-4" />
-          ) : isInProgress ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Circle className="h-3 w-3" />
-          )}
-        </div>
-        {/* Vertical connector */}
-        {!isLast && (
-          <div className={`w-0.5 h-8 ${isCompleted ? "bg-emerald-500" : "bg-muted-foreground/20"}`} />
-        )}
-      </div>
+    <TooltipProvider delayDuration={200}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            className={`relative flex flex-col items-center gap-1.5 min-w-[76px] px-1 outline-none focus-visible:ring-2 focus-visible:ring-primary rounded ${
+              !locked ? "cursor-pointer" : "cursor-default"
+            }`}
+            onClick={() => !locked && navigate(`/learn/product/${product.productId}`)}
+            aria-label={`${product.title} – ${
+              done ? "Completed" : active ? `${product.progress}% complete` : locked ? "Locked" : "Not started"
+            }`}
+          >
+            {/* Landmark flag / trophy */}
+            {isFirst && !done && !active && (
+              <Flag className="absolute -top-5 h-3.5 w-3.5 text-primary animate-bounce" />
+            )}
+            {isLast && done && (
+              <Trophy className="absolute -top-5 h-3.5 w-3.5 text-amber-500" />
+            )}
 
-      {/* Content */}
+            {/* Node circle */}
+            <div
+              className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 border-[2.5px] transition-all ${
+                done
+                  ? "bg-emerald-500 border-emerald-400 text-white shadow-md shadow-emerald-500/25"
+                  : active
+                    ? "bg-primary/10 border-primary text-primary ring-[3px] ring-primary/15"
+                    : locked
+                      ? "bg-muted/50 border-muted-foreground/15 text-muted-foreground/30"
+                      : "bg-background border-muted-foreground/25 text-muted-foreground/50 hover:border-primary/40"
+              }`}
+            >
+              {done ? (
+                <CheckCircle2 className="h-5 w-5" />
+              ) : active ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : locked ? (
+                <Lock className="h-3.5 w-3.5" />
+              ) : (
+                <Circle className="h-3.5 w-3.5" />
+              )}
+            </div>
+
+            {/* Title */}
+            <span
+              className={`text-[10px] leading-tight text-center max-w-[76px] line-clamp-2 ${
+                done
+                  ? "text-emerald-600 dark:text-emerald-400 font-medium"
+                  : active
+                    ? "text-foreground font-medium"
+                    : "text-muted-foreground"
+              }`}
+            >
+              {product.title}
+            </span>
+
+            {/* In-progress % badge */}
+            {active && product.progress > 0 && (
+              <span className="text-[9px] text-primary font-bold">{product.progress}%</span>
+            )}
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="text-xs max-w-[200px]">
+          <p className="font-medium">{product.title}</p>
+          <p className="text-muted-foreground">
+            {done ? "✓ Completed" : active ? `${product.progress}% complete` : locked ? "Locked" : "Not started"}
+          </p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+/* ── Connector line between nodes ───────────────────────── */
+function Connector({ completed }: { completed: boolean }) {
+  return (
+    <div className="flex items-center self-start mt-[22px]">
       <div
-        className={`flex-1 min-w-0 pb-2 ${product.status !== "not_enrolled" ? "cursor-pointer" : ""}`}
-        onClick={() => product.status !== "not_enrolled" && navigate(`/learn/product/${product.productId}`)}
-      >
-        <p className={`text-sm font-medium leading-tight truncate ${
-          isCompleted ? "text-emerald-600 dark:text-emerald-400" : isInProgress ? "text-foreground" : "text-muted-foreground"
-        }`}>
-          {product.title}
-        </p>
-        <div className="flex items-center gap-2 mt-0.5">
-          {isInProgress && (
-            <>
-              <div className="flex-1 max-w-[100px] h-1.5 rounded-full bg-muted overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-primary transition-all"
-                  style={{ width: `${product.progress}%` }}
-                />
-              </div>
-              <span className="text-[10px] text-muted-foreground">{product.progress}%</span>
-            </>
-          )}
-          {isCompleted && <span className="text-[10px] text-emerald-600 dark:text-emerald-400">Complete</span>}
-          {product.status === "not_started" && <span className="text-[10px] text-muted-foreground">Not started</span>}
-          {product.status === "not_enrolled" && <span className="text-[10px] text-muted-foreground/60">Locked</span>}
-        </div>
-      </div>
+        className={`w-6 h-[2.5px] rounded-full transition-colors duration-500 ${
+          completed ? "bg-emerald-400" : "bg-muted-foreground/12"
+        }`}
+      />
     </div>
   );
 }
 
+/* ── Single path roadmap card ───────────────────────────── */
+function PathRoadmap({ path }: { path: LearningPath }) {
+  const [, navigate] = useLocation();
+  const sorted = [...path.products].sort((a, b) => a.orderIndex - b.orderIndex);
+
+  return (
+    <div className="space-y-3">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          className="flex-1 min-w-0 text-left group"
+          onClick={() => navigate(`/path/${path.pathId}`)}
+        >
+          <h4 className="text-sm font-semibold truncate group-hover:text-primary transition-colors flex items-center gap-1">
+            {path.title}
+            <ChevronRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-primary" />
+          </h4>
+        </button>
+        <Badge
+          variant={path.status === "completed" ? "default" : "secondary"}
+          className={`text-[10px] shrink-0 ${
+            path.status === "completed" ? "bg-emerald-500 hover:bg-emerald-600" : ""
+          }`}
+        >
+          {path.progressPercent}% · {path.completedUnits}/{path.totalUnits}
+        </Badge>
+      </div>
+
+      {/* Progress bar */}
+      <div className="h-1 rounded-full bg-muted overflow-hidden">
+        <div
+          className={`h-full rounded-full transition-all duration-700 ${
+            path.status === "completed" ? "bg-emerald-500" : "bg-primary"
+          }`}
+          style={{ width: `${path.progressPercent}%` }}
+        />
+      </div>
+
+      {/* Horizontal scrollable roadmap */}
+      {sorted.length > 0 && (
+        <div className="overflow-x-auto pb-2 -mx-1 px-1 scrollbar-thin">
+          <div className="flex items-start pt-6 pb-1 min-w-min" role="list" aria-label={`${path.title} roadmap`}>
+            {sorted.map((product, idx) => (
+              <Fragment key={product.productId}>
+                <RoadmapNode
+                  product={product}
+                  index={idx}
+                  isFirst={idx === 0}
+                  isLast={idx === sorted.length - 1}
+                />
+                {idx < sorted.length - 1 && <Connector completed={product.status === "completed"} />}
+              </Fragment>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── Main export ────────────────────────────────────────── */
 export function LearningPathMap() {
   const { data: paths, isLoading } = useQuery<LearningPath[]>({
     queryKey: ["/api/learner/path-progress"],
+    staleTime: 60 * 1000,
   });
 
   if (isLoading) {
     return (
       <Card className="p-6">
         <div className="flex items-center gap-2 mb-4">
-          <Skeleton className="h-5 w-5" />
+          <Skeleton className="h-5 w-5 rounded" />
           <Skeleton className="h-6 w-48" />
         </div>
         <div className="space-y-4">
-          {[1, 2].map((i) => <Skeleton key={i} className="h-40" />)}
+          {[1, 2].map((i) => <Skeleton key={i} className="h-32" />)}
         </div>
       </Card>
     );
@@ -110,7 +234,9 @@ export function LearningPathMap() {
           <Route className="h-5 w-5 text-primary" />
           <h3 className="font-semibold text-lg">Learning Paths</h3>
         </div>
-        <p className="text-sm text-muted-foreground">No learning paths in progress yet. Enroll in a path to see your roadmap here.</p>
+        <p className="text-sm text-muted-foreground">
+          No learning paths in progress yet. Enroll in a path to see your roadmap here.
+        </p>
       </Card>
     );
   }
@@ -122,51 +248,10 @@ export function LearningPathMap() {
         <h3 className="font-semibold text-lg">Learning Paths</h3>
       </div>
 
-      <div className="space-y-6">
-        {paths.map((path: LearningPath) => (
-          <div key={path.pathId}>
-            {/* Path header */}
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <h4 className="text-sm font-semibold">{path.title}</h4>
-                {path.description && (
-                  <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{path.description}</p>
-                )}
-              </div>
-              <div className="text-right shrink-0">
-                <span className={`text-sm font-bold ${
-                  path.status === "completed" ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"
-                }`}>
-                  {path.progressPercent}%
-                </span>
-                <p className="text-[10px] text-muted-foreground">
-                  {path.completedUnits}/{path.totalUnits} units
-                </p>
-              </div>
-            </div>
-
-            {/* Overall path progress bar */}
-            <div className="h-1.5 rounded-full bg-muted overflow-hidden mb-4">
-              <div
-                className={`h-full rounded-full transition-all ${path.status === "completed" ? "bg-emerald-500" : "bg-primary"}`}
-                style={{ width: `${path.progressPercent}%` }}
-              />
-            </div>
-
-            {/* Product milestones */}
-            {path.products.length > 0 && (
-              <div className="pl-1">
-                {path.products
-                  .sort((a: PathProduct, b: PathProduct) => a.orderIndex - b.orderIndex)
-                  .map((product: PathProduct, idx: number) => (
-                    <MilestoneNode
-                      key={product.productId}
-                      product={product}
-                      isLast={idx === path.products.length - 1}
-                    />
-                  ))}
-              </div>
-            )}
+      <div className="space-y-6 divide-y">
+        {paths.map((path: LearningPath, idx: number) => (
+          <div key={path.pathId} className={idx > 0 ? "pt-6" : ""}>
+            <PathRoadmap path={path} />
           </div>
         ))}
       </div>

@@ -38,7 +38,16 @@ import {
   ChevronRight,
   Loader2,
   Info,
+  Map,
+  Flag,
+  Trophy,
 } from "lucide-react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface CMSUnit {
   unitId: string;
@@ -367,6 +376,9 @@ export default function LearnerPathDetail() {
                 <TabsTrigger value="curriculum" className="gap-1.5">
                   <BookOpen className="h-3.5 w-3.5" /> Curriculum
                 </TabsTrigger>
+                <TabsTrigger value="roadmap" className="gap-1.5">
+                  <Map className="h-3.5 w-3.5" /> Roadmap
+                </TabsTrigger>
                 <TabsTrigger value="overview" className="gap-1.5">
                   <Info className="h-3.5 w-3.5" /> Overview
                 </TabsTrigger>
@@ -653,6 +665,254 @@ export default function LearnerPathDetail() {
                     </div>
                   </div>
                 </div>
+              </TabsContent>
+
+              {/* ── Roadmap Tab — Visual Node Map ── */}
+              <TabsContent value="roadmap" className="mt-4">
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-3 mb-6">
+                      <h3 className="font-semibold text-lg">Visual Roadmap</h3>
+                      <div className="flex items-center gap-4 text-xs text-muted-foreground ml-auto">
+                        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-emerald-500 inline-block" /> Completed</span>
+                        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-primary inline-block" /> Current</span>
+                        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-muted-foreground/20 border border-muted-foreground/30 inline-block" /> Locked</span>
+                        <span className="flex items-center gap-1"><span className="w-3 h-3 rotate-45 bg-amber-400/30 border border-amber-400 inline-block" /> Gate</span>
+                      </div>
+                    </div>
+
+                    {/* Flowing node graph — top-down zigzag strips */}
+                    <div className="space-y-2">
+                      {(() => {
+                        const NODES_PER_ROW = 4;
+                        const allItems: Array<{
+                          type: "unit" | "gate";
+                          id: string;
+                          title: string;
+                          unitType?: string;
+                          duration?: number | null;
+                          status: string;
+                          progress?: number;
+                          requiredPass?: boolean;
+                          gatePassed?: boolean;
+                        }> = [];
+
+                        // Build flat list of units + gates interleaved
+                        sortedUnits.forEach((unit, idx) => {
+                          const st = getUnitStatus(unit.unitId, idx);
+                          const prog = unitProgressMap.get(unit.unitId);
+                          allItems.push({
+                            type: "unit",
+                            id: unit.unitId,
+                            title: unit.title,
+                            unitType: unit.unitType,
+                            duration: unit.estimatedDuration,
+                            status: st,
+                            progress: prog?.percentComplete,
+                          });
+                          // Insert any gates after this unit
+                          (path?.pathAssessments || [])
+                            .filter((g) => g.orderIndex === idx + 1)
+                            .forEach((gate) => {
+                              allItems.push({
+                                type: "gate",
+                                id: gate.assessmentId,
+                                title: gate.title || "Assessment Gate",
+                                status: path?.assessmentResults?.[gate.assessmentId] ? "completed" : "locked",
+                                requiredPass: gate.requiredPass,
+                                gatePassed: !!path?.assessmentResults?.[gate.assessmentId],
+                              });
+                            });
+                        });
+
+                        // Chunk into rows, alternating direction for zigzag
+                        const rows: typeof allItems[] = [];
+                        for (let i = 0; i < allItems.length; i += NODES_PER_ROW) {
+                          rows.push(allItems.slice(i, i + NODES_PER_ROW));
+                        }
+
+                        return rows.map((row, rowIdx) => {
+                          const reversed = rowIdx % 2 === 1;
+                          const displayRow = reversed ? [...row].reverse() : row;
+
+                          return (
+                            <div key={rowIdx}>
+                              {/* Row of nodes */}
+                              <div className={`flex items-start gap-2 ${reversed ? "flex-row-reverse" : ""}`}>
+                                {displayRow.map((item, colIdx) => {
+                                  const actualIdx = rowIdx * NODES_PER_ROW + (reversed ? row.length - 1 - colIdx : colIdx);
+                                  const isUpNext = item.type === "unit" && smartNextUnit?.unit.unitId === item.id;
+
+                                  return (
+                                    <React.Fragment key={`${item.type}-${item.id}`}>
+                                      {/* Connector */}
+                                      {colIdx > 0 && (
+                                        <div className="flex items-center self-start mt-[30px]">
+                                          <div
+                                            className={`w-6 h-[2.5px] rounded-full ${
+                                              displayRow[colIdx - 1]?.status === "completed"
+                                                ? "bg-emerald-400"
+                                                : "bg-muted-foreground/10"
+                                            }`}
+                                          />
+                                        </div>
+                                      )}
+
+                                      {item.type === "gate" ? (
+                                        /* Assessment gate diamond */
+                                        <TooltipProvider delayDuration={200}>
+                                          <Tooltip>
+                                            <TooltipTrigger asChild>
+                                              <button
+                                                type="button"
+                                                className="flex flex-col items-center gap-1.5 min-w-[80px] outline-none focus-visible:ring-2 focus-visible:ring-primary rounded cursor-pointer"
+                                                onClick={() => navigate(`/learn/assessments/${item.id}/take`)}
+                                                aria-label={`Assessment: ${item.title} – ${item.gatePassed ? "Passed" : "Not passed"}`}
+                                              >
+                                                <div
+                                                  className={`w-10 h-10 rotate-45 rounded-sm flex items-center justify-center border-2 transition-all ${
+                                                    item.gatePassed
+                                                      ? "bg-emerald-500/20 border-emerald-400 text-emerald-600"
+                                                      : item.requiredPass
+                                                        ? "bg-amber-500/10 border-amber-400 text-amber-600"
+                                                        : "bg-blue-500/10 border-blue-400 text-blue-600"
+                                                  }`}
+                                                >
+                                                  <ShieldCheck className="h-4 w-4 -rotate-45" />
+                                                </div>
+                                                <span className="text-[10px] text-muted-foreground text-center max-w-[76px] line-clamp-2 leading-tight">
+                                                  {item.title}
+                                                </span>
+                                                <Badge
+                                                  variant={item.gatePassed ? "outline" : item.requiredPass ? "destructive" : "secondary"}
+                                                  className="text-[8px] px-1 py-0 h-4"
+                                                >
+                                                  {item.gatePassed ? "Passed" : item.requiredPass ? "Required" : "Optional"}
+                                                </Badge>
+                                              </button>
+                                            </TooltipTrigger>
+                                            <TooltipContent side="top" className="text-xs">
+                                              <p className="font-medium">{item.title}</p>
+                                              <p className="text-muted-foreground">
+                                                {item.gatePassed ? "✓ Passed" : item.requiredPass ? "Must pass to continue" : "Optional assessment"}
+                                              </p>
+                                            </TooltipContent>
+                                          </Tooltip>
+                                        </TooltipProvider>
+                                      ) : (
+                                        /* Unit node */
+                                        <TooltipProvider delayDuration={200}>
+                                          <Tooltip>
+                                            <TooltipTrigger asChild>
+                                              <button
+                                                type="button"
+                                                className={`relative flex flex-col items-center gap-1.5 min-w-[80px] px-1 outline-none focus-visible:ring-2 focus-visible:ring-primary rounded ${
+                                                  item.status !== "locked" ? "cursor-pointer" : "cursor-default"
+                                                }`}
+                                                onClick={() =>
+                                                  item.status !== "locked" &&
+                                                  navigate(`/learn/units/${item.id}?pathId=${pathId}`)
+                                                }
+                                                aria-label={`${item.title} – ${
+                                                  item.status === "completed"
+                                                    ? "Completed"
+                                                    : item.status === "current"
+                                                      ? `${Math.round(item.progress || 0)}% complete`
+                                                      : "Locked"
+                                                }`}
+                                              >
+                                                {/* First node flag */}
+                                                {actualIdx === 0 && item.status !== "completed" && (
+                                                  <Flag className="absolute -top-5 h-3.5 w-3.5 text-primary" />
+                                                )}
+                                                {/* Last node trophy */}
+                                                {actualIdx === allItems.length - 1 && item.status === "completed" && (
+                                                  <Trophy className="absolute -top-5 h-3.5 w-3.5 text-amber-500" />
+                                                )}
+
+                                                {/* Node circle */}
+                                                <div
+                                                  className={`w-14 h-14 rounded-full flex items-center justify-center shrink-0 border-[3px] transition-all ${
+                                                    item.status === "completed"
+                                                      ? "bg-emerald-500 border-emerald-400 text-white shadow-lg shadow-emerald-500/25"
+                                                      : isUpNext
+                                                        ? "bg-primary/15 border-primary text-primary ring-4 ring-primary/20 shadow-md"
+                                                        : item.status === "current"
+                                                          ? "bg-primary/10 border-primary/60 text-primary"
+                                                          : "bg-muted/50 border-muted-foreground/15 text-muted-foreground/30"
+                                                  }`}
+                                                >
+                                                  {item.status === "completed" ? (
+                                                    <CheckCircle className="h-6 w-6" />
+                                                  ) : item.status === "locked" ? (
+                                                    <Lock className="h-4 w-4" />
+                                                  ) : (
+                                                    getUnitTypeIcon(item.unitType || "lesson")
+                                                  )}
+                                                </div>
+
+                                                {/* Up Next badge */}
+                                                {isUpNext && (
+                                                  <Badge className="bg-primary text-primary-foreground text-[8px] py-0 h-4 absolute top-8 -right-1">
+                                                    Next
+                                                  </Badge>
+                                                )}
+
+                                                {/* Title */}
+                                                <span
+                                                  className={`text-[10px] leading-tight text-center max-w-[80px] line-clamp-2 ${
+                                                    item.status === "completed"
+                                                      ? "text-emerald-600 dark:text-emerald-400 font-medium"
+                                                      : isUpNext
+                                                        ? "text-primary font-semibold"
+                                                        : item.status === "current"
+                                                          ? "text-foreground font-medium"
+                                                          : "text-muted-foreground"
+                                                  }`}
+                                                >
+                                                  {item.title}
+                                                </span>
+
+                                                {/* Progress */}
+                                                {item.status === "current" && (item.progress || 0) > 0 && (
+                                                  <span className="text-[9px] text-primary font-bold">
+                                                    {Math.round(item.progress || 0)}%
+                                                  </span>
+                                                )}
+                                              </button>
+                                            </TooltipTrigger>
+                                            <TooltipContent side="top" className="text-xs max-w-[220px]">
+                                              <p className="font-medium">{item.title}</p>
+                                              <p className="text-muted-foreground capitalize">{item.unitType}</p>
+                                              {item.duration && (
+                                                <p className="text-muted-foreground">{formatDuration(item.duration)}</p>
+                                              )}
+                                            </TooltipContent>
+                                          </Tooltip>
+                                        </TooltipProvider>
+                                      )}
+                                    </React.Fragment>
+                                  );
+                                })}
+                              </div>
+
+                              {/* Vertical bend connector to next row */}
+                              {rowIdx < rows.length - 1 && (
+                                <div className={`flex ${reversed ? "justify-start pl-[38px]" : "justify-end pr-[38px]"}`}>
+                                  <div
+                                    className={`w-[2.5px] h-6 rounded-full ${
+                                      row[row.length - 1]?.status === "completed" ? "bg-emerald-400" : "bg-muted-foreground/10"
+                                    }`}
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
+                  </CardContent>
+                </Card>
               </TabsContent>
 
               {/* ── Overview Tab ── */}

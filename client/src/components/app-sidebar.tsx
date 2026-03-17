@@ -1,5 +1,8 @@
 import { useLocation, Link } from "wouter";
+import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth, type ConsoleAccess } from "@/lib/auth-context";
+import type { CMSTip } from "@shared/schema";
 import type { AdminMenuKey, CMSMenuKey, InstructorMenuKey, LearnerMenuKey } from "@shared/entitlements";
 import {
   Sidebar,
@@ -64,6 +67,7 @@ import {
   Trophy,
   CloudDownload,
   ClipboardList,
+  Lightbulb,
 } from "lucide-react";
 import type { UserRole } from "@shared/schema";
 
@@ -134,6 +138,7 @@ const cmsMenu: MenuItem[] = [
   { title: "Studio Import", icon: CloudDownload, url: "/cms/studio-import", entitlementKey: "studioImport" },
   { title: "Questionnaires", icon: ClipboardList, url: "/cms/questionnaires", entitlementKey: "questionnaires" },
   { title: "Knowledge Base", icon: HelpCircle, url: "/cms/knowledge", entitlementKey: "knowledge" },
+  { title: "Tips", icon: Sparkles, url: "/cms/tips", entitlementKey: "knowledge" },
   { title: "Settings", icon: Settings, url: "/cms/settings", entitlementKey: "settings" },
   { title: "Guide", icon: BookMarked, url: "/cms/about" },
 ];
@@ -215,7 +220,7 @@ export function AppSidebar() {
   };
 
   return (
-    <Sidebar>
+    <Sidebar aria-label="Main navigation">
       <SidebarHeader className="border-b border-sidebar-border px-4 py-4">
         <div className="flex items-center gap-3">
           <div className="h-9 w-9 rounded-lg bg-primary flex items-center justify-center">
@@ -232,20 +237,20 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu role="menu">
               {menu.map((item) => {
                 const isActive = location === item.url || 
                   (item.url !== "/" && item.url !== "/instructor" && item.url !== "/admin" && location.startsWith(item.url));
                 
                 return (
-                  <SidebarMenuItem key={item.title}>
+                  <SidebarMenuItem key={item.title} role="menuitem">
                     <SidebarMenuButton 
                       asChild 
                       isActive={isActive}
                       data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
                     >
-                      <Link href={item.url}>
-                        <item.icon className="h-4 w-4" />
+                      <Link href={item.url} aria-current={isActive ? "page" : undefined}>
+                        <item.icon className="h-4 w-4" aria-hidden="true" />
                         <span>{item.title}</span>
                       </Link>
                     </SidebarMenuButton>
@@ -258,6 +263,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border p-4">
+        <SidebarMiniTip />
         {user.orgAssignment && (
           <div className="mb-3 px-2">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -360,5 +366,41 @@ export function AppSidebar() {
         </DropdownMenu>
       </SidebarFooter>
     </Sidebar>
+  );
+}
+
+/** Compact rotating tip in the sidebar footer */
+function SidebarMiniTip() {
+  const { user } = useAuth();
+  const isLearner = user?.role === "learner";
+
+  const { data: tips } = useQuery<CMSTip[]>({
+    queryKey: ["/api/learner/daily-tips"],
+    staleTime: 5 * 60_000,
+    enabled: isLearner,
+  });
+
+  const [idx, setIdx] = useState(0);
+
+  useEffect(() => {
+    if (!tips || tips.length <= 1) return;
+    const timer = setInterval(() => setIdx((i) => (i + 1) % tips.length), 12000);
+    return () => clearInterval(timer);
+  }, [tips]);
+
+  if (!isLearner || !tips || tips.length === 0) return null;
+  const tip = tips[idx % tips.length];
+
+  return (
+    <div className="mb-3 rounded-lg border border-amber-200/60 dark:border-amber-800/40 bg-amber-50/50 dark:bg-amber-950/20 p-2.5 cursor-default group">
+      <div className="flex items-start gap-2">
+        <Lightbulb className="h-3.5 w-3.5 text-amber-500 mt-0.5 shrink-0" />
+        <div className="min-w-0 overflow-hidden">
+          <p className="text-[10px] font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wide">Quick Tip</p>
+          <p className="text-[11px] font-semibold text-foreground leading-tight mt-0.5 truncate">{tip.title}</p>
+          <p className="text-[10px] text-muted-foreground leading-snug mt-0.5 line-clamp-2">{tip.content}</p>
+        </div>
+      </div>
+    </div>
   );
 }

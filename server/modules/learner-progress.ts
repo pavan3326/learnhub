@@ -692,6 +692,68 @@ export function registerLearnerProgressRoutes(app: Express) {
   });
 
 
+  // Badge Catalog — all published badges with earn status for current learner
+  app.get("/api/learner/badge-catalog", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+
+      // Fetch all published badges with rules + user's issued badges in parallel
+      const [allBadges, userIssued] = await Promise.all([
+        storage.getCMSBadges(),
+        storage.getIssuedBadges(userId).catch(() => []),
+      ]);
+
+      const issuedMap = new Map(
+        userIssued.map((ib: any) => [ib.badgeId, ib])
+      );
+
+      const published = allBadges.filter(
+        (b) => b.status === "published" && !b.isHidden
+      );
+
+      // Enrich with icon URLs + earn status
+      const catalog = await Promise.all(
+        published.map(async (badge) => {
+          let iconUrl: string | null = null;
+          if (badge.iconAssetId) {
+            try {
+              const asset = await storage.getCMSAsset(badge.iconAssetId);
+              iconUrl = asset?.url || null;
+            } catch { /* ignore */ }
+          }
+          const issued = issuedMap.get(badge.badgeId);
+          return {
+            badgeId: badge.badgeId,
+            title: badge.title,
+            description: badge.description,
+            badgeKey: badge.badgeKey,
+            iconUrl,
+            tier: badge.tier,
+            category: badge.category,
+            shape: badge.shape,
+            colors: badge.colors,
+            points: badge.points,
+            track: badge.track,
+            isLegendary: badge.isLegendary,
+            rules: badge.rules,
+            earned: !!issued,
+            earnedAt: issued?.issuedAt || null,
+            issuedId: issued?.issuedId || null,
+          };
+        })
+      );
+
+      res.json(catalog);
+    } catch (error) {
+      console.error("Badge catalog error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+
   // Combined credentials endpoint
   app.get("/api/learner/credentials", async (req, res) => {
     try {

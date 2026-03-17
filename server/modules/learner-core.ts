@@ -19,6 +19,48 @@ async function enrichWithThumbnails(products: any[]) {
 
 export function registerLearnerCoreRoutes(app: Express) {
 
+  // =============================================
+  // Aggregated Dashboard Summary — reduces initial API calls
+  // =============================================
+  app.get("/api/learner/dashboard-summary", async (req, res) => {
+    try {
+      const userId = req.headers["x-user-id"] as string;
+      if (!userId) return res.status(401).json({ error: "Not authenticated" });
+
+      // Run critical above-fold queries in parallel
+      const [enrollments, profile, points] = await Promise.all([
+        storage.getUserProductsWithProgress(userId).catch(() => []),
+        storage.getUser(userId).catch(() => null),
+        storage.getUserPoints(userId).catch(() => ({
+          totalPoints: 0, level: 1, currentStreak: 0, longestStreak: 0,
+          coursesCompleted: 0, lessonsCompleted: 0, badgesEarned: 0, totalTimeSpentMins: 0,
+        })),
+      ]);
+
+      // Enrich enrollments with thumbnails
+      const enriched = await enrichWithThumbnails(enrollments as any[]);
+
+      // Set cache headers for 30 seconds
+      res.set("Cache-Control", "private, max-age=30");
+      res.json({
+        enrollments: enriched,
+        profile: profile ? {
+          id: profile.id,
+          username: profile.username,
+          firstName: profile.firstName,
+          lastName: profile.lastName,
+          email: profile.email,
+          role: profile.role,
+          avatarUrl: (profile as any).avatarUrl || null,
+        } : null,
+        points: points || { totalPoints: 0, level: 1, currentStreak: 0 },
+      });
+    } catch (error) {
+      console.error("Dashboard summary error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Learner routes
   app.get("/api/learner/stats", async (req, res) => {
     try {

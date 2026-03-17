@@ -16,6 +16,9 @@ import {
   CheckCircle2,
   AlertTriangle,
   Loader2,
+  BookOpen,
+  GraduationCap,
+  Route,
 } from "lucide-react";
 import { format, isPast, differenceInDays } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
@@ -183,10 +186,13 @@ export default function Certificates() {
         ) : activeCerts.length === 0 ? (
           <EmptyState
             title="No certifications yet"
-            description="Complete products, paths, or assessments to earn certifications. Your achievements will appear here."
-            actionLabel="Browse Catalog"
-            onAction={() => (window.location.href = "/catalog")}
+            description="Complete courses, paths, or assessments to earn your first certification."
             variant="courses"
+            suggestions={[
+              { icon: GraduationCap, label: "Browse Catalog", description: "Find courses with certificates", onClick: () => (window.location.href = "/catalog") },
+              { icon: Route, label: "Learning Paths", description: "Structured paths to certification", onClick: () => (window.location.href = "/paths") },
+              { icon: BookOpen, label: "My Learning", description: "Continue where you left off", onClick: () => (window.location.href = "/my-learning") },
+            ]}
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

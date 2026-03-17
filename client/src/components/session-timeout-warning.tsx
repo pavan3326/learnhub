@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
 import {
   Dialog,
@@ -9,7 +10,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Clock, AlertTriangle } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Clock, AlertTriangle, Lightbulb } from "lucide-react";
+import type { CMSTip } from "@shared/schema";
 
 interface SessionInfo {
   loginAt: number;
@@ -146,8 +149,8 @@ export function SessionTimeoutWarning() {
               : "Your session will expire as it has reached the maximum duration."}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex items-center justify-center py-6">
-          <div className="flex items-center gap-3 rounded-lg bg-amber-50 px-6 py-4 border border-amber-200">
+        <div className="flex items-center justify-center py-4">
+          <div className="flex items-center gap-3 rounded-lg bg-amber-50 px-6 py-3 border border-amber-200">
             <Clock className="h-8 w-8 text-amber-600" />
             <div>
               <p className="text-sm text-amber-700 font-medium">Time remaining</p>
@@ -155,6 +158,7 @@ export function SessionTimeoutWarning() {
             </div>
           </div>
         </div>
+        <IdleTimeoutTip />
         <DialogFooter className="flex gap-2 sm:gap-0">
           <Button variant="outline" onClick={handleLogout}>
             Log Out Now
@@ -167,5 +171,40 @@ export function SessionTimeoutWarning() {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Compact tip shown inside the idle-timeout dialog */
+function IdleTimeoutTip() {
+  const { data: tips } = useQuery<CMSTip[]>({
+    queryKey: ["/api/learner/daily-tips"],
+    staleTime: 60_000,
+  });
+
+  const [idx, setIdx] = useState(() => Math.floor(Math.random() * 100));
+
+  // Rotate tip every 8 seconds
+  useEffect(() => {
+    const timer = setInterval(() => setIdx((i) => i + 1), 8000);
+    return () => clearInterval(timer);
+  }, []);
+
+  if (!tips || tips.length === 0) return null;
+  const tip = tips[idx % tips.length];
+
+  return (
+    <div className="rounded-lg border border-blue-200 bg-blue-50/60 dark:bg-blue-950/20 dark:border-blue-800 p-3 mx-1">
+      <div className="flex items-start gap-2">
+        <Lightbulb className="h-4 w-4 text-blue-500 mt-0.5 shrink-0" />
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-blue-700 dark:text-blue-300 mb-0.5">While you're here…</p>
+          <p className="text-xs font-semibold text-foreground">{tip.title}</p>
+          <p className="text-[11px] text-muted-foreground leading-relaxed mt-1 line-clamp-3">{tip.content}</p>
+          {tip.category && (
+            <Badge variant="outline" className="text-[9px] mt-1.5">{tip.category}</Badge>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

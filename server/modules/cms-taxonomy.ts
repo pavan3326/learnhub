@@ -656,4 +656,138 @@ export function registerCmsTaxonomyRoutes(app: Express) {
       res.status(500).json({ error: "Internal server error" });
     }
   });
+
+  // =============================================
+  // CMS - Tips Management
+  // =============================================
+
+  app.get("/api/cms/tips", async (req, res) => {
+    try {
+      const tips = await storage.getTips();
+      res.json(tips);
+    } catch (error) {
+      console.error("Get tips error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/cms/tips", async (req, res) => {
+    try {
+      const { title, content, category, tags, status } = req.body;
+      if (!title || !content) {
+        return res.status(400).json({ error: "title and content are required" });
+      }
+      const tip = await storage.createTip({
+        title, content,
+        category: category || null,
+        tags: tags || [],
+        status: status || "draft",
+        tenantId: null,
+        publishedAt: status === "published" ? new Date() : null,
+      });
+      res.status(201).json(tip);
+    } catch (error) {
+      console.error("Create tip error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.put("/api/cms/tips/:id", async (req, res) => {
+    try {
+      const { title, content, category, tags, status } = req.body;
+      const updates: Record<string, unknown> = {};
+      if (title !== undefined) updates.title = title;
+      if (content !== undefined) updates.content = content;
+      if (category !== undefined) updates.category = category;
+      if (tags !== undefined) updates.tags = tags;
+      if (status !== undefined) {
+        updates.status = status;
+        if (status === "published") updates.publishedAt = new Date();
+      }
+      const tip = await storage.updateTip(req.params.id, updates as any);
+      if (!tip) return res.status(404).json({ error: "Tip not found" });
+      res.json(tip);
+    } catch (error) {
+      console.error("Update tip error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.delete("/api/cms/tips/:id", async (req, res) => {
+    try {
+      await storage.deleteTip(req.params.id);
+      res.json({ message: "Tip deleted" });
+    } catch (error) {
+      console.error("Delete tip error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // AI-powered tip generation for BFSI / Wealth Management / Intellect products
+  app.post("/api/cms/tips/ai-generate", async (req, res) => {
+    try {
+      const { category, count, customPrompt } = req.body;
+      const tipCount = Math.min(Math.max(parseInt(count) || 10, 1), 50);
+
+      const categoryPrompts: Record<string, string> = {
+        "Wealth Management": "wealth management, portfolio construction, asset allocation, mutual funds, SIP, AIF, PMS, NPS, retirement planning, HNI/UHNI advisory, risk profiling, financial planning lifecycle",
+        "Banking & Lending": "retail banking, corporate banking, trade finance, treasury management, loan origination, credit risk, KYC/AML, SWIFT messaging, core banking systems, digital lending",
+        "Capital Markets": "equity markets, fixed income, derivatives, securities trading, settlement (T+1/T+2), SEBI regulations, stock exchanges, depository participants, algo trading, market microstructure",
+        "Insurance": "life insurance, general insurance, health insurance, claims processing, underwriting, actuarial concepts, IRDAI regulations, InsurTech, policy administration, reinsurance",
+        "Regulatory & Compliance": "RBI regulations, SEBI compliance, FATCA/CRS, Basel III/IV norms, anti-money laundering, know your customer, data privacy (DPDPA), IT Act, cybersecurity frameworks, audit trails",
+        "WealthForce": "WealthForce platform features, client onboarding, model portfolios, rebalancing, performance attribution, proposal generation, CRM integration, compliance checks, client reporting, digital advisory",
+        "Intellect Products": "iGTB (Global Transaction Banking), Intellect Digital Core, iWealth, Capital Cube, Intellect SEEC, cloud-native architecture, API-first design, contextual banking, design thinking in fintech",
+        "Technology": "microservices architecture, API design, cloud computing (AWS/Azure), DevOps, CI/CD pipelines, containerization, database optimization, cybersecurity, AI/ML in fintech, blockchain, open banking APIs",
+        "Leadership & Soft Skills": "leadership in financial services, stakeholder management, presentation skills, client relationship management, negotiation, time management, cross-functional collaboration, mentoring, emotional intelligence",
+        "General BFSI": "financial literacy, interest rates, inflation, GDP indicators, monetary policy, fiscal policy, credit rating agencies, fintech disruption, ESG investing, sustainable finance, digital transformation in BFSI",
+      };
+
+      const domainContext = categoryPrompts[category] || categoryPrompts["General BFSI"];
+      const topicLabel = category || "General BFSI";
+
+      const systemPrompt = `You are a domain expert creating micro-learning tips for professionals in Banking, Financial Services, and Insurance (BFSI). These tips appear as "Tip of the Day" flashcards in an enterprise LMS used by Intellect Design Arena Ltd employees and their banking/wealth management clients.
+
+Each tip must be:
+- Concise (title: max 15 words, content: 2-4 sentences max)
+- Actionable or memorable — teach ONE concept that sticks
+- Professional but not dry — use analogies, mental models, or "did you know" hooks
+- Accurate for the BFSI/wealth management domain
+- Suitable for junior to mid-level professionals
+
+Return a JSON object with a "tips" array. Each tip has: title, content, category, tags (2-4 relevant tags).`;
+
+      const userPrompt = customPrompt
+        ? `Generate ${tipCount} micro-learning tips about: ${customPrompt}\n\nDomain context: ${domainContext}`
+        : `Generate ${tipCount} diverse micro-learning tips for the "${topicLabel}" domain.\n\nCover topics like: ${domainContext}\n\nEnsure variety — no two tips should cover the same sub-topic.`;
+
+      const { generateJSON, parseJsonObject } = await import("../ai-client");
+      const raw = await generateJSON({ systemPrompt, userPrompt, temperature: 0.8 });
+      const parsed = parseJsonObject(raw);
+      const generatedTips = parsed.tips || parsed.results || [];
+
+      // Save all generated tips as drafts
+      const saved = [];
+      for (const tip of generatedTips) {
+        if (!tip.title || !tip.content) continue;
+        const created = await storage.createTip({
+          title: tip.title,
+          content: tip.content,
+          category: tip.category || topicLabel,
+          tags: tip.tags || [],
+          status: "draft",
+          tenantId: null,
+          publishedAt: null,
+        });
+        saved.push(created);
+      }
+
+      res.json({ generated: saved.length, tips: saved });
+    } catch (error: any) {
+      console.error("AI tip generation error:", error);
+      if (error.message?.includes("OPENAI_API_KEY")) {
+        return res.status(503).json({ error: "OpenAI API key not configured" });
+      }
+      res.status(500).json({ error: error.message || "AI tip generation failed" });
+    }
+  });
 }

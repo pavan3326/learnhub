@@ -33,10 +33,12 @@ const rankColors = [
 export function LeaderboardWidget() {
   const { data: leaderboard, isLoading: leaderboardLoading, isError: leaderboardError, refetch: refetchLeaderboard } = useQuery<LeaderboardEntry[]>({
     queryKey: ["/api/leaderboard"],
+    staleTime: 60 * 1000,
   });
 
   const { data: userPoints, isLoading: pointsLoading, isError: pointsError, refetch: refetchPoints } = useQuery<UserPoints>({
     queryKey: ["/api/learner/points"],
+    staleTime: 60 * 1000,
   });
 
   const isLoading = leaderboardLoading || pointsLoading;

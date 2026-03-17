@@ -28,6 +28,7 @@ interface CertificateWithAsset {
 export function CertificateShowcase() {
   const { data: certificates, isLoading, isError, refetch } = useQuery<CertificateWithAsset[]>({
     queryKey: ["/api/learner/certificates"],
+    staleTime: 2 * 60 * 1000,
   });
 
   if (isLoading) {

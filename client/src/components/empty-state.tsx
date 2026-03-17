@@ -1,5 +1,12 @@
 import { Button } from "@/components/ui/button";
-import { LucideIcon, BookOpen, Users, BarChart3, FolderOpen } from "lucide-react";
+import { LucideIcon, BookOpen, Users, BarChart3, FolderOpen, ArrowRight } from "lucide-react";
+
+interface Suggestion {
+  icon: LucideIcon;
+  label: string;
+  description?: string;
+  onClick: () => void;
+}
 
 interface EmptyStateProps {
   icon?: LucideIcon;
@@ -8,6 +15,8 @@ interface EmptyStateProps {
   actionLabel?: string;
   onAction?: () => void;
   variant?: "default" | "courses" | "users" | "reports" | "files";
+  /** Contextual suggestions shown as action cards below the description */
+  suggestions?: Suggestion[];
 }
 
 const variantIcons: Record<string, LucideIcon> = {
@@ -88,6 +97,7 @@ export function EmptyState({
   actionLabel,
   onAction,
   variant = "default",
+  suggestions,
 }: EmptyStateProps) {
   const Icon = icon || variantIcons[variant];
 
@@ -103,6 +113,26 @@ export function EmptyState({
       <p className="text-muted-foreground text-center max-w-md mb-6" data-testid="empty-state-description">
         {description}
       </p>
+      {suggestions && suggestions.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6 w-full max-w-lg">
+          {suggestions.map((s, i) => (
+            <button
+              key={i}
+              className="flex items-center gap-3 p-3 rounded-lg border border-border hover:border-primary/40 hover:bg-muted/50 text-left transition-all group"
+              onClick={s.onClick}
+            >
+              <div className="p-2 rounded-lg bg-primary/10 shrink-0">
+                <s.icon className="h-4 w-4 text-primary" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium group-hover:text-primary transition-colors">{s.label}</p>
+                {s.description && <p className="text-xs text-muted-foreground">{s.description}</p>}
+              </div>
+              <ArrowRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary shrink-0 transition-colors" />
+            </button>
+          ))}
+        </div>
+      )}
       {actionLabel && onAction && (
         <Button onClick={onAction} data-testid="empty-state-action">
           {actionLabel}

@@ -22,13 +22,16 @@ import { WeeklyGoalsWidget } from "@/components/weekly-goals-widget";
 import { LearningPathMap } from "@/components/learning-path-map";
 import { AssessmentTrendWidget } from "@/components/assessment-trend-widget";
 import { NewArrivalsWidget } from "@/components/new-arrivals-widget";
+import { TipOfTheDayWidget } from "@/components/tip-of-the-day";
+import { WelcomeTour } from "@/components/welcome-tour";
 import { Badge } from "@/components/ui/badge";
 import type { CMSProductWithProgress } from "@shared/schema";
-import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play, Sparkles, Star, Pencil } from "lucide-react";
+import { BookOpen, CheckCircle2, Clock, AlertTriangle, ArrowRight, Play, Sparkles, Star, Pencil, ChevronDown, ChevronUp, GraduationCap, Route, Heart } from "lucide-react";
 import { PageTransition, StaggerContainer, StaggerItem, FadeIn } from "@/components/motion";
 import { ProductThumbnail } from "@/components/product-thumbnail";
 import { formatDuration } from "@/lib/utils";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { queryClient } from "@/lib/queryClient";
 
 interface DashboardStats {
   totalProducts: number;
@@ -41,13 +44,35 @@ export default function LearnerDashboard() {
   const [, navigate] = useLocation();
   const [profileDismissed, setProfileDismissed] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
+  // Progressive disclosure: expanded by default only when learner has completed at least 1 course
+  const [showMore, setShowMore] = useState<boolean | null>(null);
+
+  // Aggregated dashboard summary — fetches critical above-fold data in one call
+  const { data: summary } = useQuery<{
+    enrollments: CMSProductWithProgress[];
+    profile: any;
+    points: any;
+  }>({
+    queryKey: ["/api/learner/dashboard-summary"],
+    staleTime: 30 * 1000,
+  });
+
+  // Seed individual query caches from the aggregated response
+  useEffect(() => {
+    if (summary) {
+      queryClient.setQueryData(["/api/learner/product-enrollments"], summary.enrollments);
+      queryClient.setQueryData(["/api/learner/points"], summary.points);
+    }
+  }, [summary]);
 
   const { data: enrolledProducts, isLoading: productsLoading } = useQuery<CMSProductWithProgress[]>({
     queryKey: ["/api/learner/product-enrollments"],
+    staleTime: 30 * 1000,
   });
 
   const { data: learnerProfile } = useQuery<any>({
     queryKey: ["/api/learner/profile"],
+    staleTime: 60 * 1000,
   });
 
   const showOnboarding = !learnerProfile?.completedAt && !profileDismissed;
@@ -63,6 +88,7 @@ export default function LearnerDashboard() {
 
   const { data: recommendedProducts } = useQuery<RecommendedProduct[]>({
     queryKey: ["/api/learner/recommended-products"],
+    staleTime: 2 * 60 * 1000,
   });
 
   const stats: DashboardStats = {
@@ -71,6 +97,16 @@ export default function LearnerDashboard() {
     completed: enrolledProducts?.filter((p) => p.enrollmentStatus === "completed").length ?? 0,
     overdue: enrolledProducts?.filter((p) => p.enrollmentStatus === "overdue").length ?? 0,
   };
+
+  // Auto-expand lower sections once we know the learner has completions
+  if (showMore === null && enrolledProducts) {
+    // Show expanded for returning learners, collapsed for newbies
+    if (stats.completed > 0 || stats.inProgress > 1) {
+      setShowMore(true);
+    } else {
+      setShowMore(false);
+    }
+  }
 
   const inProgressProducts = enrolledProducts?.filter((p) => p.enrollmentStatus === "in_progress") || [];
   const notStartedProducts = enrolledProducts?.filter((p) => p.enrollmentStatus === "not_started").slice(0, 3) || [];
@@ -84,6 +120,7 @@ export default function LearnerDashboard() {
       <TopBar title="Dashboard" />
       
       <main className="flex-1 overflow-auto p-4 md:p-6">
+        <WelcomeTour />
         <PageTransition className="space-y-8">
 
         <PlatformNpsBanner />
@@ -185,6 +222,11 @@ export default function LearnerDashboard() {
           <WhatsNextWidget />
         </FadeIn>
 
+        {/* Tip of the Day — quick concept flashcards */}
+        <FadeIn>
+          <TipOfTheDayWidget />
+        </FadeIn>
+
         {/* New Arrivals — recently published content */}
         <FadeIn>
           <NewArrivalsWidget />
@@ -214,9 +256,13 @@ export default function LearnerDashboard() {
             <EmptyState
               variant="courses"
               title="No products in progress"
-              description="Start a new product from your enrolled products or browse the catalog."
-              actionLabel="Browse Catalog"
-              onAction={() => navigate("/catalog")}
+              description="Your learning journey starts here. Pick something that interests you!"
+              suggestions={[
+                { icon: GraduationCap, label: "Browse Catalog", description: "Explore all available courses", onClick: () => navigate("/catalog") },
+                { icon: Route, label: "Learning Paths", description: "Follow a guided path", onClick: () => navigate("/paths") },
+                { icon: Star, label: "Recommended", description: "Personalized for you", onClick: () => navigate("/catalog") },
+                { icon: Heart, label: "Saved Items", description: "Items you bookmarked", onClick: () => navigate("/saved") },
+              ]}
             />
           ) : (
             <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -366,6 +412,29 @@ export default function LearnerDashboard() {
         )}
 
         {/* Journey Insights Row: Weekly Goals + Assessment Trend + Learning Path Map */}
+        {/* ─── Expandable Lower Section ─── */}
+        <div className="flex justify-center">
+          <Button
+            variant="ghost"
+            className="gap-2 text-muted-foreground hover:text-foreground"
+            onClick={() => setShowMore(!showMore)}
+          >
+            {showMore ? (
+              <>
+                Show Less
+                <ChevronUp className="h-4 w-4" />
+              </>
+            ) : (
+              <>
+                Show More — Journey & Stats
+                <ChevronDown className="h-4 w-4" />
+              </>
+            )}
+          </Button>
+        </div>
+
+        {showMore && (
+        <>
         <section>
           <h2 className="text-xl font-semibold text-foreground mb-4">Your Journey</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -395,6 +464,8 @@ export default function LearnerDashboard() {
             <LeaderboardWidget />
           </div>
         </section>
+        </>
+        )}
         </PageTransition>
       </main>
     </div>

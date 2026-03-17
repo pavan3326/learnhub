@@ -40,7 +40,7 @@ import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow, format, subDays } from "date-fns";
 import type { ActivityEvent } from "@shared/schema";
 
-type ActivityEventWithId = ActivityEvent & { id: string };
+type ActivityEventWithId = ActivityEvent & { id: string; userName?: string | null };
 
 // Human-readable labels for event types
 const eventTypeLabels: Record<string, string> = {
@@ -166,7 +166,7 @@ export default function LearnerActivityPage() {
     },
   });
 
-  const events: ActivityEventWithId[] = (data?.events || []).map((e: ActivityEvent) => ({
+  const events: ActivityEventWithId[] = (data?.events || []).map((e: any) => ({
     ...e,
     id: e.eventId,
   }));
@@ -179,6 +179,7 @@ export default function LearnerActivityPage() {
       (e.eventType || "").toLowerCase().includes(q) ||
       (e.entityName || "").toLowerCase().includes(q) ||
       (e.entityType || "").toLowerCase().includes(q) ||
+      (e.userName || "").toLowerCase().includes(q) ||
       (eventTypeLabels[e.eventType] || "").toLowerCase().includes(q) ||
       JSON.stringify(e.metadata || {}).toLowerCase().includes(q)
     );
@@ -257,7 +258,7 @@ export default function LearnerActivityPage() {
       render: (event: ActivityEventWithId) => (
         <div className="flex items-center gap-2">
           <User className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="text-sm">{event.userId?.slice(0, 8)}...</span>
+          <span className="text-sm">{event.userName || "Unknown"}</span>
         </div>
       ),
     },
@@ -299,11 +300,12 @@ export default function LearnerActivityPage() {
       const result = await response.json();
       const allEvents = result.events as ActivityEvent[];
 
-      const headers = ["Timestamp", "Event Type", "Event Label", "Entity Type", "Entity Name", "Category", "Metadata", "User ID"];
-      const rows = allEvents.map((e) => [
+      const headers = ["Timestamp", "Event Type", "Event Label", "Learner Name", "Entity Type", "Entity Name", "Category", "Metadata", "User ID"];
+      const rows = allEvents.map((e: any) => [
         e.createdAt ? format(new Date(e.createdAt), "yyyy-MM-dd HH:mm:ss") : "",
         e.eventType,
         eventTypeLabels[e.eventType] || e.eventType,
+        e.userName || "Unknown",
         e.entityType || "",
         e.entityName || "",
         getEventCategory(e.eventType),
@@ -427,14 +429,14 @@ export default function LearnerActivityPage() {
           </div>
         </Card>
 
-        {/* Summary Stats */}
+        {/* Summary Stats (current page) */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           {[
             { label: "Total Events", value: total, icon: Activity, color: "text-blue-600" },
-            { label: "Learning", value: filteredEvents.filter(e => getEventCategory(e.eventType) === "learning").length, icon: BookOpen, color: "text-green-600" },
-            { label: "Assessments", value: filteredEvents.filter(e => getEventCategory(e.eventType) === "assessment").length, icon: ClipboardCheck, color: "text-purple-600" },
-            { label: "Content", value: filteredEvents.filter(e => getEventCategory(e.eventType) === "content").length, icon: Video, color: "text-cyan-600" },
-            { label: "Auth", value: filteredEvents.filter(e => getEventCategory(e.eventType) === "auth").length, icon: Shield, color: "text-amber-600" },
+            { label: "Learning", value: events.filter(e => getEventCategory(e.eventType) === "learning").length, icon: BookOpen, color: "text-green-600" },
+            { label: "Assessments", value: events.filter(e => getEventCategory(e.eventType) === "assessment").length, icon: ClipboardCheck, color: "text-purple-600" },
+            { label: "Content", value: events.filter(e => getEventCategory(e.eventType) === "content").length, icon: Video, color: "text-cyan-600" },
+            { label: "Auth", value: events.filter(e => getEventCategory(e.eventType) === "auth").length, icon: Shield, color: "text-amber-600" },
           ].map((stat) => (
             <Card key={stat.label} className="p-3 flex items-center gap-3">
               <stat.icon className={`h-5 w-5 ${stat.color}`} />

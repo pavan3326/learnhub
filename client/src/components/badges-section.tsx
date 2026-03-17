@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Award } from "lucide-react";
+import { Award, ChevronRight } from "lucide-react";
 import { BadgeCard } from "@/components/badge-card";
+import { Link } from "wouter";
 
 interface IssuedBadge {
   issuedId: string;
@@ -27,6 +28,7 @@ interface IssuedBadge {
 export function BadgesSection() {
   const { data: badges, isLoading, isError, refetch } = useQuery<IssuedBadge[]>({
     queryKey: ["/api/learner/badges"],
+    staleTime: 2 * 60 * 1000,
   });
 
   if (isLoading) {
@@ -72,6 +74,9 @@ export function BadgesSection() {
         <Badge variant="secondary" className="ml-auto">
           {displayBadges.length}
         </Badge>
+        <Link href="/achievements" className="text-xs text-primary hover:underline flex items-center gap-0.5">
+          View All <ChevronRight className="h-3 w-3" />
+        </Link>
       </div>
       {displayBadges.length === 0 ? (
         <div className="text-center py-4 text-muted-foreground">
@@ -79,9 +84,9 @@ export function BadgesSection() {
           <p className="text-sm">Complete courses to earn badges</p>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3" role="list" aria-label="Earned badges">
           {displayBadges.slice(0, 8).map((ib) => (
-            <div key={ib.issuedId} data-testid={`badge-${ib.badgeId}`} title={ib.badge?.description || ""}>
+            <div key={ib.issuedId} data-testid={`badge-${ib.badgeId}`} role="listitem" aria-label={`${ib.badge?.title || 'Badge'}: ${ib.badge?.description || ''}`}>
               <BadgeCard
                 title={ib.badge?.title || "Badge"}
                 tier={ib.badge?.tier}

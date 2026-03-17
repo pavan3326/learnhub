@@ -502,4 +502,37 @@ export function registerLearnerEngagementRoutes(app: Express) {
       res.status(500).json({ error: "Internal server error" });
     }
   });
+
+  // ═══════════════════════════════════════════════════════════════
+  // DAILY TIPS
+  // ═══════════════════════════════════════════════════════════════
+
+  app.get("/api/learner/daily-tips", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      const limit = Math.min(parseInt(req.query.limit as string) || 3, 10);
+      const tips = await storage.getDailyTipsForUser(userId, limit);
+      res.json(tips);
+    } catch (error) {
+      console.error("Daily tips error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/learner/tip-interactions", async (req, res) => {
+    try {
+      const userId = await requireAuth(req, res);
+      if (!userId) return;
+      const { tipId, action } = req.body;
+      if (!tipId || !action || !["seen", "dismissed", "bookmarked"].includes(action)) {
+        return res.status(400).json({ error: "tipId and valid action (seen/dismissed/bookmarked) required" });
+      }
+      const interaction = await storage.recordTipInteraction(userId, tipId, action);
+      res.status(201).json(interaction);
+    } catch (error) {
+      console.error("Tip interaction error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
 }
