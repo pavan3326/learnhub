@@ -3,6 +3,14 @@
 -- ============================================================================
 -- Run this after schema.sql to populate initial data
 -- ============================================================================
+--
+-- !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+-- !! WARNING: FOR DEVELOPMENT/TESTING ONLY                                !!
+-- !! All password hashes below use the demo password 'demo123'.           !!
+-- !! DO NOT deploy this data to production. Change all passwords and      !!
+-- !! remove demo accounts before any production or staging deployment.    !!
+-- !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+--
 
 -- ============================================================================
 -- USERS

@@ -524,6 +524,12 @@
   outline-offset: 2px;
 }
 
+/* WCAG 2.5.8 — Minimum 24×24px target size for interactive elements */
+button, [role="button"], a, input, select, textarea, [tabindex="0"] {
+  min-width: 24px;
+  min-height: 24px;
+}
+
 /* Normalize browser autofill styling */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,

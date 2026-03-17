@@ -241,7 +241,7 @@ export default function LearnerDashboard() {
               onClick={() => navigate("/my-learning")}
               data-testid="button-view-all-products"
             >
-              View All
+              View All<span className="sr-only"> courses</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>

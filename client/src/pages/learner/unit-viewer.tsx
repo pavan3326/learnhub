@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useRef, useCallback } from "react";
+import DOMPurify from "dompurify";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRoute, Link, useLocation, useSearch } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -246,7 +247,7 @@ function BlockTypeIcon({ type }: { type: string }) {
 function TextBlock({ data }: { data: any }) {
   return (
     <div className="prose dark:prose-invert max-w-none">
-      <div dangerouslySetInnerHTML={{ __html: data?.content || data?.html || "<p>No content</p>" }} />
+      <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(data?.content || data?.html || "<p>No content</p>") }} />
     </div>
   );
 }

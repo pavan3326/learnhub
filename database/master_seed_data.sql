@@ -23,6 +23,14 @@ SET search_path TO learnhub;
 -- USERS
 -- ============================================================================
 -- Password hash is bcrypt for 'demo123'
+--
+-- !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+-- !! WARNING: FOR DEVELOPMENT/TESTING ONLY                                !!
+-- !! All password hashes below use the demo password 'demo123'.           !!
+-- !! DO NOT deploy this data to production. Change all passwords and      !!
+-- !! remove demo accounts before any production or staging deployment.    !!
+-- !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+--
 
 -- Admin Users
 INSERT INTO users (id, username, email, password_hash, name, role, department, job_title, avatar_url, is_active, email_verified, created_at)

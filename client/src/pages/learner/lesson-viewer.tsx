@@ -1,4 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
+import DOMPurify from "dompurify";
 import { useLocation, useParams } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -258,7 +259,7 @@ export default function LessonViewer() {
                 {lesson.content ? (
                   <div 
                     className="lesson-content-rendered"
-                    dangerouslySetInnerHTML={{ __html: lesson.content }} 
+                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(lesson.content) }} 
                   />
                 ) : (
                   <Card className="p-12 text-center">

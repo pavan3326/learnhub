@@ -2,15 +2,23 @@ import type { Express, Request, Response } from "express";
 import { storage } from "../storage";
 import { db } from "../db";
 import { eq, and, desc } from "drizzle-orm";
-import { notifications, users } from "@shared/schema";
+import { notifications } from "@shared/schema";
+import { requireSystemRole } from "../helpers";
 
 export function registerInstructorRoutes(app: Express) {
+
+  // ─── Instructor role guard: all /api/instructor/* routes require instructor or admin role ───
+  app.use("/api/instructor", async (req: Request, res: Response, next) => {
+    const auth = await requireSystemRole(req, res, ['instructor', 'admin']);
+    if (!auth) return; // response already sent (401/403)
+    (req as any).instructorUserId = auth.userId;
+    next();
+  });
 
   // Instructor routes
   app.get("/api/instructor/stats", async (req, res) => {
     try {
-      const users = await storage.getUsers();
-      const instructor = users.find(u => u.role === "instructor");
+      const instructor = await storage.getUser((req as any).instructorUserId);
       if (!instructor) {
         return res.json({ activeLearners: 0, completionRate: 0, overdueCount: 0, totalCohorts: 0 });
       }
@@ -25,8 +33,7 @@ export function registerInstructorRoutes(app: Express) {
 
   app.get("/api/instructor/cohorts", async (req, res) => {
     try {
-      const users = await storage.getUsers();
-      const instructor = users.find(u => u.role === "instructor");
+      const instructor = await storage.getUser((req as any).instructorUserId);
       if (!instructor) {
         return res.json([]);
       }
@@ -103,8 +110,7 @@ export function registerInstructorRoutes(app: Express) {
   // Instructor - Learner Progress (real data from cohort members + enrollments)
   app.get("/api/instructor/learner-progress", async (req, res) => {
     try {
-      const users = await storage.getUsers();
-      const instructor = users.find(u => u.role === "instructor");
+      const instructor = await storage.getUser((req as any).instructorUserId);
       if (!instructor) {
         return res.json([]);
       }
@@ -171,8 +177,7 @@ export function registerInstructorRoutes(app: Express) {
   // Instructor - Announcements CRUD (persisted via notifications table)
   app.get("/api/instructor/announcements", async (req, res) => {
     try {
-      const users = await storage.getUsers();
-      const instructor = users.find(u => u.role === "instructor");
+      const instructor = await storage.getUser((req as any).instructorUserId);
       if (!instructor) {
         return res.json([]);
       }
@@ -203,8 +208,7 @@ export function registerInstructorRoutes(app: Express) {
 
   app.post("/api/instructor/announcements", async (req, res) => {
     try {
-      const users = await storage.getUsers();
-      const instructor = users.find(u => u.role === "instructor");
+      const instructor = await storage.getUser((req as any).instructorUserId);
       if (!instructor) {
         return res.status(401).json({ error: "No instructor found" });
       }
@@ -353,8 +357,7 @@ export function registerInstructorRoutes(app: Express) {
 
   app.get("/api/instructor/activity", async (req, res) => {
     try {
-      const users = await storage.getUsers();
-      const instructor = users.find(u => u.role === "instructor");
+      const instructor = await storage.getUser((req as any).instructorUserId);
       if (!instructor) {
         return res.json([]);
       }
@@ -404,8 +407,7 @@ export function registerInstructorRoutes(app: Express) {
       const rangeDays = timeRange === "7days" ? 7 : timeRange === "90days" ? 90 : 30;
       const rangeStart = new Date(Date.now() - rangeDays * 24 * 60 * 60 * 1000);
 
-      const users = await storage.getUsers();
-      const instructor = users.find(u => u.role === "instructor");
+      const instructor = await storage.getUser((req as any).instructorUserId);
       if (!instructor) {
         return res.json({
           totalLearners: 0,
@@ -586,8 +588,7 @@ export function registerInstructorRoutes(app: Express) {
   app.get("/api/instructor/assessment-attempts", async (req, res) => {
     try {
       const { status, cohortId } = req.query;
-      const users = await storage.getUsers();
-      const instructor = users.find(u => u.role === "instructor");
+      const instructor = await storage.getUser((req as any).instructorUserId);
       
       if (!instructor) {
         return res.json([]);

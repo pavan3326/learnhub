@@ -107,7 +107,7 @@ export default function InstructorDashboard() {
                 onClick={() => navigate("/instructor/cohorts")}
                 data-testid="button-view-all-cohorts"
               >
-                View All
+                View All<span className="sr-only"> cohorts</span>
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
@@ -163,7 +163,7 @@ export default function InstructorDashboard() {
             <div className="flex items-center justify-between gap-4 mb-4">
               <h2 className="text-xl font-semibold text-foreground">Recent Activity</h2>
               <Button variant="ghost" className="gap-1" onClick={() => navigate("/instructor/cohorts")} data-testid="button-view-all-activity">
-                View All
+                View All<span className="sr-only"> activity</span>
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>

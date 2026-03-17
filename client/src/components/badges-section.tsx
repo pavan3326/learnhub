@@ -75,7 +75,7 @@ export function BadgesSection() {
           {displayBadges.length}
         </Badge>
         <Link href="/achievements" className="text-xs text-primary hover:underline flex items-center gap-0.5">
-          View All <ChevronRight className="h-3 w-3" />
+          View All<span className="sr-only"> badges</span> <ChevronRight className="h-3 w-3" />
         </Link>
       </div>
       {displayBadges.length === 0 ? (

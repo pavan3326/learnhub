@@ -2,6 +2,7 @@ import "dotenv/config";
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
+import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { registerRoutes } from "./routes";
@@ -32,8 +33,39 @@ declare module "http" {
 // ─── Security Headers (helmet) ───
 app.use(
   helmet({
-    contentSecurityPolicy: false, // CSP handled separately or by Vite in dev
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com"],
+        imgSrc: ["'self'", "data:", "blob:", "https:"],
+        connectSrc: ["'self'"],
+        frameSrc: ["'self'", "blob:"], // SCORM iframes
+        mediaSrc: ["'self'", "blob:", "https:"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'self'"],
+      },
+    },
     crossOriginEmbedderPolicy: false, // SCORM iframes need cross-origin
+  })
+);
+
+// ─── CORS ───
+const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(",")
+  : []; // empty = same-origin only (no cross-origin requests allowed in production)
+
+app.use(
+  cors({
+    origin: ALLOWED_ORIGINS.length > 0
+      ? ALLOWED_ORIGINS
+      : false, // false = disallow cross-origin; same-origin requests always work
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
@@ -202,9 +234,10 @@ app.use(async (req: Request, res: Response, next: NextFunction) => {
     return next();
   }
 
-  // Fallback: validate x-user-id header against DB (SCORM iframes, API clients)
+  // Fallback: validate x-user-id header against DB — restricted to SCORM paths only
+  const SCORM_PATH_PREFIXES = ["/api/scorm/", "/api/learner/scorm-progress"];
   const headerUserId = req.headers["x-user-id"] as string;
-  if (headerUserId) {
+  if (headerUserId && SCORM_PATH_PREFIXES.some(p => req.path.startsWith(p))) {
     // Check cache first to avoid DB round-trip
     if (isUserCacheValid(headerUserId)) {
       (req as any).authenticatedUserId = headerUserId;

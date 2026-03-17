@@ -265,7 +265,7 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-lg font-semibold">Recent Alerts</h2>
             <Button variant="ghost" size="sm" className="gap-1" onClick={() => navigate("/admin/audit")}>
-              View All
+              View All<span className="sr-only"> alerts</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
