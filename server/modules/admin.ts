@@ -24,6 +24,24 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
+  // User counts per role (for Roles & Permissions page)
+  app.get("/api/admin/role-counts", async (req, res) => {
+    try {
+      const [result] = await db.select({
+        admin: sql<number>`count(*) filter (where ${users.role} = 'admin')`,
+        instructor: sql<number>`count(*) filter (where ${users.role} = 'instructor')`,
+        learner: sql<number>`count(*) filter (where ${users.role} = 'learner')`,
+      }).from(users);
+      res.json({
+        admin: Number(result.admin),
+        instructor: Number(result.instructor),
+        learner: Number(result.learner),
+      });
+    } catch (error) {
+      console.error("Role counts error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
 
   app.get("/api/admin/health", async (req, res) => {
     type Status = "healthy" | "degraded" | "down";

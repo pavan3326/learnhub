@@ -86,7 +86,6 @@ export default function CohortDetail() {
 
   const handleExportReport = async () => {
     setIsExporting(true);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
     
     const csvContent = [
       ["Name", "Email", "Progress", "Status", "Completed Courses", "Enrolled Courses", "Overdue", "Last Activity"].join(","),

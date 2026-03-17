@@ -710,7 +710,7 @@ export function EnhancedVideoPlayer({
               <ControlButton
                 icon={antiSkipLocked ? Lock : Unlock}
                 label={antiSkipLocked ? "Skip locked" : "Skip unlocked"}
-                onClick={() => {}}
+                onClick={() => setAntiSkipLocked(prev => !prev)}
                 className={antiSkipLocked ? "text-yellow-400" : "text-white/60"}
               />
             )}

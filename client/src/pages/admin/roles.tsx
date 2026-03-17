@@ -1,8 +1,6 @@
 import { TopBar } from "@/components/top-bar";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import {
   Shield,
@@ -10,12 +8,10 @@ import {
   BookOpen,
   Settings,
   Eye,
-  Pencil,
-  Trash2,
   UserPlus,
 } from "lucide-react";
 import { useState } from "react";
-import { useToast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
 
 interface Permission {
   id: string;
@@ -33,65 +29,38 @@ interface Role {
   isSystemRole: boolean;
 }
 
-const initialRoles: Role[] = [
-  {
-    id: "admin",
-    name: "Administrator",
-    description: "Full system access with all permissions",
-    userCount: 2,
-    isSystemRole: true,
-    permissions: [
-      { id: "users.view", name: "View Users", description: "Can view user list and profiles", enabled: true },
-      { id: "users.create", name: "Create Users", description: "Can create new user accounts", enabled: true },
-      { id: "users.edit", name: "Edit Users", description: "Can modify user details and roles", enabled: true },
-      { id: "users.delete", name: "Delete Users", description: "Can deactivate or remove users", enabled: true },
-      { id: "courses.view", name: "View Courses", description: "Can view all courses", enabled: true },
-      { id: "courses.manage", name: "Manage Courses", description: "Can create, edit, and delete courses", enabled: true },
-      { id: "cohorts.manage", name: "Manage Cohorts", description: "Can create and manage cohorts", enabled: true },
-      { id: "enrollments.manage", name: "Manage Enrollments", description: "Can assign and remove enrollments", enabled: true },
-      { id: "reports.view", name: "View Reports", description: "Can access all reports and analytics", enabled: true },
-      { id: "settings.manage", name: "Manage Settings", description: "Can modify system settings", enabled: true },
-    ],
-  },
-  {
-    id: "instructor",
-    name: "Instructor",
-    description: "Can manage assigned cohorts and view learner progress",
-    userCount: 5,
-    isSystemRole: true,
-    permissions: [
-      { id: "users.view", name: "View Users", description: "Can view user list and profiles", enabled: true },
-      { id: "users.create", name: "Create Users", description: "Can create new user accounts", enabled: false },
-      { id: "users.edit", name: "Edit Users", description: "Can modify user details and roles", enabled: false },
-      { id: "users.delete", name: "Delete Users", description: "Can deactivate or remove users", enabled: false },
-      { id: "courses.view", name: "View Courses", description: "Can view all courses", enabled: true },
-      { id: "courses.manage", name: "Manage Courses", description: "Can create, edit, and delete courses", enabled: false },
-      { id: "cohorts.manage", name: "Manage Cohorts", description: "Can create and manage cohorts", enabled: true },
-      { id: "enrollments.manage", name: "Manage Enrollments", description: "Can assign and remove enrollments", enabled: false },
-      { id: "reports.view", name: "View Reports", description: "Can access all reports and analytics", enabled: true },
-      { id: "settings.manage", name: "Manage Settings", description: "Can modify system settings", enabled: false },
-    ],
-  },
-  {
-    id: "learner",
-    name: "Learner",
-    description: "Can access assigned courses and track own progress",
-    userCount: 150,
-    isSystemRole: true,
-    permissions: [
-      { id: "users.view", name: "View Users", description: "Can view user list and profiles", enabled: false },
-      { id: "users.create", name: "Create Users", description: "Can create new user accounts", enabled: false },
-      { id: "users.edit", name: "Edit Users", description: "Can modify user details and roles", enabled: false },
-      { id: "users.delete", name: "Delete Users", description: "Can deactivate or remove users", enabled: false },
-      { id: "courses.view", name: "View Courses", description: "Can view all courses", enabled: true },
-      { id: "courses.manage", name: "Manage Courses", description: "Can create, edit, and delete courses", enabled: false },
-      { id: "cohorts.manage", name: "Manage Cohorts", description: "Can create and manage cohorts", enabled: false },
-      { id: "enrollments.manage", name: "Manage Enrollments", description: "Can assign and remove enrollments", enabled: false },
-      { id: "reports.view", name: "View Reports", description: "Can access all reports and analytics", enabled: false },
-      { id: "settings.manage", name: "Manage Settings", description: "Can modify system settings", enabled: false },
-    ],
-  },
+const rolePermissions: Record<string, string[]> = {
+  admin: ["users.view","users.create","users.edit","users.delete","courses.view","courses.manage","cohorts.manage","enrollments.manage","reports.view","settings.manage"],
+  instructor: ["users.view","courses.view","cohorts.manage","reports.view"],
+  learner: ["courses.view"],
+};
+
+const allPermissions: Permission[] = [
+  { id: "users.view", name: "View Users", description: "Can view user list and profiles", enabled: false },
+  { id: "users.create", name: "Create Users", description: "Can create new user accounts", enabled: false },
+  { id: "users.edit", name: "Edit Users", description: "Can modify user details and roles", enabled: false },
+  { id: "users.delete", name: "Delete Users", description: "Can deactivate or remove users", enabled: false },
+  { id: "courses.view", name: "View Courses", description: "Can view all courses", enabled: false },
+  { id: "courses.manage", name: "Manage Courses", description: "Can create, edit, and delete courses", enabled: false },
+  { id: "cohorts.manage", name: "Manage Cohorts", description: "Can create and manage cohorts", enabled: false },
+  { id: "enrollments.manage", name: "Manage Enrollments", description: "Can assign and remove enrollments", enabled: false },
+  { id: "reports.view", name: "View Reports", description: "Can access all reports and analytics", enabled: false },
+  { id: "settings.manage", name: "Manage Settings", description: "Can modify system settings", enabled: false },
 ];
+
+function buildRoles(userCounts: Record<string, number>): Role[] {
+  return [
+    { id: "admin", name: "Administrator", description: "Full system access with all permissions", isSystemRole: true,
+      userCount: userCounts.admin ?? 0,
+      permissions: allPermissions.map(p => ({ ...p, enabled: rolePermissions.admin.includes(p.id) })) },
+    { id: "instructor", name: "Instructor", description: "Can manage assigned cohorts and view learner progress", isSystemRole: true,
+      userCount: userCounts.instructor ?? 0,
+      permissions: allPermissions.map(p => ({ ...p, enabled: rolePermissions.instructor.includes(p.id) })) },
+    { id: "learner", name: "Learner", description: "Can access assigned courses and track own progress", isSystemRole: true,
+      userCount: userCounts.learner ?? 0,
+      permissions: allPermissions.map(p => ({ ...p, enabled: rolePermissions.learner.includes(p.id) })) },
+  ];
+}
 
 const permissionGroups = [
   { id: "users", name: "User Management", icon: Users },
@@ -103,9 +72,13 @@ const permissionGroups = [
 ];
 
 export default function RolesPermissions() {
-  const { toast } = useToast();
-  const [roles, setRoles] = useState<Role[]>(initialRoles);
-  const [selectedRole, setSelectedRole] = useState<Role>(roles[0]);
+  const { data: userCounts } = useQuery<Record<string, number>>({
+    queryKey: ["/api/admin/role-counts"],
+  });
+
+  const roles = buildRoles(userCounts ?? {});
+  const [selectedRoleId, setSelectedRoleId] = useState("admin");
+  const selectedRole = roles.find(r => r.id === selectedRoleId) || roles[0];
 
   const handlePermissionToggle = (permissionId: string) => {
     if (selectedRole.isSystemRole && selectedRole.id === "admin") {
@@ -150,7 +123,7 @@ export default function RolesPermissions() {
       <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         <div className="flex items-center justify-between gap-4">
           <p className="text-muted-foreground">
-            Manage user roles and their associated permissions
+            System role definitions and their associated permissions (read-only)
           </p>
         </div>
 
@@ -169,7 +142,7 @@ export default function RolesPermissions() {
                       ? "ring-2 ring-primary bg-primary/5"
                       : ""
                   }`}
-                  onClick={() => setSelectedRole(role)}
+                  onClick={() => setSelectedRoleId(role.id)}
                   data-testid={`role-card-${role.id}`}
                 >
                   <div className="flex items-start gap-3">
@@ -246,17 +219,9 @@ export default function RolesPermissions() {
                                 {permission.description}
                               </p>
                             </div>
-                            <Switch
-                              checked={permission.enabled}
-                              onCheckedChange={() =>
-                                handlePermissionToggle(permission.id)
-                              }
-                              disabled={
-                                selectedRole.id === "admin" &&
-                                selectedRole.isSystemRole
-                              }
-                              data-testid={`switch-${permission.id}`}
-                            />
+                            <Badge variant={permission.enabled ? "default" : "outline"} className="text-xs">
+                              {permission.enabled ? "Granted" : "Denied"}
+                            </Badge>
                           </div>
                         ))}
                       </div>
@@ -264,20 +229,6 @@ export default function RolesPermissions() {
                     </div>
                   );
                 })}
-              </div>
-
-              <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
-                <Button variant="outline" disabled>
-                  Reset to Default
-                </Button>
-                <Button
-                  disabled={
-                    selectedRole.id === "admin" && selectedRole.isSystemRole
-                  }
-                  data-testid="button-save-permissions"
-                >
-                  Save Changes
-                </Button>
               </div>
             </Card>
           </div>

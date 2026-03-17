@@ -399,6 +399,11 @@ export function registerInstructorRoutes(app: Express) {
   // Instructor analytics endpoint with real data
   app.get("/api/instructor/analytics", async (req, res) => {
     try {
+      // Parse timeRange filter
+      const timeRange = (req.query.timeRange as string) || "30days";
+      const rangeDays = timeRange === "7days" ? 7 : timeRange === "90days" ? 90 : 30;
+      const rangeStart = new Date(Date.now() - rangeDays * 24 * 60 * 60 * 1000);
+
       const users = await storage.getUsers();
       const instructor = users.find(u => u.role === "instructor");
       if (!instructor) {
@@ -437,6 +442,12 @@ export function registerInstructorRoutes(app: Express) {
           const enrollments = await storage.getEnrollmentsByUser(member.userId);
           
           for (const enrollment of enrollments) {
+            // Filter by timeRange — only include enrollments created within the range
+            const enrolledAt = enrollment.enrolledAt ? new Date(enrollment.enrolledAt) : null;
+            if (enrolledAt && enrolledAt < rangeStart) {
+              continue;
+            }
+
             totalEnrollments++;
             totalProgress += enrollment.progress || 0;
             
@@ -487,26 +498,40 @@ export function registerInstructorRoutes(app: Express) {
         { name: "Overdue", value: overdueCount, color: "hsl(var(--chart-5))" },
       ];
       
-      // Progress over time (compute from enrollment data by week)
+      // Progress over time: count cumulative completions per week from real completedAt data
       const now = new Date();
+      const allEnrollments: Array<{ completedAt: Date | null; enrolledAt: Date | null }> = [];
+      for (const cohort of cohorts) {
+        const members = await storage.getCohortMembers(cohort.id);
+        for (const member of members) {
+          const enrolls = await storage.getEnrollmentsByUser(member.userId);
+          allEnrollments.push(...enrolls.map(e => ({ completedAt: e.completedAt ? new Date(e.completedAt) : null, enrolledAt: e.enrolledAt ? new Date(e.enrolledAt) : null })));
+        }
+      }
       const progressOverTime = [];
       for (let w = 3; w >= 0; w--) {
         const weekEnd = new Date(now.getTime() - w * 7 * 24 * 60 * 60 * 1000);
-        // Approximate: scale current completion by weeks passed
-        const weekFactor = (4 - w) / 4;
+        const completedByWeek = allEnrollments.filter(e => e.completedAt && e.completedAt <= weekEnd).length;
+        const rate = allEnrollments.length > 0 ? Math.round((completedByWeek / allEnrollments.length) * 100) : 0;
         progressOverTime.push({
           date: `Week ${4 - w}`,
-          completion: Math.round(avgCompletionRate * weekFactor),
+          completion: rate,
         });
       }
+
+      // completedThisWeek: enrollments completed in the current calendar week
+      const startOfWeek = new Date(now);
+      startOfWeek.setDate(now.getDate() - now.getDay());
+      startOfWeek.setHours(0, 0, 0, 0);
+      const completedThisWeek = allEnrollments.filter(e => e.completedAt && e.completedAt >= startOfWeek).length;
       
       res.json({
         totalLearners,
         avgCompletionRate,
         totalCourses: Object.keys(courseStats).length,
-        avgTimeSpent: totalEnrollments > 0 ? Math.round((totalProgress / totalEnrollments) * 0.6) : 0,
+        avgTimeSpent: 0, // No real time-tracking data available yet
         overdueCount,
-        completedThisWeek: Math.min(totalCompleted, 5),
+        completedThisWeek,
         progressOverTime,
         coursePerformance,
         statusDistribution,

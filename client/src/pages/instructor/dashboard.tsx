@@ -76,13 +76,11 @@ export default function InstructorDashboard() {
                 title="Active Learners"
                 value={stats?.activeLearners ?? 0}
                 icon={Users}
-                trend={{ value: 8, isPositive: true }}
               />
               <KPICard
                 title="Completion Rate"
                 value={`${stats?.completionRate ?? 0}%`}
                 icon={TrendingUp}
-                trend={{ value: 5, isPositive: true }}
               />
               <KPICard
                 title="Overdue"
@@ -164,7 +162,7 @@ export default function InstructorDashboard() {
           <section>
             <div className="flex items-center justify-between gap-4 mb-4">
               <h2 className="text-xl font-semibold text-foreground">Recent Activity</h2>
-              <Button variant="ghost" className="gap-1" data-testid="button-view-all-activity">
+              <Button variant="ghost" className="gap-1" onClick={() => navigate("/instructor/cohorts")} data-testid="button-view-all-activity">
                 View All
                 <ArrowRight className="h-4 w-4" />
               </Button>
