@@ -20,7 +20,7 @@ export class EmailService {
     this.fromName = process.env.EMAIL_FROM_NAME || "LearnHub";
   }
 
-  private get isConfigured(): boolean {
+  get isConfigured(): boolean {
     return !!(this.sendgridApiKey || this.resendApiKey);
   }
 

@@ -26,16 +26,17 @@ export function registerAdminRoutes(app: Express) {
 
 
   app.get("/api/admin/health", async (req, res) => {
-    try {
-      res.json({
-        strapi: "healthy",
-        email: "healthy",
-        database: "healthy",
-      });
-    } catch (error) {
-      console.error("Health check error:", error);
-      res.status(500).json({ error: "Internal server error" });
-    }
+    const check = async (fn: () => Promise<void>): Promise<"healthy" | "down"> => {
+      try { await fn(); return "healthy"; } catch { return "down"; }
+    };
+
+    const [database, cms, email] = await Promise.all([
+      check(() => db.execute(sql`SELECT 1`).then(() => {})),
+      check(() => storage.getCMSProducts().then(() => {})),
+      Promise.resolve(emailService.isConfigured ? "healthy" as const : "degraded" as const),
+    ]);
+
+    res.json({ database, cms, email });
   });
 
 
