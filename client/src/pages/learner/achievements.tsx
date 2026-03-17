@@ -13,6 +13,7 @@ import {
   Award, Trophy, Medal, TrendingUp, Star, Crown, Flame,
   Search, Lock, CheckCircle2, Filter, X,
 } from "lucide-react";
+import { PageTransition, StaggerContainer, StaggerItem, FadeIn } from "@/components/motion";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface UserPoints {
@@ -219,43 +220,44 @@ export default function Achievements() {
       <TopBar title="Achievements" />
 
       <main className="flex-1 overflow-auto p-4 md:p-6">
-        <div className="space-y-6 max-w-6xl mx-auto">
+        <PageTransition className="space-y-8">
 
       {/* Hero Stats — KPICard style matching Dashboard */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KPICard
+      <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <StaggerItem><KPICard
           title="Badges Collected"
           value={`${earnedBadges.length}/${allBadges.length}`}
           icon={Award}
           subtitle={allBadges.length - earnedBadges.length > 0
             ? `${allBadges.length - earnedBadges.length} remaining`
             : "All collected!"}
-        />
-        <KPICard
+        /></StaggerItem>
+        <StaggerItem><KPICard
           title="Badge XP"
           value={totalXP.toLocaleString()}
           icon={Star}
           subtitle={totalXP > 0 ? "From earned badges" : "Earn badges for XP"}
-        />
-        <KPICard
+        /></StaggerItem>
+        <StaggerItem><KPICard
           title="Level"
           value={userPoints?.level || 1}
           icon={Crown}
           subtitle={userPoints
             ? `${1000 - (userPoints.totalPoints % 1000)} XP to next`
             : "Keep learning!"}
-        />
-        <KPICard
+        /></StaggerItem>
+        <StaggerItem><KPICard
           title="Day Streak"
           value={userPoints?.currentStreak || 0}
           icon={Flame}
           subtitle={userPoints?.longestStreak
             ? `Best: ${userPoints.longestStreak} days`
             : "Start a streak!"}
-        />
-      </div>
+        /></StaggerItem>
+      </StaggerContainer>
 
       {/* XP Progress */}
+      <FadeIn>
       {userPoints && (
         <Card className="p-4">
           <div className="flex items-center justify-between mb-2">
@@ -280,6 +282,7 @@ export default function Achievements() {
           </p>
         </Card>
       )}
+      </FadeIn>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Badge Vault — 2 columns */}
@@ -643,7 +646,7 @@ export default function Achievements() {
           if (!open) setDetailBadge(null);
         }}
       />
-        </div>
+        </PageTransition>
       </main>
     </div>
   );
