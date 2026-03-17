@@ -120,7 +120,7 @@ export default function AdminEnrollments() {
       header: "Course",
       sortable: true,
       render: (enrollment: EnrollmentWithDetails) => (
-        <div className="min-w-0 max-w-[200px]">
+        <div className="min-w-0">
           <p className="font-medium truncate">{enrollment.courseTitle || "Unknown"}</p>
           {enrollment.courseCategory && (
             <p className="text-sm text-muted-foreground truncate">{enrollment.courseCategory}</p>

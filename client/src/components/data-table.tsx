@@ -366,12 +366,12 @@ export function DataTable<T extends { id: string }>({
       >
         <div 
           className={cn(
-            "overflow-auto",
+            "overflow-x-auto overflow-y-auto",
             stickyHeader && `max-h-[${maxHeight}]`
           )}
           style={stickyHeader ? { maxHeight } : undefined}
         >
-          <Table>
+          <Table className="min-w-[800px]">
             <TableHeader className={cn(stickyHeader && "sticky top-0 z-10 bg-card")}>
               <TableRow className="bg-muted/50 hover:bg-muted/50">
                 {columns.map((col) => {

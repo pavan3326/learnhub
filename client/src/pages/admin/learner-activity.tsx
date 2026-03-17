@@ -270,7 +270,7 @@ export default function LearnerActivityPage() {
           <Badge variant="outline" className="text-[10px] mb-0.5">
             {event.entityType || "-"}
           </Badge>
-          <div className="text-xs text-muted-foreground max-w-[200px] truncate">
+          <div className="text-xs text-muted-foreground">
             {event.entityName || "-"}
           </div>
         </div>
@@ -337,9 +337,9 @@ export default function LearnerActivityPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex flex-col h-full">
       <TopBar title="Learner Activity Log" />
-      <div className="p-6 max-w-[1400px] mx-auto space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
@@ -489,7 +489,7 @@ export default function LearnerActivityPage() {
             </div>
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }

@@ -366,7 +366,7 @@ export default function AuditLogPage() {
       key: "userAgent",
       header: "Browser / Device",
       render: (log: AuditLogWithId) => (
-        <span className="text-xs text-muted-foreground truncate max-w-[250px] block">
+        <span className="text-xs text-muted-foreground truncate max-w-xs block">
           {log.userAgent || "-"}
         </span>
       ),

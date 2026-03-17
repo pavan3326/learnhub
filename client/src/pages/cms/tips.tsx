@@ -137,9 +137,9 @@ export default function CMSTips() {
   const drafts = (tips || []).filter((t: CMSTip) => t.status !== "published").length;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex flex-col h-full">
       <TopBar title="Tips Management" />
-      <div className="p-6 max-w-[1200px] mx-auto space-y-6">
+      <main className="flex-1 overflow-auto p-4 md:p-6 space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
@@ -396,7 +396,7 @@ export default function CMSTips() {
             </div>
           </DialogContent>
         </Dialog>
-      </div>
+      </main>
     </div>
   );
 }
