@@ -68,6 +68,7 @@ import {
   CloudDownload,
   ClipboardList,
   Lightbulb,
+  ChevronRight,
 } from "lucide-react";
 import type { UserRole } from "@shared/schema";
 
@@ -388,18 +389,29 @@ function SidebarMiniTip() {
     return () => clearInterval(timer);
   }, [tips]);
 
+  const [expanded, setExpanded] = useState(false);
+
   if (!isLearner || !tips || tips.length === 0) return null;
   const tip = tips[idx % tips.length];
 
   return (
-    <div className="mb-3 rounded-lg border border-amber-200/60 dark:border-amber-800/40 bg-amber-50/50 dark:bg-amber-950/20 p-2.5 cursor-default group">
+    <div
+      className="mb-3 rounded-lg border border-amber-200/60 dark:border-amber-800/40 bg-amber-50/50 dark:bg-amber-950/20 p-2.5 cursor-pointer group hover:border-amber-300/80 dark:hover:border-amber-700/60 transition-colors"
+      onClick={() => setExpanded(!expanded)}
+    >
       <div className="flex items-start gap-2">
         <Lightbulb className="h-3.5 w-3.5 text-amber-500 mt-0.5 shrink-0" />
-        <div className="min-w-0 overflow-hidden">
+        <div className="min-w-0 overflow-hidden flex-1">
           <p className="text-[10px] font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wide">Quick Tip</p>
-          <p className="text-[11px] font-semibold text-foreground leading-tight mt-0.5 truncate">{tip.title}</p>
-          <p className="text-[10px] text-muted-foreground leading-snug mt-0.5 line-clamp-2">{tip.content}</p>
+          <p className={`text-[11px] font-semibold text-foreground leading-tight mt-0.5 ${expanded ? "" : "truncate"}`}>{tip.title}</p>
+          <p className={`text-[10px] text-muted-foreground leading-snug mt-0.5 transition-all duration-200 ${expanded ? "" : "line-clamp-2"}`}>{tip.content}</p>
+          {tip.category && expanded && (
+            <span className="inline-block text-[9px] mt-1.5 px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
+              {tip.category}
+            </span>
+          )}
         </div>
+        <ChevronRight className={`h-3 w-3 text-muted-foreground mt-1 shrink-0 transition-transform duration-200 ${expanded ? "rotate-90" : ""}`} />
       </div>
     </div>
   );
