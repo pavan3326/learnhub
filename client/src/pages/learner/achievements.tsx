@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { TopBar } from "@/components/top-bar";
+import { KPICard } from "@/components/kpi-card";
 import { BadgeCard } from "@/components/badge-card";
 import { BadgeDetailDrawer, type CatalogBadge } from "@/components/badge-detail-drawer";
 import {
@@ -214,49 +215,61 @@ export default function Achievements() {
   const leaderboardEntries: LeaderboardEntry[] = leaderboard || [];
 
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6">
+    <div className="flex flex-col h-full">
       <TopBar title="Achievements" />
 
-      {/* Hero Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="p-4 text-center">
-          <Award className="h-8 w-8 mx-auto mb-2 text-primary" />
-          <p className="text-2xl font-bold">
-            {earnedBadges.length}
-            <span className="text-sm font-normal text-muted-foreground">/{allBadges.length}</span>
-          </p>
-          <p className="text-sm text-muted-foreground">Badges Collected</p>
-        </Card>
-        <Card className="p-4 text-center">
-          <Star className="h-8 w-8 mx-auto mb-2 text-yellow-500" />
-          <p className="text-2xl font-bold">{totalXP.toLocaleString()}</p>
-          <p className="text-sm text-muted-foreground">Badge XP</p>
-        </Card>
-        <Card className="p-4 text-center">
-          <Crown className="h-8 w-8 mx-auto mb-2 text-violet-500" />
-          <p className="text-2xl font-bold">{userPoints?.level || 1}</p>
-          <p className="text-sm text-muted-foreground">Level</p>
-        </Card>
-        <Card className="p-4 text-center">
-          <Flame className="h-8 w-8 mx-auto mb-2 text-orange-500" />
-          <p className="text-2xl font-bold">{userPoints?.currentStreak || 0}</p>
-          <p className="text-sm text-muted-foreground">Day Streak</p>
-        </Card>
+      <main className="flex-1 overflow-auto p-4 md:p-6">
+        <div className="space-y-6 max-w-6xl mx-auto">
+
+      {/* Hero Stats — KPICard style matching Dashboard */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <KPICard
+          title="Badges Collected"
+          value={`${earnedBadges.length}/${allBadges.length}`}
+          icon={Award}
+          subtitle={allBadges.length - earnedBadges.length > 0
+            ? `${allBadges.length - earnedBadges.length} remaining`
+            : "All collected!"}
+        />
+        <KPICard
+          title="Badge XP"
+          value={totalXP.toLocaleString()}
+          icon={Star}
+          subtitle={totalXP > 0 ? "From earned badges" : "Earn badges for XP"}
+        />
+        <KPICard
+          title="Level"
+          value={userPoints?.level || 1}
+          icon={Crown}
+          subtitle={userPoints
+            ? `${1000 - (userPoints.totalPoints % 1000)} XP to next`
+            : "Keep learning!"}
+        />
+        <KPICard
+          title="Day Streak"
+          value={userPoints?.currentStreak || 0}
+          icon={Flame}
+          subtitle={userPoints?.longestStreak
+            ? `Best: ${userPoints.longestStreak} days`
+            : "Start a streak!"}
+        />
       </div>
 
-      {/* XP Progress Bar */}
+      {/* XP Progress */}
       {userPoints && (
         <Card className="p-4">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-primary" />
-              <span className="font-semibold">Level {userPoints.level}</span>
+              <div className="p-1.5 rounded-lg bg-primary/10">
+                <TrendingUp className="h-4 w-4 text-primary" />
+              </div>
+              <span className="font-semibold text-sm">Level {userPoints.level}</span>
             </div>
             <span className="text-sm text-muted-foreground">
               {userPoints.totalPoints.toLocaleString()} XP total
             </span>
           </div>
-          <div className="w-full h-3 bg-muted rounded-full overflow-hidden">
+          <div className="w-full h-2.5 bg-muted rounded-full overflow-hidden">
             <div
               className="h-full bg-gradient-to-r from-primary to-primary/60 rounded-full transition-all"
               style={{ width: `${Math.min(100, (userPoints.totalPoints % 1000) / 10)}%` }}
@@ -630,6 +643,8 @@ export default function Achievements() {
           if (!open) setDetailBadge(null);
         }}
       />
+        </div>
+      </main>
     </div>
   );
 }
