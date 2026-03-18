@@ -565,8 +565,11 @@ export default function AssessmentTake() {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Review Answers</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => submitMutation.mutate()}>
-                    Submit Now
+                  <AlertDialogAction 
+                    onClick={() => submitMutation.mutate()}
+                    disabled={submitMutation.isPending}
+                  >
+                    {submitMutation.isPending ? "Submitting..." : "Submit Now"}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>

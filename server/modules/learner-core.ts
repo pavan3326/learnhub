@@ -717,7 +717,7 @@ export function registerLearnerCoreRoutes(app: Express) {
       if (userId && pathAssessments.length > 0) {
         for (const pa of pathAssessments) {
           const attempts = await storage.getAssessmentAttempts(userId, pa.assessmentId);
-          const passed = attempts.some((a: any) => a.status === "passed");
+          const passed = attempts.some((a: any) => a.passed === true);
           assessmentResults[pa.assessmentId] = passed;
         }
       }

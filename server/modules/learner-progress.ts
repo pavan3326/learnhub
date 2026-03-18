@@ -137,7 +137,8 @@ export function registerLearnerProgressRoutes(app: Express) {
         return res.status(404).json({ error: "Attempt not found" });
       }
       if (attempt.status !== "in_progress") {
-        return res.status(400).json({ error: "Attempt already submitted" });
+        // Idempotent: if already submitted, return the existing result instead of error
+        return res.json(attempt);
       }
 
       const { answers } = req.body;
