@@ -194,7 +194,13 @@ export default function AssessmentResults() {
     }
     // single_choice, true_false
     const correctOption = q.options.find(o => o.isCorrect);
-    return correctOption && correctOption.optionId === answer;
+    if (correctOption && correctOption.optionId === answer) return true;
+    // Fallback for true_false: match by option text for legacy answers
+    if (qType === "true_false") {
+      const matchedOption = q.options.find(o => o.optionText?.toLowerCase() === answer?.toLowerCase());
+      return matchedOption ? matchedOption.isCorrect : false;
+    }
+    return false;
   }).length;
 
   // Helper to determine if a question was answered correctly
@@ -235,7 +241,13 @@ export default function AssessmentResults() {
         selectedIds.every(id => correctIds.includes(id));
     }
     const correctOption = question.options.find(o => o.isCorrect);
-    return correctOption ? correctOption.optionId === answer : false;
+    if (correctOption && correctOption.optionId === answer) return true;
+    // Fallback for true_false: match by option text for legacy answers
+    if (qType === "true_false") {
+      const matchedOption = question.options.find(o => o.optionText?.toLowerCase() === answer?.toLowerCase());
+      return matchedOption ? matchedOption.isCorrect : false;
+    }
+    return false;
   };
 
   return (
@@ -373,7 +385,8 @@ export default function AssessmentResults() {
                   {(question.questionType === "single_choice" || question.questionType === "true_false" || question.questionType === "mcq") && (
                     <>
                       {question.options.map((option) => {
-                        const isSelected = option.optionId === userAnswer;
+                        const isSelected = option.optionId === userAnswer ||
+                          (question.questionType === "true_false" && option.optionText?.toLowerCase() === userAnswer?.toLowerCase());
                         const isThisCorrect = option.isCorrect;
 
                         let className = "p-3 rounded-lg border ";

@@ -316,6 +316,7 @@ export default function AssessmentTake() {
   const answeredCount = Object.keys(answers).length;
   const progress = questions.length > 0 ? (answeredCount / questions.length) * 100 : 0;
   const isTimeWarning = timeLeft !== null && timeLeft < 60;
+  const isSubmitted = submitMutation.isPending || submitMutation.isSuccess;
 
   const unansweredCount = questions.length - answeredCount;
 
@@ -355,6 +356,7 @@ export default function AssessmentTake() {
             size="sm"
             variant={idx === currentQuestionIndex ? "default" : answers[q.questionId] ? "secondary" : "outline"}
             onClick={() => setCurrentQuestionIndex(idx)}
+            disabled={isSubmitted}
             className="w-10 h-10"
             data-testid={`button-question-nav-${idx}`}
           >
@@ -383,6 +385,7 @@ export default function AssessmentTake() {
               <RadioGroup
                 value={answers[currentQuestion.questionId] || ""}
                 onValueChange={(value) => handleAnswerChange(currentQuestion.questionId, value)}
+                disabled={isSubmitted}
               >
                 {currentQuestion.options.map((option, optIdx) => (
                   <div 
@@ -422,6 +425,7 @@ export default function AssessmentTake() {
                         id={option.optionId}
                         checked={isChecked}
                         onCheckedChange={() => handleMultiSelectToggle(currentQuestion.questionId, option.optionId)}
+                        disabled={isSubmitted}
                         data-testid={`checkbox-option-${optIdx}`}
                       />
                       <Label
@@ -440,15 +444,18 @@ export default function AssessmentTake() {
             {/* True/False */}
             {currentQuestion.questionType === "true_false" && (
               <div className="flex gap-4 mt-2">
-                {["True", "False"].map((val) => (
+                {currentQuestion.options
+                  .sort((a, b) => a.orderIndex - b.orderIndex)
+                  .map((option) => (
                   <Button
-                    key={val}
-                    variant={answers[currentQuestion.questionId] === val.toLowerCase() ? "default" : "outline"}
+                    key={option.optionId}
+                    variant={answers[currentQuestion.questionId] === option.optionId ? "default" : "outline"}
                     className="flex-1 h-14 text-lg"
-                    onClick={() => handleAnswerChange(currentQuestion.questionId, val.toLowerCase())}
-                    data-testid={`button-tf-${val.toLowerCase()}`}
+                    onClick={() => handleAnswerChange(currentQuestion.questionId, option.optionId)}
+                    disabled={isSubmitted}
+                    data-testid={`button-tf-${option.optionText.toLowerCase()}`}
                   >
-                    {val}
+                    {option.optionText}
                   </Button>
                 ))}
               </div>
@@ -462,6 +469,7 @@ export default function AssessmentTake() {
                     placeholder="Type your answer..."
                     value={answers[currentQuestion.questionId] || ""}
                     onChange={(e) => handleAnswerChange(currentQuestion.questionId, e.target.value)}
+                    disabled={isSubmitted}
                     data-testid="input-short-answer"
                   />
                 ) : (
@@ -470,6 +478,7 @@ export default function AssessmentTake() {
                     rows={5}
                     value={answers[currentQuestion.questionId] || ""}
                     onChange={(e) => handleAnswerChange(currentQuestion.questionId, e.target.value)}
+                    disabled={isSubmitted}
                     data-testid="textarea-free-text"
                   />
                 )}
@@ -484,6 +493,7 @@ export default function AssessmentTake() {
                   placeholder="Type your answer..."
                   value={answers[currentQuestion.questionId] || ""}
                   onChange={(e) => handleAnswerChange(currentQuestion.questionId, e.target.value)}
+                  disabled={isSubmitted}
                   data-testid="input-fill-blank"
                 />
               </div>
@@ -519,6 +529,7 @@ export default function AssessmentTake() {
                           <Select
                             value={selectedRight}
                             onValueChange={(val) => handleMatchChange(currentQuestion.questionId, leftItem, val, leftItems)}
+                            disabled={isSubmitted}
                           >
                             <SelectTrigger data-testid={`select-match-${idx}`}>
                               <SelectValue placeholder="Select a match..." />
@@ -546,7 +557,7 @@ export default function AssessmentTake() {
         <Button
           variant="outline"
           onClick={() => setCurrentQuestionIndex(prev => Math.max(0, prev - 1))}
-          disabled={currentQuestionIndex === 0}
+          disabled={currentQuestionIndex === 0 || isSubmitted}
           data-testid="button-prev-question"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
@@ -557,6 +568,7 @@ export default function AssessmentTake() {
           {currentQuestionIndex < questions.length - 1 ? (
             <Button
               onClick={() => setCurrentQuestionIndex(prev => prev + 1)}
+              disabled={isSubmitted}
               data-testid="button-next-question"
             >
               Next

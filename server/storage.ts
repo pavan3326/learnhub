@@ -1953,8 +1953,24 @@ export class DatabaseStorage implements IStorage {
         if (allCorrectSelected && noExtraSelected && correctIds.length > 0) {
           score += points;
         }
+      } else if (qType === "true_false") {
+        // True/False: answer could be optionId OR text ("true"/"false")
+        const correctOption = question.options.find((opt: any) => opt.isCorrect);
+        if (correctOption) {
+          if (correctOption.optionId === answer) {
+            score += points;
+          } else {
+            // Fallback: match by option text for legacy answers stored as "true"/"false"
+            const matchedOption = question.options.find(
+              (opt: any) => opt.optionText?.toLowerCase() === answer?.toLowerCase()
+            );
+            if (matchedOption && matchedOption.isCorrect) {
+              score += points;
+            }
+          }
+        }
       } else {
-        // Option-based: single_choice, true_false
+        // Option-based: single_choice
         const selectedOptionId = answer;
         if (selectedOptionId) {
           const correctOption = question.options.find((opt: any) => opt.isCorrect);
