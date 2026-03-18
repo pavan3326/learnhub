@@ -116,10 +116,10 @@ export default function LearnerDashboard() {
     .sort((a, b) => new Date(b.lastAccessedAt!).getTime() - new Date(a.lastAccessedAt!).getTime())[0];
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col min-h-full">
       <TopBar title="Dashboard" />
       
-      <main className="flex-1 overflow-auto p-4 md:p-6">
+      <main className="flex-1 p-4 md:p-6">
         <WelcomeTour />
         <PageTransition className="space-y-8">
 
@@ -412,6 +412,16 @@ export default function LearnerDashboard() {
         )}
 
         {/* Journey Insights Row: Weekly Goals + Assessment Trend + Learning Path Map */}
+
+        {/* Calendar & Leaderboard — always visible */}
+        <section>
+          <h2 className="text-xl font-semibold text-foreground mb-4">Stay on Track</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <LearningCalendar />
+            <LeaderboardWidget />
+          </div>
+        </section>
+
         {/* ─── Expandable Lower Section ─── */}
         <div className="flex justify-center">
           <Button
@@ -454,14 +464,6 @@ export default function LearnerDashboard() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
             <CertificateShowcase />
-          </div>
-        </section>
-
-        <section>
-          <h2 className="text-xl font-semibold text-foreground mb-4">Stay on Track</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <LearningCalendar />
-            <LeaderboardWidget />
           </div>
         </section>
         </>
