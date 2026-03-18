@@ -325,7 +325,8 @@ export function registerLearnerCoreRoutes(app: Express) {
       });
 
       logAudit({ req, userId, action: "create_enrollment", entityType: "enrollment", entityId: enrollment.id?.toString(), details: { courseId } });
-      logActivity({ userId, eventType: "enroll_course", entityType: "course", entityId: courseId });
+      const course = await storage.getCourse(courseId);
+      logActivity({ userId, eventType: "enroll_course", entityType: "course", entityId: courseId, entityName: course?.title || courseId });
       res.status(201).json(enrollment);
     } catch (error) {
       console.error("Enrollment error:", error);
@@ -713,7 +714,8 @@ export function registerLearnerCoreRoutes(app: Express) {
       if (!enrollment) {
         return res.status(404).json({ error: "Enrollment not found" });
       }
-      logActivity({ userId, eventType: status === "completed" ? "complete_product" : "update_enrollment", entityType: "product", entityId: req.params.enrollmentId, metadata: { status, progress } });
+      const prod = await storage.getCMSProduct(enrollment.productId);
+      logActivity({ userId, eventType: status === "completed" ? "complete_product" : "update_enrollment", entityType: "product", entityId: enrollment.productId, entityName: prod?.title || enrollment.productId, metadata: { status, progress } });
       res.json(enrollment);
     } catch (error) {
       console.error("Update product enrollment error:", error);

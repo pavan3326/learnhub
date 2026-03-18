@@ -8,6 +8,18 @@ import { requireAuth, awardXP, createNotificationWithEmail, checkAndUpdateModule
 import { logActivity } from "../audit";
 import { emailService } from "../email-service";
 
+/** Lightweight helper to fetch a unit's title by ID */
+async function getUnitTitle(unitId: string): Promise<string> {
+  const rows = await db.select({ title: cmsLearningUnits.title }).from(cmsLearningUnits).where(eq(cmsLearningUnits.unitId, unitId)).limit(1);
+  return rows[0]?.title || unitId;
+}
+
+/** Lightweight helper to fetch an assessment's title by ID */
+async function getAssessmentTitle(assessmentId: string): Promise<string> {
+  const a = await storage.getCMSAssessment(assessmentId);
+  return a?.title || assessmentId;
+}
+
 export function registerLearnerProgressRoutes(app: Express) {
 
   // Get assessments linked to a unit (learner-facing)
@@ -120,7 +132,8 @@ export function registerLearnerProgressRoutes(app: Express) {
 
       const { answers } = req.body;
       const updated = await storage.updateAssessmentAttempt(req.params.attemptId, { answers });
-      logActivity({ userId, eventType: "save_assessment", entityType: "assessment", entityId: attempt.assessmentId, metadata: { attemptId: req.params.attemptId } });
+      const asmtTitle = await getAssessmentTitle(attempt.assessmentId);
+      logActivity({ userId, eventType: "save_assessment", entityType: "assessment", entityId: attempt.assessmentId, entityName: asmtTitle, metadata: { attemptId: req.params.attemptId } });
       res.json(updated);
     } catch (error) {
       console.error("Save answers error:", error);
@@ -144,7 +157,8 @@ export function registerLearnerProgressRoutes(app: Express) {
       const { answers } = req.body;
       const result = await storage.submitAssessmentAttempt(req.params.attemptId, answers);
       
-      logActivity({ userId, eventType: "submit_assessment", entityType: "assessment", entityId: attempt.assessmentId, metadata: { attemptId: req.params.attemptId, score: result?.percentScore, passed: result?.passed } });
+      const submitAsmtTitle = await getAssessmentTitle(attempt.assessmentId);
+      logActivity({ userId, eventType: "submit_assessment", entityType: "assessment", entityId: attempt.assessmentId, entityName: submitAsmtTitle, metadata: { attemptId: req.params.attemptId, score: result?.percentScore, passed: result?.passed } });
 
       // Post-submit processing (credentials, notifications) must not block/fail the response
       let credentials: { certifications: any[]; badges: any[] } = { certifications: [], badges: [] };
@@ -345,7 +359,8 @@ export function registerLearnerProgressRoutes(app: Express) {
         }
       }
       
-      logActivity({ userId, eventType: status === "completed" ? "complete_unit" : "update_unit_progress", entityType: "unit", entityId: unitId, metadata: { status, progressPercent } });
+      const unitTitle = await getUnitTitle(unitId);
+      logActivity({ userId, eventType: status === "completed" ? "complete_unit" : "update_unit_progress", entityType: "unit", entityId: unitId, entityName: unitTitle, metadata: { status, progressPercent } });
       res.json({ ...progress, credentials });
     } catch (error) {
       console.error("Update unit progress error:", error);
@@ -384,7 +399,8 @@ export function registerLearnerProgressRoutes(app: Express) {
         playbackSpeed: String(playbackSpeed || "1"),
         volume: String(volume ?? "1"),
       });
-      logActivity({ userId, eventType: "video_progress", entityType: "unit", entityId: req.params.unitId, metadata: { blockIndex: req.params.blockIndex, percentWatched: Math.round(percentWatched || 0) } });
+      const vidUnitTitle = await getUnitTitle(req.params.unitId);
+      logActivity({ userId, eventType: "video_progress", entityType: "unit", entityId: req.params.unitId, entityName: vidUnitTitle, metadata: { blockIndex: req.params.blockIndex, percentWatched: Math.round(percentWatched || 0) } });
       res.json(progress);
     } catch (error) {
       console.error("Save video progress error:", error);
@@ -419,7 +435,8 @@ export function registerLearnerProgressRoutes(app: Express) {
         timestamp: Math.round(timestamp || 0),
         note: note || "",
       });
-      logActivity({ userId, eventType: "create_bookmark", entityType: "unit", entityId: req.params.unitId, metadata: { blockIndex: req.params.blockIndex, timestamp } });
+      const bkmkUnitTitle = await getUnitTitle(req.params.unitId);
+      logActivity({ userId, eventType: "create_bookmark", entityType: "unit", entityId: req.params.unitId, entityName: bkmkUnitTitle, metadata: { blockIndex: req.params.blockIndex, timestamp } });
       res.json(bookmark);
     } catch (error) {
       console.error("Create video bookmark error:", error);
@@ -434,7 +451,7 @@ export function registerLearnerProgressRoutes(app: Express) {
       if (!userId) return res.status(401).json({ error: "User not authenticated" });
       const deleted = await storage.deleteVideoBookmark(req.params.bookmarkId, userId);
       if (!deleted) return res.status(404).json({ error: "Bookmark not found" });
-      logActivity({ userId, eventType: "delete_bookmark", entityType: "unit", metadata: { bookmarkId: req.params.bookmarkId } });
+      logActivity({ userId, eventType: "delete_bookmark", entityType: "unit", entityId: req.params.bookmarkId, metadata: { bookmarkId: req.params.bookmarkId } });
       res.json({ success: true });
     } catch (error) {
       console.error("Delete video bookmark error:", error);
@@ -472,7 +489,8 @@ export function registerLearnerProgressRoutes(app: Express) {
         maxPageReached: maxPageReached || 1,
         pagesViewed: JSON.stringify(pagesViewed || []),
       });
-      logActivity({ userId, eventType: "document_progress", entityType: "unit", entityId: req.params.unitId, metadata: { blockIndex: req.params.blockIndex, percentViewed: Math.round(percentViewed || 0) } });
+      const docUnitTitle = await getUnitTitle(req.params.unitId);
+      logActivity({ userId, eventType: "document_progress", entityType: "unit", entityId: req.params.unitId, entityName: docUnitTitle, metadata: { blockIndex: req.params.blockIndex, percentViewed: Math.round(percentViewed || 0) } });
       res.json(progress);
     } catch (error) {
       console.error("Save document progress error:", error);
@@ -510,7 +528,8 @@ export function registerLearnerProgressRoutes(app: Express) {
         selectedText: selectedText || null,
         color: color || null,
       });
-      logActivity({ userId, eventType: "create_document_note", entityType: "unit", entityId: req.params.unitId, metadata: { noteType, pageNumber } });
+      const noteUnitTitle = await getUnitTitle(req.params.unitId);
+      logActivity({ userId, eventType: "create_document_note", entityType: "unit", entityId: req.params.unitId, entityName: noteUnitTitle, metadata: { noteType, pageNumber } });
       res.json(note);
     } catch (error) {
       console.error("Create document note error:", error);
@@ -525,7 +544,7 @@ export function registerLearnerProgressRoutes(app: Express) {
       if (!userId) return res.status(401).json({ error: "User not authenticated" });
       const deleted = await storage.deleteDocumentNote(req.params.noteId, userId);
       if (!deleted) return res.status(404).json({ error: "Note not found" });
-      logActivity({ userId, eventType: "delete_document_note", entityType: "unit", metadata: { noteId: req.params.noteId } });
+      logActivity({ userId, eventType: "delete_document_note", entityType: "unit", entityId: req.params.noteId, metadata: { noteId: req.params.noteId } });
       res.json({ success: true });
     } catch (error) {
       console.error("Delete document note error:", error);
@@ -574,7 +593,8 @@ export function registerLearnerProgressRoutes(app: Express) {
       // Cascade: check and update module/product completion
       await checkAndUpdateModuleProductCompletion(userId, req.params.unitId, storage);
 
-      logActivity({ userId, eventType: "complete_unit", entityType: "unit", entityId: req.params.unitId });
+      const completedUnitTitle = await getUnitTitle(req.params.unitId);
+      logActivity({ userId, eventType: "complete_unit", entityType: "unit", entityId: req.params.unitId, entityName: completedUnitTitle });
 
       // Enrich credentials with details for client
       if (credentials.badges.length > 0) {
@@ -982,7 +1002,7 @@ export function registerLearnerProgressRoutes(app: Express) {
         exemptionThreshold,
       });
 
-      logActivity(userId, "complete_diagnostic", "product", productId, "Diagnostic Pre-Test");
+      logActivity({ userId, eventType: "complete_diagnostic", entityType: "product", entityId: productId, entityName: "Diagnostic Pre-Test" });
 
       res.json({
         resultId: result.resultId,
@@ -1052,7 +1072,7 @@ export function registerLearnerProgressRoutes(app: Express) {
         .set({ planAccepted: true })
         .where(eq(diagnosticResults.resultId, result.resultId));
 
-      logActivity(userId, "accept_diagnostic_plan", "product", productId, "Diagnostic Plan Accepted");
+      logActivity({ userId, eventType: "accept_diagnostic_plan", entityType: "product", entityId: productId, entityName: "Diagnostic Plan Accepted" });
       res.json({ success: true });
     } catch (error) {
       console.error("Accept diagnostic plan error:", error);

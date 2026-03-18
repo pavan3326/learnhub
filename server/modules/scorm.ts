@@ -4,10 +4,15 @@ import * as fs from "fs";
 import { storage } from "../storage";
 import { db } from "../db";
 import { eq, and, desc } from "drizzle-orm";
-import { scormPackages, cmsAssets } from "@shared/schema";
+import { scormPackages, cmsAssets, cmsLearningUnits } from "@shared/schema";
 import { requireAuth, awardXP, checkAndUpdateModuleProductCompletion } from "../helpers";
 import { logActivity } from "../audit";
 import { extractScormPackage, getScormContentPath, getScormFileMimeType } from "../scorm-processor";
+
+async function getUnitTitle(unitId: string): Promise<string> {
+  const rows = await db.select({ title: cmsLearningUnits.title }).from(cmsLearningUnits).where(eq(cmsLearningUnits.unitId, unitId)).limit(1);
+  return rows[0]?.title || unitId;
+}
 import { getScormSlides } from "../ai-simulation-service";
 
 export function registerScormRoutes(app: Express) {
@@ -351,7 +356,8 @@ export function registerScormRoutes(app: Express) {
         runtimeData,
         isResume: runtimeData.lessonStatus !== "not attempted",
       });
-      logActivity({ userId, eventType: "scorm_initialize", entityType: "unit", entityId: unitId, metadata: { packageId, isResume: runtimeData.lessonStatus !== "not attempted" } });
+      const scormUnitTitle = await getUnitTitle(unitId);
+      logActivity({ userId, eventType: "scorm_initialize", entityType: "unit", entityId: unitId, entityName: scormUnitTitle, metadata: { packageId, isResume: runtimeData.lessonStatus !== "not attempted" } });
     } catch (error) {
       console.error("SCORM initialize error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -392,7 +398,8 @@ export function registerScormRoutes(app: Express) {
       }
 
       const updated = await storage.upsertScormRuntimeData(updateData);
-      logActivity({ userId, eventType: "scorm_commit", entityType: "unit", entityId: req.params.unitId, metadata: { packageId, lessonStatus: updateData.lessonStatus } });
+      const commitUnitTitle = await getUnitTitle(req.params.unitId);
+      logActivity({ userId, eventType: "scorm_commit", entityType: "unit", entityId: req.params.unitId, entityName: commitUnitTitle, metadata: { packageId, lessonStatus: updateData.lessonStatus } });
       res.json(updated);
     } catch (error) {
       console.error("SCORM commit error:", error);
@@ -468,7 +475,8 @@ export function registerScormRoutes(app: Express) {
         unitCompleted,
         lessonStatus,
       });
-      logActivity({ userId, eventType: "scorm_finish", entityType: "unit", entityId: unitId, metadata: { packageId, lessonStatus, unitCompleted, scoreRaw: updateData.scoreRaw } });
+      const finishUnitTitle = await getUnitTitle(unitId);
+      logActivity({ userId, eventType: "scorm_finish", entityType: "unit", entityId: unitId, entityName: finishUnitTitle, metadata: { packageId, lessonStatus, unitCompleted, scoreRaw: updateData.scoreRaw } });
     } catch (error) {
       console.error("SCORM finish error:", error);
       res.status(500).json({ error: "Internal server error" });

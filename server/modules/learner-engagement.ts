@@ -4,6 +4,26 @@ import { and } from "drizzle-orm";
 import { requireAuth } from "../helpers";
 import { logActivity } from "../audit";
 
+/** Resolve an entity name from its type and ID */
+async function resolveEntityName(itemType: string, itemId: string): Promise<string> {
+  try {
+    if (itemType === "product") {
+      const p = await storage.getCMSProduct(itemId);
+      return p?.title || itemId;
+    }
+    if (itemType === "course") {
+      const c = await storage.getCourse(itemId);
+      return c?.title || itemId;
+    }
+    if (itemType === "path") {
+      const paths = await storage.getCMSLearningPaths();
+      const path = paths.find((p: any) => p.pathId === itemId);
+      return path?.title || itemId;
+    }
+  } catch { /* fall through */ }
+  return itemId;
+}
+
 export function registerLearnerEngagementRoutes(app: Express) {
 
   // =============================================
@@ -46,7 +66,9 @@ export function registerLearnerEngagementRoutes(app: Express) {
         productId: productId || null,
         pathId: pathId || null,
       });
-      logActivity({ userId, eventType: "add_wishlist", entityType: itemType, entityId: courseId || productId || pathId });
+      const wishId = courseId || productId || pathId;
+      const wishName = await resolveEntityName(itemType, wishId);
+      logActivity({ userId, eventType: "add_wishlist", entityType: itemType, entityId: wishId, entityName: wishName });
       res.status(201).json(item);
     } catch (error) {
       console.error("Add to wishlist error:", error);
@@ -80,7 +102,8 @@ export function registerLearnerEngagementRoutes(app: Express) {
       }
       const { itemType, itemId } = req.params;
       await storage.removeWishlistByItem(userId, itemType, itemId);
-      logActivity({ userId, eventType: "remove_wishlist", entityType: itemType, entityId: itemId });
+      const rmItemName = await resolveEntityName(itemType, itemId);
+      logActivity({ userId, eventType: "remove_wishlist", entityType: itemType, entityId: itemId, entityName: rmItemName });
       res.status(204).send();
     } catch (error) {
       console.error("Remove from wishlist by item error:", error);
@@ -143,7 +166,8 @@ export function registerLearnerEngagementRoutes(app: Express) {
         reviewText: reviewText || null,
         isVerifiedCompletion: isVerified,
       });
-      logActivity({ userId, eventType: "write_review", entityType: "course", entityId: courseId, metadata: { rating, isVerified } });
+      const reviewCourse = await storage.getCourse(courseId);
+      logActivity({ userId, eventType: "write_review", entityType: "course", entityId: courseId, entityName: reviewCourse?.title || courseId, metadata: { rating, isVerified } });
       res.status(201).json(review);
     } catch (error) {
       console.error("Create course review error:", error);
@@ -203,7 +227,8 @@ export function registerLearnerEngagementRoutes(app: Express) {
         status: "active",
         progress: 0,
       });
-      logActivity({ userId, eventType: "subscribe_path", entityType: "path", entityId: pathId });
+      const pathName = await resolveEntityName("path", pathId);
+      logActivity({ userId, eventType: "subscribe_path", entityType: "path", entityId: pathId, entityName: pathName });
       res.status(201).json(subscription);
     } catch (error) {
       console.error("Create path subscription error:", error);
@@ -220,7 +245,8 @@ export function registerLearnerEngagementRoutes(app: Express) {
       }
       const { pathId } = req.params;
       await storage.deletePathSubscription(userId, pathId);
-      logActivity({ userId, eventType: "unsubscribe_path", entityType: "path", entityId: pathId });
+      const unsubPathName = await resolveEntityName("path", pathId);
+      logActivity({ userId, eventType: "unsubscribe_path", entityType: "path", entityId: pathId, entityName: unsubPathName });
       res.status(204).send();
     } catch (error) {
       console.error("Delete path subscription error:", error);
@@ -257,7 +283,7 @@ export function registerLearnerEngagementRoutes(app: Express) {
       }
       const noteData = { ...req.body, userId };
       const note = await storage.createLearnerNote(noteData);
-      logActivity({ userId, eventType: "create_note", entityType: "note" });
+      logActivity({ userId, eventType: "create_note", entityType: "note", entityName: noteData.title || "Note" });
       res.status(201).json(note);
     } catch (error) {
       console.error("Create learner note error:", error);
@@ -401,7 +427,7 @@ export function registerLearnerEngagementRoutes(app: Express) {
         return res.status(401).json({ error: "User not authenticated" });
       }
       const event = await storage.createCalendarEvent({ ...req.body, userId });
-      logActivity({ userId, eventType: "create_calendar_event", entityType: "calendar" });
+      logActivity({ userId, eventType: "create_calendar_event", entityType: "calendar", entityName: req.body.title || "Calendar Event" });
       res.status(201).json(event);
     } catch (error) {
       console.error("Create calendar event error:", error);
@@ -418,7 +444,7 @@ export function registerLearnerEngagementRoutes(app: Express) {
       }
       const { eventId } = req.params;
       const event = await storage.updateCalendarEvent(eventId, userId, req.body);
-      logActivity({ userId, eventType: "update_calendar_event", entityType: "calendar", entityId: eventId });
+      logActivity({ userId, eventType: "update_calendar_event", entityType: "calendar", entityId: eventId, entityName: req.body.title || "Calendar Event" });
       res.json(event);
     } catch (error) {
       console.error("Update calendar event error:", error);
@@ -477,7 +503,7 @@ export function registerLearnerEngagementRoutes(app: Express) {
         stylePreferences, weeklyTimeHours, skillConfidence,
         completedAt: new Date(),
       });
-      logActivity(userId, "complete_profile", "profile", profile.profileId, "Learner Profile");
+      logActivity({ userId, eventType: "complete_profile", entityType: "profile", entityId: profile.profileId, entityName: "Learner Profile" });
       res.json(profile);
     } catch (error) {
       console.error("Save learner profile error:", error);

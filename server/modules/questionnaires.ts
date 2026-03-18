@@ -379,7 +379,7 @@ export function registerQuestionnairesRoutes(app: Express) {
         }
       }
 
-      logActivity(userId, "complete_questionnaire", "questionnaire", id, qnr.title);
+      logActivity({ userId, eventType: "complete_questionnaire", entityType: "questionnaire", entityId: id, entityName: qnr.title });
       res.json(response);
     } catch (error) {
       console.error("Submit questionnaire response error:", error);
