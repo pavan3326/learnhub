@@ -941,11 +941,12 @@ export class DatabaseStorage implements IStorage {
     }).from(activityEvents)
       .where(sql`${activityEvents.createdAt} >= now() - interval '30 days'`);
 
+    // Use CMS product enrollments (the active enrollment system) instead of legacy enrollments table
     const [enrollmentStats] = await db.select({
       total: count(),
-      completed: sql<number>`count(*) filter (where ${enrollments.status} = 'completed')`,
-      overdue: sql<number>`count(*) filter (where ${enrollments.status} = 'overdue')`,
-    }).from(enrollments);
+      completed: sql<number>`count(*) filter (where ${cmsProductEnrollments.status} = 'completed')`,
+      overdue: sql<number>`count(*) filter (where ${cmsProductEnrollments.status} = 'overdue')`,
+    }).from(cmsProductEnrollments);
 
     const totalEnrollments = Number(enrollmentStats.total);
     const completedEnrollments = Number(enrollmentStats.completed);

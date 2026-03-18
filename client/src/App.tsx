@@ -9,6 +9,7 @@ import { SessionTimeoutWarning } from "@/components/session-timeout-warning";
 import { AppSidebar } from "@/components/app-sidebar";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { SystemBanner } from "@/components/system-banner";
 import { CommandPalette } from "@/components/command-palette";
 import { KeyboardShortcutsDialog } from "@/components/keyboard-shortcuts-dialog";
 import { lazy, Suspense, useEffect, useRef } from "react";
@@ -182,6 +183,7 @@ function AuthenticatedRouter() {
         </a>
         <AppSidebar />
         <div id="main-content" className="flex-1 flex flex-col min-h-0 min-w-0" role="main">
+          <SystemBanner />
           <ErrorBoundary>
           <Suspense fallback={<PageLoader />}>
           <Switch>

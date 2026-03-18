@@ -104,6 +104,7 @@ export default function Catalog() {
       setEnrollingProductId(null);
       queryClient.invalidateQueries({ queryKey: ["/api/learner/product-enrollments"] });
       queryClient.invalidateQueries({ queryKey: ["/api/learner/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/dashboard"] });
       toast({
         title: "Enrolled successfully",
         description: "You have been enrolled in this product.",

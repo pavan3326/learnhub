@@ -67,6 +67,10 @@ export default function LessonViewer() {
       queryClient.invalidateQueries({ queryKey: ["/api/lessons", id] });
       queryClient.invalidateQueries({ queryKey: ["/api/courses", lesson?.courseId] });
       queryClient.invalidateQueries({ queryKey: ["/api/learner/courses"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/unit-progress"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/product-enrollments"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/dashboard"] });
     },
   });
 

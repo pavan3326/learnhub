@@ -140,6 +140,9 @@ export default function AssessmentTake() {
       queryClient.invalidateQueries({ queryKey: ["/api/learner/cms-paths"] });
       queryClient.invalidateQueries({ queryKey: ["/api/learner/path-progress"] });
       queryClient.invalidateQueries({ queryKey: ["/api/learner/unit-progress"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/product-enrollments"] });
 
       // Check for earned credentials
       const creds = data?.credentials;

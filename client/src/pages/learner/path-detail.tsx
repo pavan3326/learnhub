@@ -41,6 +41,8 @@ import {
   Map as MapIcon,
   Flag,
   Trophy,
+  Zap,
+  BarChart3,
 } from "lucide-react";
 import {
   Tooltip,
@@ -345,31 +347,31 @@ export default function LearnerPathDetail() {
                 </div>
               </div>
 
-              {/* Right: Quick stats card (desktop) */}
+              {/* Right: Quick stats card (desktop) — matches product-view hero */}
               {totalUnits > 0 && (
-                <div className="hidden lg:block w-64 shrink-0">
-                  <Card className="bg-background/80 backdrop-blur border shadow-lg">
-                    <CardContent className="p-5 flex flex-col items-center">
-                      <ProgressRing progress={progressPercent} size={72} strokeWidth={7} showLabel />
-                      <div className="mt-3 space-y-2 w-full text-sm">
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Units</span>
-                          <span className="font-medium">{completedCount}/{totalUnits}</span>
-                        </div>
-                        {remainingDuration > 0 && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Remaining</span>
-                            <span className="font-medium">{formatDuration(remainingDuration)}</span>
-                          </div>
-                        )}
-                        {isPathCompleted && (
-                          <div className="flex items-center gap-1.5 text-green-600 dark:text-green-400 justify-center pt-1">
-                            <Award className="h-4 w-4" />
-                            <span className="font-medium text-xs">Path Complete!</span>
-                          </div>
+                <div className="hidden lg:block lg:w-64 shrink-0">
+                  <Card className="p-4 bg-background/80 backdrop-blur-sm border shadow-sm">
+                    <div className="flex items-center gap-4">
+                      <ProgressRing progress={progressPercent} size={72} strokeWidth={6} />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold">
+                          {isPathCompleted ? "Completed!" :
+                           completedCount === 0 ? "Ready to begin" : "In Progress"}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {completedCount}/{totalUnits} units done
+                        </p>
+                        {remainingDuration > 0 && !isPathCompleted && (
+                          <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                            <Clock className="h-3 w-3" />
+                            ~{formatDuration(remainingDuration)} remaining
+                          </p>
                         )}
                       </div>
-                    </CardContent>
+                    </div>
+                    <div className="mt-3">
+                      <ProgressBar value={progressPercent} size="sm" />
+                    </div>
                   </Card>
                 </div>
               )}
@@ -483,20 +485,22 @@ export default function LearnerPathDetail() {
                               </p>
                             )}
                             <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
-                              <span className="flex items-center gap-1 capitalize">
+                              <Badge variant="outline" className="text-[10px] capitalize h-5">
                                 {getUnitTypeIcon(unit.unitType)}
-                                {unit.unitType}
-                              </span>
+                                <span className="ml-1">{unit.unitType}</span>
+                              </Badge>
                               {unit.estimatedDuration && (
                                 <span className="flex items-center gap-1">
                                   <Clock className="h-3 w-3" />
                                   {formatDuration(unit.estimatedDuration)}
                                 </span>
                               )}
-                              {unitProg && unitProg.status !== "completed" && unitProg.percentComplete > 0 && (
-                                <span className="text-primary font-medium">{Math.round(unitProg.percentComplete)}% done</span>
-                              )}
                             </div>
+                            {unitProg && unitProg.status !== "completed" && unitProg.percentComplete > 0 && (
+                              <div className="mt-2 max-w-[200px]">
+                                <ProgressBar value={unitProg.percentComplete} size="sm" showLabel />
+                              </div>
+                            )}
                           </div>
 
                           {/* Action */}
@@ -621,63 +625,120 @@ export default function LearnerPathDetail() {
                     )}
                   </div>
 
-                  {/* Sticky sidebar (desktop) */}
+                  {/* Sticky sidebar (desktop) — matches product-view */}
                   <div className="hidden lg:block w-72 shrink-0">
-                    <div className="sticky top-4 space-y-4">
+                    <div className="sticky top-20 space-y-4">
                       {/* Progress card */}
-                      <Card>
-                        <CardContent className="p-5 space-y-4">
-                          <div className="flex items-center justify-center">
-                            <ProgressRing progress={progressPercent} size={100} strokeWidth={9} showLabel />
+                      <Card className="p-5">
+                        <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                          <BarChart3 className="h-4 w-4 text-primary" />
+                          Your Progress
+                        </h3>
+                        <div className="flex justify-center mb-4">
+                          <ProgressRing progress={progressPercent} size={100} strokeWidth={8} />
+                        </div>
+                        <div className="space-y-2.5 text-sm">
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground flex items-center gap-1.5">
+                              <BookOpen className="h-3.5 w-3.5" />
+                              Units completed
+                            </span>
+                            <span className="font-medium">{completedCount}/{totalUnits}</span>
                           </div>
-                          <div className="space-y-3 text-sm">
-                            <div className="flex justify-between items-center">
+                          {completedDuration > 0 && (
+                            <div className="flex items-center justify-between">
                               <span className="text-muted-foreground flex items-center gap-1.5">
-                                <BookOpen className="h-3.5 w-3.5" /> Units
+                                <Clock className="h-3.5 w-3.5" />
+                                Time invested
                               </span>
-                              <span className="font-semibold">{completedCount}/{totalUnits}</span>
+                              <span className="font-medium">{formatDuration(completedDuration)}</span>
                             </div>
-                            {totalDuration > 0 && (
-                              <div className="flex justify-between items-center">
-                                <span className="text-muted-foreground flex items-center gap-1.5">
-                                  <Clock className="h-3.5 w-3.5" /> Total Time
-                                </span>
-                                <span className="font-semibold">{formatDuration(totalDuration)}</span>
-                              </div>
-                            )}
-                            {remainingDuration > 0 && completedCount > 0 && (
-                              <div className="flex justify-between items-center">
-                                <span className="text-muted-foreground flex items-center gap-1.5">
-                                  <Target className="h-3.5 w-3.5" /> Remaining
-                                </span>
-                                <span className="font-semibold">{formatDuration(remainingDuration)}</span>
-                              </div>
-                            )}
-                          </div>
-                        </CardContent>
+                          )}
+                          {remainingDuration > 0 && !isPathCompleted && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-muted-foreground flex items-center gap-1.5">
+                                <Target className="h-3.5 w-3.5" />
+                                Remaining
+                              </span>
+                              <span className="font-medium">{formatDuration(remainingDuration)}</span>
+                            </div>
+                          )}
+                        </div>
                       </Card>
 
-                      {/* Up Next card */}
+                      {/* Up Next card — matches product-view */}
                       {smartNextUnit && (
-                        <Card className="border-primary/30">
-                          <CardContent className="p-4">
-                            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Up Next</p>
-                            <h4 className="font-medium text-sm mb-1">{smartNextUnit.unit.title}</h4>
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-3">
-                              <span className="capitalize">{smartNextUnit.unit.unitType}</span>
-                              {smartNextUnit.unit.estimatedDuration && (
-                                <span>· {formatDuration(smartNextUnit.unit.estimatedDuration)}</span>
+                        <Card className="p-4 border-primary/30 bg-primary/5">
+                          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                            <Zap className="h-3.5 w-3.5 text-primary" />
+                            Up Next
+                          </h3>
+                          <p className="font-medium text-sm mb-1">{smartNextUnit.unit.title}</p>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground mb-3">
+                            <Badge variant="outline" className="text-[10px] capitalize h-5">
+                              {smartNextUnit.unit.unitType || "lesson"}
+                            </Badge>
+                            {smartNextUnit.unit.estimatedDuration && (
+                              <span className="flex items-center gap-1">
+                                <Clock className="h-3 w-3" />
+                                {formatDuration(smartNextUnit.unit.estimatedDuration)}
+                              </span>
+                            )}
+                          </div>
+                          {smartNextUnit.isResuming && (() => {
+                            const prog = unitProgressMap.get(smartNextUnit.unit.unitId);
+                            return prog && prog.percentComplete > 0 ? (
+                              <div className="mb-3">
+                                <ProgressBar value={prog.percentComplete} size="sm" showLabel />
+                              </div>
+                            ) : null;
+                          })()}
+                          <Button
+                            size="sm"
+                            className="w-full gap-1.5"
+                            onClick={() => navigate(`/learn/units/${smartNextUnit.unit.unitId}?pathId=${pathId}`)}
+                          >
+                            <Play className="h-3.5 w-3.5" />
+                            {smartNextUnit.isResuming ? "Resume" : "Start"}
+                          </Button>
+                        </Card>
+                      )}
+
+                      {/* Milestones — show assessment gate progress */}
+                      {(path?.pathAssessments?.length || 0) > 1 && (
+                        <Card className="p-4">
+                          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                            <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                            Milestones
+                          </h3>
+                          <div className="space-y-2">
+                            {path!.pathAssessments!.map((gate) => {
+                              const passed = getGatePassed(gate.assessmentId);
+                              return (
+                                <div key={gate.assessmentId} className="flex items-center gap-2.5 text-sm">
+                                  {passed ? (
+                                    <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0" />
+                                  ) : (
+                                    <div className="h-4 w-4 rounded-full border border-muted-foreground/30 shrink-0" />
+                                  )}
+                                  <span className={`truncate text-xs ${passed ? "text-muted-foreground line-through" : ""}`}>
+                                    {gate.title || "Assessment"}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                            {/* Final milestone: all units */}
+                            <div className="flex items-center gap-2.5 text-sm">
+                              {isPathCompleted ? (
+                                <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0" />
+                              ) : (
+                                <div className="h-4 w-4 rounded-full border border-muted-foreground/30 shrink-0" />
                               )}
+                              <span className={`truncate text-xs ${isPathCompleted ? "text-muted-foreground line-through" : ""}`}>
+                                Complete all units
+                              </span>
                             </div>
-                            <Button
-                              size="sm"
-                              className="w-full gap-1"
-                              onClick={() => navigate(`/learn/units/${smartNextUnit.unit.unitId}?pathId=${pathId}`)}
-                            >
-                              <Play className="h-3.5 w-3.5" />
-                              {smartNextUnit.isResuming ? "Resume" : "Start"}
-                            </Button>
-                          </CardContent>
+                          </div>
                         </Card>
                       )}
                     </div>

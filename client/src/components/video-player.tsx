@@ -173,6 +173,9 @@ export function EnhancedVideoPlayer({
     }) => {
       return apiRequest("PUT", `/api/learner/video-progress/${unitId}/${blockIndex}`, data);
     },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/unit-progress"] });
+    },
   });
 
   // ─── Add bookmark mutation ────────────────────────────────────────────

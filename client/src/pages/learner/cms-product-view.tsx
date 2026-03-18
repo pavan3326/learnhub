@@ -168,6 +168,8 @@ export default function CMSProductView() {
     mutationFn: () => apiRequest("POST", "/api/learner/product-enrollments", { productId: id }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/learner/product-enrollments"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/dashboard"] });
       toast({
         title: "Enrolled successfully!",
         description: "You can now access all the content in this product.",

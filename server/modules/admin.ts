@@ -6,7 +6,7 @@ import * as fs from "fs";
 import { storage } from "../storage";
 import { db } from "../db";
 import { sql, and, gte, count, eq } from "drizzle-orm";
-import { users, userSessions, assessmentAttempts } from "@shared/schema";
+import { users, assessmentAttempts } from "@shared/schema";
 import { requireSystemRole, createNotificationWithEmail } from "../helpers";
 import { logAudit } from "../audit";
 import { emailService } from "../email-service";
@@ -673,7 +673,7 @@ export function registerAdminRoutes(app: Express) {
       if (!Array.isArray(settings)) return res.status(400).json({ error: "settings array required" });
 
       // Validate keys — only allow known prefixes
-      const allowedPrefixes = ["session.", "cms.", "platform.", "branding.", "password.", "registration.", "notification.template."];
+      const allowedPrefixes = ["session.", "cms.", "platform.", "branding.", "password.", "registration.", "notification.template.", "banner."];
       for (const s of settings) {
         if (!allowedPrefixes.some(p => s.key.startsWith(p))) {
           return res.status(400).json({ error: `Setting key not allowed: ${s.key}` });
@@ -1586,10 +1586,15 @@ export function registerAdminRoutes(app: Express) {
 
       const now = new Date();
 
-      // Active sessions in last 15 min
-      const fifteenMinAgo = new Date(now.getTime() - 15 * 60 * 1000);
-      const [activeNow] = await db.select({ count: count() }).from(userSessions)
-        .where(gte(userSessions.createdAt, fifteenMinAgo));
+      // Active users: distinct users with session activity in last 15 min
+      // connect-pg-simple stores sessions in learnhub.session with sess JSON containing lastActivity
+      const activeResult = await db.execute(sql`
+        SELECT COUNT(DISTINCT (sess->>'userId')) as count
+        FROM learnhub.session
+        WHERE expire > NOW()
+          AND (sess->>'lastActivity')::bigint >= ${now.getTime() - 15 * 60 * 1000}
+      `);
+      const activeNowCount = Number((activeResult.rows || activeResult)?.[0]?.count || 0);
 
       // 7-day enrollment trend
       const enrollmentTrend = await db.execute(sql`
@@ -1613,7 +1618,7 @@ export function registerAdminRoutes(app: Express) {
       const scoreTrend = await db.execute(sql`
         SELECT DATE(submitted_at AT TIME ZONE 'UTC') as date, ROUND(AVG(percent_score))::int as avg_score
         FROM learnhub.assessment_attempts
-        WHERE status = 'graded' AND submitted_at >= NOW() - INTERVAL '28 days'
+        WHERE status IN ('submitted', 'needs_review', 'graded') AND percent_score IS NOT NULL AND submitted_at >= NOW() - INTERVAL '28 days'
         GROUP BY DATE(submitted_at AT TIME ZONE 'UTC')
         ORDER BY date ASC
       `);
@@ -1628,7 +1633,7 @@ export function registerAdminRoutes(app: Express) {
       `);
 
       res.json({
-        activeNow: activeNow?.count || 0,
+        activeNow: activeNowCount,
         enrollmentTrend: enrollmentTrend.rows || enrollmentTrend,
         completionTrend: completionTrend.rows || completionTrend,
         scoreTrend: scoreTrend.rows || scoreTrend,

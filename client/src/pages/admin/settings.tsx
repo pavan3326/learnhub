@@ -8,10 +8,11 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Shield, Clock, Users, Save, Loader2, Paintbrush, KeyRound, UserPlus, MessageSquare } from "lucide-react";
+import { Shield, Clock, Users, Save, Loader2, Paintbrush, KeyRound, UserPlus, MessageSquare, Megaphone } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
+import { Textarea } from "@/components/ui/textarea";
 
 interface PlatformSetting {
   key: string;
@@ -56,6 +57,12 @@ export default function AdminSettings() {
   const [npsMinDays, setNpsMinDays] = useState("14");
   const [npsCooldownDays, setNpsCooldownDays] = useState("90");
 
+  // Banner settings
+  const [bannerEnabled, setBannerEnabled] = useState(false);
+  const [bannerMessage, setBannerMessage] = useState("");
+  const [bannerType, setBannerType] = useState("maintenance");
+  const [bannerDismissible, setBannerDismissible] = useState(true);
+
   useEffect(() => {
     if (!settings) return;
     const sMap: Record<string, string> = {};
@@ -84,6 +91,11 @@ export default function AdminSettings() {
     // NPS
     if (sMap["platform.nps.min_days_after_signup"]) setNpsMinDays(sMap["platform.nps.min_days_after_signup"]);
     if (sMap["platform.nps.cooldown_days"]) setNpsCooldownDays(sMap["platform.nps.cooldown_days"]);
+    // Banner
+    if (sMap["banner.enabled"] !== undefined) setBannerEnabled(sMap["banner.enabled"] === "true");
+    if (sMap["banner.message"]) setBannerMessage(sMap["banner.message"]);
+    if (sMap["banner.type"]) setBannerType(sMap["banner.type"]);
+    if (sMap["banner.dismissible"] !== undefined) setBannerDismissible(sMap["banner.dismissible"] !== "false");
   }, [settings]);
 
   const saveMutation = useMutation({
@@ -145,6 +157,16 @@ export default function AdminSettings() {
     ]);
   };
 
+  const saveBannerSettings = () => {
+    saveMutation.mutate([
+      { key: "banner.enabled", value: String(bannerEnabled) },
+      { key: "banner.message", value: bannerMessage },
+      { key: "banner.type", value: bannerType },
+      { key: "banner.dismissible", value: String(bannerDismissible) },
+    ]);
+    queryClient.invalidateQueries({ queryKey: ["/api/public/banner"] });
+  };
+
   return (
     <div className="flex flex-col h-full">
       <TopBar title="Platform Settings" />
@@ -162,6 +184,7 @@ export default function AdminSettings() {
               <TabsTrigger value="password">Password Policy</TabsTrigger>
               <TabsTrigger value="registration">Registration</TabsTrigger>
               <TabsTrigger value="nps">NPS Survey</TabsTrigger>
+              <TabsTrigger value="banner">System Banner</TabsTrigger>
             </TabsList>
 
             {/* ===== Sessions Tab ===== */}
@@ -570,6 +593,108 @@ export default function AdminSettings() {
                 <Button onClick={saveNpsSettings} disabled={saveMutation.isPending} size="lg">
                   {saveMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                   Save NPS Settings
+                </Button>
+              </div>
+            </TabsContent>
+
+            {/* ===== System Banner Tab ===== */}
+            <TabsContent value="banner" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Megaphone className="h-5 w-5" />
+                    System Banner
+                  </CardTitle>
+                  <CardDescription>
+                    Display a persistent banner across the platform to notify users about deployments, maintenance windows, or important announcements.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label>Enable Banner</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Toggle the banner on or off for all users instantly
+                      </p>
+                    </div>
+                    <Switch checked={bannerEnabled} onCheckedChange={setBannerEnabled} />
+                  </div>
+
+                  <Separator />
+
+                  <div className="space-y-2">
+                    <Label htmlFor="banner-type">Banner Type</Label>
+                    <Select value={bannerType} onValueChange={setBannerType}>
+                      <SelectTrigger className="max-w-[240px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="maintenance">
+                          <span className="flex items-center gap-2">🔧 Maintenance</span>
+                        </SelectItem>
+                        <SelectItem value="warning">
+                          <span className="flex items-center gap-2">⚠️ Warning</span>
+                        </SelectItem>
+                        <SelectItem value="info">
+                          <span className="flex items-center gap-2">ℹ️ Informational</span>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      Maintenance shows a pulsing orange-red banner, Warning is amber, Info is blue
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="banner-message">Message</Label>
+                    <Textarea
+                      id="banner-message"
+                      placeholder="e.g., We're deploying updates — some features may be briefly unavailable."
+                      value={bannerMessage}
+                      onChange={e => setBannerMessage(e.target.value)}
+                      rows={2}
+                      maxLength={200}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {bannerMessage.length}/200 characters — keep it short and actionable
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label>Allow Dismiss</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Let users close the banner. Disable for critical maintenance notices.
+                      </p>
+                    </div>
+                    <Switch checked={bannerDismissible} onCheckedChange={setBannerDismissible} />
+                  </div>
+
+                  {bannerEnabled && bannerMessage && (
+                    <>
+                      <Separator />
+                      <div className="space-y-2">
+                        <Label className="text-xs uppercase text-muted-foreground tracking-wide">Preview</Label>
+                        <div className={`rounded-md text-white px-4 py-2 text-sm flex items-center justify-center gap-2 ${
+                          bannerType === "maintenance" ? "bg-gradient-to-r from-orange-500 to-red-500" :
+                          bannerType === "warning" ? "bg-amber-500" : "bg-blue-600"
+                        }`}>
+                          {bannerType === "maintenance" ? "🔧" : bannerType === "warning" ? "⚠️" : "ℹ️"}
+                          <span className="font-medium">{bannerMessage}</span>
+                          {bannerType === "maintenance" && (
+                            <span className="ml-1 inline-flex h-2 w-2 rounded-full bg-white animate-pulse" />
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+
+              <div className="flex justify-end pb-6">
+                <Button onClick={saveBannerSettings} disabled={saveMutation.isPending} size="lg">
+                  {saveMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                  {bannerEnabled ? "Activate Banner" : "Save Banner Settings"}
                 </Button>
               </div>
             </TabsContent>

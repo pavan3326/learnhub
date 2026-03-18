@@ -64,6 +64,26 @@ export function registerAuthRoutes(app: Express) {
   });
 
 
+  // ─── Public System Banner (no auth required) ───
+  app.get("/api/public/banner", async (req, res) => {
+    try {
+      const settings = await storage.getPlatformSettings("banner.");
+      const sMap: Record<string, string> = {};
+      for (const s of settings) sMap[s.key] = s.value;
+
+      res.json({
+        enabled: sMap["banner.enabled"] === "true",
+        message: sMap["banner.message"] || "",
+        type: sMap["banner.type"] || "info",
+        dismissible: sMap["banner.dismissible"] !== "false",
+      });
+    } catch (error) {
+      console.error("Banner fetch error:", error);
+      res.json({ enabled: false, message: "", type: "info", dismissible: true });
+    }
+  });
+
+
   // Auth routes
   app.post("/api/auth/login", async (req, res) => {
     try {

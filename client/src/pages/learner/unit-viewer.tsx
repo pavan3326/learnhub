@@ -1107,6 +1107,10 @@ export default function LearnerUnitViewer() {
       queryClient.invalidateQueries({ queryKey: ["/api/learner/product-enrollments"] });
       queryClient.invalidateQueries({ queryKey: ["/api/learner/badges"] });
       queryClient.invalidateQueries({ queryKey: ["/api/learner/credentials"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/cms-paths"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/path-progress"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/dashboard"] });
 
       // Show badge/cert celebration modal if credentials were earned
       const creds = data?.credentials;
@@ -1133,6 +1137,7 @@ export default function LearnerUnitViewer() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/learner/unit-progress"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/path-progress"] });
     },
   });
 
