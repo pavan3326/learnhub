@@ -33,11 +33,15 @@ import {
   CheckCircle2,
   GraduationCap,
   CalendarDays,
+  TrendingUp,
+  Crown,
+  AlertTriangle,
 } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow, format, subDays } from "date-fns";
+import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import type { ActivityEvent } from "@shared/schema";
 
 type ActivityEventWithId = ActivityEvent & { id: string; userName?: string | null };
@@ -132,6 +136,7 @@ export default function LearnerActivityPage() {
   const [dateRange, setDateRange] = useState("7days");
   const [eventCategory, setEventCategory] = useState("all");
   const [entityType, setEntityType] = useState("all");
+  const [userFilter, setUserFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(0);
   const pageSize = 25;
@@ -147,15 +152,65 @@ export default function LearnerActivityPage() {
     }
   };
 
+  const getDaysCount = () => {
+    switch (dateRange) {
+      case "24hours": return 1;
+      case "7days": return 7;
+      case "30days": return 30;
+      case "90days": return 90;
+      default: return 7;
+    }
+  };
+
+  // Map front-end categories to sets of event types for server-side filter
+  const categoryToEventTypes: Record<string, string[]> = {
+    auth: ["login", "logout"],
+    learning: ["enroll_course", "enroll_product", "complete_product", "update_enrollment", "complete_unit", "update_unit_progress", "subscribe_path", "unsubscribe_path"],
+    assessment: ["start_assessment", "save_assessment", "submit_assessment"],
+    content: ["video_progress", "create_bookmark", "delete_bookmark", "document_progress", "create_document_note", "delete_document_note", "scorm_initialize", "scorm_commit", "scorm_finish"],
+    engagement: ["add_wishlist", "remove_wishlist", "write_review", "create_note", "update_note", "delete_note", "create_calendar_event", "update_calendar_event"],
+  };
+
   const buildQueryParams = () => {
     const params = new URLSearchParams();
     params.set("limit", String(pageSize));
     params.set("offset", String(page * pageSize));
     params.set("fromDate", getDateRangeFilter().toISOString());
     if (entityType !== "all") params.set("entityType", entityType);
-    if (eventCategory !== "all") params.set("eventType", eventCategory);
+    // When a category is selected, send the first event type of that category to server
+    // (server filters by eventType); for full match we also do client-side filtering
+    if (eventCategory !== "all") {
+      const types = categoryToEventTypes[eventCategory];
+      if (types && types.length > 0) params.set("eventType", types[0]);
+    }
+    if (userFilter !== "all") params.set("userId", userFilter);
     return params.toString();
   };
+
+  // Learners list for user filter dropdown
+  const { data: usersData } = useQuery<{ id: string; name: string }[]>({
+    queryKey: ["/api/admin/users"],
+    queryFn: async () => {
+      const resp = await fetch("/api/admin/users");
+      if (!resp.ok) return [];
+      const all: any[] = await resp.json();
+      return all.filter((u: any) => u.role === "learner").map((u: any) => ({ id: u.id, name: u.name || u.email }));
+    },
+  });
+
+  // Activity insights for trend chart, top/inactive learners
+  const { data: insights } = useQuery<{
+    trend: { date: string; count: number }[];
+    topLearners: { userId: string; name: string; eventCount: number }[];
+    inactiveLearners: { id: string; name: string; email: string; lastActivity: string | null }[];
+  }>({
+    queryKey: ["/api/admin/activity-insights", dateRange],
+    queryFn: async () => {
+      const resp = await fetch(`/api/admin/activity-insights?days=${getDaysCount()}`);
+      if (!resp.ok) throw new Error("Failed");
+      return resp.json();
+    },
+  });
 
   const { data, isLoading } = useQuery<{ events: ActivityEvent[]; total: number; categoryCounts?: { learning: number; assessment: number; content: number; auth: number } }>({
     queryKey: ["/api/admin/activity-events", dateRange, eventCategory, entityType, page],
@@ -171,8 +226,13 @@ export default function LearnerActivityPage() {
     id: e.eventId,
   }));
 
-  // Client-side search filter
+  // Client-side search + category filter
   const filteredEvents = events.filter((e) => {
+    // Category filter (client-side since server only supports single eventType)
+    if (eventCategory !== "all") {
+      const category = getEventCategory(e.eventType);
+      if (category !== eventCategory) return false;
+    }
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
     return (
@@ -387,23 +447,31 @@ export default function LearnerActivityPage() {
 
             {/* Event Category */}
             <Select value={eventCategory} onValueChange={(v) => { setEventCategory(v); setPage(0); }}>
-              <SelectTrigger className="w-[180px]">
+              <SelectTrigger className="w-[160px]">
                 <Activity className="h-4 w-4 mr-2" />
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Events</SelectItem>
-                <SelectItem value="login">Login / Logout</SelectItem>
-                <SelectItem value="enroll_product">Enrollments</SelectItem>
-                <SelectItem value="start_assessment">Assessments</SelectItem>
-                <SelectItem value="complete_unit">Unit Completion</SelectItem>
-                <SelectItem value="video_progress">Video Progress</SelectItem>
-                <SelectItem value="document_progress">Document Progress</SelectItem>
-                <SelectItem value="subscribe_path">Path Subscriptions</SelectItem>
-                <SelectItem value="scorm_finish">SCORM Sessions</SelectItem>
-                <SelectItem value="write_review">Reviews</SelectItem>
-                <SelectItem value="add_wishlist">Wishlist</SelectItem>
-                <SelectItem value="create_note">Notes</SelectItem>
+                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="auth">Auth</SelectItem>
+                <SelectItem value="learning">Learning</SelectItem>
+                <SelectItem value="assessment">Assessment</SelectItem>
+                <SelectItem value="content">Content</SelectItem>
+                <SelectItem value="engagement">Engagement</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {/* Learner Filter */}
+            <Select value={userFilter} onValueChange={(v) => { setUserFilter(v); setPage(0); }}>
+              <SelectTrigger className="w-[180px]">
+                <User className="h-4 w-4 mr-2" />
+                <SelectValue placeholder="All Learners" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Learners</SelectItem>
+                {(usersData || []).map((u) => (
+                  <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
 
@@ -446,6 +514,89 @@ export default function LearnerActivityPage() {
               </div>
             </Card>
           ))}
+        </div>
+
+        {/* Activity Trend + Insights Row */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Trend Chart */}
+          <Card className="lg:col-span-2 p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <TrendingUp className="h-4 w-4 text-primary" />
+              <h3 className="text-sm font-semibold">Activity Trend</h3>
+            </div>
+            {insights?.trend && insights.trend.length > 0 ? (
+              <ResponsiveContainer width="100%" height={180}>
+                <AreaChart data={insights.trend}>
+                  <defs>
+                    <linearGradient id="activityGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
+                  <XAxis dataKey="date" tickFormatter={(d) => format(new Date(d), "MMM d")} tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} width={30} />
+                  <Tooltip
+                    labelFormatter={(d) => format(new Date(d as string), "MMM d, yyyy")}
+                    formatter={(value: number) => [value, "Events"]}
+                  />
+                  <Area type="monotone" dataKey="count" stroke="hsl(var(--primary))" fill="url(#activityGrad)" strokeWidth={2} />
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-[180px] flex items-center justify-center text-muted-foreground text-sm">No trend data</div>
+            )}
+          </Card>
+
+          {/* Top Learners + Inactive */}
+          <div className="flex flex-col gap-4">
+            {/* Top Learners */}
+            <Card className="p-4 flex-1">
+              <div className="flex items-center gap-2 mb-3">
+                <Crown className="h-4 w-4 text-amber-500" />
+                <h3 className="text-sm font-semibold">Top Learners</h3>
+              </div>
+              {insights?.topLearners && insights.topLearners.length > 0 ? (
+                <div className="space-y-2">
+                  {insights.topLearners.slice(0, 5).map((l, i) => (
+                    <div key={l.userId} className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={`text-xs font-bold w-4 ${i === 0 ? "text-amber-500" : i === 1 ? "text-gray-400" : i === 2 ? "text-orange-400" : "text-muted-foreground"}`}>
+                          {i + 1}
+                        </span>
+                        <span className="truncate">{l.name || "Unknown"}</span>
+                      </div>
+                      <Badge variant="secondary" className="text-[10px] shrink-0">{l.eventCount}</Badge>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">No data</p>
+              )}
+            </Card>
+
+            {/* Inactive Learners */}
+            <Card className="p-4 flex-1">
+              <div className="flex items-center gap-2 mb-3">
+                <AlertTriangle className="h-4 w-4 text-red-500" />
+                <h3 className="text-sm font-semibold">Inactive Learners</h3>
+              </div>
+              {insights?.inactiveLearners && insights.inactiveLearners.length > 0 ? (
+                <div className="space-y-2">
+                  {insights.inactiveLearners.slice(0, 5).map((l) => (
+                    <div key={l.id} className="flex items-center justify-between text-sm">
+                      <span className="truncate text-muted-foreground">{l.name || l.email}</span>
+                      <span className="text-[10px] text-muted-foreground shrink-0">
+                        {l.lastActivity ? formatDistanceToNow(new Date(l.lastActivity), { addSuffix: true }) : "Never"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">All learners active</p>
+              )}
+            </Card>
+          </div>
         </div>
 
         {/* Data Table */}

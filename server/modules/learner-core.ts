@@ -3,7 +3,7 @@ import path from "path";
 import { storage } from "../storage";
 import { db } from "../db";
 import { sql, eq, and, desc, asc, inArray, gte, count } from "drizzle-orm";
-import { cmsLearningPaths, users, activityEvents, cmsProductEnrollments, assessmentAttempts, cmsProductTopics } from "@shared/schema";
+import { cmsLearningPaths, users, activityEvents, cmsProductEnrollments, assessmentAttempts, cmsProductTopics, cmsUnitProgress, cmsModuleUnits, cmsProductModules, issuedCertifications, cmsPathProgress } from "@shared/schema";
 import { createNotificationWithEmail, getWeekNumber } from "../helpers";
 import { logAudit, logActivity } from "../audit";
 import { emailService } from "../email-service";
@@ -150,19 +150,89 @@ export function registerLearnerCoreRoutes(app: Express) {
       }
       
       if (!targetUserId) {
-        return res.json([]);
+        return res.json({ products: [], paths: [] });
       }
       
-      // Return CMS product enrollments as history (any that have been accessed or completed)
-      const enrollments = await storage.getUserProductEnrollments(targetUserId);
-      const history = enrollments
+      // ── Products with enriched data ──
+      const productsWithProgress = await storage.getUserProductsWithProgress(targetUserId);
+      const enrichedProducts = await enrichWithThumbnails(productsWithProgress);
+
+      // Batch-fetch time spent per product: sum cmsUnitProgress.timeSpentSecs for units in each product
+      const allUnitProgress = await storage.getUserUnitProgress(targetUserId);
+      const unitTimeMap = new Map<string, number>();
+      for (const up of allUnitProgress) {
+        unitTimeMap.set(up.unitId, (up as any).timeSpentSecs || 0);
+      }
+
+      // Build product → units mapping
+      const productIds = enrichedProducts.map((p: any) => p.productId);
+      const allProdModLinks = productIds.length > 0
+        ? await db.select().from(cmsProductModules).where(inArray(cmsProductModules.productId, productIds))
+        : [];
+      const allModuleIds = Array.from(new Set(allProdModLinks.map(l => l.moduleId)));
+      const allModUnitLinks = allModuleIds.length > 0
+        ? await db.select().from(cmsModuleUnits).where(inArray(cmsModuleUnits.moduleId, allModuleIds))
+        : [];
+
+      // Index by module → units
+      const unitsByModule = new Map<string, string[]>();
+      for (const mu of allModUnitLinks) {
+        const arr = unitsByModule.get(mu.moduleId) || [];
+        arr.push(mu.unitId);
+        unitsByModule.set(mu.moduleId, arr);
+      }
+      // Index by product → unit ids
+      const unitsByProduct = new Map<string, string[]>();
+      for (const pm of allProdModLinks) {
+        const moduleUnits = unitsByModule.get(pm.moduleId) || [];
+        const existing = unitsByProduct.get(pm.productId) || [];
+        unitsByProduct.set(pm.productId, [...existing, ...moduleUnits]);
+      }
+
+      // Certificates per user
+      const certs = await storage.getIssuedCertifications(targetUserId);
+      const certProductIds = new Set<string>();
+      // Certifications are per cert not per product, so just count total
+      const totalCerts = certs.length;
+
+      // Build final enriched products
+      const products = enrichedProducts
         .filter((e: any) => e.enrollmentStatus === "completed" || e.lastAccessedAt)
-        .map((e: any) => ({
-          ...e,
-          status: e.enrollmentStatus,
-          progress: e.progressPercent || 0,
-        }));
-      res.json(history);
+        .map((e: any) => {
+          const prodUnits = unitsByProduct.get(e.productId) || [];
+          const timeSpentSecs = prodUnits.reduce((sum, uid) => sum + (unitTimeMap.get(uid) || 0), 0);
+          return {
+            ...e,
+            status: e.enrollmentStatus,
+            progress: e.progress || 0,
+            timeSpentSecs,
+          };
+        });
+
+      // ── Learning Paths with progress ──
+      const pathProgressList = await storage.getUserPathProgress(targetUserId);
+      const allPaths = await storage.getCMSLearningPaths();
+      const pathMap = new Map(allPaths.map((p: any) => [p.pathId, p]));
+      const paths = pathProgressList
+        .filter((pp: any) => pathMap.has(pp.pathId))
+        .map((pp: any) => {
+          const path = pathMap.get(pp.pathId)!;
+          return {
+            pathId: pp.pathId,
+            title: (path as any).title,
+            description: (path as any).description,
+            difficulty: (path as any).difficulty,
+            status: pp.status,
+            unitsCompleted: pp.unitsCompleted,
+            totalUnits: pp.totalUnits,
+            progressPercent: pp.progressPercent,
+            startedAt: pp.startedAt,
+            completedAt: pp.completedAt,
+            lastAccessedAt: pp.lastAccessedAt,
+          };
+        });
+
+      res.json({ products, paths, totalCerts });
     } catch (error) {
       console.error("History error:", error);
       res.status(500).json({ error: "Internal server error" });

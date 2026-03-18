@@ -5,8 +5,8 @@ import path from "path";
 import * as fs from "fs";
 import { storage } from "../storage";
 import { db } from "../db";
-import { sql, and, gte, count, eq } from "drizzle-orm";
-import { users, assessmentAttempts } from "@shared/schema";
+import { sql, and, gte, count, eq, desc } from "drizzle-orm";
+import { users, assessmentAttempts, activityEvents } from "@shared/schema";
 import { requireSystemRole, createNotificationWithEmail } from "../helpers";
 import { logAudit } from "../audit";
 import { emailService } from "../email-service";
@@ -835,6 +835,67 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
+
+  // =============================================
+  // Admin - Activity Insights (trend + top/inactive learners)
+  // =============================================
+
+  app.get("/api/admin/activity-insights", async (req, res) => {
+    const auth = await requireSystemRole(req, res, ['admin']);
+    if (!auth) return;
+
+    try {
+      const { days } = req.query;
+      const numDays = Math.min(parseInt(days as string) || 30, 90);
+      const fromDate = new Date();
+      fromDate.setDate(fromDate.getDate() - numDays);
+
+      // Daily activity trend
+      const trendRows = await db.select({
+        date: sql<string>`DATE(${activityEvents.createdAt})`,
+        count: sql<number>`count(*)`,
+      }).from(activityEvents)
+        .where(gte(activityEvents.createdAt, fromDate))
+        .groupBy(sql`DATE(${activityEvents.createdAt})`)
+        .orderBy(sql`DATE(${activityEvents.createdAt})`);
+
+      // Top 10 most active learners
+      const topLearners = await db.select({
+        userId: activityEvents.userId,
+        name: users.name,
+        eventCount: sql<number>`count(*)`,
+      }).from(activityEvents)
+        .leftJoin(users, eq(activityEvents.userId, users.id))
+        .where(gte(activityEvents.createdAt, fromDate))
+        .groupBy(activityEvents.userId, users.name)
+        .orderBy(desc(sql`count(*)`))
+        .limit(10);
+
+      // Inactive learners: users with role=learner who have zero events in the period
+      const inactiveLearners = await db.select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        lastActivity: sql<string>`(SELECT MAX(${activityEvents.createdAt}) FROM ${activityEvents} WHERE ${activityEvents.userId} = ${users.id})`,
+      }).from(users)
+        .where(
+          and(
+            eq(users.role, "learner"),
+            sql`${users.id} NOT IN (SELECT DISTINCT ${activityEvents.userId} FROM ${activityEvents} WHERE ${activityEvents.createdAt} >= ${fromDate})`
+          )
+        )
+        .limit(10);
+
+      res.json({
+        trend: trendRows,
+        topLearners,
+        inactiveLearners,
+      });
+    } catch (error) {
+      console.error("Activity insights error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
 
   // =============================================
   // Admin - Organization Management
