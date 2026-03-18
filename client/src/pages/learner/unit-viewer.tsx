@@ -16,7 +16,7 @@ import {
   ArrowLeft,
   FileText,
   Video,
-  Image,
+  Image as ImageIcon,
   HelpCircle,
   Code,
   Globe,
@@ -224,7 +224,7 @@ function BlockTypeIcon({ type }: { type: string }) {
     case "video":
       return <Video className="h-5 w-5" />;
     case "image":
-      return <Image className="h-5 w-5" />;
+      return <ImageIcon className="h-5 w-5" />;
     case "file":
       return <Paperclip className="h-5 w-5" />;
     case "quiz":

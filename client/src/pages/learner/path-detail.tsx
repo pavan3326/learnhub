@@ -38,7 +38,7 @@ import {
   ChevronRight,
   Loader2,
   Info,
-  Map,
+  Map as MapIcon,
   Flag,
   Trophy,
 } from "lucide-react";
@@ -377,7 +377,7 @@ export default function LearnerPathDetail() {
                   <BookOpen className="h-3.5 w-3.5" /> Curriculum
                 </TabsTrigger>
                 <TabsTrigger value="roadmap" className="gap-1.5">
-                  <Map className="h-3.5 w-3.5" /> Roadmap
+                  <MapIcon className="h-3.5 w-3.5" /> Roadmap
                 </TabsTrigger>
                 <TabsTrigger value="overview" className="gap-1.5">
                   <Info className="h-3.5 w-3.5" /> Overview

@@ -25,7 +25,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { History, RotateCcw, Eye, ChevronDown, ChevronUp } from "lucide-react";
+import { History as HistoryIcon, RotateCcw, Eye, ChevronDown, ChevronUp } from "lucide-react";
 
 interface ContentVersion {
   versionId: string;
@@ -152,7 +152,7 @@ export function VersionHistoryPanel({
         >
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2 text-base">
-              <History className="h-4 w-4" />
+              <HistoryIcon className="h-4 w-4" />
               Version History
               {versions && versions.length > 0 && (
                 <Badge variant="secondary" className="ml-1">{versions.length}</Badge>
@@ -175,7 +175,7 @@ export function VersionHistoryPanel({
               </div>
             ) : !versions || versions.length === 0 ? (
               <div className="text-center py-6 text-muted-foreground">
-                <History className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                <HistoryIcon className="h-8 w-8 mx-auto mb-2 opacity-50" />
                 <p className="text-sm">No version history yet</p>
                 <p className="text-xs mt-1">Versions are created on workflow transitions</p>
               </div>

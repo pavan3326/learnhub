@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { CMSProductWithProgress, ProductEnrollmentStatus } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
-import { LayoutGrid, List, ArrowRight, Clock, Sparkles, Route, BookOpen, CheckCircle2 } from "lucide-react";
+import { LayoutGrid, List, ArrowRight, Clock, Sparkles, Route, BookOpen, CheckCircle2, GraduationCap } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { ProductThumbnail } from "@/components/product-thumbnail";
 import { PageTransition, StaggerContainer, StaggerItem } from "@/components/motion";

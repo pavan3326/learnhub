@@ -40,7 +40,7 @@ import {
   Users,
   X,
   Route,
-  Image,
+  Image as ImageIcon,
   ListChecks,
   ShieldCheck,
   HelpCircle,
@@ -707,7 +707,7 @@ export default function CMSProductDetail() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <Image className="h-4 w-4" />
+            <ImageIcon className="h-4 w-4" />
             Thumbnail
           </CardTitle>
         </CardHeader>

@@ -8,6 +8,29 @@ import { logAudit, logActivity } from "../audit";
 
 export function registerAuthRoutes(app: Express) {
   
+  // ─── Client Error Reporting (no auth required) ───
+  app.post("/api/client-errors", (req, res) => {
+    const { message, stack, componentStack, url, userAgent } = req.body;
+    if (!message || typeof message !== "string") {
+      return res.status(400).json({ error: "message required" });
+    }
+    const userId = req.headers["x-user-id"] as string | undefined;
+    console.error(
+      "[CLIENT ERROR]",
+      JSON.stringify({
+        message: message.slice(0, 500),
+        stack: typeof stack === "string" ? stack.slice(0, 2000) : undefined,
+        componentStack: typeof componentStack === "string" ? componentStack.slice(0, 2000) : undefined,
+        url: typeof url === "string" ? url.slice(0, 500) : undefined,
+        userId,
+        ip: req.ip,
+        userAgent: typeof userAgent === "string" ? userAgent.slice(0, 300) : req.headers["user-agent"],
+        timestamp: new Date().toISOString(),
+      })
+    );
+    res.status(204).end();
+  });
+
   // ─── Public Landing Page Stats (no auth required) ───
   app.get("/api/public/stats", async (req, res) => {
     try {

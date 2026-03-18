@@ -5,8 +5,8 @@ import path from "path";
 import * as fs from "fs";
 import { storage } from "../storage";
 import { db } from "../db";
-import { sql, and, gte, count } from "drizzle-orm";
-import { users, userSessions } from "@shared/schema";
+import { sql, and, gte, count, eq } from "drizzle-orm";
+import { users, userSessions, assessmentAttempts } from "@shared/schema";
 import { requireSystemRole, createNotificationWithEmail } from "../helpers";
 import { logAudit } from "../audit";
 import { emailService } from "../email-service";
@@ -1636,6 +1636,63 @@ export function registerAdminRoutes(app: Express) {
       });
     } catch (error) {
       console.error("Pulse stats error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+
+  // Reset (delete) a stuck assessment attempt — admin only
+  app.delete("/api/admin/assessment-attempts/:attemptId", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+
+      const { attemptId } = req.params;
+      const attempt = await storage.getAssessmentAttempt(attemptId);
+      if (!attempt) {
+        return res.status(404).json({ error: "Attempt not found" });
+      }
+
+      await db.delete(assessmentAttempts).where(eq(assessmentAttempts.attemptId, attemptId));
+
+      logAudit({
+        req,
+        userId: authResult.userId,
+        userName: authResult.user?.name,
+        action: "reset_assessment_attempt",
+        entityType: "assessment_attempt",
+        entityId: attemptId,
+        entityName: `Attempt ${attempt.attemptNumber} by user ${attempt.userId}`,
+        severity: "warning",
+        details: { assessmentId: attempt.assessmentId, attemptStatus: attempt.status },
+      });
+
+      res.json({ message: "Assessment attempt deleted", attemptId });
+    } catch (error) {
+      console.error("Reset assessment attempt error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+
+  // List all attempts for a user+assessment — admin only (for troubleshooting)
+  app.get("/api/admin/assessment-attempts", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+
+      const { userId, assessmentId } = req.query;
+      if (!userId || !assessmentId) {
+        return res.status(400).json({ error: "userId and assessmentId query params required" });
+      }
+
+      const attempts = await storage.getAssessmentAttempts(
+        userId as string,
+        assessmentId as string,
+      );
+      res.json(attempts);
+    } catch (error) {
+      console.error("Admin list attempts error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

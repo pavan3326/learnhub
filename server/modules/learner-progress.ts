@@ -66,16 +66,17 @@ export function registerLearnerProgressRoutes(app: Express) {
         return res.status(404).json({ error: "Assessment not found" });
       }
 
-      // Check max attempts
+      // Check for in-progress attempt first — let the user continue it
       const existingAttempts = await storage.getAssessmentAttempts(userId, req.params.id);
-      if (assessment.maxAttempts && existingAttempts.length >= assessment.maxAttempts) {
-        return res.status(400).json({ error: "Maximum attempts reached" });
-      }
-
-      // Check for in-progress attempt
       const inProgress = existingAttempts.find(a => a.status === "in_progress");
       if (inProgress) {
         return res.json(inProgress); // Return existing in-progress attempt
+      }
+
+      // Only count completed attempts (submitted/needs_review) toward the max
+      const completedAttempts = existingAttempts.filter(a => a.status !== "in_progress");
+      if (assessment.maxAttempts && completedAttempts.length >= assessment.maxAttempts) {
+        return res.status(400).json({ error: "Maximum attempts reached" });
       }
 
       const attempt = await storage.createAssessmentAttempt({

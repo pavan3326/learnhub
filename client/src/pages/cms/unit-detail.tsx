@@ -28,7 +28,7 @@ import {
   Zap,
   Layers,
   Route,
-  Image,
+  Image as ImageIcon,
   Code,
   Globe,
   Paperclip,
@@ -131,7 +131,7 @@ function getBlockTypeIcon(blockType: string) {
   switch (blockType) {
     case "text": return <FileText className="h-4 w-4" />;
     case "video": return <Video className="h-4 w-4" />;
-    case "image": return <Image className="h-4 w-4" />;
+    case "image": return <ImageIcon className="h-4 w-4" />;
     case "file": return <Paperclip className="h-4 w-4" />;
     case "document": return <FileText className="h-4 w-4" />;
     case "quiz": return <HelpCircle className="h-4 w-4" />;

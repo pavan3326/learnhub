@@ -19,7 +19,7 @@ import {
   GripVertical,
   FileText,
   Video,
-  Image,
+  Image as ImageIcon,
   HelpCircle,
   Code,
   Link as LinkIcon,
@@ -81,7 +81,7 @@ interface CMSUnitBlock {
 const blockTypes = [
   { value: "text", label: "Text Block", icon: FileText, description: "Rich text content" },
   { value: "video", label: "Video", icon: Video, description: "Embedded video" },
-  { value: "image", label: "Image", icon: Image, description: "Image with caption" },
+  { value: "image", label: "Image", icon: ImageIcon, description: "Image with caption" },
   { value: "document", label: "Document", icon: Presentation, description: "PDF, PPT, Word docs (inline viewer)" },
   { value: "file", label: "File", icon: Paperclip, description: "Downloadable attachment" },
   { value: "quiz", label: "Quiz", icon: HelpCircle, description: "Interactive quiz with feedback" },

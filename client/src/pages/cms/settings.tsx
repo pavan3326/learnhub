@@ -30,7 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { User, Bell, Shield, Settings, Database, Workflow, Globe, Camera, ChevronRight, FileCheck, Award, Image, MessageSquare, Loader2, Save } from "lucide-react";
+import { User, Bell, Shield, Settings, Database, Workflow, Globe, Camera, ChevronRight, FileCheck, Award, Image as ImageIcon, MessageSquare, Loader2, Save } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -809,7 +809,7 @@ export default function CMSSettings() {
                 <div className="p-6">
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
-                      <Image className="h-5 w-5 text-primary" />
+                      <ImageIcon className="h-5 w-5 text-primary" />
                       <h3 className="font-semibold">Media Library</h3>
                     </div>
                     <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -1274,7 +1274,7 @@ export default function CMSSettings() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Image className="h-5 w-5" />
+              <ImageIcon className="h-5 w-5" />
               Media Library Settings
             </DialogTitle>
             <DialogDescription>
