@@ -136,6 +136,10 @@ export default function AssessmentTake() {
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/learner/badges"] });
       queryClient.invalidateQueries({ queryKey: ["/api/learner/credentials"] });
+      // Invalidate path data so assessment gates refresh when user navigates back
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/cms-paths"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/path-progress"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/learner/unit-progress"] });
 
       // Check for earned credentials
       const creds = data?.credentials;

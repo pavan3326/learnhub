@@ -77,7 +77,7 @@ interface CMSLearningPath {
     requiredPass: boolean;
     orderIndex: number;
   }>;
-  assessmentResults?: Record<string, boolean>;
+  assessmentResults?: Record<string, boolean | { passed: boolean; attemptId?: string }>;
 }
 
 interface UnitProgress {
@@ -134,8 +134,19 @@ export default function LearnerPathDetail() {
 
   // Check if any required assessment gates are blocking
   const requiredGates = path?.pathAssessments?.filter(a => a.requiredPass) || [];
+  const getGatePassed = (assessmentId: string): boolean => {
+    const result = path?.assessmentResults?.[assessmentId];
+    if (!result) return false;
+    if (typeof result === 'boolean') return result;
+    return result.passed;
+  };
+  const getGateAttemptId = (assessmentId: string): string | undefined => {
+    const result = path?.assessmentResults?.[assessmentId];
+    if (!result || typeof result === 'boolean') return undefined;
+    return result.attemptId;
+  };
   const hasUnpassedRequiredGate = requiredGates.some(
-    gate => !path?.assessmentResults?.[gate.assessmentId]
+    gate => !getGatePassed(gate.assessmentId)
   );
 
   const getUnitStatus = (unitId: string, index: number): "completed" | "current" | "locked" => {
@@ -148,7 +159,7 @@ export default function LearnerPathDetail() {
       if (prevProgress?.status === "completed") {
         if (hasUnpassedRequiredGate) {
           const gateBeforeThisUnit = requiredGates.find(
-            gate => gate.orderIndex <= index && !path?.assessmentResults?.[gate.assessmentId]
+            gate => gate.orderIndex <= index && !getGatePassed(gate.assessmentId)
           );
           if (gateBeforeThisUnit) return "locked";
         }
@@ -516,7 +527,8 @@ export default function LearnerPathDetail() {
                         <React.Fragment key={unit.unitId}>
                           {unitElement}
                           {gatesAfterUnit.map(gate => {
-                            const passed = path?.assessmentResults?.[gate.assessmentId];
+                            const passed = getGatePassed(gate.assessmentId);
+                            const gateAttemptId = getGateAttemptId(gate.assessmentId);
                             return (
                               <div
                                 key={`gate-${gate.assessmentId}`}
@@ -564,9 +576,15 @@ export default function LearnerPathDetail() {
                                 <Button
                                   variant={passed ? "outline" : "default"}
                                   size="sm"
-                                  onClick={() => navigate(`/learn/assessments/${gate.assessmentId}/take`)}
+                                  onClick={() => {
+                                    if (passed && gateAttemptId) {
+                                      navigate(`/learn/assessments/${gate.assessmentId}/results/${gateAttemptId}`);
+                                    } else {
+                                      navigate(`/learn/assessments/${gate.assessmentId}/take`);
+                                    }
+                                  }}
                                 >
-                                  {passed ? "Review" : "Take Assessment"}
+                                  {passed ? "Review Results" : "Take Assessment"}
                                 </Button>
                               </div>
                             );
@@ -718,9 +736,9 @@ export default function LearnerPathDetail() {
                                 type: "gate",
                                 id: gate.assessmentId,
                                 title: gate.title || "Assessment Gate",
-                                status: path?.assessmentResults?.[gate.assessmentId] ? "completed" : "locked",
+                                status: getGatePassed(gate.assessmentId) ? "completed" : "locked",
                                 requiredPass: gate.requiredPass,
-                                gatePassed: !!path?.assessmentResults?.[gate.assessmentId],
+                                gatePassed: getGatePassed(gate.assessmentId),
                               });
                             });
                         });

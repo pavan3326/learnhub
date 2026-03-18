@@ -7039,12 +7039,15 @@ export async function registerRoutes(
       
       // For authenticated users, check which assessments they've passed
       const userId = req.headers["x-user-id"] as string;
-      let assessmentResults: Record<string, boolean> = {};
+      let assessmentResults: Record<string, { passed: boolean; attemptId?: string }> = {};
       if (userId && pathAssessments.length > 0) {
         for (const pa of pathAssessments) {
           const attempts = await storage.getAssessmentAttempts(userId, pa.assessmentId);
-          const passed = attempts.some((a: any) => a.passed === true);
-          assessmentResults[pa.assessmentId] = passed;
+          const passedAttempt = attempts.find((a: any) => a.passed === true);
+          assessmentResults[pa.assessmentId] = {
+            passed: !!passedAttempt,
+            attemptId: passedAttempt?.attemptId || attempts[0]?.attemptId,
+          };
         }
       }
       
