@@ -193,7 +193,7 @@ export function registerLearnerProgressRoutes(app: Express) {
           const credUser = await storage.getUser(userId);
           if (credUser) {
             for (const ib of credentials.badges) {
-              const badgeName = ib.badge?.name || "Badge";
+              const badgeName = ib.badge?.title || "Badge";
               const emailTpl = emailService.generateCredentialEmail(credUser, badgeName, "badge");
               createNotificationWithEmail({
                 userId,
@@ -206,7 +206,7 @@ export function registerLearnerProgressRoutes(app: Express) {
               });
             }
             for (const ic of credentials.certifications) {
-              const certName = ic.certification?.name || "Certification";
+              const certName = ic.certification?.title || "Certification";
               const emailTpl = emailService.generateCredentialEmail(credUser, certName, "certification");
               createNotificationWithEmail({
                 userId,
@@ -355,7 +355,7 @@ export function registerLearnerProgressRoutes(app: Express) {
             credentials.certifications = enrichedCerts;
           }
         } catch (credentialError) {
-          console.error("Credential/XP error:", credentialError);
+          console.error("Credential/XP error (unit-progress):", credentialError instanceof Error ? credentialError.message : credentialError);
         }
       }
       

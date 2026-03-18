@@ -3059,21 +3059,40 @@ export class DatabaseStorage implements IStorage {
     const issuedCerts: IssuedCertification[] = [];
     const issuedBadgesResult: IssuedBadge[] = [];
 
-    // Get all published certifications and check rules
-    const allCerts = await db.select().from(cmsCertifications)
-      .where(eq(cmsCertifications.status, "published"));
-    
-    for (const cert of allCerts) {
-      // Check if user already has this certification
-      const hasIt = await this.hasUserCertification(userId, cert.certId);
-      if (hasIt) continue;
-
-      // Get rules for this certification
-      const rules = await this.getCertificationRules(cert.certId);
+    try {
+      // Get all published certifications and check rules
+      const allCerts = await db.select().from(cmsCertifications)
+        .where(eq(cmsCertifications.status, "published"));
       
-      // If no rules defined, use default behavior (any assessment pass)
-      if (rules.length === 0) {
-        if (triggerType === "assessment_pass") {
+      for (const cert of allCerts) {
+        const hasIt = await this.hasUserCertification(userId, cert.certId);
+        if (hasIt) continue;
+
+        const rules = await this.getCertificationRules(cert.certId);
+        
+        if (rules.length === 0) {
+          if (triggerType === "assessment_pass") {
+            const issued = await this.issueCertification({
+              userId,
+              certId: cert.certId,
+              triggerType,
+              triggerEntityId,
+            });
+            issuedCerts.push(issued);
+          }
+          continue;
+        }
+        
+        let allRulesPassed = true;
+        for (const rule of rules) {
+          const passed = await this.evaluateRule(userId, rule.ruleType, rule.ruleParams as Record<string, any>, triggerType, triggerEntityId);
+          if (!passed) {
+            allRulesPassed = false;
+            break;
+          }
+        }
+        
+        if (allRulesPassed) {
           const issued = await this.issueCertification({
             userId,
             certId: cert.certId,
@@ -3081,46 +3100,43 @@ export class DatabaseStorage implements IStorage {
             triggerEntityId,
           });
           issuedCerts.push(issued);
-        }
-        continue;
-      }
-      
-      // All rules must pass (AND logic)
-      let allRulesPassed = true;
-      for (const rule of rules) {
-        const passed = await this.evaluateRule(userId, rule.ruleType, rule.ruleParams as Record<string, any>, triggerType, triggerEntityId);
-        if (!passed) {
-          allRulesPassed = false;
-          break;
+          console.log(`[Credentials] Issued cert "${cert.title}" to user ${userId}`);
         }
       }
-      
-      if (allRulesPassed) {
-        const issued = await this.issueCertification({
-          userId,
-          certId: cert.certId,
-          triggerType,
-          triggerEntityId,
-        });
-        issuedCerts.push(issued);
-      }
-    }
 
-    // Get all published badges and check rules
-    const allBadges = await db.select().from(cmsBadges)
-      .where(eq(cmsBadges.status, "published"));
+      // Get all published badges and check rules
+      const allBadges = await db.select().from(cmsBadges)
+        .where(eq(cmsBadges.status, "published"));
 
-    for (const badge of allBadges) {
-      // Check if user already has this badge
-      const hasIt = await this.hasUserBadge(userId, badge.badgeId);
-      if (hasIt) continue;
+      for (const badge of allBadges) {
+        const hasIt = await this.hasUserBadge(userId, badge.badgeId);
+        if (hasIt) continue;
 
-      // Get rules for this badge
-      const rules = await this.getBadgeRules(badge.badgeId);
-      
-      // If no rules defined, use default behavior (any completion trigger)
-      if (rules.length === 0) {
-        if (triggerType === "assessment_pass" || triggerType === "unit_complete") {
+        const rules = await this.getBadgeRules(badge.badgeId);
+        
+        if (rules.length === 0) {
+          if (triggerType === "assessment_pass" || triggerType === "unit_complete") {
+            const issued = await this.issueBadge({
+              userId,
+              badgeId: badge.badgeId,
+              triggerType,
+              triggerEntityId,
+            });
+            issuedBadgesResult.push(issued);
+          }
+          continue;
+        }
+        
+        let allRulesPassed = true;
+        for (const rule of rules) {
+          const passed = await this.evaluateRule(userId, rule.ruleType, rule.ruleParams as Record<string, any>, triggerType, triggerEntityId);
+          if (!passed) {
+            allRulesPassed = false;
+            break;
+          }
+        }
+        
+        if (allRulesPassed) {
           const issued = await this.issueBadge({
             userId,
             badgeId: badge.badgeId,
@@ -3128,29 +3144,12 @@ export class DatabaseStorage implements IStorage {
             triggerEntityId,
           });
           issuedBadgesResult.push(issued);
-        }
-        continue;
-      }
-      
-      // All rules must pass (AND logic)
-      let allRulesPassed = true;
-      for (const rule of rules) {
-        const passed = await this.evaluateRule(userId, rule.ruleType, rule.ruleParams as Record<string, any>, triggerType, triggerEntityId);
-        if (!passed) {
-          allRulesPassed = false;
-          break;
+          console.log(`[Credentials] Issued badge "${badge.title}" to user ${userId}`);
         }
       }
-      
-      if (allRulesPassed) {
-        const issued = await this.issueBadge({
-          userId,
-          badgeId: badge.badgeId,
-          triggerType,
-          triggerEntityId,
-        });
-        issuedBadgesResult.push(issued);
-      }
+    } catch (credError) {
+      console.error(`[Credentials] Error checking credentials for user ${userId} trigger=${triggerType}:`, credError instanceof Error ? credError.message : credError);
+      throw credError; // Re-throw so callers can handle
     }
 
     return { certifications: issuedCerts, badges: issuedBadgesResult };

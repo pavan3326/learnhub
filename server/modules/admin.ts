@@ -6,7 +6,7 @@ import * as fs from "fs";
 import { storage } from "../storage";
 import { db } from "../db";
 import { sql, and, gte, count, eq, desc } from "drizzle-orm";
-import { users, assessmentAttempts, activityEvents } from "@shared/schema";
+import { users, assessmentAttempts, activityEvents, cmsBadges, cmsBadgeRules, cmsCertifications, cmsCertificationRules, cmsUnitProgress, cmsPathProgress, issuedBadges, issuedCertifications } from "@shared/schema";
 import { requireSystemRole, createNotificationWithEmail } from "../helpers";
 import { logAudit } from "../audit";
 import { emailService } from "../email-service";
@@ -1759,6 +1759,103 @@ export function registerAdminRoutes(app: Express) {
       res.json(attempts);
     } catch (error) {
       console.error("Admin list attempts error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // ─── Credential Backfill ────────────────────────────────────────────
+  // Retroactively evaluate and issue all missed badges/certifications
+  app.post("/api/admin/credentials/backfill", async (req, res) => {
+    try {
+      const authResult = await requireSystemRole(req, res, ['admin']);
+      if (!authResult) return;
+
+      const dryRun = req.query.dryRun === "true";
+
+      // Get all users with any learning progress
+      const activeUsers = await db.selectDistinct({ id: users.id, name: users.name })
+        .from(users)
+        .where(sql`EXISTS (SELECT 1 FROM learnhub.cms_unit_progress up WHERE up.user_id = ${users.id})
+                    OR EXISTS (SELECT 1 FROM learnhub.assessment_attempts aa WHERE aa.user_id = ${users.id})`);
+
+      // Pre-load all completed units, passed assessments, completed paths
+      const allUnitProg = await db.select({ userId: cmsUnitProgress.userId, unitId: cmsUnitProgress.unitId, status: cmsUnitProgress.status }).from(cmsUnitProgress);
+      const completedUnits = new Set(allUnitProg.filter(r => r.status === "completed").map(r => `${r.userId}:${r.unitId}`));
+
+      const allAttempts = await db.select({ userId: assessmentAttempts.userId, assessmentId: assessmentAttempts.assessmentId, passed: assessmentAttempts.passed }).from(assessmentAttempts);
+      const passedAssessments = new Set(allAttempts.filter(r => r.passed === true).map(r => `${r.userId}:${r.assessmentId}`));
+
+      const allPathProg = await db.select({ userId: cmsPathProgress.userId, pathId: cmsPathProgress.pathId, status: cmsPathProgress.status }).from(cmsPathProgress);
+      const completedPaths = new Set(allPathProg.filter(r => r.status === "completed").map(r => `${r.userId}:${r.pathId}`));
+
+      // Load badges, certs, and their rules
+      const allBadges = await db.select().from(cmsBadges).where(eq(cmsBadges.status, "published"));
+      const allBadgeRules = await db.select().from(cmsBadgeRules);
+      const badgeRulesMap: Record<string, typeof allBadgeRules> = {};
+      allBadgeRules.forEach(r => { (badgeRulesMap[r.badgeId] ??= []).push(r); });
+
+      const allCerts = await db.select().from(cmsCertifications).where(eq(cmsCertifications.status, "published"));
+      const allCertRules = await db.select().from(cmsCertificationRules);
+      const certRulesMap: Record<string, typeof allCertRules> = {};
+      allCertRules.forEach(r => { (certRulesMap[r.certId] ??= []).push(r); });
+
+      // Load existing issued credentials
+      const existingBadges = await db.select({ userId: issuedBadges.userId, badgeId: issuedBadges.badgeId }).from(issuedBadges);
+      const existingBadgeSet = new Set(existingBadges.map(r => `${r.userId}:${r.badgeId}`));
+
+      const existingCerts = await db.select({ userId: issuedCertifications.userId, certId: issuedCertifications.certId }).from(issuedCertifications);
+      const existingCertSet = new Set(existingCerts.map(r => `${r.userId}:${r.certId}`));
+
+      function evaluateRule(userId: string, ruleType: string, ruleParams: Record<string, any>): boolean {
+        switch (ruleType) {
+          case "assessment_pass": return passedAssessments.has(`${userId}:${ruleParams?.assessmentId}`);
+          case "unit_complete": return completedUnits.has(`${userId}:${ruleParams?.unitId}`);
+          case "path_complete": return completedPaths.has(`${userId}:${ruleParams?.pathId}`);
+          default: return false;
+        }
+      }
+
+      const results: { type: string; user: string; credential: string }[] = [];
+
+      for (const user of activeUsers) {
+        // Check badges
+        for (const badge of allBadges) {
+          if (existingBadgeSet.has(`${user.id}:${badge.badgeId}`)) continue;
+          const rules = badgeRulesMap[badge.badgeId] || [];
+          if (rules.length === 0) continue; // Skip auto-issue badges in backfill
+          const allPass = rules.every(r => evaluateRule(user.id, r.ruleType, r.ruleParams as Record<string, any>));
+          if (allPass) {
+            if (!dryRun) {
+              await storage.issueBadge({ userId: user.id, badgeId: badge.badgeId, triggerType: "backfill", triggerEntityId: null as any });
+              existingBadgeSet.add(`${user.id}:${badge.badgeId}`);
+            }
+            results.push({ type: "badge", user: user.name!, credential: badge.title });
+          }
+        }
+
+        // Check certifications
+        for (const cert of allCerts) {
+          if (existingCertSet.has(`${user.id}:${cert.certId}`)) continue;
+          const rules = certRulesMap[cert.certId] || [];
+          if (rules.length === 0) continue;
+          const allPass = rules.every(r => evaluateRule(user.id, r.ruleType, r.ruleParams as Record<string, any>));
+          if (allPass) {
+            if (!dryRun) {
+              await storage.issueCertification({ userId: user.id, certId: cert.certId, triggerType: "backfill", triggerEntityId: null as any });
+              existingCertSet.add(`${user.id}:${cert.certId}`);
+            }
+            results.push({ type: "certification", user: user.name!, credential: cert.title });
+          }
+        }
+      }
+
+      res.json({
+        dryRun,
+        issued: results.length,
+        details: results,
+      });
+    } catch (error) {
+      console.error("Credential backfill error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

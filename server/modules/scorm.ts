@@ -447,12 +447,13 @@ export function registerScormRoutes(app: Express) {
       if (lessonStatus === "completed" || lessonStatus === "passed") {
         try {
           // Mark unit complete using existing infrastructure
-          await storage.upsertUnitProgress({
+          await storage.upsertCMSUnitProgress({
             userId,
             unitId,
             status: "completed",
+            progressPercent: 100,
             completedAt: new Date(),
-          });
+          } as any);
 
           // Cascade to module/product completion
           await checkAndUpdateModuleProductCompletion(userId, unitId, storage);
@@ -465,8 +466,7 @@ export function registerScormRoutes(app: Express) {
 
           unitCompleted = true;
         } catch (completionError) {
-          console.error("SCORM completion cascade error:", completionError);
-          // Don't fail the finish call for completion cascade errors
+          console.error("SCORM completion cascade error:", completionError instanceof Error ? completionError.message : completionError);
         }
       }
 
