@@ -350,7 +350,7 @@ export default function LearnerPathDetail() {
                 <div className="hidden lg:block w-64 shrink-0">
                   <Card className="bg-background/80 backdrop-blur border shadow-lg">
                     <CardContent className="p-5 flex flex-col items-center">
-                      <ProgressRing progress={progressPercent} size={96} strokeWidth={8} showLabel />
+                      <ProgressRing progress={progressPercent} size={72} strokeWidth={7} showLabel />
                       <div className="mt-3 space-y-2 w-full text-sm">
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">Units</span>
@@ -628,7 +628,7 @@ export default function LearnerPathDetail() {
                       <Card>
                         <CardContent className="p-5 space-y-4">
                           <div className="flex items-center justify-center">
-                            <ProgressRing progress={progressPercent} size={120} strokeWidth={10} showLabel />
+                            <ProgressRing progress={progressPercent} size={100} strokeWidth={9} showLabel />
                           </div>
                           <div className="space-y-3 text-sm">
                             <div className="flex justify-between items-center">
@@ -1005,6 +1005,27 @@ export default function LearnerPathDetail() {
         </div>
         </PageTransition>
       </main>
+
+      {/* Mobile sticky bottom bar (matches product-view) */}
+      {smartNextUnit && completedCount > 0 && (
+        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <ProgressRing progress={progressPercent} size={32} strokeWidth={3} showLabel />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs text-muted-foreground">{progressPercent}% complete</p>
+              <p className="text-sm font-medium truncate">{smartNextUnit.unit.title}</p>
+            </div>
+            <Button
+              size="sm"
+              className="gap-1 shrink-0"
+              onClick={() => navigate(`/learn/units/${smartNextUnit.unit.unitId}?pathId=${pathId}`)}
+            >
+              <Play className="h-3.5 w-3.5" />
+              {smartNextUnit.isResuming ? "Resume" : "Continue"}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Badge/Cert celebration */}
       <BadgeCelebrationModal
