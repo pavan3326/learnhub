@@ -1828,6 +1828,21 @@ export function registerAdminRoutes(app: Express) {
             if (!dryRun) {
               await storage.issueBadge({ userId: user.id, badgeId: badge.badgeId, triggerType: "backfill", triggerEntityId: null as any });
               existingBadgeSet.add(`${user.id}:${badge.badgeId}`);
+
+              // Send in-app notification + email
+              const credUser = await storage.getUser(user.id);
+              if (credUser) {
+                const emailTpl = emailService.generateCredentialEmail(credUser, badge.title, "badge");
+                await createNotificationWithEmail({
+                  userId: user.id,
+                  type: "achievement",
+                  title: `Badge Earned: ${badge.title}`,
+                  message: `Congratulations! You've earned the "${badge.title}" badge!`,
+                  link: "/achievements",
+                  metadata: { badgeId: badge.badgeId, badgeName: badge.title },
+                  emailTemplate: emailTpl,
+                });
+              }
             }
             results.push({ type: "badge", user: user.name!, credential: badge.title });
           }
@@ -1843,6 +1858,21 @@ export function registerAdminRoutes(app: Express) {
             if (!dryRun) {
               await storage.issueCertification({ userId: user.id, certId: cert.certId, triggerType: "backfill", triggerEntityId: null as any });
               existingCertSet.add(`${user.id}:${cert.certId}`);
+
+              // Send in-app notification + email
+              const credUser = await storage.getUser(user.id);
+              if (credUser) {
+                const emailTpl = emailService.generateCredentialEmail(credUser, cert.title, "certification");
+                await createNotificationWithEmail({
+                  userId: user.id,
+                  type: "achievement",
+                  title: `Certification Earned: ${cert.title}`,
+                  message: `Congratulations! You've earned the "${cert.title}" certification!`,
+                  link: "/certificates",
+                  metadata: { certId: cert.certId, certName: cert.title },
+                  emailTemplate: emailTpl,
+                });
+              }
             }
             results.push({ type: "certification", user: user.name!, credential: cert.title });
           }
