@@ -1,4 +1,4 @@
-import { useRoute, Link } from "wouter";
+import { useRoute, Link, useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -81,6 +81,22 @@ export default function AssessmentResults() {
   const [, params] = useRoute("/learn/assessments/:assessmentId/results/:attemptId");
   const { assessmentId, attemptId } = params || {};
   const { user } = useAuth();
+  const searchString = useSearch();
+
+  // Navigation context passed through from assessment-take
+  const searchParams = new URLSearchParams(searchString);
+  const pathId = searchParams.get("pathId");
+  const productId = searchParams.get("productId");
+  const unitId = searchParams.get("unitId");
+  const contextQuery = [
+    pathId && `pathId=${pathId}`,
+    productId && `productId=${productId}`,
+    unitId && `unitId=${unitId}`,
+  ].filter(Boolean).join("&");
+
+  // Where to go back to based on context
+  const backUrl = pathId ? `/path/${pathId}` : productId ? `/learn/products/${productId}` : "/learn/dashboard";
+  const backLabel = pathId ? "Back to Path" : productId ? "Back to Course" : "Back to Dashboard";
 
   const { data, isLoading, error } = useQuery<ResultsData>({
     queryKey: ["/api/learner/attempts", attemptId, "results"],
@@ -124,10 +140,10 @@ export default function AssessmentResults() {
         <XCircle className="h-12 w-12 mx-auto mb-4 text-destructive" />
         <h2 className="text-xl font-semibold mb-2">Results Not Available</h2>
         <p className="text-muted-foreground mb-4">Could not load assessment results.</p>
-        <Link href="/">
+        <Link href={backUrl}>
           <Button data-testid="button-back-dashboard">
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Dashboard
+            {backLabel}
           </Button>
         </Link>
       </div>
@@ -233,7 +249,7 @@ export default function AssessmentResults() {
 
       <FadeIn>
       <div className="flex items-center gap-4">
-        <Link href="/">
+        <Link href={backUrl}>
           <Button variant="ghost" size="icon" data-testid="button-back">
             <ArrowLeft className="h-5 w-5" />
           </Button>
@@ -524,15 +540,15 @@ export default function AssessmentResults() {
 
       <FadeIn delay={0.4}>
       <div className="flex justify-between">
-        <Link href="/learn/dashboard">
+        <Link href={backUrl}>
           <Button variant="outline" data-testid="button-back-dashboard">
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Dashboard
+            {backLabel}
           </Button>
         </Link>
         
         {!attempt.passed && assessment.maxAttempts && attempt.attemptNumber < assessment.maxAttempts && (
-          <Link href={`/learn/assessments/${assessmentId}/take`}>
+          <Link href={`/learn/assessments/${assessmentId}/take${contextQuery ? `?${contextQuery}` : ''}`}>
             <Button data-testid="button-retry">
               <RotateCcw className="h-4 w-4 mr-2" />
               Try Again

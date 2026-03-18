@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useRoute, Link, useLocation } from "wouter";
+import { useRoute, Link, useLocation, useSearch } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -78,9 +78,21 @@ interface Attempt {
 export default function AssessmentTake() {
   const [, params] = useRoute("/learn/assessments/:id/take");
   const [, setLocation] = useLocation();
+  const searchString = useSearch();
   const assessmentId = params?.id;
   const { toast } = useToast();
   const { user } = useAuth();
+
+  // Preserve navigation context so we can pass it to results page
+  const searchParams = new URLSearchParams(searchString);
+  const pathId = searchParams.get("pathId");
+  const productId = searchParams.get("productId");
+  const unitId = searchParams.get("unitId");
+  const contextQuery = [
+    pathId && `pathId=${pathId}`,
+    productId && `productId=${productId}`,
+    unitId && `unitId=${unitId}`,
+  ].filter(Boolean).join("&");
 
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -155,7 +167,7 @@ export default function AssessmentTake() {
         description: "Your answers have been submitted successfully.",
         variant: "success" as any,
       });
-      setLocation(`/learn/assessments/${assessmentId}/results/${attemptId}`);
+      setLocation(`/learn/assessments/${assessmentId}/results/${attemptId}${contextQuery ? `?${contextQuery}` : ''}`);
     },
     onError: (error: any) => {
       toast({
@@ -287,7 +299,7 @@ export default function AssessmentTake() {
           </p>
         </div>
         <div className="flex gap-3">
-          <Button variant="outline" onClick={() => setLocation("/catalog")}>
+          <Button variant="outline" onClick={() => setLocation(pathId ? `/path/${pathId}` : "/catalog")}>
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Catalog
           </Button>

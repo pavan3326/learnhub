@@ -100,7 +100,7 @@ interface LinkedAssessment {
 
 type SimulationWithLink = Simulation & { link: SimulationUnitLink };
 
-function AssessmentCard({ assessment, unitId }: { assessment: LinkedAssessment; unitId: string }) {
+function AssessmentCard({ assessment, unitId, pathId }: { assessment: LinkedAssessment; unitId: string; pathId?: string | null }) {
   return (
     <Card className="hover-elevate" data-testid={`assessment-card-${assessment.assessmentId}`}>
       <CardHeader className="pb-2">
@@ -147,7 +147,7 @@ function AssessmentCard({ assessment, unitId }: { assessment: LinkedAssessment; 
         </div>
       </CardContent>
       <CardFooter>
-        <Link href={`/learn/assessments/${assessment.assessmentId}/take?unitId=${unitId}`} className="w-full">
+        <Link href={`/learn/assessments/${assessment.assessmentId}/take?unitId=${unitId}${pathId ? `&pathId=${pathId}` : ''}`} className="w-full">
           <Button className="w-full" data-testid={`button-start-assessment-${assessment.assessmentId}`}>
             <Play className="h-4 w-4 mr-2" />
             Start Assessment
@@ -1548,7 +1548,7 @@ export default function LearnerUnitViewer() {
                 </p>
                 <div className="grid gap-4 md:grid-cols-2">
                   {linkedAssessments.map((assessment) => (
-                    <AssessmentCard key={assessment.assessmentId} assessment={assessment} unitId={unitId!} />
+                    <AssessmentCard key={assessment.assessmentId} assessment={assessment} unitId={unitId!} pathId={pathId} />
                   ))}
                 </div>
               </div>

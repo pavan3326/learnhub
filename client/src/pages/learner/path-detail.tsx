@@ -593,9 +593,9 @@ export default function LearnerPathDetail() {
                                   size="sm"
                                   onClick={() => {
                                     if (passed && gateAttemptId) {
-                                      navigate(`/learn/assessments/${gate.assessmentId}/results/${gateAttemptId}`);
+                                      navigate(`/learn/assessments/${gate.assessmentId}/results/${gateAttemptId}?pathId=${pathId}`);
                                     } else {
-                                      navigate(`/learn/assessments/${gate.assessmentId}/take`);
+                                      navigate(`/learn/assessments/${gate.assessmentId}/take?pathId=${pathId}`);
                                     }
                                   }}
                                 >
@@ -736,7 +736,7 @@ export default function LearnerPathDetail() {
                                               <button
                                                 type="button"
                                                 className="flex flex-col items-center gap-1.5 min-w-[80px] outline-none focus-visible:ring-2 focus-visible:ring-primary rounded cursor-pointer"
-                                                onClick={() => navigate(`/learn/assessments/${item.id}/take`)}
+                                                onClick={() => navigate(`/learn/assessments/${item.id}/take?pathId=${pathId}`)}
                                                 aria-label={`Assessment: ${item.title} – ${item.gatePassed ? "Passed" : "Not passed"}`}
                                               >
                                                 <div
