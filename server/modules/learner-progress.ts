@@ -145,63 +145,68 @@ export function registerLearnerProgressRoutes(app: Express) {
       const result = await storage.submitAssessmentAttempt(req.params.attemptId, answers);
       
       logActivity({ userId, eventType: "submit_assessment", entityType: "assessment", entityId: attempt.assessmentId, metadata: { attemptId: req.params.attemptId, score: result?.percentScore, passed: result?.passed } });
-      // If passed, issue any earned credentials and award XP
+
+      // Post-submit processing (credentials, notifications) must not block/fail the response
       let credentials: { certifications: any[]; badges: any[] } = { certifications: [], badges: [] };
       if (result?.passed) {
-        credentials = await storage.checkAndIssueCredentials(userId, "assessment_pass", attempt.assessmentId);
-        await awardXP(userId, "assessment_pass", storage);
+        try {
+          credentials = await storage.checkAndIssueCredentials(userId, "assessment_pass", attempt.assessmentId);
+          await awardXP(userId, "assessment_pass", storage);
 
-        // Enrich badges with details for client toast
-        if (credentials.badges.length > 0) {
-          const enrichedBadges = await Promise.all(
-            credentials.badges.map(async (ib: any) => {
-              const badge = await storage.getCMSBadge(ib.badgeId);
-              return { ...ib, badge };
-            })
-          );
-          credentials.badges = enrichedBadges;
-        }
-
-        // Enrich certifications with details
-        if (credentials.certifications.length > 0) {
-          const enrichedCerts = await Promise.all(
-            credentials.certifications.map(async (ic: any) => {
-              const cert = await storage.getCMSCertification(ic.certId);
-              return { ...ic, certification: cert };
-            })
-          );
-          credentials.certifications = enrichedCerts;
-        }
-
-        // Notify about earned credentials
-        const credUser = await storage.getUser(userId);
-        if (credUser) {
-          for (const ib of credentials.badges) {
-            const badgeName = ib.badge?.name || "Badge";
-            const emailTpl = emailService.generateCredentialEmail(credUser, badgeName, "badge");
-            createNotificationWithEmail({
-              userId,
-              type: "achievement",
-              title: `Badge Earned: ${badgeName}`,
-              message: `You've earned the "${badgeName}" badge!`,
-              link: "/achievements",
-              metadata: { badgeId: ib.badgeId, badgeName },
-              emailTemplate: emailTpl,
-            });
+          // Enrich badges with details for client toast
+          if (credentials.badges.length > 0) {
+            const enrichedBadges = await Promise.all(
+              credentials.badges.map(async (ib: any) => {
+                const badge = await storage.getCMSBadge(ib.badgeId);
+                return { ...ib, badge };
+              })
+            );
+            credentials.badges = enrichedBadges;
           }
-          for (const ic of credentials.certifications) {
-            const certName = ic.certification?.name || "Certification";
-            const emailTpl = emailService.generateCredentialEmail(credUser, certName, "certification");
-            createNotificationWithEmail({
-              userId,
-              type: "achievement",
-              title: `Certification Earned: ${certName}`,
-              message: `You've earned the "${certName}" certification!`,
-              link: "/certificates",
-              metadata: { certId: ic.certId, certName },
-              emailTemplate: emailTpl,
-            });
+
+          // Enrich certifications with details
+          if (credentials.certifications.length > 0) {
+            const enrichedCerts = await Promise.all(
+              credentials.certifications.map(async (ic: any) => {
+                const cert = await storage.getCMSCertification(ic.certId);
+                return { ...ic, certification: cert };
+              })
+            );
+            credentials.certifications = enrichedCerts;
           }
+
+          // Notify about earned credentials
+          const credUser = await storage.getUser(userId);
+          if (credUser) {
+            for (const ib of credentials.badges) {
+              const badgeName = ib.badge?.name || "Badge";
+              const emailTpl = emailService.generateCredentialEmail(credUser, badgeName, "badge");
+              createNotificationWithEmail({
+                userId,
+                type: "achievement",
+                title: `Badge Earned: ${badgeName}`,
+                message: `You've earned the "${badgeName}" badge!`,
+                link: "/achievements",
+                metadata: { badgeId: ib.badgeId, badgeName },
+                emailTemplate: emailTpl,
+              });
+            }
+            for (const ic of credentials.certifications) {
+              const certName = ic.certification?.name || "Certification";
+              const emailTpl = emailService.generateCredentialEmail(credUser, certName, "certification");
+              createNotificationWithEmail({
+                userId,
+                type: "achievement",
+                title: `Certification Earned: ${certName}`,
+                message: `You've earned the "${certName}" certification!`,
+                link: "/certificates",
+                metadata: { certId: ic.certId, certName },
+                emailTemplate: emailTpl,
+              });
+            }
+          }
+        } catch (credError) {
+          console.error("Post-submit credential processing error (non-fatal):", credError);
         }
       }
       

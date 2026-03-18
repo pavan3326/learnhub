@@ -41,6 +41,7 @@ app.use(
         fontSrc: ["'self'", "https://fonts.gstatic.com"],
         imgSrc: ["'self'", "data:", "blob:", "https:"],
         connectSrc: ["'self'"],
+        workerSrc: ["'self'", "blob:"], // confetti library uses blob workers
         frameSrc: ["'self'", "blob:"], // SCORM iframes
         mediaSrc: ["'self'", "blob:", "https:"],
         objectSrc: ["'none'"],
