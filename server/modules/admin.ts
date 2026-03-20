@@ -1894,18 +1894,22 @@ export function registerAdminRoutes(app: Express) {
   // Platform-wide adoption overview
   app.get("/api/admin/adoption/overview", async (req, res) => {
     try {
+      // Helper to extract rows from db.execute (node-postgres returns QueryResult)
+      const rows = (r: any) => r.rows || r;
+      const firstRow = (r: any) => (r.rows || r)[0];
+
       // Total learners and login stats
-      const [learnerCounts] = await db.execute(sql`
+      const learnerCounts = firstRow(await db.execute(sql`
         SELECT 
           COUNT(*) as total_learners,
           COUNT(CASE WHEN last_login_at IS NOT NULL THEN 1 END) as logged_in_once,
           COUNT(CASE WHEN last_login_at >= NOW() - INTERVAL '30 days' THEN 1 END) as active_30d,
           COUNT(CASE WHEN last_login_at >= NOW() - INTERVAL '7 days' THEN 1 END) as active_7d
         FROM learnhub.users WHERE role = 'learner'
-      `);
+      `));
 
       // Enrollment stats
-      const [enrollStats] = await db.execute(sql`
+      const enrollStats = firstRow(await db.execute(sql`
         SELECT
           COUNT(DISTINCT user_id) as learners_enrolled,
           COUNT(*) as total_enrollments,
@@ -1914,20 +1918,20 @@ export function registerAdminRoutes(app: Express) {
           COUNT(CASE WHEN status = 'not_started' THEN 1 END) as not_started,
           ROUND(AVG(CASE WHEN progress > 0 THEN progress END)::numeric, 1) as avg_progress
         FROM learnhub.cms_product_enrollments
-      `);
+      `));
 
       // Unit completion stats
-      const [unitStats] = await db.execute(sql`
+      const unitStats = firstRow(await db.execute(sql`
         SELECT
           COUNT(DISTINCT user_id) as learners_with_units,
           COUNT(*) as total_unit_records,
           COUNT(CASE WHEN status = 'completed' THEN 1 END) as units_completed,
           COUNT(CASE WHEN status = 'in_progress' THEN 1 END) as units_in_progress
         FROM learnhub.cms_unit_progress
-      `);
+      `));
 
       // Assessment stats
-      const [assessStats] = await db.execute(sql`
+      const assessStats = firstRow(await db.execute(sql`
         SELECT
           COUNT(DISTINCT user_id) as learners_assessed,
           COUNT(*) as total_attempts,
@@ -1935,16 +1939,16 @@ export function registerAdminRoutes(app: Express) {
           COUNT(CASE WHEN passed = false THEN 1 END) as failed,
           ROUND(AVG(CASE WHEN percent_score > 0 THEN percent_score END)::numeric, 1) as avg_score
         FROM learnhub.assessment_attempts
-      `);
+      `));
 
       // Badge & cert counts
-      const [credStats] = await db.execute(sql`
+      const credStats = firstRow(await db.execute(sql`
         SELECT
           (SELECT COUNT(*) FROM learnhub.issued_badges) as badges_issued,
           (SELECT COUNT(DISTINCT user_id) FROM learnhub.issued_badges) as learners_with_badges,
           (SELECT COUNT(*) FROM learnhub.issued_certifications) as certs_issued,
           (SELECT COUNT(DISTINCT user_id) FROM learnhub.issued_certifications) as learners_with_certs
-      `);
+      `));
 
       // Weekly login trend (last 8 weeks)
       const loginTrend = await db.execute(sql`
@@ -1999,10 +2003,10 @@ export function registerAdminRoutes(app: Express) {
         units: unitStats,
         assessments: assessStats,
         credentials: credStats,
-        loginTrend: (loginTrend as any).rows || loginTrend,
-        activityTrend: (activityTrend as any).rows || activityTrend,
-        topContent: (topContent as any).rows || topContent,
-        assessPerf: (assessPerf as any).rows || assessPerf,
+        loginTrend: rows(loginTrend),
+        activityTrend: rows(activityTrend),
+        topContent: rows(topContent),
+        assessPerf: rows(assessPerf),
       });
     } catch (error) {
       console.error("Adoption overview error:", error);
@@ -2045,8 +2049,12 @@ export function registerAdminRoutes(app: Express) {
     try {
       const { userId } = req.params;
 
+      // Helper to extract rows from db.execute (node-postgres returns QueryResult)
+      const rows = (r: any) => r.rows || r;
+      const firstRow = (r: any) => (r.rows || r)[0];
+
       // Basic info
-      const [learner] = await db.execute(sql`
+      const learner = firstRow(await db.execute(sql`
         SELECT u.id, u.username, u.name, u.email, u.department, u.job_title,
           u.last_login_at, u.created_at,
           COALESCE(up.total_points, 0) as total_points,
@@ -2056,7 +2064,7 @@ export function registerAdminRoutes(app: Express) {
         FROM learnhub.users u
         LEFT JOIN learnhub.user_points up ON up.user_id = u.id
         WHERE u.id = ${userId}
-      `);
+      `));
       if (!learner) return res.status(404).json({ error: "Learner not found" });
 
       // Enrollments
@@ -2130,13 +2138,13 @@ export function registerAdminRoutes(app: Express) {
 
       res.json({
         learner,
-        enrollments: (enrollments as any).rows || enrollments,
-        units: (units as any).rows || units,
-        paths: (paths as any).rows || paths,
-        assessments: (assessments as any).rows || assessments,
-        badges: (badges as any).rows || badges,
-        certifications: (certifications as any).rows || certifications,
-        activity: (activity as any).rows || activity,
+        enrollments: rows(enrollments),
+        units: rows(units),
+        paths: rows(paths),
+        assessments: rows(assessments),
+        badges: rows(badges),
+        certifications: rows(certifications),
+        activity: rows(activity),
       });
     } catch (error) {
       console.error("Learner detail error:", error);
