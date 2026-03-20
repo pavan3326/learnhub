@@ -69,6 +69,7 @@ import {
   ClipboardList,
   Lightbulb,
   ChevronRight,
+  TrendingUp,
 } from "lucide-react";
 import type { UserRole } from "@shared/schema";
 
@@ -115,6 +116,7 @@ const adminMenu: MenuItem[] = [
   { title: "Cohorts", icon: Users, url: "/admin/cohorts", entitlementKey: "cohorts" },
   { title: "Courses", icon: FolderOpen, url: "/admin/courses", entitlementKey: "courses" },
   { title: "Enrollments", icon: GraduationCap, url: "/admin/enrollments", entitlementKey: "enrollments" },
+  { title: "Adoption", icon: TrendingUp, url: "/admin/adoption", entitlementKey: "analytics" },
   { title: "Reports", icon: BarChart3, url: "/admin/reports", entitlementKey: "analytics" },
   { title: "Audit Logs", icon: FileText, url: "/admin/audit", entitlementKey: "auditLogs" },
   { title: "Learner Activity", icon: Activity, url: "/admin/learner-activity", entitlementKey: "learnerActivity" },

@@ -1889,4 +1889,258 @@ export function registerAdminRoutes(app: Express) {
       res.status(500).json({ error: "Internal server error" });
     }
   });
+
+  // ── Adoption Dashboard ───────────────────────────────────────────────
+  // Platform-wide adoption overview
+  app.get("/api/admin/adoption/overview", async (req, res) => {
+    try {
+      // Total learners and login stats
+      const [learnerCounts] = await db.execute(sql`
+        SELECT 
+          COUNT(*) as total_learners,
+          COUNT(CASE WHEN last_login_at IS NOT NULL THEN 1 END) as logged_in_once,
+          COUNT(CASE WHEN last_login_at >= NOW() - INTERVAL '30 days' THEN 1 END) as active_30d,
+          COUNT(CASE WHEN last_login_at >= NOW() - INTERVAL '7 days' THEN 1 END) as active_7d
+        FROM learnhub.users WHERE role = 'learner'
+      `);
+
+      // Enrollment stats
+      const [enrollStats] = await db.execute(sql`
+        SELECT
+          COUNT(DISTINCT user_id) as learners_enrolled,
+          COUNT(*) as total_enrollments,
+          COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed,
+          COUNT(CASE WHEN status = 'in_progress' THEN 1 END) as in_progress,
+          COUNT(CASE WHEN status = 'not_started' THEN 1 END) as not_started,
+          ROUND(AVG(CASE WHEN progress > 0 THEN progress END)::numeric, 1) as avg_progress
+        FROM learnhub.cms_product_enrollments
+      `);
+
+      // Unit completion stats
+      const [unitStats] = await db.execute(sql`
+        SELECT
+          COUNT(DISTINCT user_id) as learners_with_units,
+          COUNT(*) as total_unit_records,
+          COUNT(CASE WHEN status = 'completed' THEN 1 END) as units_completed,
+          COUNT(CASE WHEN status = 'in_progress' THEN 1 END) as units_in_progress
+        FROM learnhub.cms_unit_progress
+      `);
+
+      // Assessment stats
+      const [assessStats] = await db.execute(sql`
+        SELECT
+          COUNT(DISTINCT user_id) as learners_assessed,
+          COUNT(*) as total_attempts,
+          COUNT(CASE WHEN passed = true THEN 1 END) as passed,
+          COUNT(CASE WHEN passed = false THEN 1 END) as failed,
+          ROUND(AVG(CASE WHEN percent_score > 0 THEN percent_score END)::numeric, 1) as avg_score
+        FROM learnhub.assessment_attempts
+      `);
+
+      // Badge & cert counts
+      const [credStats] = await db.execute(sql`
+        SELECT
+          (SELECT COUNT(*) FROM learnhub.issued_badges) as badges_issued,
+          (SELECT COUNT(DISTINCT user_id) FROM learnhub.issued_badges) as learners_with_badges,
+          (SELECT COUNT(*) FROM learnhub.issued_certifications) as certs_issued,
+          (SELECT COUNT(DISTINCT user_id) FROM learnhub.issued_certifications) as learners_with_certs
+      `);
+
+      // Weekly login trend (last 8 weeks)
+      const loginTrend = await db.execute(sql`
+        SELECT 
+          TO_CHAR(DATE_TRUNC('week', created_at), 'DD Mon') as week,
+          COUNT(DISTINCT user_id) as logins
+        FROM learnhub.activity_events
+        WHERE event_type = 'login' AND created_at >= NOW() - INTERVAL '56 days'
+        GROUP BY DATE_TRUNC('week', created_at)
+        ORDER BY DATE_TRUNC('week', created_at)
+      `);
+
+      // Daily activity trend (last 14 days)
+      const activityTrend = await db.execute(sql`
+        SELECT 
+          TO_CHAR(created_at::date, 'DD Mon') as day,
+          COUNT(*) as events,
+          COUNT(DISTINCT user_id) as users
+        FROM learnhub.activity_events
+        WHERE created_at >= NOW() - INTERVAL '14 days'
+        GROUP BY created_at::date
+        ORDER BY created_at::date
+      `);
+
+      // Top content by completions
+      const topContent = await db.execute(sql`
+        SELECT cu.title, COUNT(*) as completions
+        FROM learnhub.cms_unit_progress cup
+        JOIN learnhub.cms_learning_units cu ON cu.unit_id = cup.unit_id
+        WHERE cup.status = 'completed'
+        GROUP BY cu.title
+        ORDER BY completions DESC
+        LIMIT 10
+      `);
+
+      // Assessment performance by assessment
+      const assessPerf = await db.execute(sql`
+        SELECT ca.title,
+          COUNT(*) as attempts,
+          COUNT(CASE WHEN aa.passed = true THEN 1 END) as passes,
+          ROUND(AVG(aa.percent_score)::numeric, 1) as avg_score
+        FROM learnhub.assessment_attempts aa
+        JOIN learnhub.cms_assessments ca ON ca.assessment_id = aa.assessment_id
+        WHERE aa.status = 'submitted'
+        GROUP BY ca.title
+        ORDER BY attempts DESC
+      `);
+
+      res.json({
+        learners: learnerCounts,
+        enrollments: enrollStats,
+        units: unitStats,
+        assessments: assessStats,
+        credentials: credStats,
+        loginTrend,
+        activityTrend,
+        topContent,
+        assessPerf,
+      });
+    } catch (error) {
+      console.error("Adoption overview error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Individual learner drill-down
+  app.get("/api/admin/adoption/learners", async (req, res) => {
+    try {
+      const rows = await db.execute(sql`
+        SELECT 
+          u.id, u.username, u.name, u.email, u.department, u.job_title,
+          u.last_login_at, u.created_at,
+          COALESCE(up.total_points, 0) as total_points,
+          COALESCE(up.level, 1) as level,
+          COALESCE(up.current_streak, 0) as current_streak,
+          (SELECT COUNT(*) FROM learnhub.cms_product_enrollments WHERE user_id = u.id) as courses_enrolled,
+          (SELECT COUNT(*) FROM learnhub.cms_unit_progress WHERE user_id = u.id AND status = 'completed') as units_completed,
+          (SELECT COUNT(*) FROM learnhub.cms_unit_progress WHERE user_id = u.id) as units_touched,
+          (SELECT COUNT(*) FROM learnhub.assessment_attempts WHERE user_id = u.id) as assessment_attempts,
+          (SELECT COUNT(*) FROM learnhub.assessment_attempts WHERE user_id = u.id AND passed = true) as assessments_passed,
+          (SELECT ROUND(AVG(percent_score)::numeric, 1) FROM learnhub.assessment_attempts WHERE user_id = u.id AND percent_score > 0) as avg_score,
+          (SELECT COUNT(*) FROM learnhub.issued_badges WHERE user_id = u.id) as badges_earned,
+          (SELECT COUNT(*) FROM learnhub.issued_certifications WHERE user_id = u.id) as certs_earned
+        FROM learnhub.users u
+        LEFT JOIN learnhub.user_points up ON up.user_id = u.id
+        WHERE u.role = 'learner'
+        ORDER BY u.name
+      `);
+      res.json(rows);
+    } catch (error) {
+      console.error("Adoption learners error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Individual learner detail
+  app.get("/api/admin/adoption/learners/:userId", async (req, res) => {
+    try {
+      const { userId } = req.params;
+
+      // Basic info
+      const [learner] = await db.execute(sql`
+        SELECT u.id, u.username, u.name, u.email, u.department, u.job_title,
+          u.last_login_at, u.created_at,
+          COALESCE(up.total_points, 0) as total_points,
+          COALESCE(up.level, 1) as level,
+          COALESCE(up.current_streak, 0) as current_streak,
+          COALESCE(up.longest_streak, 0) as longest_streak
+        FROM learnhub.users u
+        LEFT JOIN learnhub.user_points up ON up.user_id = u.id
+        WHERE u.id = ${userId}
+      `);
+      if (!learner) return res.status(404).json({ error: "Learner not found" });
+
+      // Enrollments
+      const enrollments = await db.execute(sql`
+        SELECT cpe.status, cpe.progress, cpe.score,
+          cp.title as course_title, cpe.enrolled_at, cpe.completed_at
+        FROM learnhub.cms_product_enrollments cpe
+        LEFT JOIN learnhub.cms_products cp ON cp.product_id = cpe.product_id
+        WHERE cpe.user_id = ${userId}
+        ORDER BY cpe.enrolled_at DESC
+      `);
+
+      // Unit progress
+      const units = await db.execute(sql`
+        SELECT cup.status, cup.progress_percent, cup.time_spent_secs,
+          cu.title as unit_title, cup.completed_at
+        FROM learnhub.cms_unit_progress cup
+        LEFT JOIN learnhub.cms_learning_units cu ON cu.unit_id = cup.unit_id
+        WHERE cup.user_id = ${userId}
+        ORDER BY cup.last_accessed_at DESC NULLS LAST
+      `);
+
+      // Path progress
+      const paths = await db.execute(sql`
+        SELECT cpp.progress_percent, cpp.units_completed, cpp.total_units,
+          clp.title as path_title, cpp.completed_at
+        FROM learnhub.cms_path_progress cpp
+        LEFT JOIN learnhub.cms_learning_paths clp ON clp.path_id = cpp.path_id
+        WHERE cpp.user_id = ${userId}
+        ORDER BY cpp.last_accessed_at DESC NULLS LAST
+      `);
+
+      // Assessment attempts
+      const assessments = await db.execute(sql`
+        SELECT aa.attempt_number, aa.status, aa.score, aa.max_score,
+          aa.percent_score, aa.passed, aa.time_spent_secs,
+          ca.title as assessment_title, aa.submitted_at
+        FROM learnhub.assessment_attempts aa
+        LEFT JOIN learnhub.cms_assessments ca ON ca.assessment_id = aa.assessment_id
+        WHERE aa.user_id = ${userId}
+        ORDER BY aa.submitted_at DESC NULLS LAST
+      `);
+
+      // Badges
+      const badges = await db.execute(sql`
+        SELECT ib.issued_at, cb.title as badge_name, cb.points, cb.tier, cb.category
+        FROM learnhub.issued_badges ib
+        LEFT JOIN learnhub.cms_badges cb ON cb.badge_id = ib.badge_id
+        WHERE ib.user_id = ${userId}
+        ORDER BY ib.issued_at DESC
+      `);
+
+      // Certifications
+      const certifications = await db.execute(sql`
+        SELECT ic.issued_at, ic.certificate_number, ic.expires_at,
+          cc.title as cert_title
+        FROM learnhub.issued_certifications ic
+        LEFT JOIN learnhub.cms_certifications cc ON cc.cert_id = ic.cert_id
+        WHERE ic.user_id = ${userId}
+        ORDER BY ic.issued_at DESC
+      `);
+
+      // Recent activity (last 20)
+      const activity = await db.execute(sql`
+        SELECT event_type, entity_type, entity_name, created_at
+        FROM learnhub.activity_events
+        WHERE user_id = ${userId}
+        ORDER BY created_at DESC
+        LIMIT 20
+      `);
+
+      res.json({
+        learner,
+        enrollments,
+        units,
+        paths,
+        assessments,
+        badges,
+        certifications,
+        activity,
+      });
+    } catch (error) {
+      console.error("Learner detail error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
 }
