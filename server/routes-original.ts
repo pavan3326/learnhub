@@ -369,7 +369,7 @@ export async function registerRoutes(
   app.get("/api/public/stats", async (req, res) => {
     try {
       const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000);
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 1000);
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
       const [[productsResult], [pathsResult], [certsResult], [badgesResult], [learnersResult], [activeNow], [recentActive], [unitsCompleted]] = await Promise.all([
         db.select({ value: count() }).from(cmsProducts),

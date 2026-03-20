@@ -34,7 +34,7 @@ export function registerAuthRoutes(app: Express) {
   // ─── Public Landing Page Stats (no auth required) ───
   app.get("/api/public/stats", async (req, res) => {
     try {
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 1000);
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
       // Active now: count non-expired express sessions with recent activity
       // (connect-pg-simple stores sessions in learnhub.session with sess JSON containing lastActivity)
