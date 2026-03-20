@@ -1999,10 +1999,10 @@ export function registerAdminRoutes(app: Express) {
         units: unitStats,
         assessments: assessStats,
         credentials: credStats,
-        loginTrend,
-        activityTrend,
-        topContent,
-        assessPerf,
+        loginTrend: (loginTrend as any).rows || loginTrend,
+        activityTrend: (activityTrend as any).rows || activityTrend,
+        topContent: (topContent as any).rows || topContent,
+        assessPerf: (assessPerf as any).rows || assessPerf,
       });
     } catch (error) {
       console.error("Adoption overview error:", error);
@@ -2033,7 +2033,7 @@ export function registerAdminRoutes(app: Express) {
         WHERE u.role = 'learner'
         ORDER BY u.name
       `);
-      res.json(rows);
+      res.json((rows as any).rows || rows);
     } catch (error) {
       console.error("Adoption learners error:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -2130,13 +2130,13 @@ export function registerAdminRoutes(app: Express) {
 
       res.json({
         learner,
-        enrollments,
-        units,
-        paths,
-        assessments,
-        badges,
-        certifications,
-        activity,
+        enrollments: (enrollments as any).rows || enrollments,
+        units: (units as any).rows || units,
+        paths: (paths as any).rows || paths,
+        assessments: (assessments as any).rows || assessments,
+        badges: (badges as any).rows || badges,
+        certifications: (certifications as any).rows || certifications,
+        activity: (activity as any).rows || activity,
       });
     } catch (error) {
       console.error("Learner detail error:", error);
