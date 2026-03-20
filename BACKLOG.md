@@ -65,6 +65,14 @@
 - [ ] **Configurable logo upload (SVG/PNG)**
   Add logo URL field + MediaPicker upload to Admin Settings → Branding tab. Store as `site_logo_url` platform setting (schema already has the column). Replace hardcoded `GraduationCap` icon in sidebar and landing page with conditional `<img>` tag that falls back to the icon when no logo is uploaded. Support SVG and PNG.
 
+## Assessment — Display Fixes
+
+- [ ] **Matching questions: partial-credit display inconsistency**
+  The server grading logic awards partial credit for matching questions (e.g. 3/4 pairs correct → 75% of points), but the results page uses all-or-nothing logic for the correct/incorrect indicator and the "X/N Correct" counter. A matching question with 3/4 correct pairs shows a red X (wrong) even though the learner earned most of the points. The actual score and pass/fail from the server are correct — this is a display-only issue.
+  - **Fix `correctCount`** in `assessment-results.tsx` (~line 188): for `matching` type, use partial-match threshold (e.g. count as correct if all pairs match, or show a partial indicator)
+  - **Fix `isQuestionCorrect`** in `assessment-results.tsx` (~line 236): return a partial state for matching questions with some correct pairs
+  - Consider adding a "Partially Correct" yellow indicator alongside the existing green (correct) and red (wrong) states
+
 ## Certificate Template System — Phase D/E/F (Deferred)
 
 Phases A–C are implemented (template registry, gallery picker, config editor, AI refine, server PDF engine, learner download). The following social/verification features are deferred:

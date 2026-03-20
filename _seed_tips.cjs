@@ -15,12 +15,12 @@ async function main() {
 
   try {
     const sql = fs.readFileSync(
-      path.join(__dirname, "migrations", "0025_seed_bfsi_tips.sql"),
+      path.join(__dirname, "migrations", "0035_practical_tech_tips.sql"),
       "utf8"
     );
     await client.query("SET search_path TO learnhub");
     await client.query(sql);
-    console.log("BFSI tips seed executed successfully");
+    console.log("Practical tech tips seed executed successfully");
 
     const check = await client.query(
       "SELECT category, COUNT(*) as count FROM learnhub.cms_tips WHERE status = 'published' GROUP BY category ORDER BY category"

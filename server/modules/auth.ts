@@ -2,8 +2,8 @@ import type { Express, Request, Response } from "express";
 import bcrypt from "bcrypt";
 import { storage } from "../storage";
 import { db, pool } from "../db";
-import { eq, and, gte, count } from "drizzle-orm";
-import { cmsProducts, cmsLearningPaths, cmsCertifications, issuedBadges, users, userSessions, cmsUnitProgress } from "@shared/schema";
+import { eq, and, gte, count, sql } from "drizzle-orm";
+import { cmsProducts, cmsLearningPaths, cmsCertifications, issuedBadges, users, cmsUnitProgress } from "@shared/schema";
 import { logAudit, logActivity } from "../audit";
 
 export function registerAuthRoutes(app: Express) {
@@ -34,16 +34,24 @@ export function registerAuthRoutes(app: Express) {
   // ─── Public Landing Page Stats (no auth required) ───
   app.get("/api/public/stats", async (req, res) => {
     try {
-      const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000);
       const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 1000);
 
-      const [[productsResult], [pathsResult], [certsResult], [badgesResult], [learnersResult], [activeNow], [recentActive], [unitsCompleted]] = await Promise.all([
+      // Active now: count non-expired express sessions with recent activity
+      // (connect-pg-simple stores sessions in learnhub.session with sess JSON containing lastActivity)
+      const activeNowResult = await db.execute(sql`
+        SELECT COUNT(DISTINCT (sess->>'userId')) as count
+        FROM learnhub.session
+        WHERE expire > NOW()
+          AND (sess->>'lastActivity')::bigint >= ${Date.now() - 15 * 60 * 1000}
+      `);
+      const activeNowCount = Number((activeNowResult.rows || activeNowResult)?.[0]?.count || 0);
+
+      const [[productsResult], [pathsResult], [certsResult], [badgesResult], [learnersResult], [recentActive], [unitsCompleted]] = await Promise.all([
         db.select({ value: count() }).from(cmsProducts),
         db.select({ value: count() }).from(cmsLearningPaths),
         db.select({ value: count() }).from(cmsCertifications),
         db.select({ value: count() }).from(issuedBadges),
         db.select({ value: count() }).from(users),
-        db.select({ value: count() }).from(userSessions).where(gte(userSessions.createdAt, fifteenMinAgo)),
         db.select({ value: count() }).from(users).where(gte(users.lastLoginAt, thirtyDaysAgo)),
         db.select({ value: count() }).from(cmsUnitProgress).where(eq(cmsUnitProgress.status, "completed")),
       ]);
@@ -53,7 +61,7 @@ export function registerAuthRoutes(app: Express) {
         certifications: certsResult?.value ?? 0,
         badgesEarned: badgesResult?.value ?? 0,
         activeLearners: learnersResult?.value ?? 0,
-        activeNow: activeNow?.value ?? 0,
+        activeNow: activeNowCount,
         activeLastMonth: recentActive?.value ?? 0,
         unitsCompleted: unitsCompleted?.value ?? 0,
       });
