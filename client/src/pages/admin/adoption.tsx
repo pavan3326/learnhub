@@ -426,13 +426,15 @@ function LearnersTab({ learners, onSelect }: { learners: LearnerRow[]; onSelect:
 
 // ─── Learner Detail Panel ───────────────────────────────────────────
 function LearnerDetailView({ userId, onBack }: { userId: string; onBack: () => void }) {
-  const { data, isLoading } = useQuery<LearnerDetail>({
+  const { data, isLoading, error } = useQuery<LearnerDetail>({
     queryKey: ["/api/admin/adoption/learners", userId],
     queryFn: async () => {
       const res = await fetch(`/api/admin/adoption/learners/${userId}`);
-      if (!res.ok) throw new Error("Failed");
+      if (!res.ok) throw new Error(`Failed: ${res.status}`);
       return res.json();
     },
+    retry: 2,
+    staleTime: 60_000,
   });
 
   if (isLoading) return (
@@ -441,7 +443,18 @@ function LearnerDetailView({ userId, onBack }: { userId: string; onBack: () => v
     </div>
   );
 
-  if (!data) return <p className="text-center text-muted-foreground py-10">Learner not found</p>;
+  if (error || !data) return (
+    <div className="space-y-4">
+      <Button variant="ghost" size="sm" onClick={onBack}>
+        <ArrowLeft className="h-4 w-4 mr-1" /> Back to Learners
+      </Button>
+      <Card className="p-10 text-center">
+        <XCircle className="h-10 w-10 mx-auto text-red-400 mb-3" />
+        <p className="text-lg font-medium">{error ? "Failed to load learner" : "Learner not found"}</p>
+        {error && <p className="text-sm text-muted-foreground mt-1">{String(error)}</p>}
+      </Card>
+    </div>
+  );
 
   const l = data.learner;
   const unitsDone = data.units.filter((u: LearnerDetail["units"][0]) => u.status === "completed").length;
@@ -647,13 +660,17 @@ export default function AdoptionDashboard() {
   const [view, setView] = useState<"overview" | "learners">("overview");
   const [selectedLearner, setSelectedLearner] = useState<string | null>(null);
 
-  const { data: overview, isLoading: overviewLoading } = useQuery<AdoptionOverview>({
+  const { data: overview, isLoading: overviewLoading, error: overviewError } = useQuery<AdoptionOverview>({
     queryKey: ["/api/admin/adoption/overview"],
+    retry: 2,
+    staleTime: 60_000,
   });
 
-  const { data: learners, isLoading: learnersLoading } = useQuery<LearnerRow[]>({
+  const { data: learners, isLoading: learnersLoading, error: learnersError } = useQuery<LearnerRow[]>({
     queryKey: ["/api/admin/adoption/learners"],
     enabled: view === "learners" && !selectedLearner,
+    retry: 2,
+    staleTime: 60_000,
   });
 
   return (
@@ -682,6 +699,12 @@ export default function AdoptionDashboard() {
             </div>
           ) : overview ? (
             <OverviewTab data={overview} onDrillDown={() => setView("learners")} />
+          ) : overviewError ? (
+            <Card className="p-10 text-center">
+              <XCircle className="h-10 w-10 mx-auto text-red-400 mb-3" />
+              <p className="text-lg font-medium">Failed to load overview</p>
+              <p className="text-sm text-muted-foreground mt-1">{String(overviewError)}</p>
+            </Card>
           ) : null
         ) : (
           learnersLoading ? (
@@ -690,6 +713,12 @@ export default function AdoptionDashboard() {
             </div>
           ) : learners ? (
             <LearnersTab learners={learners} onSelect={(id) => setSelectedLearner(id)} />
+          ) : learnersError ? (
+            <Card className="p-10 text-center">
+              <XCircle className="h-10 w-10 mx-auto text-red-400 mb-3" />
+              <p className="text-lg font-medium">Failed to load learners</p>
+              <p className="text-sm text-muted-foreground mt-1">{String(learnersError)}</p>
+            </Card>
           ) : null
         )}
       </main>
