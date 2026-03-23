@@ -1898,6 +1898,12 @@ export function registerAdminRoutes(app: Express) {
       const rows = (r: any) => r.rows || r;
       const firstRow = (r: any) => (r.rows || r)[0];
 
+      // Period support: 7d, 30d, 90d (default 30d)
+      const periodParam = String(req.query.period || "30d");
+      const periodDays = periodParam === "7d" ? 7 : periodParam === "90d" ? 90 : 30;
+      const periodStart = new Date(Date.now() - periodDays * 24 * 60 * 60 * 1000);
+      const prevPeriodStart = new Date(Date.now() - periodDays * 2 * 24 * 60 * 60 * 1000);
+
       // Total learners and login stats
       const learnerCounts = firstRow(await db.execute(sql`
         SELECT 
@@ -1950,25 +1956,51 @@ export function registerAdminRoutes(app: Express) {
           (SELECT COUNT(DISTINCT user_id) FROM learnhub.issued_certifications) as learners_with_certs
       `));
 
-      // Weekly login trend (last 8 weeks)
+      // Period-over-period comparison deltas
+      const deltas = firstRow(await db.execute(sql`
+        SELECT
+          (SELECT COUNT(DISTINCT user_id) FROM learnhub.activity_events
+            WHERE event_type = 'login' AND created_at >= ${periodStart}) as logins_current,
+          (SELECT COUNT(DISTINCT user_id) FROM learnhub.activity_events
+            WHERE event_type = 'login' AND created_at >= ${prevPeriodStart} AND created_at < ${periodStart}) as logins_prev,
+          (SELECT COUNT(*) FROM learnhub.cms_unit_progress
+            WHERE status = 'completed' AND completed_at >= ${periodStart}) as units_current,
+          (SELECT COUNT(*) FROM learnhub.cms_unit_progress
+            WHERE status = 'completed' AND completed_at >= ${prevPeriodStart} AND completed_at < ${periodStart}) as units_prev,
+          (SELECT COUNT(*) FROM learnhub.assessment_attempts
+            WHERE submitted_at >= ${periodStart}) as attempts_current,
+          (SELECT COUNT(*) FROM learnhub.assessment_attempts
+            WHERE submitted_at >= ${prevPeriodStart} AND submitted_at < ${periodStart}) as attempts_prev,
+          (SELECT COUNT(*) FROM learnhub.issued_badges
+            WHERE issued_at >= ${periodStart}) as badges_current,
+          (SELECT COUNT(*) FROM learnhub.issued_badges
+            WHERE issued_at >= ${prevPeriodStart} AND issued_at < ${periodStart}) as badges_prev,
+          (SELECT COUNT(*) FROM learnhub.cms_product_enrollments
+            WHERE enrolled_at >= ${periodStart}) as enrollments_current,
+          (SELECT COUNT(*) FROM learnhub.cms_product_enrollments
+            WHERE enrolled_at >= ${prevPeriodStart} AND enrolled_at < ${periodStart}) as enrollments_prev
+      `));
+
+      // Weekly login trend — scale window to the period
+      const loginTrendDays = Math.max(periodDays, 56);
       const loginTrend = await db.execute(sql`
         SELECT 
           TO_CHAR(DATE_TRUNC('week', created_at), 'DD Mon') as week,
           COUNT(DISTINCT user_id) as logins
         FROM learnhub.activity_events
-        WHERE event_type = 'login' AND created_at >= NOW() - INTERVAL '56 days'
+        WHERE event_type = 'login' AND created_at >= NOW() - make_interval(days => ${loginTrendDays})
         GROUP BY DATE_TRUNC('week', created_at)
         ORDER BY DATE_TRUNC('week', created_at)
       `);
 
-      // Daily activity trend (last 14 days)
+      // Daily activity trend — scale to period
       const activityTrend = await db.execute(sql`
         SELECT 
           TO_CHAR(created_at::date, 'DD Mon') as day,
           COUNT(*) as events,
           COUNT(DISTINCT user_id) as users
         FROM learnhub.activity_events
-        WHERE created_at >= NOW() - INTERVAL '14 days'
+        WHERE created_at >= NOW() - make_interval(days => ${periodDays})
         GROUP BY created_at::date
         ORDER BY created_at::date
       `);
@@ -2003,6 +2035,8 @@ export function registerAdminRoutes(app: Express) {
         units: unitStats,
         assessments: assessStats,
         credentials: credStats,
+        deltas,
+        period: periodParam,
         loginTrend: rows(loginTrend),
         activityTrend: rows(activityTrend),
         topContent: rows(topContent),
@@ -2138,6 +2172,32 @@ export function registerAdminRoutes(app: Express) {
         LIMIT 20
       `);
 
+      // Daily activity trend for this learner (last 30 days)
+      const activityTrend = await db.execute(sql`
+        SELECT 
+          TO_CHAR(created_at::date, 'DD Mon') as day,
+          COUNT(*) as events,
+          COUNT(DISTINCT event_type) as event_types
+        FROM learnhub.activity_events
+        WHERE user_id = ${userId}
+          AND created_at >= NOW() - INTERVAL '30 days'
+        GROUP BY created_at::date
+        ORDER BY created_at::date
+      `);
+
+      // Weekly summary for this learner (last 8 weeks)
+      const weeklyTrend = await db.execute(sql`
+        SELECT
+          TO_CHAR(DATE_TRUNC('week', created_at), 'DD Mon') as week,
+          COUNT(*) as events,
+          COUNT(DISTINCT event_type) as event_types
+        FROM learnhub.activity_events
+        WHERE user_id = ${userId}
+          AND created_at >= NOW() - INTERVAL '56 days'
+        GROUP BY DATE_TRUNC('week', created_at)
+        ORDER BY DATE_TRUNC('week', created_at)
+      `);
+
       res.json({
         learner,
         enrollments: rows(enrollments),
@@ -2147,6 +2207,8 @@ export function registerAdminRoutes(app: Express) {
         badges: rows(badges),
         certifications: rows(certifications),
         activity: rows(activity),
+        activityTrend: rows(activityTrend),
+        weeklyTrend: rows(weeklyTrend),
       });
     } catch (error) {
       console.error("Learner detail error:", error);

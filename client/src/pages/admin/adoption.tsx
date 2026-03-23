@@ -16,6 +16,7 @@ import {
 import {
   Users,
   TrendingUp,
+  TrendingDown,
   BookOpen,
   GraduationCap,
   Award,
@@ -33,6 +34,7 @@ import {
   BarChart3,
   Zap,
   ChevronRight,
+  Minus,
 } from "lucide-react";
 import {
   AreaChart,
@@ -85,6 +87,14 @@ interface AdoptionOverview {
     certs_issued: number;
     learners_with_certs: number;
   };
+  deltas: {
+    logins_current: number; logins_prev: number;
+    units_current: number; units_prev: number;
+    attempts_current: number; attempts_prev: number;
+    badges_current: number; badges_prev: number;
+    enrollments_current: number; enrollments_prev: number;
+  };
+  period: string;
   loginTrend: { week: string; logins: number }[];
   activityTrend: { day: string; events: number; users: number }[];
   topContent: { title: string; completions: number }[];
@@ -137,6 +147,8 @@ interface LearnerDetail {
   badges: { issued_at: string; badge_name: string; points: number; tier: string | null; category: string | null }[];
   certifications: { issued_at: string; certificate_number: string; expires_at: string | null; cert_title: string }[];
   activity: { event_type: string; entity_type: string | null; entity_name: string | null; created_at: string }[];
+  activityTrend: { day: string; events: number; event_types: number }[];
+  weeklyTrend: { week: string; events: number; event_types: number }[];
 }
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899"];
@@ -148,7 +160,25 @@ function formatDate(d: string | null) {
 }
 
 // ─── KPI Card ───────────────────────────────────────────────────────
-function KPI({ icon: Icon, label, value, sub, color = "text-primary" }: { icon: typeof Users; label: string; value: string | number; sub?: string; color?: string }) {
+function DeltaBadge({ current, prev, label }: { current: number; prev: number; label?: string }) {
+  if (prev === 0 && current === 0) return null;
+  const diff = current - prev;
+  const pct = prev > 0 ? Math.round((diff / prev) * 100) : (current > 0 ? 100 : 0);
+  if (diff === 0) return (
+    <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+      <Minus className="h-3 w-3" /> 0% {label}
+    </span>
+  );
+  const isUp = diff > 0;
+  return (
+    <span className={`inline-flex items-center gap-0.5 text-xs ${isUp ? "text-green-600" : "text-red-500"}`}>
+      {isUp ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+      {isUp ? "+" : ""}{pct}% {label}
+    </span>
+  );
+}
+
+function KPI({ icon: Icon, label, value, sub, color = "text-primary", delta }: { icon: typeof Users; label: string; value: string | number; sub?: string; color?: string; delta?: React.ReactNode }) {
   return (
     <Card className="p-4 flex items-start gap-3">
       <div className={`p-2 rounded-lg bg-muted ${color}`}>
@@ -158,6 +188,7 @@ function KPI({ icon: Icon, label, value, sub, color = "text-primary" }: { icon: 
         <p className="text-2xl font-bold">{value}</p>
         <p className="text-xs text-muted-foreground">{label}</p>
         {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
+        {delta && <div className="mt-1">{delta}</div>}
       </div>
     </Card>
   );
@@ -189,12 +220,14 @@ function Funnel({ data }: { data: { label: string; value: number; color: string 
 }
 
 // ─── Overview Tab ───────────────────────────────────────────────────
-function OverviewTab({ data, onDrillDown }: { data: AdoptionOverview; onDrillDown: () => void }) {
+function OverviewTab({ data, onDrillDown, period, onPeriodChange }: { data: AdoptionOverview; onDrillDown: () => void; period: string; onPeriodChange: (p: string) => void }) {
   const l = data.learners;
   const e = data.enrollments;
   const u = data.units;
   const a = data.assessments;
   const cr = data.credentials;
+  const d = data.deltas;
+  const periodLabel = period === "7d" ? "vs prev 7 days" : period === "90d" ? "vs prev 90 days" : "vs prev 30 days";
 
   const funnelData = [
     { label: "Registered", value: Number(l.total_learners), color: "#94a3b8" },
@@ -213,14 +246,29 @@ function OverviewTab({ data, onDrillDown }: { data: AdoptionOverview; onDrillDow
 
   return (
     <div className="space-y-6">
-      {/* KPI Row */}
+      {/* Period Selector + KPI Row */}
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-medium text-muted-foreground">Comparison period</h3>
+        <div className="flex items-center gap-1">
+          {(["7d", "30d", "90d"] as const).map(p => (
+            <Button key={p} variant={period === p ? "default" : "outline"} size="sm" className="text-xs h-7 px-3" onClick={() => onPeriodChange(p)}>
+              {p === "7d" ? "7 Days" : p === "30d" ? "30 Days" : "90 Days"}
+            </Button>
+          ))}
+        </div>
+      </div>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <KPI icon={Users} label="Total Learners" value={l.total_learners} sub={`${l.active_7d} active this week`} />
+        <KPI icon={Users} label="Total Learners" value={l.total_learners} sub={`${l.active_7d} active this week`}
+          delta={<DeltaBadge current={Number(d.logins_current)} prev={Number(d.logins_prev)} label={periodLabel} />} />
         <KPI icon={UserCheck} label="Logged In (ever)" value={l.logged_in_once} sub={`${l.active_30d} in 30 days`} color="text-blue-600" />
-        <KPI icon={BookOpen} label="Enrollments" value={e.total_enrollments} sub={`${e.learners_enrolled} learners enrolled`} color="text-purple-600" />
-        <KPI icon={CheckCircle2} label="Units Completed" value={u.units_completed} sub={`of ${u.total_unit_records} started`} color="text-green-600" />
-        <KPI icon={Target} label="Avg Assessment Score" value={a.avg_score ? `${a.avg_score}%` : "N/A"} sub={`${a.passed} passed / ${a.failed} failed`} color="text-pink-600" />
-        <KPI icon={Trophy} label="Badges Issued" value={cr.badges_issued} sub={`${cr.certs_issued} certifications`} color="text-amber-600" />
+        <KPI icon={BookOpen} label="Enrollments" value={e.total_enrollments} sub={`${e.learners_enrolled} learners enrolled`} color="text-purple-600"
+          delta={<DeltaBadge current={Number(d.enrollments_current)} prev={Number(d.enrollments_prev)} label={periodLabel} />} />
+        <KPI icon={CheckCircle2} label="Units Completed" value={u.units_completed} sub={`of ${u.total_unit_records} started`} color="text-green-600"
+          delta={<DeltaBadge current={Number(d.units_current)} prev={Number(d.units_prev)} label={periodLabel} />} />
+        <KPI icon={Target} label="Avg Assessment Score" value={a.avg_score ? `${a.avg_score}%` : "N/A"} sub={`${a.passed} passed / ${a.failed} failed`} color="text-pink-600"
+          delta={<DeltaBadge current={Number(d.attempts_current)} prev={Number(d.attempts_prev)} label={periodLabel} />} />
+        <KPI icon={Trophy} label="Badges Issued" value={cr.badges_issued} sub={`${cr.certs_issued} certifications`} color="text-amber-600"
+          delta={<DeltaBadge current={Number(d.badges_current)} prev={Number(d.badges_prev)} label={periodLabel} />} />
       </div>
 
       {/* Adoption Funnel + Enrollment Pie */}
@@ -255,7 +303,7 @@ function OverviewTab({ data, onDrillDown }: { data: AdoptionOverview; onDrillDow
       {/* Activity Trend + Login Trend */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="p-5">
-          <h3 className="font-semibold text-sm mb-4">Daily Activity (14 days)</h3>
+          <h3 className="font-semibold text-sm mb-4">Daily Activity ({periodLabel})</h3>
           <ResponsiveContainer width="100%" height={220}>
             <AreaChart data={data.activityTrend}>
               <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
@@ -268,7 +316,7 @@ function OverviewTab({ data, onDrillDown }: { data: AdoptionOverview; onDrillDow
           </ResponsiveContainer>
         </Card>
         <Card className="p-5">
-          <h3 className="font-semibold text-sm mb-4">Weekly Logins (8 weeks)</h3>
+          <h3 className="font-semibold text-sm mb-4">Weekly Logins ({periodLabel})</h3>
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={data.loginTrend}>
               <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
@@ -501,6 +549,24 @@ function LearnerDetailView({ userId, onBack }: { userId: string; onBack: () => v
         </div>
       </Card>
 
+      {/* Activity Trend */}
+      {data.activityTrend && data.activityTrend.length > 0 && (
+        <Card className="p-5">
+          <h3 className="font-semibold text-sm mb-3 flex items-center gap-2"><TrendingUp className="h-4 w-4" /> Activity Trend (Last 30 Days)</h3>
+          <div className="h-48">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={data.activityTrend} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+                <XAxis dataKey="day" tickFormatter={(v: string) => new Date(v).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                <Tooltip labelFormatter={(v: string) => new Date(v).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })} />
+                <Area type="monotone" dataKey="events" stroke="hsl(var(--primary))" fill="hsl(var(--primary))" fillOpacity={0.15} strokeWidth={2} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+      )}
+
       {/* Enrollments */}
       {data.enrollments.length > 0 && (
         <Card className="p-5">
@@ -670,9 +736,11 @@ function LearnerDetailView({ userId, onBack }: { userId: string; onBack: () => v
 export default function AdoptionDashboard() {
   const [view, setView] = useState<"overview" | "learners">("overview");
   const [selectedLearner, setSelectedLearner] = useState<string | null>(null);
+  const [period, setPeriod] = useState<"7d" | "30d" | "90d">("30d");
 
   const { data: overview, isLoading: overviewLoading, error: overviewError } = useQuery<AdoptionOverview>({
-    queryKey: ["/api/admin/adoption/overview"],
+    queryKey: ["/api/admin/adoption/overview", period],
+    queryFn: () => fetch(`/api/admin/adoption/overview?period=${period}`, { credentials: "include" }).then(r => { if (!r.ok) throw new Error("Failed"); return r.json(); }),
     retry: 2,
     staleTime: 60_000,
   });
@@ -709,7 +777,7 @@ export default function AdoptionDashboard() {
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
           ) : overview ? (
-            <OverviewTab data={overview} onDrillDown={() => setView("learners")} />
+            <OverviewTab data={overview} onDrillDown={() => setView("learners")} period={period} onPeriodChange={setPeriod} />
           ) : overviewError ? (
             <Card className="p-10 text-center">
               <XCircle className="h-10 w-10 mx-auto text-red-400 mb-3" />
