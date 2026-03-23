@@ -1982,12 +1982,12 @@ export class DatabaseStorage implements IStorage {
     }
 
     const percentScore = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
-    const passed = needsManualReview ? false : (assessment.passScorePercent ? percentScore >= assessment.passScorePercent : true);
+    const passed = assessment.passScorePercent ? percentScore >= assessment.passScorePercent : true;
     const startedAt = attempt.startedAt ? new Date(attempt.startedAt) : new Date();
     const timeSpentSecs = Math.round((new Date().getTime() - startedAt.getTime()) / 1000);
 
     return await this.updateAssessmentAttempt(attemptId, {
-      status: needsManualReview ? "needs_review" as any : "submitted",
+      status: needsManualReview ? "needs_review" : "submitted",
       answers,
       score,
       maxScore,

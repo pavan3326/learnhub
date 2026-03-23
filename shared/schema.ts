@@ -1144,7 +1144,7 @@ export interface CMSReviewCommentWithAuthor extends CMSReviewComment {
 }
 
 // Assessment Attempt Status
-export type AssessmentAttemptStatus = "in_progress" | "submitted" | "graded";
+export type AssessmentAttemptStatus = "in_progress" | "submitted" | "needs_review" | "graded";
 
 // 44) Assessment Attempts - Track learner assessment submissions
 export const assessmentAttempts = learnhubSchema.table("assessment_attempts", {
