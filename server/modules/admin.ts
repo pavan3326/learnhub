@@ -2031,7 +2031,9 @@ export function registerAdminRoutes(app: Express) {
           (SELECT COUNT(*) FROM learnhub.assessment_attempts WHERE user_id = u.id AND passed = true) as assessments_passed,
           (SELECT ROUND(AVG(percent_score)::numeric, 1) FROM learnhub.assessment_attempts WHERE user_id = u.id AND percent_score > 0) as avg_score,
           (SELECT COUNT(*) FROM learnhub.issued_badges WHERE user_id = u.id) as badges_earned,
-          (SELECT COUNT(*) FROM learnhub.issued_certifications WHERE user_id = u.id) as certs_earned
+          (SELECT COUNT(*) FROM learnhub.issued_certifications WHERE user_id = u.id) as certs_earned,
+          (SELECT COUNT(*) FROM learnhub.cms_path_progress WHERE user_id = u.id) as paths_subscribed,
+          (SELECT COUNT(*) FROM learnhub.cms_path_progress WHERE user_id = u.id AND progress_percent >= 100) as paths_completed
         FROM learnhub.users u
         LEFT JOIN learnhub.user_points up ON up.user_id = u.id
         WHERE u.role = 'learner'

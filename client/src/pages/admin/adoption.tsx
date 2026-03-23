@@ -47,6 +47,7 @@ import {
   PieChart,
   Pie,
   Cell,
+  Legend,
 } from "recharts";
 
 // ─── Types ──────────────────────────────────────────────────────────
@@ -110,6 +111,8 @@ interface LearnerRow {
   avg_score: number | null;
   badges_earned: number;
   certs_earned: number;
+  paths_subscribed: number;
+  paths_completed: number;
 }
 
 interface LearnerDetail {
@@ -234,12 +237,13 @@ function OverviewTab({ data, onDrillDown }: { data: AdoptionOverview; onDrillDow
         <Card className="p-5">
           <h3 className="font-semibold text-sm mb-4">Enrollment Status</h3>
           {enrollPie.length > 0 ? (
-            <ResponsiveContainer width="100%" height={200}>
+            <ResponsiveContainer width="100%" height={260}>
               <PieChart>
-                <Pie data={enrollPie} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value" label={({ name, value }) => `${name}: ${value}`}>
+                <Pie data={enrollPie} cx="50%" cy="45%" innerRadius={45} outerRadius={70} paddingAngle={3} dataKey="value" label={({ name, value }) => `${value}`}>
                   {enrollPie.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
                 </Pie>
-                <Tooltip />
+                <Tooltip formatter={(value: number, name: string) => [`${value}`, name]} />
+                <Legend verticalAlign="bottom" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
               </PieChart>
             </ResponsiveContainer>
           ) : (
@@ -331,6 +335,7 @@ function LearnersTab({ learners, onSelect }: { learners: LearnerRow[]; onSelect:
     .sort((a, b) => {
       switch (sortBy) {
         case "units": return Number(b.units_completed) - Number(a.units_completed);
+        case "paths": return Number(b.paths_completed) - Number(a.paths_completed);
         case "score": return (Number(b.avg_score) || 0) - (Number(a.avg_score) || 0);
         case "badges": return Number(b.badges_earned) - Number(a.badges_earned);
         case "login": return (b.last_login_at || "").localeCompare(a.last_login_at || "");
@@ -360,6 +365,7 @@ function LearnersTab({ learners, onSelect }: { learners: LearnerRow[]; onSelect:
           <SelectContent>
             <SelectItem value="name">Name</SelectItem>
             <SelectItem value="units">Units Completed</SelectItem>
+            <SelectItem value="paths">Paths Completed</SelectItem>
             <SelectItem value="score">Avg Score</SelectItem>
             <SelectItem value="badges">Badges</SelectItem>
             <SelectItem value="login">Last Login</SelectItem>
@@ -375,6 +381,7 @@ function LearnersTab({ learners, onSelect }: { learners: LearnerRow[]; onSelect:
                 <th className="px-4 py-3 font-medium">Learner</th>
                 <th className="px-3 py-3 font-medium text-center">Engagement</th>
                 <th className="px-3 py-3 font-medium text-center">Courses</th>
+                <th className="px-3 py-3 font-medium text-center">Paths</th>
                 <th className="px-3 py-3 font-medium text-center">Units</th>
                 <th className="px-3 py-3 font-medium text-center">Assessments</th>
                 <th className="px-3 py-3 font-medium text-center">Avg Score</th>
@@ -398,6 +405,10 @@ function LearnersTab({ learners, onSelect }: { learners: LearnerRow[]; onSelect:
                       <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${engagement.color}`}>{engagement.label}</span>
                     </td>
                     <td className="px-3 py-3 text-center">{l.courses_enrolled}</td>
+                    <td className="px-3 py-3 text-center">
+                      <span className="font-medium">{l.paths_completed}</span>
+                      <span className="text-muted-foreground">/{l.paths_subscribed}</span>
+                    </td>
                     <td className="px-3 py-3 text-center">
                       <span className="font-medium">{l.units_completed}</span>
                       <span className="text-muted-foreground">/{l.units_touched}</span>
