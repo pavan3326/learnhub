@@ -34,27 +34,26 @@ export function registerAuthRoutes(app: Express) {
   // ─── Public Landing Page Stats (no auth required) ───
   app.get("/api/public/stats", async (req, res) => {
     try {
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const now = Date.now();
+      const fifteenMinAgo = now - 15 * 60 * 1000;
+      const thirtyDaysAgo = new Date(now - 30 * 24 * 60 * 60 * 1000);
 
-      // Active now: count non-expired express sessions with recent activity
-      // (connect-pg-simple stores sessions in learnhub.session with sess JSON containing lastActivity)
-      const activeNowResult = await db.execute(sql`
-        SELECT COUNT(DISTINCT (sess->>'userId')) as count
-        FROM learnhub.session
-        WHERE expire > NOW()
-          AND (sess->>'lastActivity')::bigint >= ${Date.now() - 15 * 60 * 1000}
-      `);
-      const activeNowCount = Number((activeNowResult.rows || activeNowResult)?.[0]?.count || 0);
-
-      const [[productsResult], [pathsResult], [certsResult], [badgesResult], [learnersResult], [recentActive], [unitsCompleted]] = await Promise.all([
+      const [[productsResult], [pathsResult], [certsResult], [badgesResult], [learnersResult], activeNowResult, [recentActive], [unitsCompleted]] = await Promise.all([
         db.select({ value: count() }).from(cmsProducts),
         db.select({ value: count() }).from(cmsLearningPaths),
         db.select({ value: count() }).from(cmsCertifications),
         db.select({ value: count() }).from(issuedBadges),
         db.select({ value: count() }).from(users),
+        db.execute(sql`
+          SELECT COUNT(DISTINCT (sess->>'userId')) as value
+          FROM learnhub.session
+          WHERE expire > NOW()
+            AND (sess->>'lastActivity')::bigint >= ${fifteenMinAgo}
+        `),
         db.select({ value: count() }).from(users).where(gte(users.lastLoginAt, thirtyDaysAgo)),
         db.select({ value: count() }).from(cmsUnitProgress).where(eq(cmsUnitProgress.status, "completed")),
       ]);
+      const activeNowCount = Number((activeNowResult.rows || activeNowResult)?.[0]?.value || 0);
       res.json({
         productAcademies: productsResult?.value ?? 0,
         learningPaths: pathsResult?.value ?? 0,
