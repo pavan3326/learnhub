@@ -623,6 +623,7 @@ export const cmsAssessments = learnhubSchema.table("cms_assessments", {
   passScorePercent: integer("pass_score_percent"),
   shuffleQuestions: boolean("shuffle_questions").default(false),
   shuffleOptions: boolean("shuffle_options").default(false),
+  questionPoolSize: integer("question_pool_size"),
   showResultsMode: text("show_results_mode").$type<ShowResultsMode>().default("after_submit"),
   status: text("status").$type<CMSStatus>().default("draft"),
   publishedAt: timestamp("published_at", { withTimezone: true }),
@@ -1154,6 +1155,7 @@ export const assessmentAttempts = learnhubSchema.table("assessment_attempts", {
   attemptNumber: integer("attempt_number").notNull().default(1),
   status: text("status").$type<AssessmentAttemptStatus>().default("in_progress"),
   answers: jsonb("answers").default({}), // { questionId: selectedOptionId | answer }
+  questionSnapshot: jsonb("question_snapshot"), // array of questionIds served for this attempt
   score: integer("score"), // points earned
   maxScore: integer("max_score"), // total possible points
   percentScore: integer("percent_score"), // calculated percentage

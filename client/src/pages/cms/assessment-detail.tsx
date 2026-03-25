@@ -35,6 +35,7 @@ interface CMSAssessment {
   timeLimitMins: number | null;
   maxAttempts: number | null;
   passScorePercent: number | null;
+  questionPoolSize: number | null;
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
   showResultsMode: string | null;
@@ -441,6 +442,7 @@ export default function CMSAssessmentDetail() {
     timeLimitMins: "",
     maxAttempts: "",
     passScorePercent: "",
+    questionPoolSize: "",
     shuffleQuestions: false,
     shuffleOptions: false,
     showResultsMode: "after_submit",
@@ -476,6 +478,7 @@ export default function CMSAssessmentDetail() {
         timeLimitMins: data.timeLimitMins ? parseInt(data.timeLimitMins) : null,
         maxAttempts: data.maxAttempts ? parseInt(data.maxAttempts) : null,
         passScorePercent: data.passScorePercent ? parseInt(data.passScorePercent) : null,
+        questionPoolSize: data.questionPoolSize ? parseInt(data.questionPoolSize) : null,
         shuffleQuestions: data.shuffleQuestions,
         shuffleOptions: data.shuffleOptions,
         showResultsMode: data.showResultsMode || null,
@@ -502,6 +505,7 @@ export default function CMSAssessmentDetail() {
         timeLimitMins: assessment.timeLimitMins?.toString() || "",
         maxAttempts: assessment.maxAttempts?.toString() || "",
         passScorePercent: assessment.passScorePercent?.toString() || "",
+        questionPoolSize: assessment.questionPoolSize?.toString() || "",
         shuffleQuestions: assessment.shuffleQuestions || false,
         shuffleOptions: assessment.shuffleOptions || false,
         showResultsMode: assessment.showResultsMode || "after_submit",
@@ -749,6 +753,21 @@ export default function CMSAssessmentDetail() {
                   data-testid="input-edit-pass-score"
                 />
               </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-questionPoolSize">Questions Per Attempt</Label>
+              <Input
+                id="edit-questionPoolSize"
+                type="number"
+                min="1"
+                value={editForm.questionPoolSize}
+                onChange={(e) => setEditForm({ ...editForm, questionPoolSize: e.target.value })}
+                placeholder="Leave blank to show all questions"
+                data-testid="input-edit-question-pool-size"
+              />
+              <p className="text-xs text-muted-foreground">
+                Randomly selects this many questions from the total pool for each attempt. Leave blank to use all questions.
+              </p>
             </div>
             <div className="space-y-3 border-t pt-3">
               <div className="flex items-center gap-3">

@@ -1998,11 +1998,30 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
-  async getAssessmentWithQuestionsForLearner(assessmentId: string): Promise<any> {
+  // Fisher-Yates shuffle for unbiased randomization
+  private fisherYatesShuffle<T>(arr: T[]): T[] {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  async getAssessmentWithQuestionsForLearner(assessmentId: string, questionSnapshot?: string[]): Promise<any> {
     const assessment = await this.getCMSAssessment(assessmentId);
     if (!assessment || assessment.status !== "published") return undefined;
 
-    const questions = await this.getAssessmentQuestions(assessmentId);
+    let questions = await this.getAssessmentQuestions(assessmentId);
+
+    // If a snapshot of question IDs is provided (from an existing attempt), filter to only those questions
+    if (questionSnapshot && questionSnapshot.length > 0) {
+      const snapshotSet = new Set(questionSnapshot);
+      questions = questions.filter((q: any) => snapshotSet.has(q.questionId));
+    } else if (assessment.questionPoolSize && assessment.questionPoolSize > 0 && assessment.questionPoolSize < questions.length) {
+      // Select a random subset from the full pool
+      questions = this.fisherYatesShuffle(questions).slice(0, assessment.questionPoolSize);
+    }
     
     // Remove correct answers for learner view, but include metadata needed for matching/fill_blank UI
     const questionsForLearner = questions.map((q: any) => {
@@ -2012,7 +2031,7 @@ export class DatabaseStorage implements IStorage {
       if (q.questionType === "matching" && meta.matchPairs) {
         // Send left items and shuffled right items (don't reveal pairings)
         const leftItems = meta.matchPairs.map((p: any) => p.left);
-        const rightItems = meta.matchPairs.map((p: any) => p.right).sort(() => Math.random() - 0.5);
+        const rightItems = this.fisherYatesShuffle(meta.matchPairs.map((p: any) => p.right));
         learnerMetadata = { leftItems, rightItems };
       }
       // For fill_blank: don't send answer data, the input field is enough
@@ -2036,11 +2055,13 @@ export class DatabaseStorage implements IStorage {
 
     // Shuffle if configured
     if (assessment.shuffleQuestions) {
-      questionsForLearner.sort(() => Math.random() - 0.5);
+      const shuffled = this.fisherYatesShuffle(questionsForLearner);
+      questionsForLearner.length = 0;
+      questionsForLearner.push(...shuffled);
     }
     if (assessment.shuffleOptions) {
       questionsForLearner.forEach((q: any) => {
-        q.options.sort(() => Math.random() - 0.5);
+        q.options = this.fisherYatesShuffle(q.options);
       });
     }
 
