@@ -148,7 +148,7 @@ function Connector({ completed }: { completed: boolean }) {
 /* ── Single path roadmap card ───────────────────────────── */
 function PathRoadmap({ path }: { path: LearningPath }) {
   const [, navigate] = useLocation();
-  const sorted = [...path.products].sort((a, b) => a.orderIndex - b.orderIndex);
+  const sorted = [...(path.products || [])].sort((a, b) => a.orderIndex - b.orderIndex);
 
   return (
     <div className="space-y-3">

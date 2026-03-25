@@ -39,7 +39,19 @@ export function registerLearnerProgressRoutes(app: Express) {
   // Learner Assessment Routes
   app.get("/api/learner/assessments/:id", async (req, res) => {
     try {
-      const assessment = await storage.getAssessmentWithQuestionsForLearner(req.params.id);
+      const userId = req.headers["x-user-id"] as string;
+      let questionSnapshot: string[] | undefined;
+
+      // If user has an in-progress attempt, use its question snapshot for consistency
+      if (userId) {
+        const attempts = await storage.getAssessmentAttempts(userId, req.params.id);
+        const inProgress = attempts.find(a => a.status === "in_progress");
+        if (inProgress && inProgress.questionSnapshot) {
+          questionSnapshot = inProgress.questionSnapshot as string[];
+        }
+      }
+
+      const assessment = await storage.getAssessmentWithQuestionsForLearner(req.params.id, questionSnapshot);
       if (!assessment) {
         return res.status(404).json({ error: "Assessment not found" });
       }
@@ -95,6 +107,15 @@ export function registerLearnerProgressRoutes(app: Express) {
         userId,
         assessmentId: req.params.id,
       });
+
+      // Generate question snapshot: determine which questions this attempt will use
+      const assessmentWithQuestions = await storage.getAssessmentWithQuestionsForLearner(req.params.id);
+      if (assessmentWithQuestions && assessmentWithQuestions.questions) {
+        const questionIds = assessmentWithQuestions.questions.map((q: any) => q.questionId);
+        await storage.updateAssessmentAttempt(attempt.attemptId, { questionSnapshot: questionIds });
+        attempt.questionSnapshot = questionIds;
+      }
+
       logActivity({ userId, eventType: "start_assessment", entityType: "assessment", entityId: req.params.id, entityName: assessment.title, metadata: { attemptNumber: existingAttempts.length + 1 } });
       res.status(201).json(attempt);
     } catch (error) {
@@ -625,20 +646,8 @@ export function registerLearnerProgressRoutes(app: Express) {
 
 
   // CMS Path Progress Routes
-  app.get("/api/learner/path-progress", async (req, res) => {
-    try {
-      const userId = req.headers["x-user-id"] as string;
-      if (!userId) {
-        return res.status(401).json({ error: "User not authenticated" });
-      }
-      const progress = await storage.getUserPathProgress(userId);
-      res.json(progress);
-    } catch (error) {
-      console.error("Get path progress error:", error);
-      res.status(500).json({ error: "Internal server error" });
-    }
-  });
-
+  // NOTE: The full enriched /api/learner/path-progress handler is registered later in this file
+  // (with products array for the learning-path-map component). Only the per-path route is here.
 
   app.get("/api/learner/path-progress/:pathId", async (req, res) => {
     try {
