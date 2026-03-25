@@ -57,14 +57,18 @@ function scoreArchitecture() {
   if (!fileExists(file)) return { score: 0, detail: 'Missing architecture/README.md' };
   
   const content = fs.readFileSync(file, 'utf-8');
-  let score = 25; // base for existing
+  let score = 20; // base for existing
   
-  if (content.includes('System Diagram') || content.includes('diagram')) score += 25;
-  if (content.includes('Dependency') || content.includes('dependency')) score += 20;
+  if (content.includes('System Diagram') || content.includes('diagram')) score += 20;
+  if (content.includes('Dependency') || content.includes('dependency')) score += 15;
   if (content.includes('Data Flow') || content.includes('data flow')) score += 15;
-  if (content.includes('Security') || content.includes('security')) score += 15;
+  if (content.includes('Security') || content.includes('security')) score += 10;
+
+  // Bonus: cross-service integration doc
+  const integrations = path.join(DOCS_ROOT, 'architecture', 'cross-service-integrations.md');
+  if (fileExists(integrations)) score += 20;
   
-  return { score: Math.min(score, 100), detail: `${fileWordCount(file)} words` };
+  return { score: Math.min(score, 100), detail: `${fileWordCount(file)} words` + (fileExists(integrations) ? ', integrations ✓' : '') };
 }
 
 function scoreInfrastructure() {
@@ -72,14 +76,22 @@ function scoreInfrastructure() {
   if (!fileExists(file)) return { score: 0, detail: 'Missing infrastructure/README.md' };
   
   const content = fs.readFileSync(file, 'utf-8');
-  let score = 25;
+  let score = 15;
   
-  if (content.includes('Docker') || content.includes('docker')) score += 20;
-  if (content.includes('Nginx') || content.includes('nginx') || content.includes('proxy')) score += 15;
-  if (content.includes('Environment') || content.includes('environment')) score += 20;
-  if (content.includes('Build') || content.includes('build')) score += 20;
+  if (content.includes('Docker') || content.includes('docker')) score += 15;
+  if (content.includes('Nginx') || content.includes('nginx') || content.includes('proxy')) score += 10;
+  if (content.includes('Environment') || content.includes('environment')) score += 10;
+  if (content.includes('Build') || content.includes('build')) score += 10;
+
+  // Bonus: error catalog
+  const errorCatalog = path.join(DOCS_ROOT, 'infrastructure', 'error-catalog.md');
+  if (fileExists(errorCatalog)) score += 20;
+
+  // Bonus: CI/CD pipeline doc
+  const cicd = path.join(DOCS_ROOT, 'infrastructure', 'ci-cd-pipeline.md');
+  if (fileExists(cicd)) score += 20;
   
-  return { score: Math.min(score, 100), detail: `${fileWordCount(file)} words` };
+  return { score: Math.min(score, 100), detail: `${fileWordCount(file)} words` + (fileExists(errorCatalog) ? ', errors ✓' : '') + (fileExists(cicd) ? ', CI/CD ✓' : '') };
 }
 
 function scoreServices() {
@@ -95,10 +107,15 @@ function scoreServices() {
     }
   }
   
-  const coverage = (documented.length / ALL_MODULES.length) * 100;
+  let coverage = (documented.length / ALL_MODULES.length) * 80;
+
+  // Bonus: API registry
+  const registry = path.join(DOCS_ROOT, 'services', 'API_REGISTRY.md');
+  if (fileExists(registry)) coverage += 20;
+
   return {
-    score: Math.round(coverage),
-    detail: `${documented.length}/${ALL_MODULES.length} modules documented`,
+    score: Math.min(Math.round(coverage), 100),
+    detail: `${documented.length}/${ALL_MODULES.length} modules documented` + (fileExists(registry) ? ', API registry ✓' : ''),
     documented,
     missing
   };

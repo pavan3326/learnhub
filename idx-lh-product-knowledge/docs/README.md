@@ -54,13 +54,12 @@ idx-lh-product-knowledge/
 │   │
 │   ├── architecture/                    # System design & dependencies
 │   │   ├── README.md                    # High-level system diagram, dependency matrix
-│   │   ├── data-flow.md                 # Request/response data flow
-│   │   └── security.md                  # Auth, RBAC, CSP, rate limiting
+│   │   └── cross-service-integrations.md # 9 integration flows, call chains, shared helpers
 │   │
 │   ├── infrastructure/                  # CI/CD, environments, deployment
 │   │   ├── README.md                    # Environment matrix, deployment overview
-│   │   ├── docker.md                    # Dockerfile, container config
-│   │   └── nginx.md                     # Reverse proxy configuration
+│   │   ├── ci-cd-pipeline.md            # Build, deploy, Docker, Nginx, env vars
+│   │   └── error-catalog.md             # Error patterns, failure modes, troubleshooting
 │   │
 │   ├── journeys/                        # End-to-end user flows
 │   │   ├── README.md                    # Journey registry & status
@@ -68,9 +67,15 @@ idx-lh-product-knowledge/
 │   │   ├── journey-content-authoring.md
 │   │   ├── journey-assessment-lifecycle.md
 │   │   ├── journey-credential-issuance.md
-│   │   └── JOURNEY-BACKLOG.md
+│   │   ├── journey-scorm-playback.md
+│   │   ├── journey-simulation-creation.md
+│   │   ├── journey-forum-discussion.md
+│   │   ├── journey-instructor-review.md
+│   │   ├── journey-admin-reporting.md
+│   │   └── journey-learning-path.md
 │   │
 │   ├── services/                        # Per-module documentation
+│   │   ├── API_REGISTRY.md              # Complete API endpoint catalog (~290 endpoints)
 │   │   ├── AUTH/README.md
 │   │   ├── ADMIN/README.md
 │   │   ├── CMS_CONTENT/README.md
@@ -79,24 +84,19 @@ idx-lh-product-knowledge/
 │   │   ├── LEARNER_CORE/README.md
 │   │   ├── LEARNER_PROGRESS/README.md
 │   │   ├── SIMULATIONS/README.md
-│   │   └── ... (one per module)
+│   │   └── ... (21 modules total)
 │   │
 │   ├── databases/                       # Schema & table documentation
-│   │   ├── README.md                    # DB overview, table count, groupings
-│   │   ├── postgres/
-│   │   │   ├── schema-overview.md       # All 88 tables grouped by domain
-│   │   │   ├── tables-per-service.md    # Which module owns which tables
-│   │   │   └── multi-tenancy.md         # Tenant isolation design
-│   │   └── migrations/                  # Migration changelog
+│   │   └── README.md                    # All ~88 tables grouped by domain
 │   │
-│   └── ui/                              # Screens & routes
-│       ├── README.md                    # Console overview, navigation structure
-│       ├── routes/                      # Route → screen mapping
-│       │   ├── learner.md
-│       │   ├── instructor.md
-│       │   ├── admin.md
-│       │   └── cms.md
-│       └── screenshots/                 # Visual reference (future)
+│   ├── ui/                              # Screens & routes
+│   │   ├── README.md                    # Console overview, navigation structure
+│   │   └── routes/                      # Route → screen mapping
+│   │       ├── learner.md
+│   │       └── admin-cms-instructor.md
+│   │
+│   └── workflows/                       # AIDLC command checklists
+│       └── README.md                    # /lh-design, /lh-develop, /lh-test, /lh-deploy-dev
 ```
 
 ## AIDLC Workflow Commands
