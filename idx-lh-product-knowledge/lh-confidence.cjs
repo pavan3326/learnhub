@@ -21,7 +21,7 @@ const ALL_MODULES = [
   'NOTIFICATIONS', 'QUESTIONNAIRES', 'SCORM', 'SIMULATIONS', 'STUDIO'
 ];
 
-// All 10 journeys referenced in registry
+// All 19 journeys referenced in registry
 const ALL_JOURNEYS = [
   'journey-learner-enrollment',
   'journey-content-authoring',
@@ -32,7 +32,16 @@ const ALL_JOURNEYS = [
   'journey-forum-discussion',
   'journey-instructor-review',
   'journey-admin-reporting',
-  'journey-learning-path'
+  'journey-learning-path',
+  'journey-admin-user-org-management',
+  'journey-cms-media-taxonomy',
+  'journey-ai-content-creation',
+  'journey-learner-engagement',
+  'journey-platform-configuration',
+  'journey-content-workflow',
+  'journey-questionnaire-onboarding',
+  'journey-auth-session',
+  'journey-studio-import'
 ];
 
 function fileExists(filePath) {
