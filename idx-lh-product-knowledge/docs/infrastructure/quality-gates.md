@@ -6,17 +6,17 @@
 
 Copilot writes the first draft. The toolchain below catches issues **before they reach review**:
 
-| Layer | Tool | Catches | When |
-|-------|------|---------|------|
-| **Editor** | ESLint + `jsx-a11y` | WCAG violations in JSX | On save |
-| **Editor** | axe Accessibility Linter | Runtime a11y issues | On save |
-| **Editor** | Semgrep | Insecure patterns, code smells | On save |
-| **CI** | Semgrep CI | OWASP Top 10, injection, XSS | PR gate |
-| **CI** | Snyk | Vulnerable deps, IaC misconfig | PR gate |
-| **CI** | ESLint | Lint regressions | PR gate |
-| **CI** | TypeScript | Type errors | PR gate |
-| **Pre-merge** | Lighthouse CI | Performance ≥ 80, A11y ≥ 90 | PR gate |
-| **Pre-merge** | Edge DevTools | Runtime a11y audit | Manual spot-check |
+| Layer         | Tool                     | Catches                        | When              |
+| ------------- | ------------------------ | ------------------------------ | ----------------- |
+| **Editor**    | ESLint + `jsx-a11y`      | WCAG violations in JSX         | On save           |
+| **Editor**    | axe Accessibility Linter | Runtime a11y issues            | On save           |
+| **Editor**    | Semgrep                  | Insecure patterns, code smells | On save           |
+| **CI**        | Semgrep CI               | OWASP Top 10, injection, XSS   | PR gate           |
+| **CI**        | Snyk                     | Vulnerable deps, IaC misconfig | PR gate           |
+| **CI**        | ESLint                   | Lint regressions               | PR gate           |
+| **CI**        | TypeScript               | Type errors                    | PR gate           |
+| **Pre-merge** | Lighthouse CI            | Performance ≥ 80, A11y ≥ 90    | PR gate           |
+| **Pre-merge** | Edge DevTools            | Runtime a11y audit             | Manual spot-check |
 
 ## Tool-by-Tool Configuration
 
@@ -27,6 +27,7 @@ Copilot writes the first draft. The toolchain below catches issues **before they
 **Config:** `eslint.config.js` (flat config, ESLint 9+)
 
 **Key rules enabled:**
+
 - `jsx-a11y/alt-text` — images must have alt text
 - `jsx-a11y/anchor-is-valid` — anchors need valid href
 - `jsx-a11y/click-events-have-key-events` — click handlers need keyboard equivalent
@@ -36,6 +37,7 @@ Copilot writes the first draft. The toolchain below catches issues **before they
 - `react-hooks/exhaustive-deps` — dependency array completeness
 
 **npm scripts:**
+
 ```bash
 npm run lint          # full lint check
 npm run lint:fix      # auto-fix what's possible
@@ -48,6 +50,7 @@ npm run lint:fix      # auto-fix what's possible
 **Setup:** Install VS Code extension `deque-systems.vscode-axe-linter`
 
 **What it catches:**
+
 - Color contrast failures (WCAG 1.4.3)
 - Missing ARIA roles and labels
 - Invalid ARIA attribute values
@@ -71,6 +74,7 @@ npm run lint:fix      # auto-fix what's possible
 | `p/sql-injection` | SQL injection via string concat |
 
 **npm scripts:**
+
 ```bash
 npm run security:scan    # full Semgrep scan
 ```
@@ -82,16 +86,19 @@ npm run security:scan    # full Semgrep scan
 **Config:** `.snyk` policy file at project root
 
 **What it scans:**
+
 - `package.json` / `package-lock.json` — known CVEs in dependencies
 - `Dockerfile` — base image vulnerabilities, misconfig
 - `nginx.conf.example` — proxy misconfig
 
 **npm scripts:**
+
 ```bash
 npm run security:deps    # Snyk dependency test
 ```
 
 **Severity thresholds:**
+
 - **Block merge:** Critical or High severity with known exploit
 - **Warn:** Medium severity
 - **Info:** Low severity (logged, not blocking)
@@ -111,6 +118,7 @@ npm run security:deps    # Snyk dependency test
 | SEO | 80 | 90+ |
 
 **Audited pages:**
+
 - `/` (landing)
 - `/dashboard` (learner portal)
 - `/admin` (admin console)
@@ -123,6 +131,7 @@ npm run security:deps    # Snyk dependency test
 **Usage:** Open Edge DevTools → Issues tab → filter by Accessibility
 
 **When to use:**
+
 - Before merging UI-heavy PRs
 - After a11y fixes to verify resolution
 - Sprint-end quality audit
@@ -153,26 +162,26 @@ See [ci-cd-pipeline.md](ci-cd-pipeline.md) for the full GitHub Actions workflow.
 
 Recommended extensions configured in `.vscode/extensions.json`:
 
-| Extension | Purpose |
-|-----------|---------|
-| `dbaeumer.vscode-eslint` | ESLint in-editor |
-| `deque-systems.vscode-axe-linter` | axe a11y linter |
-| `Semgrep.semgrep` | Semgrep in-editor |
-| `snyk-security.snyk-vulnerability-scanner` | Snyk in-editor |
-| `ms-edgedevtools.vscode-edge-devtools` | Edge DevTools |
+| Extension                                  | Purpose           |
+| ------------------------------------------ | ----------------- |
+| `dbaeumer.vscode-eslint`                   | ESLint in-editor  |
+| `deque-systems.vscode-axe-linter`          | axe a11y linter   |
+| `Semgrep.semgrep`                          | Semgrep in-editor |
+| `snyk-security.snyk-vulnerability-scanner` | Snyk in-editor    |
+| `ms-edgedevtools.vscode-edge-devtools`     | Edge DevTools     |
 
 Settings configured for lint-on-save in `.vscode/settings.json`.
 
 ## WCAG 2.1 AA Compliance Checklist
 
-| Principle | Guideline | Tool Coverage |
-|-----------|-----------|---------------|
-| Perceivable | 1.1 Text Alternatives | jsx-a11y `alt-text`, axe |
-| Perceivable | 1.3 Adaptable | axe, Lighthouse |
-| Perceivable | 1.4 Distinguishable | axe (contrast), Lighthouse |
-| Operable | 2.1 Keyboard Accessible | jsx-a11y `click-events-have-key-events` |
-| Operable | 2.4 Navigable | axe, Lighthouse |
-| Understandable | 3.1 Readable | Lighthouse (lang attr) |
-| Understandable | 3.2 Predictable | jsx-a11y `no-autofocus` |
-| Understandable | 3.3 Input Assistance | jsx-a11y `label-has-associated-control` |
-| Robust | 4.1 Compatible | axe (ARIA validation) |
+| Principle      | Guideline               | Tool Coverage                           |
+| -------------- | ----------------------- | --------------------------------------- |
+| Perceivable    | 1.1 Text Alternatives   | jsx-a11y `alt-text`, axe                |
+| Perceivable    | 1.3 Adaptable           | axe, Lighthouse                         |
+| Perceivable    | 1.4 Distinguishable     | axe (contrast), Lighthouse              |
+| Operable       | 2.1 Keyboard Accessible | jsx-a11y `click-events-have-key-events` |
+| Operable       | 2.4 Navigable           | axe, Lighthouse                         |
+| Understandable | 3.1 Readable            | Lighthouse (lang attr)                  |
+| Understandable | 3.2 Predictable         | jsx-a11y `no-autofocus`                 |
+| Understandable | 3.3 Input Assistance    | jsx-a11y `label-has-associated-control` |
+| Robust         | 4.1 Compatible          | axe (ARIA validation)                   |
