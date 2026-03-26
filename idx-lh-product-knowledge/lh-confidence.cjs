@@ -106,6 +106,9 @@ function scoreInfrastructure() {
 function scoreServices() {
   const documented = [];
   const missing = [];
+  const SERVICE_SUBDIRS = ['api', 'architecture', 'screens', 'deployment'];
+  let subdirCount = 0;
+  let subdirTotal = 0;
   
   for (const mod of ALL_MODULES) {
     const file = path.join(DOCS_ROOT, 'services', mod, 'README.md');
@@ -114,17 +117,26 @@ function scoreServices() {
     } else {
       missing.push(mod);
     }
+    // Check subdirectory structure
+    for (const sub of SERVICE_SUBDIRS) {
+      subdirTotal++;
+      if (fileExists(path.join(DOCS_ROOT, 'services', mod, sub, 'README.md'))) {
+        subdirCount++;
+      }
+    }
   }
   
-  let coverage = (documented.length / ALL_MODULES.length) * 80;
+  // 50% for top-level READMEs, 30% for subdirs, 20% for API registry
+  let score = (documented.length / ALL_MODULES.length) * 50;
+  score += (subdirCount / subdirTotal) * 30;
 
   // Bonus: API registry
   const registry = path.join(DOCS_ROOT, 'services', 'API_REGISTRY.md');
-  if (fileExists(registry)) coverage += 20;
+  if (fileExists(registry)) score += 20;
 
   return {
-    score: Math.min(Math.round(coverage), 100),
-    detail: `${documented.length}/${ALL_MODULES.length} modules documented` + (fileExists(registry) ? ', API registry ✓' : ''),
+    score: Math.min(Math.round(score), 100),
+    detail: `${documented.length}/${ALL_MODULES.length} modules, ${subdirCount}/${subdirTotal} subdirs` + (fileExists(registry) ? ', API registry ✓' : ''),
     documented,
     missing
   };
@@ -135,21 +147,40 @@ function scoreDatabases() {
   if (!fileExists(file)) return { score: 0, detail: 'Missing databases/README.md' };
   
   const content = fs.readFileSync(file, 'utf-8');
-  let score = 30; // base for existing
+  let score = 20; // base for existing
   
   // Count table entries (lines starting with | that contain table names)
   const tableLines = content.split('\n').filter(l => l.match(/^\|\s*`?\w+`?\s*\|/));
-  if (tableLines.length > 50) score += 30;
-  else if (tableLines.length > 20) score += 20;
-  else if (tableLines.length > 0) score += 10;
+  if (tableLines.length > 50) score += 20;
+  else if (tableLines.length > 20) score += 15;
+  else if (tableLines.length > 0) score += 5;
   
   // Check for domain grouping
-  if (content.includes('###')) score += 20;
+  if (content.includes('###')) score += 10;
   
   // Check for migration history
-  if (content.includes('Migration') || content.includes('migration')) score += 20;
+  if (content.includes('Migration') || content.includes('migration')) score += 10;
+
+  // Check for per-domain schema docs in postgresql/schemas/learnhub/
+  const schemaDir = path.join(DOCS_ROOT, 'databases', 'postgresql', 'schemas', 'learnhub');
+  const SCHEMA_DOMAINS = [
+    'core-lms', 'cms-content', 'cms-assessments', 'cms-taxonomy',
+    'credentials', 'org-hierarchy', 'simulations', 'learner-engagement',
+    'scorm', 'feedback', 'cms-rbac', 'system'
+  ];
+  let schemaCount = 0;
+  for (const domain of SCHEMA_DOMAINS) {
+    if (fileExists(path.join(schemaDir, `${domain}.md`))) schemaCount++;
+  }
+  // Schema index README
+  if (fileExists(path.join(schemaDir, 'README.md'))) score += 10;
+  // Per-domain schema docs worth 30%
+  score += (schemaCount / SCHEMA_DOMAINS.length) * 30;
   
-  return { score: Math.min(score, 100), detail: `${fileWordCount(file)} words, ~${tableLines.length} tables listed` };
+  return {
+    score: Math.min(Math.round(score), 100),
+    detail: `${fileWordCount(file)} words, ~${tableLines.length} tables, ${schemaCount}/${SCHEMA_DOMAINS.length} schema docs`
+  };
 }
 
 function scoreUI() {
@@ -158,23 +189,39 @@ function scoreUI() {
   
   const uiReadme = path.join(DOCS_ROOT, 'ui', 'README.md');
   if (fileExists(uiReadme)) {
-    score += 30;
+    score += 20;
     detail.push('Console overview ✓');
   }
   
+  // Legacy route files (still valid)
   const learnerRoutes = path.join(DOCS_ROOT, 'ui', 'routes', 'learner.md');
   if (fileExists(learnerRoutes)) {
-    score += 35;
+    score += 10;
     detail.push('Learner routes ✓');
   }
   
   const adminRoutes = path.join(DOCS_ROOT, 'ui', 'routes', 'admin-cms-instructor.md');
   if (fileExists(adminRoutes)) {
-    score += 35;
+    score += 10;
     detail.push('Admin/CMS/Instructor routes ✓');
   }
+
+  // Per-console screen docs (prescribed structure)
+  const CONSOLES = ['learner', 'admin', 'cms', 'instructor'];
+  let screenCount = 0;
+  let screenshotCount = 0;
+  for (const console of CONSOLES) {
+    if (fileExists(path.join(DOCS_ROOT, 'ui', 'screens', console, 'README.md'))) screenCount++;
+    if (fileExists(path.join(DOCS_ROOT, 'ui', 'screenshots', console, 'README.md'))) screenshotCount++;
+  }
+  // Screen docs worth 40%
+  score += (screenCount / CONSOLES.length) * 40;
+  if (screenCount > 0) detail.push(`${screenCount}/${CONSOLES.length} screen docs`);
+  // Screenshot placeholders worth 20%
+  score += (screenshotCount / CONSOLES.length) * 20;
+  if (screenshotCount > 0) detail.push(`${screenshotCount}/${CONSOLES.length} screenshot dirs`);
   
-  return { score, detail: detail.join(', ') };
+  return { score: Math.round(score), detail: detail.join(', ') };
 }
 
 function scoreJourneys() {
@@ -185,6 +232,10 @@ function scoreJourneys() {
   const registry = path.join(DOCS_ROOT, 'journeys', 'README.md');
   let registryExists = fileExists(registry);
   
+  // Check journey backlog
+  const backlog = path.join(DOCS_ROOT, 'journeys', 'JOURNEY-BACKLOG.md');
+  let backlogExists = fileExists(backlog);
+  
   for (const j of ALL_JOURNEYS) {
     const file = path.join(DOCS_ROOT, 'journeys', `${j}.md`);
     if (fileExists(file)) {
@@ -194,12 +245,13 @@ function scoreJourneys() {
     }
   }
   
-  let score = registryExists ? 20 : 0; // registry base
-  score += (documented.length / ALL_JOURNEYS.length) * 80;
+  let score = registryExists ? 15 : 0; // registry base
+  score += backlogExists ? 10 : 0; // backlog bonus
+  score += (documented.length / ALL_JOURNEYS.length) * 75;
   
   return {
     score: Math.round(score),
-    detail: `Registry: ${registryExists ? '✓' : '✗'}, ${documented.length}/${ALL_JOURNEYS.length} journeys documented`,
+    detail: `Registry: ${registryExists ? '✓' : '✗'}, Backlog: ${backlogExists ? '✓' : '✗'}, ${documented.length}/${ALL_JOURNEYS.length} journeys documented`,
     documented,
     missing
   };
