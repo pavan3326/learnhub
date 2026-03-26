@@ -15,6 +15,11 @@
 | `npm start` | Start production server |
 | `npm run check` | TypeScript type checking |
 | `npm run db:push` | Push Drizzle schema to database |
+| `npm run lint` | ESLint + jsx-a11y lint check |
+| `npm run lint:fix` | Auto-fix lint issues |
+| `npm run security:scan` | Semgrep SAST scan |
+| `npm run security:deps` | Snyk dependency vulnerability check |
+| `npm run lighthouse` | Lighthouse CI performance + a11y audit |
 
 ### Build Process (`script/build.ts`)
 
@@ -46,6 +51,131 @@ npm run build
 ---
 
 ## Deployment Architecture
+
+### Quality Gates (CI Pipeline)
+
+All PR branches run through these gates before merge is allowed:
+
+```
+  push / PR
+      │
+      ▼
+  ┌─────────┐
+  │ Checkout │
+  │ + Install│
+  └────┬─────┘
+       │
+  ┌────┴────┬──────────┬──────────┐
+  ▼         ▼          ▼          ▼
+tsc check  eslint   semgrep    snyk test
+  │         │ jsx-a11y   │         │
+  └────┬────┴──────────┴──────────┘
+       │
+       ▼
+  ┌──────────┐
+  │ Build    │
+  │ (Vite +  │
+  │ esbuild) │
+  └────┬─────┘
+       │
+       ▼
+  ┌──────────────┐
+  │ Lighthouse CI│
+  │ Perf ≥ 80   │
+  │ A11y ≥ 90   │
+  └────┬─────────┘
+       │
+       ▼
+  ✅ merge-ready
+```
+
+### GitHub Actions Workflow
+
+File: `.github/workflows/quality-gates.yml`
+
+```yaml
+name: Quality Gates
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run check        # TypeScript
+      - run: npm run lint          # ESLint + jsx-a11y
+
+  security-sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: returntocorp/semgrep-action@v1
+        with:
+          config: .semgrep.yml
+
+  security-deps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: snyk/actions/node@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          args: --severity-threshold=high
+
+  build:
+    needs: [lint-and-typecheck, security-sast, security-deps]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  lighthouse:
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm start &
+      - uses: treosh/lighthouse-ci-action@v12
+        with:
+          configPath: lighthouserc.json
+```
+
+### Tool Summary
+
+| Layer | Tool | Config File | Catches |
+|-------|------|-------------|---------|
+| Editor | ESLint + jsx-a11y | `eslint.config.js` | WCAG a11y, hooks, code quality |
+| Editor | axe Linter | VS Code extension | Runtime a11y (contrast, ARIA) |
+| Editor | Semgrep | `.semgrep.yml` | OWASP, injection, code smells |
+| CI | Semgrep | `.semgrep.yml` | SAST security gate |
+| CI | Snyk | `.snyk` | Vulnerable deps, Dockerfile |
+| CI | Lighthouse | `lighthouserc.json` | Perf ≥80, A11y ≥90 |
+| Manual | Edge DevTools | — | Runtime a11y spot-check |
+
+> Full toolchain details: [quality-gates.md](quality-gates.md)
+
+---
 
 ### Container Deployment (Docker)
 

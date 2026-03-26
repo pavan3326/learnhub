@@ -1,0 +1,23 @@
+{
+  "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit"
+  },
+  "eslint.validate": [
+    "javascript",
+    "javascriptreact",
+    "typescript",
+    "typescriptreact"
+  ],
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "axe-linter.rules": [
+    "wcag2a",
+    "wcag2aa",
+    "best-practice"
+  ],
+  "semgrep.scan.onSave": true,
+  "files.exclude": {
+    "dist": true,
+    "node_modules": true
+  }
+}

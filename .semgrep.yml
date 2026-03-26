@@ -1,0 +1,26 @@
+rules:
+  # OWASP Top 10
+  - p/owasp-top-ten
+
+  # Language-specific
+  - p/javascript
+  - p/typescript
+  - p/react
+  - p/nodejs
+  - p/express
+
+  # Injection
+  - p/sql-injection
+
+paths:
+  include:
+    - client/src
+    - server
+    - shared
+
+  exclude:
+    - node_modules
+    - dist
+    - migrations
+    - "*.cjs"
+    - "SCORM Zip Samples"

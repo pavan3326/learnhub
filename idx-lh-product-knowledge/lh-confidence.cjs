@@ -99,8 +99,12 @@ function scoreInfrastructure() {
   // Bonus: CI/CD pipeline doc
   const cicd = path.join(DOCS_ROOT, 'infrastructure', 'ci-cd-pipeline.md');
   if (fileExists(cicd)) score += 20;
+
+  // Bonus: quality gates doc
+  const qualityGates = path.join(DOCS_ROOT, 'infrastructure', 'quality-gates.md');
+  if (fileExists(qualityGates)) score += 15;
   
-  return { score: Math.min(score, 100), detail: `${fileWordCount(file)} words` + (fileExists(errorCatalog) ? ', errors ✓' : '') + (fileExists(cicd) ? ', CI/CD ✓' : '') };
+  return { score: Math.min(score, 100), detail: `${fileWordCount(file)} words` + (fileExists(errorCatalog) ? ', errors ✓' : '') + (fileExists(cicd) ? ', CI/CD ✓' : '') + (fileExists(qualityGates) ? ', quality-gates ✓' : '') };
 }
 
 function scoreServices() {

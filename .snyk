@@ -1,0 +1,19 @@
+# Snyk policy file — https://snyk.io/docs/using-snyk/
+version: v1.25.0
+language-settings:
+  javascript:
+    manifest-file: package.json
+
+# Severity threshold: fail on high or critical
+severity-threshold: high
+
+# Paths to scan
+include:
+  - package.json
+  - Dockerfile
+
+# Ignored vulnerabilities (add with justification when needed)
+ignore: {}
+
+# Patches applied by Snyk
+patch: {}

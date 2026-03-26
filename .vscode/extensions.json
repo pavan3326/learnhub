@@ -1,0 +1,12 @@
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "deque-systems.vscode-axe-linter",
+    "Semgrep.semgrep",
+    "snyk-security.snyk-vulnerability-scanner",
+    "ms-edgedevtools.vscode-edge-devtools",
+    "esbenp.prettier-vscode",
+    "bradlc.vscode-tailwindcss",
+    "GitHub.copilot"
+  ]
+}
