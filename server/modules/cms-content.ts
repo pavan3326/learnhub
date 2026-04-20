@@ -36,7 +36,7 @@ export function registerCmsContentRoutes(app: Express) {
       
       const { accessContext } = authResult;
       const dataScope = accessContext.entitlements?.data?.scope || "own";
-      let products;
+      let products: any[];
       
       // Super admins see all products
       if (dataScope === "global") {

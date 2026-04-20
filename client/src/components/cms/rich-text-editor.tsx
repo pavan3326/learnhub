@@ -161,7 +161,7 @@ export function RichTextEditor({ content, onChange, placeholder = 'Start writing
       }),
     ],
     content,
-    onUpdate: ({ editor }) => {
+    onUpdate: ({ editor }: { editor: any }) => {
       onChange(editor.getHTML());
     },
     editorProps: {

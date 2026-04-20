@@ -142,6 +142,7 @@ export function registerObjectStorageRoutes(app: Express): void {
 
         if (storageProvider === "gcs") {
           // Upload to GCS bucket server-side
+          // eslint-disable-next-line @typescript-eslint/no-require-imports
           const { Storage } = require("@google-cloud/storage");
           const gcsClient = new Storage({
             projectId: process.env.GCS_PROJECT_ID,

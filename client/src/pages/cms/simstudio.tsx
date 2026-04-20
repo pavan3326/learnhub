@@ -138,7 +138,7 @@ function AIGenerateDialog({ open, onClose, onGenerated }: {
       try {
         const jsonMatch = msg.match(/\d+:\s*(\{.*\})/);
         if (jsonMatch) description = JSON.parse(jsonMatch[1]).error || msg;
-      } catch {}
+      } catch { /* ignore parse error */ }
       toast({ title: "Error", description, variant: "destructive" });
       setStep("select-images");
     },

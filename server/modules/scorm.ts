@@ -80,7 +80,7 @@ export function registerScormRoutes(app: Express) {
       if (packageId.startsWith("asset:")) {
         const assetId = packageId.slice(6);
         // Check if already processed
-        let existing = await storage.getScormPackageByAssetId(assetId);
+        const existing = await storage.getScormPackageByAssetId(assetId);
         if (existing && existing.status === "ready") {
           packageId = existing.packageId;
         } else {
@@ -286,7 +286,7 @@ export function registerScormRoutes(app: Express) {
   app.get("/api/scorm-content/:packageId/*", async (req, res) => {
     try {
       const { packageId } = req.params;
-      const filePath = req.params[0] || ""; // everything after packageId/
+      const filePath = (req.params as any)[0] || ""; // everything after packageId/
 
       const pkg = await storage.getScormPackage(packageId);
       if (!pkg || pkg.status !== "ready") {

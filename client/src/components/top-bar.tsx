@@ -17,8 +17,15 @@ import { useAuth } from "@/lib/auth-context";
 import { useLocation } from "wouter";
 import { formatDistanceToNow } from "date-fns";
 
+interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
+
 interface TopBarProps {
   title?: string;
+  subtitle?: string;
+  breadcrumbs?: BreadcrumbItem[];
   showSearch?: boolean;
 }
 
@@ -32,7 +39,7 @@ const typeIcons: Record<string, string> = {
   new_content: "✨",
 };
 
-export function TopBar({ title, showSearch = true }: TopBarProps) {
+export function TopBar({ title, subtitle, breadcrumbs, showSearch = true }: TopBarProps) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
@@ -44,7 +51,7 @@ export function TopBar({ title, showSearch = true }: TopBarProps) {
     enabled: !!user,
   });
 
-  const markAllRead = useMutation({
+  const markAllRead = useMutation<unknown, unknown, void>({
     mutationFn: () => apiRequest("PATCH", "/api/notifications/mark-all-read"),
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ["/api/notifications"] });
@@ -67,7 +74,7 @@ export function TopBar({ title, showSearch = true }: TopBarProps) {
     },
   });
 
-  const markOneRead = useMutation({
+  const markOneRead = useMutation<unknown, unknown, string>({
     mutationFn: (id: string) => apiRequest("PATCH", `/api/notifications/${id}/read`),
     onMutate: async (id: string) => {
       await queryClient.cancelQueries({ queryKey: ["/api/notifications"] });

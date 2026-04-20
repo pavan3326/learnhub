@@ -1936,7 +1936,7 @@ export async function registerRoutes(
       const offset = parseInt(req.query.offset as string) || 0;
       const unreadOnly = req.query.unread === "true";
 
-      let query = db.select().from(notifications)
+      const query = db.select().from(notifications)
         .where(unreadOnly
           ? and(eq(notifications.userId, userId), eq(notifications.isRead, false))
           : eq(notifications.userId, userId))
@@ -7039,7 +7039,7 @@ export async function registerRoutes(
       
       // For authenticated users, check which assessments they've passed
       const userId = req.headers["x-user-id"] as string;
-      let assessmentResults: Record<string, { passed: boolean; attemptId?: string }> = {};
+      const assessmentResults: Record<string, { passed: boolean; attemptId?: string }> = {};
       if (userId && pathAssessments.length > 0) {
         for (const pa of pathAssessments) {
           const attempts = await storage.getAssessmentAttempts(userId, pa.assessmentId);
@@ -10224,7 +10224,7 @@ export async function registerRoutes(
       if (packageId.startsWith("asset:")) {
         const assetId = packageId.slice(6);
         // Check if already processed
-        let existing = await storage.getScormPackageByAssetId(assetId);
+        const existing = await storage.getScormPackageByAssetId(assetId);
         if (existing && existing.status === "ready") {
           packageId = existing.packageId;
         } else {
@@ -11462,7 +11462,7 @@ export async function registerRoutes(
       const authResult = await requireSystemRole(req, res, ["admin", "author"]);
       if (!authResult) return;
       const type = req.query.type as string | undefined;
-      let query = db.select().from(cmsQuestionnaires).orderBy(cmsQuestionnaires.updatedAt);
+      const query = db.select().from(cmsQuestionnaires).orderBy(cmsQuestionnaires.updatedAt);
       const all = await query;
       const filtered = type ? all.filter(q => q.questionnaireType === type) : all;
       res.json(filtered);

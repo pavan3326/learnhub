@@ -239,7 +239,7 @@ export class ObjectStorageService {
       }
       
       // GCS/Replit download
-      const [metadata] = await file.getMetadata();
+      const [metadata] = await (file as any).getMetadata();
       const aclPolicy = await getObjectAclPolicy(file);
       const isPublic = aclPolicy?.visibility === "public";
       

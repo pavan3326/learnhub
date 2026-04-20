@@ -220,7 +220,7 @@ function Funnel({ data }: { data: { label: string; value: number; color: string 
 }
 
 // ─── Overview Tab ───────────────────────────────────────────────────
-function OverviewTab({ data, onDrillDown, period, onPeriodChange }: { data: AdoptionOverview; onDrillDown: () => void; period: string; onPeriodChange: (p: string) => void }) {
+function OverviewTab({ data, onDrillDown, period, onPeriodChange }: { data: AdoptionOverview; onDrillDown: () => void; period: string; onPeriodChange: (p: "7d" | "30d" | "90d") => void }) {
   const l = data.learners;
   const e = data.enrollments;
   const u = data.units;

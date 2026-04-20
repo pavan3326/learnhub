@@ -107,7 +107,7 @@ export async function setObjectAclPolicy(
   objectFile: File,
   aclPolicy: ObjectAclPolicy,
 ): Promise<void> {
-  const [exists] = await objectFile.exists();
+  const [exists] = await (objectFile as any).exists();
   if (!exists) {
     throw new Error(`Object not found: ${objectFile.name}`);
   }
@@ -123,7 +123,7 @@ export async function setObjectAclPolicy(
 export async function getObjectAclPolicy(
   objectFile: File,
 ): Promise<ObjectAclPolicy | null> {
-  const [metadata] = await objectFile.getMetadata();
+  const [metadata] = await (objectFile as any).getMetadata();
   const aclPolicy = metadata?.metadata?.[ACL_POLICY_METADATA_KEY];
   if (!aclPolicy) {
     return null;

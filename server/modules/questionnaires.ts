@@ -18,7 +18,7 @@ export function registerQuestionnairesRoutes(app: Express) {
       const authResult = await requireSystemRole(req, res, ["admin", "author"]);
       if (!authResult) return;
       const type = req.query.type as string | undefined;
-      let query = db.select().from(cmsQuestionnaires).orderBy(cmsQuestionnaires.updatedAt);
+      const query = db.select().from(cmsQuestionnaires).orderBy(cmsQuestionnaires.updatedAt);
       const all = await query;
       const filtered = type ? all.filter(q => q.questionnaireType === type) : all;
       res.json(filtered);

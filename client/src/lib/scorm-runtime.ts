@@ -344,7 +344,7 @@ export class ScormRuntime {
 
     let seconds = t1.s + t2.s;
     let minutes = t1.m + t2.m + Math.floor(seconds / 60);
-    let hours = t1.h + t2.h + Math.floor(minutes / 60);
+    const hours = t1.h + t2.h + Math.floor(minutes / 60);
     seconds = seconds % 60;
     minutes = minutes % 60;
 

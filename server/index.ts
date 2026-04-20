@@ -251,7 +251,7 @@ app.use(async (req: Request, res: Response, next: NextFunction) => {
         (req as any).authenticatedUserId = headerUserId;
         return next();
       }
-    } catch {}
+    } catch { /* ignore auth parse error */ }
   }
 
   // No valid auth — reject

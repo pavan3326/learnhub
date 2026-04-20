@@ -1724,7 +1724,7 @@ export function registerAdminRoutes(app: Express) {
       logAudit({
         req,
         userId: authResult.userId,
-        userName: authResult.user?.name,
+        userName: (authResult.accessContext as any)?.name,
         action: "reset_assessment_attempt",
         entityType: "assessment_attempt",
         entityId: attemptId,

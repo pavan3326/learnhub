@@ -532,7 +532,7 @@ function CodeBlock({ data }: { data: any }) {
       <div className="overflow-x-auto bg-zinc-900 dark:bg-zinc-950">
         <table className="w-full border-collapse">
           <tbody>
-            {lines.map((line, idx) => (
+            {lines.map((line: any, idx: number) => (
               <tr key={idx} className="hover:bg-white/5">
                 {showLineNumbers && (
                   <td className="text-right px-3 py-0 select-none text-zinc-600 text-xs font-mono border-r border-zinc-800"
@@ -1008,7 +1008,7 @@ function getPersistedSteps(unitId: string): number[] {
   } catch { return []; }
 }
 function persistSteps(unitId: string, steps: number[]) {
-  try { localStorage.setItem(`unit-steps-${unitId}`, JSON.stringify(steps)); } catch {}
+  try { localStorage.setItem(`unit-steps-${unitId}`, JSON.stringify(steps)); } catch { /* ignore storage error */ }
 }
 
 export default function LearnerUnitViewer() {

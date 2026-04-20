@@ -210,7 +210,7 @@ export function registerFeedbackRoutes(app: Express) {
       // Check account age
       const user = await storage.getUser(userId);
       if (!user) return res.status(404).json({ error: "User not found" });
-      const accountAgeDays = (Date.now() - new Date(user.createdAt).getTime()) / (1000 * 60 * 60 * 24);
+      const accountAgeDays = (Date.now() - new Date(user.createdAt!).getTime()) / (1000 * 60 * 60 * 24);
       if (accountAgeDays < minDays) {
         return res.json({ eligible: false, reason: "account_too_new" });
       }

@@ -355,7 +355,7 @@ export function MediaPicker({
                 maxNumberOfFiles={1}
                 maxFileSize={104857600}
                 onGetUploadParameters={getUploadParameters}
-                onComplete={handleUploadComplete}
+                onComplete={handleUploadComplete as any}
               >
                 <Upload className="h-4 w-4 mr-2" />
                 Choose File

@@ -488,7 +488,7 @@ export default function CMSBadgeDetail() {
         </CardHeader>
         <CardContent>
           <MediaPicker
-            value={badge.iconAssetId || undefined}
+            value={badge.iconAssetId ? { assetId: badge.iconAssetId, type: "asset" } : undefined}
             onChange={handleIconChange}
             accept={["image"]}
             placeholder="Upload badge icon image"

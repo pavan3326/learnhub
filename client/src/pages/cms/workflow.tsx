@@ -104,7 +104,7 @@ export default function CMSWorkflow() {
                     )}
                     <div className="flex items-center gap-1 text-xs text-muted-foreground mt-2">
                       <Clock className="h-3 w-3" />
-                      {format(new Date(event.createdAt), "MMM d, yyyy 'at' h:mm a")}
+                      {event.createdAt ? format(new Date(event.createdAt), "MMM d, yyyy 'at' h:mm a") : "—"}
                     </div>
                   </div>
                 </div>

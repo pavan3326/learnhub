@@ -1,3 +1,4 @@
+import React from "react";
 import { Button } from "@/components/ui/button";
 import { LucideIcon, BookOpen, Users, BarChart3, FolderOpen, ArrowRight } from "lucide-react";
 
@@ -14,6 +15,7 @@ interface EmptyStateProps {
   description: string;
   actionLabel?: string;
   onAction?: () => void;
+  action?: React.ReactNode;
   variant?: "default" | "courses" | "users" | "reports" | "files";
   /** Contextual suggestions shown as action cards below the description */
   suggestions?: Suggestion[];
@@ -96,6 +98,7 @@ export function EmptyState({
   description,
   actionLabel,
   onAction,
+  action,
   variant = "default",
   suggestions,
 }: EmptyStateProps) {
@@ -138,6 +141,7 @@ export function EmptyState({
           {actionLabel}
         </Button>
       )}
+      {action}
     </div>
   );
 }

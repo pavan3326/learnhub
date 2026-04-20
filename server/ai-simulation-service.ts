@@ -302,7 +302,7 @@ Create a simulation using these images as step screenshots. Map each selected im
     }
   } catch (dbError: any) {
     // Clean up the partially-created simulation so orphan records don't accumulate
-    try { await storage.deleteSimulation(simulation.simulationId); } catch {}
+    try { await storage.deleteSimulation(simulation.simulationId); } catch { /* ignore cleanup error */ }
     throw new Error(`Failed to save generated simulation: ${dbError.message}`);
   }
 

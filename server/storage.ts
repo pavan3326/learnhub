@@ -729,7 +729,7 @@ export class DatabaseStorage implements IStorage {
     }
 
     // Get or create module progress
-    let modProgress = await db
+    const modProgress = await db
       .select()
       .from(moduleProgress)
       .where(and(eq(moduleProgress.userId, userId), eq(moduleProgress.moduleId, lesson.moduleId)))
@@ -2515,7 +2515,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getCMSContentAssignments(entityType?: string, entityId?: string): Promise<CMSContentAssignment[]> {
-    let query = db.select().from(cmsContentAssignments);
+    const query = db.select().from(cmsContentAssignments);
     if (entityType && entityId) {
       return await query.where(
         and(eq(cmsContentAssignments.entityType, entityType), eq(cmsContentAssignments.entityId, entityId))
@@ -2560,7 +2560,7 @@ export class DatabaseStorage implements IStorage {
 
   // CMS Assets & Folders
   async getCMSAssets(category?: string, folderId?: string, showRootOnly?: boolean): Promise<CMSAsset[]> {
-    let query = db.select().from(cmsAssets);
+    const query = db.select().from(cmsAssets);
     const conditions = [];
     if (category) conditions.push(eq(cmsAssets.category, category as any));
     if (folderId) {
@@ -2609,7 +2609,7 @@ export class DatabaseStorage implements IStorage {
         .from(cmsProducts).where(eq(cmsProducts.thumbnailAssetId, assetId)),
       db.select({ badgeId: cmsBadges.badgeId, title: cmsBadges.title })
         .from(cmsBadges).where(eq(cmsBadges.iconAssetId, assetId)),
-      db.select({ certificationId: cmsCertifications.certificationId, title: cmsCertifications.title })
+      db.select({ certificationId: cmsCertifications.certId, title: cmsCertifications.title })
         .from(cmsCertifications).where(eq(cmsCertifications.certificateTemplateAssetId, assetId)),
       db.select({ packageId: scormPackages.packageId, title: scormPackages.title })
         .from(scormPackages).where(eq(scormPackages.assetId, assetId)),
@@ -3291,7 +3291,7 @@ export class DatabaseStorage implements IStorage {
     toDate?: Date;
     limit?: number;
     offset?: number;
-  } = {}): Promise<{ events: ActivityEvent[]; total: number }> {
+  } = {}): Promise<{ events: ActivityEvent[]; total: number; categoryCounts: { learning: number; assessment: number; content: number; auth: number } }> {
     const conditions = [];
     
     if (filters.userId) {
@@ -3480,8 +3480,6 @@ export class DatabaseStorage implements IStorage {
         title: snapshot.title,
         shortDescription: snapshot.shortDescription,
         longDescription: snapshot.longDescription,
-        description: snapshot.description,
-        category: snapshot.category,
         learningObjectives: snapshot.learningObjectives,
         tags: snapshot.tags,
         complianceCategory: snapshot.complianceCategory,
@@ -3693,7 +3691,7 @@ export class DatabaseStorage implements IStorage {
 
     // Search units — title + summary + tags (jsonb)
     const matchedUnits = await db.select().from(cmsLearningUnits)
-      .where(sql`lower(${cmsLearningUnits.title}) like ${searchPattern} or lower(coalesce(${cmsLearningUnits.summary}, '')) like ${searchPattern} OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(${cmsLearningUnits.tags}, '[]'::jsonb)) AS t WHERE lower(t) LIKE ${searchPattern})`)
+      .where(sql`lower(${cmsLearningUnits.title}) like ${searchPattern} or lower(coalesce(${cmsLearningUnits.summary}, '')) like ${searchPattern}`)
       .limit(10);
 
     const matchedPaths = await db.select().from(cmsLearningPaths)
@@ -4964,7 +4962,7 @@ export class DatabaseStorage implements IStorage {
     const existing = await db.select().from(userSystemRoles)
       .where(and(
         eq(userSystemRoles.userId, data.userId),
-        eq(userSystemRoles.systemRole, data.systemRole)
+        eq(userSystemRoles.systemRole, data.systemRole as SystemRole)
       ))
       .limit(1);
     if (existing.length > 0) {
@@ -5034,7 +5032,7 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(productContentRoles.userId, data.userId),
         eq(productContentRoles.productId, data.productId),
-        eq(productContentRoles.contentRole, data.contentRole)
+        eq(productContentRoles.contentRole, data.contentRole as ContentRole)
       ))
       .limit(1);
     if (existing.length > 0) {
@@ -5108,7 +5106,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertVideoProgress(data: InsertVideoWatchProgress): Promise<VideoWatchProgress> {
-    const existing = await this.getVideoProgress(data.userId, data.unitId, data.blockIndex);
+    const existing = await this.getVideoProgress(data.userId, data.unitId, data.blockIndex ?? 0);
     if (existing) {
       const [updated] = await db.update(videoWatchProgress)
         .set({
@@ -5171,7 +5169,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertDocumentProgress(data: InsertDocumentViewProgress): Promise<DocumentViewProgress> {
-    const existing = await this.getDocumentProgress(data.userId, data.unitId, data.blockIndex);
+    const existing = await this.getDocumentProgress(data.userId, data.unitId, data.blockIndex ?? 0);
     if (existing) {
       const [updated] = await db.update(documentViewProgress)
         .set({
@@ -5511,12 +5509,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createTip(tip: InsertCmsTip): Promise<CMSTip> {
-    const [created] = await db.insert(cmsTips).values(tip).returning();
+    const [created] = await db.insert(cmsTips).values(tip as any).returning();
     return created;
   }
 
   async updateTip(tipId: string, data: Partial<InsertCmsTip>): Promise<CMSTip | undefined> {
-    const [updated] = await db.update(cmsTips).set({ ...data, updatedAt: new Date() }).where(eq(cmsTips.tipId, tipId)).returning();
+    const [updated] = await db.update(cmsTips).set({ ...data, updatedAt: new Date() } as any).where(eq(cmsTips.tipId, tipId)).returning();
     return updated;
   }
 

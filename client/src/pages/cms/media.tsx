@@ -434,7 +434,7 @@ export default function CMSMedia() {
             maxNumberOfFiles={10}
             maxFileSize={104857600}
             onGetUploadParameters={getUploadParameters}
-            onComplete={handleUploadComplete}
+            onComplete={handleUploadComplete as any}
             buttonClassName="gap-2"
           >
             <Upload className="h-4 w-4" />

@@ -54,7 +54,7 @@ export function registerNotificationsRoutes(app: Express) {
       const offset = parseInt(req.query.offset as string) || 0;
       const unreadOnly = req.query.unread === "true";
 
-      let query = db.select().from(notifications)
+      const query = db.select().from(notifications)
         .where(unreadOnly
           ? and(eq(notifications.userId, userId), eq(notifications.isRead, false))
           : eq(notifications.userId, userId))

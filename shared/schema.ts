@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, pgSchema, text, varchar, integer, boolean, timestamp, uuid, date, jsonb, bigint, serial, real } from "drizzle-orm/pg-core";
+import { pgSchema, text, varchar, integer, boolean, timestamp, uuid, date, jsonb, bigint, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -1001,6 +1001,7 @@ export interface CMSProductWithFullContent extends CMSProduct {
     orderIndex: number;
     units: (CMSLearningUnit & { orderIndex: number })[];
   })[];
+  moduleCount?: number;
 }
 
 export interface CMSLearningUnitWithBlocks extends CMSLearningUnit {
@@ -2199,7 +2200,7 @@ export type CmsStudioImport = typeof cmsStudioImports.$inferSelect;
 
 // 35) Configurable Questionnaires (onboarding + enrollment)
 export type QuestionnaireType = "onboarding" | "enrollment";
-export type QuestionType = "single_select" | "multi_select" | "slider" | "slider_group" | "number_slider";
+export type QuestionnaireQuestionType = "single_select" | "multi_select" | "slider" | "slider_group" | "number_slider";
 
 export const cmsQuestionnaires = learnhubSchema.table("cms_questionnaires", {
   questionnaireId: uuid("questionnaire_id").primaryKey().default(sql`gen_random_uuid()`),
@@ -2240,7 +2241,7 @@ export const cmsQuestionnaireQuestions = learnhubSchema.table("cms_questionnaire
   stepId: uuid("step_id").notNull().references(() => cmsQuestionnaireSteps.stepId, { onDelete: "cascade" }),
   questionText: text("question_text").notNull(),
   helpText: text("help_text"),
-  questionType: varchar("question_type", { length: 50 }).notNull().$type<QuestionType>(),
+  questionType: varchar("question_type", { length: 50 }).notNull().$type<QuestionnaireQuestionType>(),
   isRequired: boolean("is_required").default(false),
   orderIndex: integer("order_index").notNull().default(0),
   config: jsonb("config").default({}),

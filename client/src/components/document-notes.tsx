@@ -64,7 +64,7 @@ export function DocumentNotes({ unitId, blockIndex, currentPage, totalPages, onC
   const { data: notes = [], isLoading } = useQuery<DocumentNote[]>({
     queryKey: [`/api/learner/document-notes/${unitId}/${blockIndex}`],
     queryFn: async () => {
-      return apiRequest("GET", `/api/learner/document-notes/${unitId}/${blockIndex}`);
+      return apiRequest("GET", `/api/learner/document-notes/${unitId}/${blockIndex}`) as Promise<DocumentNote[]>;
     },
   });
 

@@ -47,8 +47,7 @@ export function registerLearnerCoreRoutes(app: Express) {
         profile: profile ? {
           id: profile.id,
           username: profile.username,
-          firstName: profile.firstName,
-          lastName: profile.lastName,
+          name: profile.name,
           email: profile.email,
           role: profile.role,
           avatarUrl: (profile as any).avatarUrl || null,
@@ -785,7 +784,7 @@ export function registerLearnerCoreRoutes(app: Express) {
       
       // For authenticated users, check which assessments they've passed
       const userId = req.headers["x-user-id"] as string;
-      let assessmentResults: Record<string, { passed: boolean; attemptId?: string }> = {};
+      const assessmentResults: Record<string, { passed: boolean; attemptId?: string }> = {};
       if (userId && pathAssessments.length > 0) {
         for (const pa of pathAssessments) {
           const attempts = await storage.getAssessmentAttempts(userId, pa.assessmentId);

@@ -56,7 +56,7 @@ export default function Notifications() {
     enabled: !!user,
   });
 
-  const markAllRead = useMutation({
+  const markAllRead = useMutation<unknown, unknown, void>({
     mutationFn: () => apiRequest("PATCH", "/api/notifications/mark-all-read"),
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ["/api/notifications"] });
@@ -80,7 +80,7 @@ export default function Notifications() {
     },
   });
 
-  const markOneRead = useMutation({
+  const markOneRead = useMutation<unknown, unknown, string>({
     mutationFn: (id: string) => apiRequest("PATCH", `/api/notifications/${id}/read`),
     onMutate: async (id: string) => {
       await queryClient.cancelQueries({ queryKey: ["/api/notifications"] });
@@ -105,7 +105,7 @@ export default function Notifications() {
     },
   });
 
-  const deleteNotification = useMutation({
+  const deleteNotification = useMutation<unknown, unknown, string>({
     mutationFn: (id: string) => apiRequest("DELETE", `/api/notifications/${id}`),
     onMutate: async (id: string) => {
       await queryClient.cancelQueries({ queryKey: ["/api/notifications"] });

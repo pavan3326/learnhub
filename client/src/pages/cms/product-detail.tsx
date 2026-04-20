@@ -68,6 +68,7 @@ interface CMSProduct {
   tags: string[];
   complianceCategory: string | null;
   validityDays: number | null;
+  estimatedDurationMins: number | null;
   status: string;
   version: number;
   createdAt: string;
@@ -717,7 +718,7 @@ export default function CMSProductDetail() {
               <img src={product.thumbnailUrl} alt="Thumbnail" loading="lazy" className="h-24 w-40 object-cover rounded-lg border" />
               {isEditing && (
                 <MediaPicker
-                  value={product.thumbnailAssetId || undefined}
+                  value={product.thumbnailAssetId ? { assetId: product.thumbnailAssetId, type: "asset" } : undefined}
                   onChange={handleThumbnailChange}
                   accept={["image"]}
                   placeholder="Change thumbnail"

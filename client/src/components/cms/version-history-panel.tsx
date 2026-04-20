@@ -43,7 +43,7 @@ interface ContentVersion {
 }
 
 interface VersionHistoryPanelProps {
-  entityType: "product" | "module" | "unit" | "path" | "assessment";
+  entityType: "product" | "module" | "unit" | "path" | "assessment" | "certification";
   entityId: string;
   currentData?: Record<string, any>;
   onRestore?: () => void;

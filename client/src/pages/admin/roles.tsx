@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
 
 interface Permission {
   id: string;
@@ -79,28 +80,13 @@ export default function RolesPermissions() {
   const roles = buildRoles(userCounts ?? {});
   const [selectedRoleId, setSelectedRoleId] = useState("admin");
   const selectedRole = roles.find(r => r.id === selectedRoleId) || roles[0];
+  const { toast } = useToast();
 
-  const handlePermissionToggle = (permissionId: string) => {
-    if (selectedRole.isSystemRole && selectedRole.id === "admin") {
-      toast({
-        title: "Cannot modify",
-        description: "Administrator permissions cannot be changed.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const updatedPermissions = selectedRole.permissions.map((p) =>
-      p.id === permissionId ? { ...p, enabled: !p.enabled } : p
-    );
-
-    const updatedRole = { ...selectedRole, permissions: updatedPermissions };
-    setSelectedRole(updatedRole);
-    setRoles(roles.map((r) => (r.id === selectedRole.id ? updatedRole : r)));
-
+  const handlePermissionToggle = (_permissionId: string) => {
     toast({
-      title: "Permission updated",
-      description: "The permission has been updated successfully.",
+      title: "Cannot modify",
+      description: "System role permissions are read-only.",
+      variant: "destructive",
     });
   };
 

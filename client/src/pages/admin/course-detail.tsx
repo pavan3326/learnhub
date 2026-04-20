@@ -37,10 +37,10 @@ const courseSettingsSchema = z.object({
   title: z.string().min(1, "Title is required"),
   description: z.string().optional(),
   category: z.string().optional(),
-  level: z.enum(["beginner", "intermediate", "advanced"]).optional(),
-  duration: z.number().optional(),
-  enrollmentMode: z.enum(["mandatory", "self-enroll", "request"]),
-  isEnabled: z.boolean(),
+  difficultyLevel: z.string().optional(),
+  durationMinutes: z.number().optional(),
+  enrollmentMode: z.enum(["self_paced", "instructor_led", "cohort_based"]),
+  isPublished: z.boolean(),
 });
 
 type CourseSettingsForm = z.infer<typeof courseSettingsSchema>;
@@ -81,10 +81,10 @@ export default function AdminCourseDetail() {
       title: course.title,
       description: course.description || "",
       category: course.category || "",
-      level: course.level as any,
-      duration: course.duration || undefined,
-      enrollmentMode: (course.enrollmentMode as any) || "mandatory",
-      isEnabled: course.isEnabled ?? true,
+      difficultyLevel: course.difficultyLevel || undefined,
+      durationMinutes: course.durationMinutes || undefined,
+      enrollmentMode: course.enrollmentMode || "self_paced",
+      isPublished: course.isPublished ?? true,
     } : undefined,
   });
 
@@ -187,7 +187,7 @@ export default function AdminCourseDetail() {
 
                     <FormField
                       control={form.control}
-                      name="level"
+                      name="difficultyLevel"
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>Level</FormLabel>
@@ -212,7 +212,7 @@ export default function AdminCourseDetail() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <FormField
                       control={form.control}
-                      name="duration"
+                      name="durationMinutes"
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>Duration (minutes)</FormLabel>
@@ -242,9 +242,9 @@ export default function AdminCourseDetail() {
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                              <SelectItem value="mandatory">Mandatory</SelectItem>
-                              <SelectItem value="self-enroll">Self-Enroll</SelectItem>
-                              <SelectItem value="request">Request Access</SelectItem>
+                              <SelectItem value="self_paced">Self-Paced</SelectItem>
+                              <SelectItem value="instructor_led">Instructor-Led</SelectItem>
+                              <SelectItem value="cohort_based">Cohort-Based</SelectItem>
                             </SelectContent>
                           </Select>
                           <FormDescription>
@@ -258,7 +258,7 @@ export default function AdminCourseDetail() {
 
                   <FormField
                     control={form.control}
-                    name="isEnabled"
+                    name="isPublished"
                     render={({ field }) => (
                       <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
                         <div className="space-y-0.5">
@@ -322,7 +322,7 @@ export default function AdminCourseDetail() {
                   </div>
                   <div>
                     <p className="text-2xl font-bold">
-                      {course.duration ? `${Math.floor(course.duration / 60)}h` : "—"}
+                      {course.durationMinutes ? `${Math.floor(course.durationMinutes / 60)}h` : "—"}
                     </p>
                     <p className="text-sm text-muted-foreground">Total Duration</p>
                   </div>
@@ -335,13 +335,13 @@ export default function AdminCourseDetail() {
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Status</span>
-                  <Badge variant={course.isEnabled ? "default" : "secondary"}>
-                    {course.isEnabled ? "Active" : "Inactive"}
+                  <Badge variant={course.isPublished ? "default" : "secondary"}>
+                    {course.isPublished ? "Active" : "Inactive"}
                   </Badge>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Level</span>
-                  <span className="capitalize">{course.level || "—"}</span>
+                  <span className="capitalize">{course.difficultyLevel || "—"}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Category</span>

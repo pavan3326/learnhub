@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Enrollment, User, Course } from "@shared/schema";
+import type { ProgressStatus } from "@shared/schema";
 import { Plus, Users, BookOpen, TrendingUp, AlertTriangle, GraduationCap, UserCircle } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { useState } from "react";
@@ -132,7 +133,7 @@ export default function AdminEnrollments() {
       key: "status",
       header: "Status",
       render: (enrollment: EnrollmentWithDetails) => (
-        <StatusChip status={enrollment.status} size="sm" />
+        <StatusChip status={enrollment.status as ProgressStatus} size="sm" />
       ),
     },
     {
