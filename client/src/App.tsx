@@ -174,16 +174,15 @@ function AuthenticatedRouter() {
   };
 
   return (
-    <SidebarProvider>
-      <div className="flex h-screen w-full overflow-hidden">
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-2 focus:left-2 focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md focus:shadow-lg"
-        >
-          Skip to main content
-        </a>
-        <AppSidebar />
-        <div id="main-content" className="flex-1 flex flex-col min-h-0 min-w-0 overflow-y-auto" role="main">
+    <SidebarProvider className="h-screen overflow-hidden">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-2 focus:left-2 focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+      <AppSidebar />
+      <div id="main-content" className="flex-1 flex flex-col min-h-0 min-w-0 overflow-y-auto" role="main">
           <SystemBanner />
           <ErrorBoundary>
           <Suspense fallback={<PageLoader />}>
@@ -296,7 +295,6 @@ function AuthenticatedRouter() {
         <MobileBottomNav />
         <CommandPalette />
         <KeyboardShortcutsDialog />
-      </div>
     </SidebarProvider>
   );
 }
