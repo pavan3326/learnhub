@@ -116,10 +116,10 @@ export default function LearnerDashboard() {
     .sort((a, b) => new Date(b.lastAccessedAt!).getTime() - new Date(a.lastAccessedAt!).getTime())[0];
 
   return (
-    <div className="flex flex-col min-h-full">
+    <div className="flex flex-col h-full">
       <TopBar title="Dashboard" />
-      
-      <main className="flex-1 p-4 md:p-6">
+
+      <main className="flex-1 overflow-auto p-4 md:p-6">
         <WelcomeTour />
         <PageTransition className="space-y-8">
 
