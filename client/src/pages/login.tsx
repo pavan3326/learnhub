@@ -80,6 +80,21 @@ export default function LoginPage() {
     },
   });
 
+  /* Surface an SSO launch failure (redirected here from /api/auth/sso/launch) */
+  useEffect(() => {
+    const reason = new URLSearchParams(window.location.search).get("sso_error");
+    if (!reason) return;
+    const messages: Record<string, string> = {
+      sso_not_configured: "Single sign-on is not configured yet. Please sign in with your credentials.",
+      missing_token: "The launch link was incomplete. Please sign in with your credentials.",
+      invalid_token: "The launch link has expired or is invalid. Please sign in with your credentials.",
+      token_already_used: "That launch link was already used. Please sign in with your credentials.",
+      user_not_found: "No LearnHub account was found for your profile. Contact your administrator.",
+      account_inactive: "Your LearnHub account is inactive. Contact your administrator.",
+    };
+    setError(messages[reason] || "Single sign-on could not be completed. Please sign in with your credentials.");
+  }, []);
+
   /* Rotate highlights every 5s */
   useEffect(() => {
     const timer = setInterval(

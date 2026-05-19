@@ -103,6 +103,7 @@ jobs:
                 -e DATABASE_USERNAME='"'"'${{ secrets.DB_USER }}'"'"' \
                 -e DATABASE_PASSWORD='"'"'${{ secrets.DB_PASSWORD }}'"'"' \
                 -e DATABASE_SCHEMA=learnhub \
+                -e SSO_SHARED_SECRET='"'"'${{ secrets.SSO_SHARED_SECRET }}'"'"' \
                 -e STORAGE_PROVIDER=gcs \
                 -e GCS_PROJECT_ID='"'"'${{ secrets.GCP_PROJECT_ID }}'"'"' \
                 -e GCS_BUCKET_NAME='"'"'${{ secrets.GCS_BUCKET_NAME }}'"'"' \

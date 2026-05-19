@@ -134,6 +134,7 @@ app.use(
 // This is a whitelist-based approach — new routes are secure by default.
 const PUBLIC_ROUTES = new Set([
   "/api/auth/login",
+  "/api/auth/sso/launch",
   "/api/auth/logout",
   "/api/auth/me",
   "/api/admin/health",
@@ -339,7 +340,7 @@ app.get("/health", (_req, res) => {
     {
       port,
       host: "0.0.0.0",
-      reusePort: true,
+      reusePort: process.platform !== "win32",
     },
     () => {
       log(`serving on port ${port}`);

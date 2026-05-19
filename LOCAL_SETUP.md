@@ -65,6 +65,15 @@ LOCAL_STORAGE_URL=http://localhost:5000/storage
 SESSION_SECRET=your-random-secret-key-here
 
 # ===========================================
+# SSO LAUNCH (integrated journey from an external app)
+# ===========================================
+# Shared secret used to verify HS256 launch tokens signed by a trusted
+# external app (e.g. the RM Portal). The SAME value must be configured in
+# the external app. Generate one with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+SSO_SHARED_SECRET=your-sso-shared-secret-here
+
+# ===========================================
 # SERVER CONFIGURATION
 # ===========================================
 PORT=5000

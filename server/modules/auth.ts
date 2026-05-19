@@ -1,13 +1,68 @@
 import type { Express, Request, Response } from "express";
 import bcrypt from "bcrypt";
+import crypto from "crypto";
 import { storage } from "../storage";
 import { db, pool } from "../db";
 import { eq, and, gte, count, sql } from "drizzle-orm";
 import { cmsProducts, cmsLearningPaths, cmsCertifications, issuedBadges, users, cmsUnitProgress } from "@shared/schema";
 import { logAudit, logActivity } from "../audit";
 
+// ─── SSO Launch token verification (HS256 JWT) ───
+// Used by the "integrated launch" flow: a trusted external app (e.g. the RM
+// Portal) signs a short-lived JWT with the shared secret and redirects the
+// browser to /api/auth/sso/launch?token=... — LearnHub verifies it and opens
+// a session without the user typing a password.
+
+function base64urlToBuffer(input: string): Buffer {
+  let s = input.replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  return Buffer.from(s, "base64");
+}
+
+interface LaunchClaims {
+  sub: string;
+  jti?: string;
+}
+
+function verifyLaunchToken(token: string, secret: string): LaunchClaims {
+  const parts = token.split(".");
+  if (parts.length !== 3) throw new Error("malformed token");
+  const [headerB64, payloadB64, sigB64] = parts;
+
+  const header = JSON.parse(base64urlToBuffer(headerB64).toString("utf8"));
+  if (header.alg !== "HS256") throw new Error("unsupported alg");
+
+  const expectedSig = crypto
+    .createHmac("sha256", secret)
+    .update(`${headerB64}.${payloadB64}`)
+    .digest();
+  const actualSig = base64urlToBuffer(sigB64);
+  if (
+    expectedSig.length !== actualSig.length ||
+    !crypto.timingSafeEqual(expectedSig, actualSig)
+  ) {
+    throw new Error("invalid signature");
+  }
+
+  const payload = JSON.parse(base64urlToBuffer(payloadB64).toString("utf8"));
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (typeof payload.exp !== "number" || payload.exp < nowSec) {
+    throw new Error("token expired");
+  }
+  if (typeof payload.iat === "number" && payload.iat > nowSec + 60) {
+    throw new Error("token issued in the future");
+  }
+  if (!payload.sub || typeof payload.sub !== "string") {
+    throw new Error("missing sub claim");
+  }
+  return { sub: payload.sub, jti: payload.jti };
+}
+
+// In-memory replay guard: tracks consumed jti values until they expire.
+const ssoUsedJti = new Map<string, number>();
+
 export function registerAuthRoutes(app: Express) {
-  
+
   // ─── Client Error Reporting (no auth required) ───
   app.post("/api/client-errors", (req, res) => {
     const { message, stack, componentStack, url, userAgent } = req.body;
@@ -166,6 +221,73 @@ export function registerAuthRoutes(app: Express) {
     } catch (error) {
       console.error("Login error:", error);
       res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+
+  // ─── SSO Launch (integrated journey from an external trusted app) ───
+  // GET /api/auth/sso/launch?token=<HS256 JWT>
+  // The external app signs a short-lived token with SSO_SHARED_SECRET and
+  // redirects the browser here. On success we create a session and land the
+  // user on the learner dashboard — no login screen. On failure we redirect
+  // to the login page with an sso_error reason so the demo degrades cleanly.
+  app.get("/api/auth/sso/launch", async (req, res) => {
+    const fail = (reason: string) =>
+      res.redirect(`/login?sso_error=${encodeURIComponent(reason)}`);
+
+    try {
+      const secret = process.env.SSO_SHARED_SECRET;
+      if (!secret) {
+        console.error("SSO launch attempted but SSO_SHARED_SECRET is not set");
+        return fail("sso_not_configured");
+      }
+
+      const token = typeof req.query.token === "string" ? req.query.token : "";
+      if (!token) return fail("missing_token");
+
+      let claims: LaunchClaims;
+      try {
+        claims = verifyLaunchToken(token, secret);
+      } catch (e: any) {
+        console.warn("SSO token rejected:", e?.message);
+        return fail("invalid_token");
+      }
+
+      // Replay protection — a token can only be launched once.
+      if (claims.jti) {
+        const now = Date.now();
+        for (const [k, exp] of ssoUsedJti) {
+          if (exp < now) ssoUsedJti.delete(k);
+        }
+        if (ssoUsedJti.has(claims.jti)) return fail("token_already_used");
+        ssoUsedJti.set(claims.jti, now + 10 * 60 * 1000);
+      }
+
+      const user = await storage.getUserByUsername(claims.sub);
+      if (!user) return fail("user_not_found");
+      if (user.isActive === false) return fail("account_inactive");
+
+      await storage.updateUser(user.id, { lastLoginAt: new Date() });
+
+      const now = Date.now();
+      (req.session as any).userId = user.id;
+      (req.session as any).loginAt = now;
+      (req.session as any).lastActivity = now;
+
+      logAudit({ req, userId: user.id, userName: user.name, action: "login", entityType: "auth", entityName: user.username });
+      logActivity({ userId: user.id, eventType: "login", entityType: "auth", metadata: { method: "sso", username: user.username } });
+
+      // Persist the session before redirecting so the cookie is valid on landing.
+      req.session.save((err) => {
+        if (err) {
+          console.error("SSO session save error:", err);
+          return fail("session_error");
+        }
+        res.redirect("/learn/dashboard");
+      });
+    } catch (error) {
+      console.error("SSO launch error:", error);
+      return fail("server_error");
     }
   });
 
