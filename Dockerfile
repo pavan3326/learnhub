@@ -6,7 +6,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev --legacy-peer-deps
 
 # Copy pre-built output (server bundle + client static files)
 COPY dist/ ./dist/
