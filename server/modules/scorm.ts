@@ -389,14 +389,15 @@ export function registerScormRoutes(app: Express) {
       if (cmiData) {
         if (cmiData["cmi.core.lesson_status"]) updateData.lessonStatus = cmiData["cmi.core.lesson_status"];
         if (cmiData["cmi.core.lesson_location"]) updateData.lessonLocation = cmiData["cmi.core.lesson_location"];
-        if (cmiData["cmi.core.score.raw"] !== undefined) updateData.scoreRaw = parseInt(cmiData["cmi.core.score.raw"]);
-        if (cmiData["cmi.core.score.max"] !== undefined) updateData.scoreMax = parseInt(cmiData["cmi.core.score.max"]);
-        if (cmiData["cmi.core.score.min"] !== undefined) updateData.scoreMin = parseInt(cmiData["cmi.core.score.min"]);
+        if (cmiData["cmi.core.score.raw"] !== undefined && cmiData["cmi.core.score.raw"] !== "") { const v = parseInt(cmiData["cmi.core.score.raw"]); if (Number.isFinite(v)) updateData.scoreRaw = v; }
+        if (cmiData["cmi.core.score.max"] !== undefined && cmiData["cmi.core.score.max"] !== "") { const v = parseInt(cmiData["cmi.core.score.max"]); if (Number.isFinite(v)) updateData.scoreMax = v; }
+        if (cmiData["cmi.core.score.min"] !== undefined && cmiData["cmi.core.score.min"] !== "") { const v = parseInt(cmiData["cmi.core.score.min"]); if (Number.isFinite(v)) updateData.scoreMin = v; }
         if (cmiData["cmi.core.total_time"]) updateData.totalTime = cmiData["cmi.core.total_time"];
         if (cmiData["cmi.core.session_time"]) updateData.sessionTime = cmiData["cmi.core.session_time"];
         if (cmiData["cmi.suspend_data"]) updateData.suspendData = cmiData["cmi.suspend_data"];
       }
 
+      // Score fields arrive as "" until the learner finishes; only numeric values are stored (NaN broke every commit).
       const updated = await storage.upsertScormRuntimeData(updateData);
       const commitUnitTitle = await getUnitTitle(req.params.unitId);
       logActivity({ userId, eventType: "scorm_commit", entityType: "unit", entityId: req.params.unitId, entityName: commitUnitTitle, metadata: { packageId, lessonStatus: updateData.lessonStatus } });
@@ -432,7 +433,7 @@ export function registerScormRoutes(app: Express) {
       if (cmiData) {
         if (cmiData["cmi.core.lesson_status"]) updateData.lessonStatus = cmiData["cmi.core.lesson_status"];
         if (cmiData["cmi.core.lesson_location"]) updateData.lessonLocation = cmiData["cmi.core.lesson_location"];
-        if (cmiData["cmi.core.score.raw"] !== undefined) updateData.scoreRaw = parseInt(cmiData["cmi.core.score.raw"]);
+        if (cmiData["cmi.core.score.raw"] !== undefined && cmiData["cmi.core.score.raw"] !== "") { const v = parseInt(cmiData["cmi.core.score.raw"]); if (Number.isFinite(v)) updateData.scoreRaw = v; }
         if (cmiData["cmi.core.total_time"]) updateData.totalTime = cmiData["cmi.core.total_time"];
         if (cmiData["cmi.core.session_time"]) updateData.sessionTime = cmiData["cmi.core.session_time"];
         if (cmiData["cmi.suspend_data"]) updateData.suspendData = cmiData["cmi.suspend_data"];
