@@ -1775,8 +1775,10 @@ export function registerAdminRoutes(app: Express) {
       // Get all users with any learning progress
       const activeUsers = await db.selectDistinct({ id: users.id, name: users.name })
         .from(users)
-        .where(sql`EXISTS (SELECT 1 FROM learnhub.cms_unit_progress up WHERE up.user_id = ${users.id})
-                    OR EXISTS (SELECT 1 FROM learnhub.assessment_attempts aa WHERE aa.user_id = ${users.id})`);
+        // outer column written with its table name: drizzle renders ${users.id} as a bare "id" here, which a sub-select
+        // would resolve against its own table first if that table ever had an "id" column
+        .where(sql`EXISTS (SELECT 1 FROM learnhub.cms_unit_progress up WHERE up.user_id = "users"."id")
+                    OR EXISTS (SELECT 1 FROM learnhub.assessment_attempts aa WHERE aa.user_id = "users"."id")`);
 
       // Pre-load all completed units, passed assessments, completed paths
       const allUnitProg = await db.select({ userId: cmsUnitProgress.userId, unitId: cmsUnitProgress.unitId, status: cmsUnitProgress.status }).from(cmsUnitProgress);

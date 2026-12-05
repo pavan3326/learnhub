@@ -36,11 +36,14 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        // Dev only: Vite injects an inline React-refresh preamble, which a strict
+        // 'self' policy blocks (blank page locally). Production stays strict.
+        scriptSrc: process.env.NODE_ENV === "development" ? ["'self'", "'unsafe-inline'"] : ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         fontSrc: ["'self'", "https://fonts.gstatic.com"],
         imgSrc: ["'self'", "data:", "blob:", "https:"],
-        connectSrc: ["'self'"],
+        // Dev only: allow Vite's hot-reload websocket.
+        connectSrc: process.env.NODE_ENV === "development" ? ["'self'", "ws:"] : ["'self'"],
         workerSrc: ["'self'", "blob:"], // confetti library uses blob workers
         frameSrc: ["'self'", "blob:"], // SCORM iframes
         mediaSrc: ["'self'", "blob:", "https:"],

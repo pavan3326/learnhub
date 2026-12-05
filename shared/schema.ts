@@ -1704,7 +1704,8 @@ export const simulationStepResults = learnhubSchema.table("simulation_step_resul
   inputValue: text("input_value"), // For type/select hotspots
   hintUsed: boolean("hint_used").default(false),
   pointsEarned: integer("points_earned").default(0),
-  completedAt: timestamp("completed_at", { withTimezone: true }).defaultNow(),
+  // The table's column is submitted_at (completed_at never existed), so every step save and the instructor heatmap failed.
+  completedAt: timestamp("submitted_at", { withTimezone: true }).defaultNow(),
 });
 
 export const insertSimulationStepResultSchema = createInsertSchema(simulationStepResults).omit({ resultId: true });

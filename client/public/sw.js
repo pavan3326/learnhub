@@ -1,4 +1,4 @@
-const CACHE_NAME = "learnhub-v1";
+const CACHE_NAME = "learnhub-v2";
 const STATIC_ASSETS = ["/", "/favicon.png"];
 
 self.addEventListener("install", (event) => {
@@ -23,6 +23,10 @@ self.addEventListener("fetch", (event) => {
 
   // Skip non-GET and API requests
   if (request.method !== "GET" || url.pathname.startsWith("/api/")) return;
+  // Leave cross-origin requests (Google Fonts, etc.) to the browser. Re-fetching them from the worker is blocked by
+  // the page's connect-src 'self' CSP, and the catch below then answered the font stylesheet with cached index.html,
+  // so no web font ever loaded on pages the worker controlled.
+  if (url.origin !== self.location.origin) return;
 
   event.respondWith(
     fetch(request)
@@ -34,6 +38,7 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(request).then((cached) => cached || caches.match("/")))
+      // Offline: serve the cached copy; only page navigations fall back to the app shell.
+      .catch(() => caches.match(request).then((cached) => cached || (request.mode === "navigate" ? caches.match("/") : Response.error())))
   );
 });

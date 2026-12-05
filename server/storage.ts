@@ -3682,10 +3682,12 @@ export class DatabaseStorage implements IStorage {
       .limit(10);
 
     // Search products — title + description + tags
+    // cms_products.tags is jsonb (not text[]), so expand it with jsonb_array_elements_text; unnest() failed with
+    // "function unnest(jsonb) does not exist" and every search returned 500 (shown to learners as "No results").
     const matchedProducts = await db.select().from(cmsProducts)
       .where(and(
         eq(cmsProducts.status, "published"),
-        sql`lower(${cmsProducts.title}) like ${searchPattern} or lower(coalesce(${cmsProducts.shortDescription}, '')) like ${searchPattern} OR EXISTS (SELECT 1 FROM unnest(${cmsProducts.tags}) AS t WHERE lower(t) LIKE ${searchPattern})`
+        sql`lower(${cmsProducts.title}) like ${searchPattern} or lower(coalesce(${cmsProducts.shortDescription}, '')) like ${searchPattern} OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(${cmsProducts.tags}) = 'array' THEN ${cmsProducts.tags} ELSE '[]'::jsonb END) AS t WHERE lower(t) LIKE ${searchPattern})`
       ))
       .limit(10);
 
@@ -3731,7 +3733,7 @@ export class DatabaseStorage implements IStorage {
 
     // Get popular tags from published products
     const tagRows = await db.execute(
-      sql`SELECT DISTINCT t AS tag FROM ${cmsProducts}, unnest(${cmsProducts.tags}) AS t WHERE ${cmsProducts.status} = 'published' LIMIT 30`
+      sql`SELECT DISTINCT t AS tag FROM ${cmsProducts}, jsonb_array_elements_text(CASE WHEN jsonb_typeof(${cmsProducts.tags}) = 'array' THEN ${cmsProducts.tags} ELSE '[]'::jsonb END) AS t WHERE ${cmsProducts.status} = 'published' LIMIT 30`
     );
     const tags = (tagRows.rows || []).map((r: any) => r.tag).filter(Boolean) as string[];
 
@@ -4416,9 +4418,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getStepClickHeatmap(stepId: string): Promise<{ x: number; y: number; count: number }[]> {
-    const results = await db.select().from(simulationStepResults)
+    // Only the click position is needed (the whole-row select used to fail on a mis-named column; see schema.ts).
+    const results = await db.select({ clickX: simulationStepResults.clickX, clickY: simulationStepResults.clickY })
+      .from(simulationStepResults)
       .where(eq(simulationStepResults.stepId, stepId));
-    
+
     // Aggregate click positions
     const heatmapData: { [key: string]: { x: number; y: number; count: number } } = {};
     for (const result of results) {
@@ -5460,6 +5464,9 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
+  // The outer columns are written out with their table name. Drizzle renders ${col} without a table prefix in a
+  // single-table select, so "WHERE unit_id = ${unitFeedback.unitId}" compared cms_learning_units with itself, the
+  // sub-select returned every row, and the admin Feedback page failed with 500.
   async getAllUnitFeedback(): Promise<(UnitFeedback & { unitTitle?: string; userName?: string })[]> {
     const rows = await db.select({
       feedbackId: unitFeedback.feedbackId,
@@ -5469,8 +5476,8 @@ export class DatabaseStorage implements IStorage {
       tags: unitFeedback.tags,
       comment: unitFeedback.comment,
       createdAt: unitFeedback.createdAt,
-      unitTitle: sql<string>`(SELECT title FROM learnhub.cms_learning_units WHERE unit_id = ${unitFeedback.unitId})`,
-      userName: sql<string>`(SELECT name FROM learnhub.users WHERE id = ${unitFeedback.userId})`,
+      unitTitle: sql<string>`(SELECT lu.title FROM learnhub.cms_learning_units lu WHERE lu.unit_id = "unit_feedback"."unit_id")`,
+      userName: sql<string>`(SELECT u.name FROM learnhub.users u WHERE u.id = "unit_feedback"."user_id")`,
     }).from(unitFeedback).orderBy(desc(unitFeedback.createdAt));
     return rows as any;
   }
@@ -5488,8 +5495,8 @@ export class DatabaseStorage implements IStorage {
       mostValuable: courseCompletionSurveys.mostValuable,
       improvements: courseCompletionSurveys.improvements,
       createdAt: courseCompletionSurveys.createdAt,
-      productTitle: sql<string>`(SELECT title FROM learnhub.cms_products WHERE product_id = ${courseCompletionSurveys.productId})`,
-      userName: sql<string>`(SELECT name FROM learnhub.users WHERE id = ${courseCompletionSurveys.userId})`,
+      productTitle: sql<string>`(SELECT p.title FROM learnhub.cms_products p WHERE p.product_id = "course_completion_surveys"."product_id")`,
+      userName: sql<string>`(SELECT u.name FROM learnhub.users u WHERE u.id = "course_completion_surveys"."user_id")`,
     }).from(courseCompletionSurveys).orderBy(desc(courseCompletionSurveys.createdAt));
     return rows as any;
   }
