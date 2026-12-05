@@ -17,15 +17,31 @@
 }
 /* Symphony HDR: Forest 700 -> Forest 900 gradient header, white text and icons. */
 .sym-header {
-  background: linear-gradient(90deg, var(--color-header-from), var(--color-header-to));
+  background: linear-gradient(180deg, var(--color-header-from), var(--color-header-to));
   color: #fff;
+  min-height: 64px;
 }
+/* Tabs are Symphony underline tabs everywhere: pages that still pass the old pill classes (bg-muted/50 p-1) to their
+   TabsList keep their layout classes, but lose the grey pill track. Radix marks its tab lists with role=tablist. */
+[role="tablist"][data-orientation="horizontal"] { background: transparent !important; padding: 0 !important; border-radius: 0 !important; }
+/* Header controls as in the wc-ui shell: 38px square, 8px radius, hairline white border, Forest 800 on hover. */
+.sym-header [data-sidebar="trigger"], .sym-header [data-testid="button-notifications"], .sym-header [data-testid="button-theme-toggle"] {
+  width: 38px; height: 38px; min-height: 38px; border-radius: 8px; border: 1px solid rgba(255,255,255,.22); color: #fff; background: transparent;
+}
+.sym-header [data-sidebar="trigger"]:hover, .sym-header [data-testid="button-notifications"]:hover, .sym-header [data-testid="button-theme-toggle"]:hover { background: var(--color-forest-800); }
+/* Header search: translucent field on the gradient (wc-ui shell), Aurum 300 border when focused. */
+.sym-header .sym-search { height: 38px; border-radius: 8px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.22); color: #fff; box-shadow: none; }
+.sym-header .sym-search::placeholder { color: rgba(255,255,255,.72); }
+.sym-header .sym-search:focus-visible { border-color: var(--color-aurum-300); box-shadow: inset 0 0 0 1px var(--color-aurum-300); outline: none; }
+.sym-header .sym-search-icon { color: rgba(255,255,255,.72); }
+/* Unread count: Aurum 500 badge with a Forest 800 ring. */
+.sym-header .sym-count { background: var(--color-aurum-500); color: #061E29; font-weight: 900; border: 2px solid var(--color-forest-800); }
 /* Aurum as TEXT uses Aurum 800, as in wc-ui (wave 11, WCAG 1.4.3): Aurum 700 is 4.88:1 on white but only 4.27 on the
    Slate 50 canvas and ~4.3 on gold tints. Fills (bg-primary, buttons) keep Aurum 700 (BTN-ACT). On the dark rail and in
    dark mode, text-primary keeps the scoped/dark --primary. */
 .text-primary { color: var(--color-aurum-800); }
 [data-sidebar="sidebar"] .text-primary, .dark .text-primary, .sym-header .text-primary { color: hsl(var(--primary)); }
-.dark .sym-header { background: linear-gradient(90deg, var(--color-forest-900), var(--color-forest-950)); }
+.dark .sym-header { background: linear-gradient(180deg, var(--color-forest-900), var(--color-forest-950)); }
 
 /* LIGHT MODE */
 :root {
@@ -68,6 +84,8 @@
   --chart-3: 346 57% 47%; /* #BE3455 graph-3 */
   --chart-4: 207 100% 28%; /* #005091 graph-4 */
   --chart-5: 5 83% 65%; /* #F0675A graph-5 */
+  --color-input-placeholder: #6A787F; /* Slate 600: wc-ui AA departure from Slate 500 */
+  --sym-subheading: 199 20% 27%; /* #384B54 S-TXT, table headers and card titles */
   --font-sans: 'Lato', 'Segoe UI', system-ui, -apple-system, sans-serif; /* Symphony typeface */
   --font-serif: Georgia, serif;
   --font-mono: Menlo, monospace;
@@ -113,6 +131,8 @@
 }
 
 .dark {
+  --color-input-placeholder: #BAC1C4; /* Slate 300 on dark fields */
+  --sym-subheading: 200 10% 85%; /* #D3D8D9 */
   --button-outline: rgba(255,255,255, .10);
   --badge-outline: rgba(255,255,255, .05);
   --opaque-button-border-intensity: 9;
@@ -201,7 +221,16 @@
 
   body {
     @apply font-sans antialiased bg-background text-foreground;
+    /* Symphony body M is 14/22, not the browser's 16 (wc-ui _typography.scss). Explicit text-* classes still apply. */
+    font-size: 0.875rem;
+    line-height: 1.375rem;
   }
+
+  /* Symphony focus ring: 2px Aurum 600, offset 2 (Aurum 300 on the dark rail and header). */
+  :focus-visible { outline: 2px solid var(--color-aurum-600); outline-offset: 2px; }
+  [data-sidebar="sidebar"] :focus-visible, .sym-header :focus-visible { outline-color: var(--color-aurum-300); }
+
+  ::selection { background: var(--color-aurum-200); color: var(--color-slate-950); }
 }
 
 /* ───── Login Hero Panel ───── */

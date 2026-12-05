@@ -8,9 +8,10 @@ export default {
   theme: {
     extend: {
       borderRadius: {
-        lg: ".5625rem", /* 9px */
-        md: ".375rem", /* 6px */
-        sm: ".1875rem", /* 3px */
+        // Symphony radius tokens (wc-ui): card 12, control 8, inner 4
+        lg: ".75rem", /* 12px card / dialog */
+        md: ".5rem", /* 8px controls: buttons, fields, menu items */
+        sm: ".25rem", /* 4px inner */
       },
       colors: {
         ...symphonyPalette,

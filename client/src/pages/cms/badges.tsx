@@ -455,9 +455,9 @@ export default function CMSBadges() {
                         )}
                         {badge.status && (
                           <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
-                            badge.status === "published" ? "bg-green-100 text-green-800 dark:bg-green-900/30" :
-                            badge.status === "draft" ? "bg-gray-100 text-gray-600 dark:bg-gray-800/50" :
-                            "bg-red-100 text-red-800 dark:bg-red-900/30"
+                            badge.status === "published" ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300" :
+                            badge.status === "draft" ? "bg-gray-100 text-gray-600 dark:bg-gray-800/50 dark:text-gray-300" :
+                            "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300"
                           }`}>
                             {badge.status}
                           </span>

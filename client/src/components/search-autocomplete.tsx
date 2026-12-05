@@ -104,11 +104,11 @@ export function SearchAutocomplete() {
 
   return (
     <div ref={containerRef} className="relative hidden md:block">
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
+      <Search className="sym-search-icon absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 z-10" />
       <Input
         ref={inputRef}
         placeholder="Search courses, lessons..."
-        className="pl-9 w-64 bg-white text-slate-950 dark:bg-slate-900 dark:text-slate-50"
+        className="sym-search pl-9 w-64 xl:w-[400px]"
         data-testid="input-global-search"
         value={query}
         onChange={(e) => {

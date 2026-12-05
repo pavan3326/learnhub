@@ -259,7 +259,7 @@ export function AppSidebar() {
                       data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
                     >
                       <Link href={item.url} aria-current={isActive ? "page" : undefined}>
-                        <item.icon className="h-4 w-4" aria-hidden="true" />
+                        <item.icon className="h-5 w-5" aria-hidden="true" />
                         <span>{item.title}</span>
                       </Link>
                     </SidebarMenuButton>

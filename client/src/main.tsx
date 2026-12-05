@@ -2,6 +2,15 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 
+// Apply the saved theme before the first render. It used to be applied only when the header's theme button mounted,
+// so pages without that header (content-studio detail pages, the course player) opened in light for dark-mode users.
+// Same rule as the toggle: saved choice first, then the OS preference.
+try {
+  const stored = localStorage.getItem("theme");
+  const dark = stored ? stored === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.classList.toggle("dark", dark);
+} catch {}
+
 // Global error reporter — catches unhandled errors and promise rejections
 function reportError(message: string, stack?: string) {
   fetch("/api/client-errors", {

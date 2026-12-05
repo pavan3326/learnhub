@@ -267,7 +267,7 @@ export function RichTextEditor({ content, onChange, placeholder = 'Start writing
             }
           }}
         >
-          <SelectTrigger className="w-[120px] h-8" data-testid="select-heading">
+          <SelectTrigger className="w-[132px] h-8" data-testid="select-heading">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

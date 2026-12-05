@@ -975,10 +975,10 @@ function relevanceColor(score: number) {
 
 function difficultyBadge(prog: string) {
   const map: Record<string, string> = {
-    "beginner-to-intermediate": "bg-blue-100 text-blue-800 dark:bg-blue-900/30",
-    "beginner-to-advanced": "bg-purple-100 text-purple-800 dark:bg-purple-900/30",
-    "intermediate-to-advanced": "bg-orange-100 text-orange-800 dark:bg-orange-900/30",
-    "single-level": "bg-gray-100 text-gray-800 dark:bg-gray-900/30",
+    "beginner-to-intermediate": "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
+    "beginner-to-advanced": "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
+    "intermediate-to-advanced": "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300",
+    "single-level": "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-300",
   };
   return map[prog] || "";
 }
