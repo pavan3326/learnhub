@@ -393,7 +393,7 @@ export default function LandingPage() {
                 Capability Development Platform for IntellectAI Products and Teams
               </p>
 
-              <p className="mt-5 text-base text-muted-foreground/80 max-w-3xl mx-auto leading-relaxed">
+              <p className="mt-5 text-base text-muted-foreground max-w-3xl mx-auto leading-relaxed">
                 An enterprise-grade learning platform that brings together structured product
                 academies, interactive simulations, SCORM courseware, video learning, assessments,
                 certifications, and gamified progress tracking — all in one place.
@@ -1423,7 +1423,7 @@ export default function LandingPage() {
               <p className="text-sm text-muted-foreground max-w-md leading-relaxed">
                 Capability Development Platform for IntellectAI Products and Teams.
               </p>
-              <div className="mt-4 text-xs text-muted-foreground/70">
+              <div className="mt-4 text-xs text-muted-foreground">
                 Powered by IntellectAI — Part of Intellect Design Arena Ltd
               </div>
             </div>
@@ -1463,7 +1463,7 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="mt-10 pt-6 border-t border-border/40 text-center text-xs text-muted-foreground/60">
+          <div className="mt-10 pt-6 border-t border-border/40 text-center text-xs text-muted-foreground">
             © {new Date().getFullYear()} IntellectAI. All rights reserved.
           </div>
         </div>

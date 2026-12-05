@@ -677,7 +677,7 @@ function QuestionnairePreview({ steps, title }: { steps: Step[]; title: string }
                 ? "bg-primary/10 text-primary font-medium"
                 : i < previewStep
                 ? "text-muted-foreground"
-                : "text-muted-foreground/40"
+                : "text-muted-foreground"
             }`}
           >
             {s.title}

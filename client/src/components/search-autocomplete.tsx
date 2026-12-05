@@ -108,7 +108,7 @@ export function SearchAutocomplete() {
       <Input
         ref={inputRef}
         placeholder="Search courses, lessons..."
-        className="pl-9 w-64 bg-muted/50"
+        className="pl-9 w-64 bg-white text-slate-950 dark:bg-slate-900 dark:text-slate-50"
         data-testid="input-global-search"
         value={query}
         onChange={(e) => {

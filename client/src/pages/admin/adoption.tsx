@@ -151,8 +151,8 @@ interface LearnerDetail {
   weeklyTrend: { week: string; events: number; event_types: number }[];
 }
 
-const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899"];
-const PIE_COLORS = ["#10b981", "#3b82f6", "#94a3b8", "#ef4444"];
+const COLORS = ["#4D8C62", "#60A563", "#FFA000", "#D32F2F", "#7D57C1", "#99566E"];
+const PIE_COLORS = ["#60A563", "#4D8C62", "#A2ABAF", "#D32F2F"];
 
 function formatDate(d: string | null) {
   if (!d) return "Never";
@@ -230,12 +230,13 @@ function OverviewTab({ data, onDrillDown, period, onPeriodChange }: { data: Adop
   const periodLabel = period === "7d" ? "vs prev 7 days" : period === "90d" ? "vs prev 90 days" : "vs prev 30 days";
 
   const funnelData = [
-    { label: "Registered", value: Number(l.total_learners), color: "#94a3b8" },
-    { label: "Logged In", value: Number(l.logged_in_once), color: "#3b82f6" },
-    { label: "Enrolled", value: Number(e.learners_enrolled), color: "#8b5cf6" },
-    { label: "Started Units", value: Number(u.learners_with_units), color: "#f59e0b" },
-    { label: "Took Assessment", value: Number(a.learners_assessed), color: "#ec4899" },
-    { label: "Earned Badge", value: Number(cr.learners_with_badges), color: "#10b981" },
+    // Symphony 600-level shades: each carries the white count label at AA (4.5:1 or better).
+    { label: "Registered", value: Number(l.total_learners), color: "#516269" },
+    { label: "Logged In", value: Number(l.logged_in_once), color: "#2A6E3F" },
+    { label: "Enrolled", value: Number(e.learners_enrolled), color: "#7D57C1" },
+    { label: "Started Units", value: Number(u.learners_with_units), color: "#945D00" },
+    { label: "Took Assessment", value: Number(a.learners_assessed), color: "#99566E" },
+    { label: "Earned Badge", value: Number(cr.learners_with_badges), color: "#2D7230" },
   ];
 
   const enrollPie = [
@@ -310,8 +311,8 @@ function OverviewTab({ data, onDrillDown, period, onPeriodChange }: { data: Adop
               <XAxis dataKey="day" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 11 }} />
               <Tooltip />
-              <Area type="monotone" dataKey="events" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.15} name="Events" />
-              <Area type="monotone" dataKey="users" stroke="#10b981" fill="#10b981" fillOpacity={0.15} name="Active Users" />
+              <Area type="monotone" dataKey="events" stroke="#4D8C62" fill="#4D8C62" fillOpacity={0.15} name="Events" />
+              <Area type="monotone" dataKey="users" stroke="#60A563" fill="#60A563" fillOpacity={0.15} name="Active Users" />
             </AreaChart>
           </ResponsiveContainer>
         </Card>
@@ -323,7 +324,7 @@ function OverviewTab({ data, onDrillDown, period, onPeriodChange }: { data: Adop
               <XAxis dataKey="week" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 11 }} />
               <Tooltip />
-              <Bar dataKey="logins" fill="#8b5cf6" radius={[4, 4, 0, 0]} name="Unique Logins" />
+              <Bar dataKey="logins" fill="#7D57C1" radius={[4, 4, 0, 0]} name="Unique Logins" />
             </BarChart>
           </ResponsiveContainer>
         </Card>

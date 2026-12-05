@@ -103,11 +103,12 @@ export function TopBar({ title, subtitle, breadcrumbs, showSearch = true }: TopB
   const recentNotifications = data?.notifications || [];
 
   return (
-    <header className="flex items-center justify-between gap-4 p-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-40">
+    <header className="sym-header flex items-center justify-between gap-4 p-4 sticky top-0 z-40">
+      {/* Symphony HDR: Forest Green gradient header, the system's one gradient and strongest brand cue */}
       <div className="flex items-center gap-2 sm:gap-4 min-w-0">
         <SidebarTrigger data-testid="button-sidebar-toggle" className="flex-shrink-0" aria-label="Toggle sidebar" />
         {title && (
-          <h1 className="text-lg sm:text-xl font-semibold text-foreground truncate" data-testid="page-title">
+          <h1 className="text-lg sm:text-xl font-semibold text-white truncate" data-testid="page-title">
             {title}
           </h1>
         )}

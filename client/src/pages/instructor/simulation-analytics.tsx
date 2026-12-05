@@ -219,7 +219,7 @@ export default function SimulationAnalyticsPage() {
                         data-testid={`step-select-${index}`}
                       >
                         <div className="font-medium text-sm">Step {index + 1}</div>
-                        <div className="text-xs opacity-80 truncate">{step.title}</div>
+                        <div className="text-xs truncate">{step.title}</div>
                       </div>
                     ))}
                   </div>

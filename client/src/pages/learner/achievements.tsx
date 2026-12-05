@@ -79,8 +79,8 @@ function CollectionRing({ earned, total }: { earned: number; total: number }) {
         />
         <defs>
           <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#6366F1" />
-            <stop offset="100%" stopColor="#8B5CF6" />
+            <stop offset="0%" stopColor="#3373A7" />
+            <stop offset="100%" stopColor="#7D57C1" />
           </linearGradient>
         </defs>
       </svg>

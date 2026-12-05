@@ -526,7 +526,7 @@ export function DataTable<T extends { id: string }>({
                     <div className="flex flex-col items-center justify-center gap-2 py-8">
                       <SlidersHorizontal className="h-10 w-10 text-muted-foreground/50" />
                       <p className="text-lg font-medium text-muted-foreground">{emptyMessage}</p>
-                      <p className="text-sm text-muted-foreground/70">{emptyDescription}</p>
+                      <p className="text-sm text-muted-foreground">{emptyDescription}</p>
                       {(search || activeFilterCount > 0) && (
                         <Button
                           variant="outline"

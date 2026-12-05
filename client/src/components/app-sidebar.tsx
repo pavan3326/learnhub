@@ -242,8 +242,14 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu role="menu">
               {menu.map((item) => {
-                const isActive = location === item.url || 
-                  (item.url !== "/" && item.url !== "/instructor" && item.url !== "/admin" && location.startsWith(item.url));
+                // Console home links ("/cms", "/admin"...) match only exactly, else Dashboard stays lit on every page of
+                // that console. Others match their sub-pages on a path boundary ("/paths" does not light for "/pathsX").
+                // Aliases: the learner Dashboard link is "/" but the page lives at /learn/dashboard, and a single
+                // path opens at /path/:id under "Learning Paths" (/paths).
+                const alsoActive: Record<string, string[]> = { "/": ["/learn/dashboard"], "/paths": ["/path/"] };
+                const isActive = location === item.url ||
+                  (!["/", "/instructor", "/admin", "/cms"].includes(item.url) && location.startsWith(item.url + "/")) ||
+                  (alsoActive[item.url] || []).some(p => p.endsWith("/") ? location.startsWith(p) : location === p);
                 
                 return (
                   <SidebarMenuItem key={item.title} role="menuitem">
@@ -398,17 +404,17 @@ function SidebarMiniTip() {
 
   return (
     <div
-      className="mb-3 rounded-lg border border-amber-200/60 dark:border-amber-800/40 bg-amber-50/50 dark:bg-amber-950/20 p-2.5 cursor-pointer group hover:border-amber-300/80 dark:hover:border-amber-700/60 transition-colors"
+      className="mb-3 rounded-lg border border-white/15 bg-white/5 p-2.5 cursor-pointer group hover:border-white/30 hover:bg-white/10 transition-colors"
       onClick={() => setExpanded(!expanded)}
     >
       <div className="flex items-start gap-2">
-        <Lightbulb className="h-3.5 w-3.5 text-amber-500 mt-0.5 shrink-0" />
+        <Lightbulb className="h-3.5 w-3.5 text-[var(--color-aurum-300)] mt-0.5 shrink-0" />
         <div className="min-w-0 overflow-hidden flex-1">
-          <p className="text-[10px] font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wide">Quick Tip</p>
+          <p className="text-[10px] font-medium text-[var(--color-aurum-300)] uppercase tracking-wide">Quick Tip</p>
           <p className={`text-[11px] font-semibold text-foreground leading-tight mt-0.5 ${expanded ? "" : "truncate"}`}>{tip.title}</p>
           <p className={`text-[10px] text-muted-foreground leading-snug mt-0.5 transition-all duration-200 ${expanded ? "" : "line-clamp-2"}`}>{tip.content}</p>
           {tip.category && expanded && (
-            <span className="inline-block text-[9px] mt-1.5 px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
+            <span className="inline-block text-[9px] mt-1.5 px-1.5 py-0.5 rounded-full bg-white/10 text-[var(--color-aurum-200)]">
               {tip.category}
             </span>
           )}

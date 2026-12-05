@@ -280,7 +280,7 @@ export default function AssessmentResults() {
             {/* Animated score circle */}
             <div className="relative flex items-center justify-center w-32 h-32">
               {attempt.passed && <SuccessCheckmark size={128} className="absolute inset-0 opacity-10" />}
-              <div className="flex items-center justify-center w-32 h-32 rounded-full border-4" style={{ borderColor: attempt.passed ? "#22c55e" : "#ef4444" }}>
+              <div className="flex items-center justify-center w-32 h-32 rounded-full border-4" style={{ borderColor: attempt.passed ? "#60A563" : "#D32F2F" }}>
                 <div className="text-center">
                   <div className="text-3xl font-bold" data-testid="text-percent-score">
                     <AnimatedCounter value={attempt.percentScore} suffix="%" duration={1.2} />

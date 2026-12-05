@@ -227,7 +227,7 @@ export default function Certificates() {
                       <p className="text-sm text-muted-foreground">
                         Issued {format(new Date(cert.issuedAt), "MMM d, yyyy")}
                       </p>
-                      <p className="text-xs font-mono text-muted-foreground/60">
+                      <p className="text-xs font-mono text-muted-foreground">
                         #{cert.certificateNumber}
                       </p>
                       {cert.triggerType && (

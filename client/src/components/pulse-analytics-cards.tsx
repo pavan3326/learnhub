@@ -99,7 +99,7 @@ export function PulseAnalyticsCards() {
         icon={Users}
         data={[]}
         dataKey="count"
-        color="#3b82f6"
+        color="#4D8C62"
       />
       <SparklineCard
         title="Enrollments"
@@ -108,7 +108,7 @@ export function PulseAnalyticsCards() {
         icon={TrendingUp}
         data={pulse.enrollmentTrend}
         dataKey="count"
-        color="#22c55e"
+        color="#60A563"
       />
       <SparklineCard
         title="Completions"
@@ -117,7 +117,7 @@ export function PulseAnalyticsCards() {
         icon={CheckCircle2}
         data={pulse.completionTrend}
         dataKey="count"
-        color="#8b5cf6"
+        color="#7D57C1"
       />
       <SparklineCard
         title="Avg Score"
@@ -126,7 +126,7 @@ export function PulseAnalyticsCards() {
         icon={BarChart3}
         data={pulse.scoreTrend}
         dataKey="avg_score"
-        color="#f59e0b"
+        color="#FFA000"
       />
       <SparklineCard
         title="Badges"
@@ -135,7 +135,7 @@ export function PulseAnalyticsCards() {
         icon={Award}
         data={pulse.badgeTrend}
         dataKey="count"
-        color="#ec4899"
+        color="#99566E"
       />
     </div>
   );

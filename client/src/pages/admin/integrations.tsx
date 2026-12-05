@@ -218,7 +218,7 @@ export default function Integrations() {
                           <p className="text-sm text-muted-foreground mb-2">
                             {service.description}
                           </p>
-                          <p className="text-xs text-muted-foreground/70">
+                          <p className="text-xs text-muted-foreground">
                             {service.details(health)}
                           </p>
                         </div>

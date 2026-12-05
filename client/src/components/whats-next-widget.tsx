@@ -90,7 +90,7 @@ export function WhatsNextWidget() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium leading-tight">{nudge.title}</p>
-                <p className="text-xs mt-1 opacity-80">{nudge.description}</p>
+                <p className="text-xs mt-1">{nudge.description}</p>
               </div>
               {nudge.link && (
                 <ArrowRight className="h-4 w-4 shrink-0 mt-0.5 opacity-50" />

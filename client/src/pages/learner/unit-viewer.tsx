@@ -1339,7 +1339,7 @@ export default function LearnerUnitViewer() {
                         {isDone ? <CheckCircle className="h-4 w-4" /> : idx + 1}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className={`truncate ${isDone ? "line-through opacity-70" : ""}`}>
+                        <p className={`truncate ${isDone ? "line-through text-muted-foreground" : ""}`}>
                           {getStepLabel(block, idx)}
                         </p>
                         <p className="text-xs text-muted-foreground capitalize">{block.blockType}</p>

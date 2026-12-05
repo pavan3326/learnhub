@@ -1,6 +1,31 @@
+@import "./styles/symphony.css";
+@import "./styles/symphony-dark-text.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ---- Symphony shell ------------------------------------------------------------------------------
+   The rail is dark Forest Green, so the shared "muted" and "primary" variables are re-scoped inside it:
+   grey labels become Forest 200 (about 9:1 on Forest 900) and primary accents become Aurum 300. */
+[data-sidebar="sidebar"] {
+  --muted-foreground: 140 22% 81%;   /* #C4D9CB Forest 200 */
+  --primary: 42 78% 78%;             /* #F3D99D Aurum 300 (accents on the dark rail) */
+  --primary-foreground: 34 67% 13%;  /* #37240B Aurum 950 */
+  --border: 141 43% 18%;             /* #1A4228 Forest 800 */
+  --foreground: 0 0% 100%;           /* white text on the rail */
+  --card-foreground: 0 0% 100%;
+}
+/* Symphony HDR: Forest 700 -> Forest 900 gradient header, white text and icons. */
+.sym-header {
+  background: linear-gradient(90deg, var(--color-header-from), var(--color-header-to));
+  color: #fff;
+}
+/* Aurum as TEXT uses Aurum 800, as in wc-ui (wave 11, WCAG 1.4.3): Aurum 700 is 4.88:1 on white but only 4.27 on the
+   Slate 50 canvas and ~4.3 on gold tints. Fills (bg-primary, buttons) keep Aurum 700 (BTN-ACT). On the dark rail and in
+   dark mode, text-primary keeps the scoped/dark --primary. */
+.text-primary { color: var(--color-aurum-800); }
+[data-sidebar="sidebar"] .text-primary, .dark .text-primary, .sym-header .text-primary { color: hsl(var(--primary)); }
+.dark .sym-header { background: linear-gradient(90deg, var(--color-forest-900), var(--color-forest-950)); }
 
 /* LIGHT MODE */
 :root {
@@ -9,41 +34,41 @@
   --opaque-button-border-intensity: -8;
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
-  --background: 0 0% 100%;
-  --foreground: 222 47% 11%;
-  --border: 220 13% 91%;
-  --card: 0 0% 98%;
-  --card-foreground: 222 47% 11%;
-  --card-border: 220 13% 94%;
-  --sidebar: 220 14% 96%;
-  --sidebar-foreground: 222 47% 11%;
-  --sidebar-border: 220 13% 91%;
-  --sidebar-primary: 221 83% 53%;
-  --sidebar-primary-foreground: 210 40% 98%;
-  --sidebar-accent: 220 14% 91%;
-  --sidebar-accent-foreground: 222 47% 11%;
-  --sidebar-ring: 221 83% 53%;
-  --popover: 0 0% 96%;
-  --popover-foreground: 222 47% 11%;
-  --popover-border: 220 13% 89%;
-  --primary: 221 83% 53%;
-  --primary-foreground: 210 40% 98%;
-  --secondary: 220 14% 93%;
-  --secondary-foreground: 222 47% 11%;
-  --muted: 220 14% 94%;
-  --muted-foreground: 215 16% 47%;
-  --accent: 220 13% 95%;
-  --accent-foreground: 222 47% 11%;
-  --destructive: 0 84% 60%;
-  --destructive-foreground: 0 0% 98%;
-  --input: 220 13% 85%;
-  --ring: 221 83% 53%;
-  --chart-1: 221 83% 53%;
-  --chart-2: 142 76% 36%;
-  --chart-3: 262 83% 58%;
-  --chart-4: 32 95% 44%;
-  --chart-5: 340 82% 52%;
-  --font-sans: Inter, system-ui, sans-serif;
+  --background: 200 10% 94%; /* #EEF0F1 BG page canvas */
+  --foreground: 199 74% 9%; /* #061E29 B-M body */
+  --border: 204 10% 90%; /* #E3E6E8 DIV */
+  --card: 0 0% 100%; /* #FFFFFF CTR container */
+  --card-foreground: 199 74% 9%; /* #061E29 H-TXT */
+  --card-border: 204 10% 90%; /* #E3E6E8 DIV */
+  --sidebar: 139 49% 14%; /* #12341D rail: Forest 900 (PMS shell) */
+  --sidebar-foreground: 0 0% 100%; /* #FFFFFF ICN-WHT / text on rail */
+  --sidebar-border: 141 43% 18%; /* #1A4228 rail divider */
+  --sidebar-primary: 43 79% 87%; /* #F8E9C4 MNU-SEL */
+  --sidebar-primary-foreground: 35 65% 20%; /* #543912 MNU-STXT */
+  --sidebar-accent: 43 79% 87%; /* #F8E9C4 MNU-SEL (shadcn uses accent for active+hover) */
+  --sidebar-accent-foreground: 35 65% 20%; /* #543912 MNU-STXT */
+  --sidebar-ring: 42 78% 78%; /* #F3D99D focus ring inverse */
+  --popover: 0 0% 100%; /* #FFFFFF MNU-BG */
+  --popover-foreground: 199 74% 9%; /* #061E29 MNU-TXT */
+  --popover-border: 204 10% 90%; /* #E3E6E8 DIV */
+  --primary: 37 61% 36%; /* #946924 BTN-ACT */
+  --primary-foreground: 0 0% 100%; /* #FFFFFF BTN-TXT */
+  --secondary: 200 10% 94%; /* #EEF0F1 secondary surface */
+  --secondary-foreground: 199 74% 9%; /* #061E29 B-M */
+  --muted: 240 7% 97%; /* #F7F7F8 S-DIS / TBL-HDR */
+  --muted-foreground: 197 13% 36%; /* #516269 B-L */
+  --accent: 38 81% 94%; /* #FCF3E3 MNU-HVR */
+  --accent-foreground: 199 74% 9%; /* #061E29 MNU-TXT */
+  --destructive: 0 63% 41%; /* #A92626 S-ERR */
+  --destructive-foreground: 0 0% 100%; /* #FFFFFF BTN-TXT */
+  --input: 200 8% 55%; /* #828E94 field border rest (wc-ui DV-01, 3.36:1) */
+  --ring: 38 58% 43%; /* #AE7F2E focus ring (wc-ui D10) */
+  --chart-1: 262 46% 55%; /* #7D57C1 graph-1 */
+  --chart-2: 186 100% 31%; /* #008C9C graph-2 (wc-ui D-012) */
+  --chart-3: 346 57% 47%; /* #BE3455 graph-3 */
+  --chart-4: 207 100% 28%; /* #005091 graph-4 */
+  --chart-5: 5 83% 65%; /* #F0675A graph-5 */
+  --font-sans: 'Lato', 'Segoe UI', system-ui, -apple-system, sans-serif; /* Symphony typeface */
   --font-serif: Georgia, serif;
   --font-mono: Menlo, monospace;
   --radius: .5rem;
@@ -93,40 +118,40 @@
   --opaque-button-border-intensity: 9;
   --elevate-1: rgba(255,255,255, .04);
   --elevate-2: rgba(255,255,255, .09);
-  --background: 222 47% 11%;
-  --foreground: 210 40% 98%;
-  --border: 215 20% 20%;
-  --card: 222 47% 13%;
-  --card-foreground: 210 40% 98%;
-  --card-border: 215 20% 18%;
-  --sidebar: 222 47% 15%;
-  --sidebar-foreground: 210 40% 98%;
-  --sidebar-border: 215 20% 22%;
-  --sidebar-primary: 217 91% 60%;
-  --sidebar-primary-foreground: 222 47% 11%;
-  --sidebar-accent: 215 20% 22%;
-  --sidebar-accent-foreground: 210 40% 98%;
-  --sidebar-ring: 217 91% 60%;
-  --popover: 222 47% 17%;
-  --popover-foreground: 210 40% 98%;
-  --popover-border: 215 20% 24%;
-  --primary: 217 91% 60%;
-  --primary-foreground: 222 47% 11%;
-  --secondary: 215 20% 24%;
-  --secondary-foreground: 210 40% 98%;
-  --muted: 215 20% 20%;
-  --muted-foreground: 217 32% 72%;
-  --accent: 215 18% 18%;
-  --accent-foreground: 210 40% 98%;
-  --destructive: 0 62% 30%;
-  --destructive-foreground: 0 0% 98%;
-  --input: 215 20% 30%;
-  --ring: 217 91% 60%;
-  --chart-1: 217 91% 75%;
-  --chart-2: 142 76% 73%;
-  --chart-3: 262 83% 78%;
-  --chart-4: 32 95% 68%;
-  --chart-5: 340 82% 72%;
+  --background: 199 74% 9%; /* #061E29 derived */
+  --foreground: 200 10% 94%; /* #EEF0F1 derived */
+  --border: 199 20% 27%; /* #384B54 derived */
+  --card: 197 33% 18%; /* #1F353E derived */
+  --card-foreground: 200 10% 94%; /* #EEF0F1 derived */
+  --card-border: 199 20% 27%; /* #384B54 derived */
+  --sidebar: 142 48% 9%; /* #0C2214 derived */
+  --sidebar-foreground: 200 10% 94%; /* #EEF0F1 derived */
+  --sidebar-border: 139 49% 14%; /* #12341D derived */
+  --sidebar-primary: 42 78% 78%; /* #F3D99D derived */
+  --sidebar-primary-foreground: 34 67% 13%; /* #37240B derived */
+  --sidebar-accent: 42 78% 78%; /* #F3D99D derived */
+  --sidebar-accent-foreground: 34 67% 13%; /* #37240B derived */
+  --sidebar-ring: 42 66% 64%; /* #DFBA65 derived */
+  --popover: 197 33% 18%; /* #1F353E derived */
+  --popover-foreground: 200 10% 94%; /* #EEF0F1 derived */
+  --popover-border: 199 20% 27%; /* #384B54 derived */
+  --primary: 42 66% 64%; /* #DFBA65 derived */
+  --primary-foreground: 199 74% 9%; /* #061E29 derived */
+  --secondary: 199 20% 27%; /* #384B54 derived */
+  --secondary-foreground: 200 10% 94%; /* #EEF0F1 derived */
+  --muted: 197 33% 18%; /* #1F353E derived */
+  --muted-foreground: 198 8% 75%; /* #BAC1C4 derived */
+  --accent: 199 20% 27%; /* #384B54 derived */
+  --accent-foreground: 200 10% 94%; /* #EEF0F1 derived */
+  --destructive: 0 64% 80%; /* #EDACAC Error 200: AA (6.2:1) as text on dark cards; dark text on it 9:1 */
+  --destructive-foreground: 199 74% 9%; /* #061E29 derived */
+  --input: 200 9% 46%; /* #6A787F derived */
+  --ring: 42 66% 64%; /* #DFBA65 derived */
+  --chart-1: 261 46% 64%; /* #9779CD derived */
+  --chart-2: 185 53% 43%; /* #339DA7 derived */
+  --chart-3: 346 51% 58%; /* #CB5D77 derived */
+  --chart-4: 207 40% 57%; /* #6696BD derived */
+  --chart-5: 5 83% 72%; /* #F3857B derived */
   --shadow-2xs: 0 1px 2px 0 rgb(0 0 0 / 0.15);
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.2);
   --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.25), 0 1px 2px -1px rgb(0 0 0 / 0.2);
