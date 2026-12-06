@@ -13,7 +13,8 @@
     "lint:fix": "eslint client/src server shared --fix",
     "security:scan": "semgrep scan --config .semgrep.yml",
     "security:deps": "snyk test",
-    "lighthouse": "lhci autorun"
+    "lighthouse": "lhci autorun",
+    "db:dump-schema": "node script/dump-schema.cjs"
   },
   "dependencies": {
     "@google-cloud/storage": "^7.18.0",
