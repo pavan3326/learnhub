@@ -1517,16 +1517,20 @@ export type InsertUserPoints = z.infer<typeof insertUserPointsSchema>;
 export type UserPoints = typeof userPoints.$inferSelect;
 
 // 61) Certificate Assets - Store generated PDF certificates
+// Matches the table as it exists in the database (it had asset_id / file_url / generated_at / expires_at here, which
+// the table never had, so every read failed). The table is empty; reads now succeed and return "not found".
 export const certificateAssets = learnhubSchema.table("certificate_assets", {
-  assetId: uuid("asset_id").primaryKey().default(sql`gen_random_uuid()`),
+  assetId: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   certificateId: uuid("certificate_id").notNull().references(() => certificates.id),
-  fileType: varchar("file_type", { length: 50 }).default("pdf"),
+  fileType: varchar("file_type", { length: 50 }).notNull().default("pdf"),
+  fileName: varchar("file_name", { length: 255 }).notNull(),
   filePath: text("file_path").notNull(),
-  fileUrl: text("file_url"), // Public URL for download
-  fileSizeBytes: integer("file_size_bytes"),
+  fileSizeBytes: bigint("file_size_bytes", { mode: "number" }),
+  mimeType: varchar("mime_type", { length: 100 }).notNull().default("application/pdf"),
   verificationUrl: text("verification_url"), // URL to verify certificate
-  generatedAt: timestamp("generated_at", { withTimezone: true }).defaultNow(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  verificationCode: varchar("verification_code", { length: 100 }),
+  isPrimary: boolean("is_primary").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const insertCertificateAssetSchema = createInsertSchema(certificateAssets).omit({ assetId: true });

@@ -665,7 +665,7 @@ export function registerCmsCredentialsRoutes(app: Express) {
       if (!asset) {
         return res.status(404).json({ error: "Certificate asset not found" });
       }
-      res.json({ downloadUrl: asset.fileUrl || asset.filePath, verificationUrl: asset.verificationUrl });
+      res.json({ downloadUrl: asset.filePath, verificationUrl: asset.verificationUrl });
     } catch (error) {
       console.error("Get certificate download error:", error);
       res.status(500).json({ error: "Internal server error" });
